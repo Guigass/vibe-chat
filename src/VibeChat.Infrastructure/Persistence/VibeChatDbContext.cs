@@ -163,6 +163,11 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
     public DbSet<ConnectorEffect> ConnectorEffects => Set<ConnectorEffect>();
     public DbSet<ConnectorDelivery> ConnectorDeliveries => Set<ConnectorDelivery>();
     public DbSet<ConnectorCheckpoint> ConnectorCheckpoints => Set<ConnectorCheckpoint>();
+    public DbSet<McpServer> McpServers => Set<McpServer>();
+    public DbSet<McpAuthReference> McpAuthReferences => Set<McpAuthReference>();
+    public DbSet<McpTool> McpTools => Set<McpTool>();
+    public DbSet<McpToolVersion> McpToolVersions => Set<McpToolVersion>();
+    public DbSet<BotMcpGrant> BotMcpGrants => Set<BotMcpGrant>();
     public DbSet<KnowledgeCollection> KnowledgeCollections => Set<KnowledgeCollection>();
     public DbSet<KnowledgePage> KnowledgePages => Set<KnowledgePage>();
     public DbSet<KnowledgePageVersion> KnowledgePageVersions => Set<KnowledgePageVersion>();
@@ -1194,6 +1199,84 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
             entity.HasKey(x => x.InstallationId);
             entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
             entity.Property(x => x.Cursor).HasMaxLength(80);
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<McpServer>(entity =>
+        {
+            entity.ToTable("mcp_servers", "integrations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.CreatedBy).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.Name).HasMaxLength(McpPolicies.MaxNameLength);
+            entity.Property(x => x.Endpoint).HasMaxLength(McpPolicies.MaxEndpointLength);
+            entity.Property(x => x.Transport).HasMaxLength(32);
+            entity.Property(x => x.ProtocolVersion).HasMaxLength(32);
+            entity.Property(x => x.Status).HasMaxLength(16);
+            entity.Property(x => x.Allowlist).HasColumnType("text[]");
+            entity.Property(x => x.Circuit).HasMaxLength(16);
+            entity.Property(x => x.LastError).HasMaxLength(64);
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(80);
+            entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.CreatedAt });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<McpAuthReference>(entity =>
+        {
+            entity.ToTable("mcp_auth_references", "integrations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.Kind).HasMaxLength(32);
+            entity.Property(x => x.Audience).HasMaxLength(McpPolicies.MaxEndpointLength);
+            entity.Property(x => x.Resource).HasMaxLength(McpPolicies.MaxEndpointLength);
+            MapEncryptedSecret(entity.OwnsOne(x => x.Secret), "Secret");
+            entity.HasIndex(x => new { x.TenantId, x.ServerId, x.RevokedAt });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<McpTool>(entity =>
+        {
+            entity.ToTable("mcp_tools", "integrations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.Name).HasMaxLength(McpPolicies.MaxNameLength);
+            entity.Property(x => x.Description).HasMaxLength(McpPolicies.MaxDescriptionLength);
+            entity.Property(x => x.ImpactClass).HasMaxLength(32);
+            entity.Property(x => x.Status).HasMaxLength(16);
+            entity.Property(x => x.SchemaHash).HasMaxLength(64);
+            entity.Property(x => x.ApprovedSchemaHash).HasMaxLength(64);
+            entity.HasIndex(x => new { x.TenantId, x.ServerId, x.Name }).IsUnique();
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<McpToolVersion>(entity =>
+        {
+            entity.ToTable("mcp_tool_versions", "integrations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.SchemaJson).HasColumnType("jsonb");
+            entity.Property(x => x.SchemaHash).HasMaxLength(64);
+            entity.HasIndex(x => new { x.TenantId, x.ToolId, x.SchemaHash }).IsUnique();
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotMcpGrant>(entity =>
+        {
+            entity.ToTable("bot_mcp_grants", "integrations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.GrantedBy).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.Operation).HasMaxLength(McpPolicies.MaxNameLength);
+            entity.Property(x => x.SchemaHash).HasMaxLength(64);
+            entity.Property(x => x.Classification).HasMaxLength(16);
+            entity.Property(x => x.ChannelIds).HasColumnType("uuid[]");
+            entity.Property(x => x.UserIds).HasColumnType("uuid[]");
+            entity.HasIndex(x => new { x.TenantId, x.BotId, x.ToolId, x.RevokedAt });
             entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
         });
 

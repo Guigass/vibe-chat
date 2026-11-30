@@ -550,7 +550,7 @@ Pacote declarativo reutilizável. Usa a mesma flag `Features:AiBots:Enabled` (of
 | `GET …/export?version=` | Manifesto `vibechat.bot.skill.v1`. Sem segredo |
 | `POST …/import` | Schema estrito. Versão declarada é preservada. Slug+versão existentes → **409** `SkillSlugVersionConflict`. Código, segredo ou grant desconhecido → **400** |
 | `POST …/compose` | Ordem `platform`, `workspace`, `bot`, skills. A resposta não devolve o texto da instrução |
-| Grant | `knowledgeGrantIds` ou `mcpToolGrantIds` não vazios → **400** `SkillGrantUnknown` até B-157/B-158 |
+| Grant | O manifesto da skill continua recusando ids embutidos (`SkillGrantUnknown`). Grant de conhecimento fica em `ai.bot_knowledge_grants` (B-157). Grant de MCP fica em `integrations.bot_mcp_grants` e no rascunho do bot (B-158) |
 | Eventos | Outbox `ai.skill.published.v1` e `ai.skill.deprecated.v1`. Payload com hash da instrução, sem o texto |
 | Cota | 50 skills por workspace → **409** `SkillQuotaExceeded` |
 
@@ -572,6 +572,21 @@ Arquivo, página B-120 ou URL HTTPS que um bot pode citar. Flag `Features:BotKno
 | Delete / purge | Zera trecho e embedding, apaga o ponto no Qdrant se ele estiver configurado e devolve `evidenceChecksum`. Purge também limpa o texto da versão |
 | Qdrant | Opcional. Falha vira job `QdrantDeferred` e a fonte permanece `Ready` no Postgres |
 | Eventos | `knowledge.source.accepted.v1`, `knowledge.source.changed.v1`, `knowledge.source.removed.v1`, `knowledge.index.completed.v1`. Hash, sem o texto |
+
+### Servidores MCP e grants (B-158)
+
+Servidor remoto por Streamable HTTP. Flag `Features:Mcp:Enabled` (**off** por default; 404 `McpDisabled`). `stdio` não é aceito. O token é do servidor MCP, cifrado com a chave de ADR-020; a credencial do ERP não passa pelo VibeChat.
+
+| Item | Regra |
+|------|--------|
+| Tabelas | `integrations.mcp_servers`, `integrations.mcp_auth_references`, `integrations.mcp_tools`, `integrations.mcp_tool_versions`, `integrations.bot_mcp_grants`. `TenantId` + FORCE RLS |
+| AuthZ | `integration.mcp.manage` registra, descobre, aprova a classe, liga, desliga, rotaciona e revoga. `ai.bot.manage` concede e testa a chamada. Member e `Role.Bot` não recebem nenhuma das duas. Outro tenant → **404** |
+| `POST …/admin/integrations/mcp/workspaces/{workspaceId}` | `{ name, endpoint, allowlist, authKind, token, audience, resource }`. `Idempotency-Key`. HTTPS sem query. `audience` e `resource` iguais ao endpoint canônico. Comando ou transporte diferente de `streamable-http` → **400** `StdioRejected`. Egress/DNS → **400** `EgressBlocked` ou `DnsRebinding`. Acima de 20 servidores → **409** `McpQuotaExceeded` |
+| Discover | `initialize` + `tools/list`. Protocolo fora de `2025-11-25`, `2025-06-18`, `2025-03-26` → **502** `ProtocolRejected`. Tool nova fica `observed`. Hash diferente do aprovado fica `blocked` |
+| Approve | `{ impactClass }` local: `read`, `write-reversible`, `write-high-impact`, `external-communication`. A annotation do servidor não escolhe a classe |
+| Grant | `{ botId, toolId, classification, channelIds, userIds }`. Só tool `approved` no hash atual. O array publicado da versão do bot não é reescrito |
+| Call | `{ botId, serverId, toolName, arguments, channelId, userId, classification, confirmed }`. Fora do grant, servidor desligado ou drift → **403**. `write-high-impact` e `external-communication` → **403** até B-160. `write-reversible` exige `Features:BotToolWrites:Enabled` e `confirmed`. Argumento com nome de segredo → **400** `McpPassthroughRejected`. Resultado grande ou com instrução injetada → **422**, sem o texto |
+| Segredo | Resposta só com `tokenMask`. Revogar zera o envelope. Audit e outbox `integrations.mcp.audited.v1` não levam token nem resultado |
 
 ### Inbox unificada (B-117)
 

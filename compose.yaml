@@ -340,6 +340,12 @@ services:
       Features__BotKnowledge__UrlAllowlist: ${Features__BotKnowledge__UrlAllowlist:-}
       Features__BotKnowledge__MaxUrlBytes: ${Features__BotKnowledge__MaxUrlBytes:-512000}
       Features__BotKnowledge__FetchTimeoutSeconds: ${Features__BotKnowledge__FetchTimeoutSeconds:-5}
+      Features__Mcp__Enabled: ${Features__Mcp__Enabled:-false}
+      Features__Mcp__MaxServersPerWorkspace: ${Features__Mcp__MaxServersPerWorkspace:-20}
+      Features__Mcp__TimeoutSeconds: ${Features__Mcp__TimeoutSeconds:-5}
+      Features__Mcp__MaxResultBytes: ${Features__Mcp__MaxResultBytes:-32768}
+      Features__Mcp__MaxCallsPerTool: ${Features__Mcp__MaxCallsPerTool:-1000}
+      Features__BotToolWrites__Enabled: ${Features__BotToolWrites__Enabled:-false}
       Identity__Scim__Enabled: ${IDENTITY_SCIM_ENABLED:-false}
       Identity__Scim__KeycloakAdapter: ${IDENTITY_SCIM_KEYCLOAK_ADAPTER:-false}
       Identity__Sso__Enabled: ${IDENTITY_SSO_ENABLED:-false}

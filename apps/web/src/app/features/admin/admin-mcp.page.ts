@@ -1,0 +1,219 @@
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { McpApiService, McpCallResult, McpDraft, McpServerDetail, McpServerSummary, McpToolView } from '../../core/api/mcp-api.service';
+import { ui } from '../../core/i18n/strings';
+import { AdminContextService } from './admin-context.service';
+import { AdminAreaId } from './admin-permissions';
+
+@Component({
+  selector: 'vc-admin-mcp',
+  standalone: true,
+  templateUrl: './admin-mcp.page.html',
+  styleUrl: './admin-shared.scss',
+})
+export class AdminMcpPage implements OnInit {
+  readonly areaId: AdminAreaId = 'mcp';
+  readonly ui = ui;
+  readonly impacts = ['read', 'write-reversible', 'write-high-impact', 'external-communication'] as const;
+  readonly classifications = ['public', 'internal', 'confidential', 'restricted'];
+
+  private readonly api = inject(McpApiService);
+  readonly ctx = inject(AdminContextService);
+
+  readonly loading = signal(true);
+  readonly disabled = signal(false);
+  readonly denied = signal(false);
+  readonly loadError = signal(false);
+  readonly actionError = signal('');
+  readonly saved = signal(false);
+  readonly servers = signal<McpServerSummary[]>([]);
+  readonly selected = signal<McpServerDetail | null>(null);
+  readonly draft = signal<McpDraft>(emptyDraft());
+  readonly impact = signal('read');
+  readonly botId = signal('');
+  readonly channelId = signal('');
+  readonly classification = signal('internal');
+  readonly argumentsText = signal('{}');
+  readonly callResult = signal<McpCallResult | null>(null);
+
+  async ngOnInit(): Promise<void> {
+    await this.reload();
+  }
+
+  async reload(): Promise<void> {
+    await this.ctx.ensureReady();
+    const workspaceId = this.ctx.workspace()?.id;
+    this.loading.set(true);
+    this.disabled.set(false);
+    this.denied.set(false);
+    this.loadError.set(false);
+    if (!workspaceId) {
+      this.loading.set(false);
+      this.denied.set(true);
+      return;
+    }
+
+    try {
+      this.servers.set(await this.api.list(workspaceId));
+    } catch (error) {
+      this.fail(error, true);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  startCreate(): void {
+    this.selected.set(null);
+    this.callResult.set(null);
+    this.draft.set(emptyDraft());
+    this.actionError.set('');
+    this.saved.set(false);
+  }
+
+  patch(partial: Partial<McpDraft>): void {
+    this.draft.set({ ...this.draft(), ...partial });
+  }
+
+  async open(serverId: string): Promise<void> {
+    const workspaceId = this.ctx.workspace()?.id;
+    if (!workspaceId) return;
+    this.actionError.set('');
+    try {
+      this.selected.set(await this.api.get(workspaceId, serverId));
+      this.callResult.set(null);
+    } catch (error) {
+      this.fail(error, false);
+    }
+  }
+
+  async save(): Promise<void> {
+    const workspaceId = this.ctx.workspace()?.id;
+    if (!workspaceId) return;
+    this.actionError.set('');
+    try {
+      this.selected.set(await this.api.create(workspaceId, this.draft(), crypto.randomUUID()));
+      this.saved.set(true);
+      this.draft.set(emptyDraft());
+      this.servers.set(await this.api.list(workspaceId));
+    } catch (error) {
+      this.fail(error, false);
+    }
+  }
+
+  async discover(): Promise<void> {
+    await this.touch((workspaceId, serverId, key) => this.api.discover(workspaceId, serverId, key));
+  }
+
+  async setEnabled(enabled: boolean): Promise<void> {
+    await this.touch((workspaceId, serverId, key) => this.api.setEnabled(workspaceId, serverId, enabled, key));
+  }
+
+  async revoke(): Promise<void> {
+    if (!window.confirm(ui.mcpConfirmRevoke)) return;
+    await this.touch((workspaceId, serverId, key) => this.api.revoke(workspaceId, serverId, key));
+  }
+
+  async approve(tool: McpToolView): Promise<void> {
+    const current = this.selected();
+    const workspaceId = this.ctx.workspace()?.id;
+    if (!current || !workspaceId) return;
+    try {
+      this.selected.set(await this.api.approve(workspaceId, current.id, tool.id, this.impact(), crypto.randomUUID()));
+    } catch (error) {
+      this.fail(error, false);
+    }
+  }
+
+  async grant(tool: McpToolView): Promise<void> {
+    const current = this.selected();
+    const workspaceId = this.ctx.workspace()?.id;
+    if (!current || !workspaceId || !this.botId()) return;
+    try {
+      await this.api.grant(workspaceId, current.id, {
+        botId: this.botId(),
+        toolId: tool.id,
+        classification: this.classification(),
+        channelIds: this.channelId() ? [this.channelId()] : [],
+      }, crypto.randomUUID());
+      this.selected.set(await this.api.get(workspaceId, current.id));
+    } catch (error) {
+      this.fail(error, false);
+    }
+  }
+
+  async call(tool: McpToolView): Promise<void> {
+    const current = this.selected();
+    const workspaceId = this.ctx.workspace()?.id;
+    if (!current || !workspaceId || !this.botId()) return;
+    this.callResult.set(null);
+    let args: Record<string, unknown> = {};
+    try {
+      args = JSON.parse(this.argumentsText()) as Record<string, unknown>;
+    } catch {
+      this.actionError.set(ui.mcpError);
+      return;
+    }
+
+    try {
+      this.callResult.set(await this.api.call(workspaceId, {
+        botId: this.botId(),
+        serverId: current.id,
+        toolName: tool.name,
+        arguments: args,
+        channelId: this.channelId(),
+        classification: this.classification(),
+      }, crypto.randomUUID()));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      this.callResult.set({ error: message, approvalRequired: message.includes('approvalRequired') || message.includes('HighImpact') || message.includes('ExternalCommunication') || message.includes('ApprovalRequired') });
+      this.fail(error, false);
+    }
+  }
+
+  statusLabel(status: string): string {
+    switch (status) {
+      case 'approved': return ui.mcpApproved;
+      case 'blocked': return ui.mcpBlocked;
+      case 'observed': return ui.mcpObserved;
+      case 'enabled': return ui.mcpEnable;
+      case 'disabled': return ui.mcpDisable;
+      case 'revoked': return ui.mcpRevoke;
+      default: return status;
+    }
+  }
+
+  inputValue(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
+  }
+
+  private async touch(action: (workspaceId: string, serverId: string, key: string) => Promise<McpServerDetail>): Promise<void> {
+    const current = this.selected();
+    const workspaceId = this.ctx.workspace()?.id;
+    if (!current || !workspaceId) return;
+    this.actionError.set('');
+    try {
+      this.selected.set(await action(workspaceId, current.id, crypto.randomUUID()));
+      this.servers.set(await this.api.list(workspaceId));
+    } catch (error) {
+      this.fail(error, false);
+    }
+  }
+
+  private fail(error: unknown, loading: boolean): void {
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('McpDisabled')) {
+      this.disabled.set(true);
+      return;
+    }
+    if (message.includes('403') || (error as { status?: number }).status === 403) {
+      if (loading) this.denied.set(true);
+      else this.actionError.set(ui.mcpDenied);
+      return;
+    }
+    if (loading) this.loadError.set(true);
+    else this.actionError.set(ui.mcpError);
+  }
+}
+
+function emptyDraft(): McpDraft {
+  return { name: '', endpoint: '', allowlist: '', token: '', audience: '', resource: '' };
+}

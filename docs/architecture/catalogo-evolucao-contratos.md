@@ -99,6 +99,8 @@ R3 nasce `false`. Flag não substitui authZ.
 | `Features:MeetingAi:Enabled` | instance + policy do workspace | false | B-149 | transcrição → 403 `LiveTranscriptionDisabled`; provider `none` não envia áudio; gravação e chat seguem |
 | `Features:CanvasRealtime:Enabled` | instance | false | B-152 | rotas `/canvas` → 404 `CanvasRealtimeDisabled`; páginas server-authoritative seguem |
 | `Features:AiBots:Enabled` | instance | false | B-155, B-156 | rotas `/admin/ai/bots`, `/admin/ai/skills` e invocação → 404 `AiBotsDisabled`; chat e autoria já gravada seguem |
+| `Features:Mcp:Enabled` | instance | false | B-158 | rotas `/admin/integrations/mcp` → 404 `McpDisabled`; chat segue |
+| `Features:BotToolWrites:Enabled` | instance | false | B-158 | `write-reversible` → 403 `McpWriteDisabled`; `read` segue; alto impacto continua negado |
 
 ## Registro inicial de flags futuras
 

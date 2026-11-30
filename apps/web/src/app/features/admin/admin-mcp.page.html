@@ -1,0 +1,136 @@
+<article class="admin-panel" data-testid="mcp-page">
+  <p class="admin-panel__lead">{{ ui.mcpLead }}</p>
+
+  @if (loading()) {
+    <p class="admin-empty" role="status">{{ ui.mcpLoading }}</p>
+  } @else if (disabled()) {
+    <p class="admin-empty" role="status" data-testid="mcp-disabled">{{ ui.mcpDisabled }}</p>
+  } @else if (denied()) {
+    <p class="admin-error" role="alert" data-testid="mcp-denied">{{ ui.mcpDenied }}</p>
+  } @else if (loadError()) {
+    <p class="admin-error" role="alert">{{ ui.mcpError }}</p>
+  } @else {
+    <p>
+      <button type="button" class="admin-btn" (click)="startCreate()">{{ ui.mcpCreate }}</button>
+    </p>
+
+    @if (servers().length === 0 && !selected()) {
+      <p class="admin-empty" data-testid="mcp-empty">{{ ui.mcpEmpty }}</p>
+    } @else if (servers().length > 0) {
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>{{ ui.aiBotName }}</th>
+              <th>{{ ui.mcpEndpoint }}</th>
+              <th>{{ ui.aiBotStatus }}</th>
+              <th>{{ ui.mcpProtocol }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (server of servers(); track server.id) {
+              <tr>
+                <td><button type="button" class="admin-btn admin-btn--ghost" (click)="open(server.id)">{{ server.name }}</button></td>
+                <td class="mono">{{ server.endpoint }}</td>
+                <td>{{ statusLabel(server.status) }}</td>
+                <td class="mono">{{ server.protocolVersion }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (!selected()) {
+      <form class="admin-form" (submit)="$event.preventDefault(); save()">
+        <label>{{ ui.aiBotName }}<input [value]="draft().name" (input)="patch({ name: inputValue($event) })" /></label>
+        <label>{{ ui.mcpEndpoint }}<input [value]="draft().endpoint" (input)="patch({ endpoint: inputValue($event) })" /></label>
+        <label>{{ ui.mcpAllowlist }}<input [value]="draft().allowlist" (input)="patch({ allowlist: inputValue($event) })" /></label>
+        <label>{{ ui.mcpToken }}<input type="password" autocomplete="off" [value]="draft().token" (input)="patch({ token: inputValue($event) })" /></label>
+        <label>{{ ui.mcpAudience }}<input [value]="draft().audience" (input)="patch({ audience: inputValue($event) })" /></label>
+        <label>{{ ui.mcpResource }}<input [value]="draft().resource" (input)="patch({ resource: inputValue($event) })" /></label>
+        <p class="admin-empty">{{ ui.mcpNoSecret }}</p>
+        <button type="submit" class="admin-btn">{{ ui.aiBotSave }}</button>
+      </form>
+    } @else {
+      <section data-testid="mcp-detail">
+        <h2>{{ selected()!.name }}</h2>
+        <p>{{ statusLabel(selected()!.status) }} · {{ ui.mcpProtocol }} <span class="mono">{{ selected()!.protocolVersion }}</span></p>
+        @if (selected()!.tokenMask) {
+          <p class="mono" data-testid="mcp-mask">{{ selected()!.tokenMask }}</p>
+        }
+        @if (selected()!.lastError) {
+          <p class="admin-error" role="alert">{{ selected()!.lastError }}</p>
+        }
+        <p class="admin-empty">{{ ui.mcpHighImpactHold }}</p>
+        <p>
+          <button type="button" class="admin-btn admin-btn--ghost" (click)="discover()">{{ ui.mcpDiscover }}</button>
+          <button type="button" class="admin-btn admin-btn--ghost" (click)="setEnabled(true)">{{ ui.mcpEnable }}</button>
+          <button type="button" class="admin-btn admin-btn--ghost" (click)="setEnabled(false)">{{ ui.mcpDisable }}</button>
+          <button type="button" class="admin-btn admin-btn--ghost" (click)="revoke()">{{ ui.mcpRevoke }}</button>
+        </p>
+
+        @for (tool of selected()!.tools; track tool.id) {
+          <section class="admin-form" [attr.data-testid]="'mcp-tool-' + tool.name">
+            <h3>{{ tool.name }}</h3>
+            <p>{{ statusLabel(tool.status) }} · {{ ui.mcpImpact }} {{ tool.impactClass || '—' }} · {{ ui.mcpCalls }} {{ tool.callCount }}</p>
+            @if (tool.approvalRequired) {
+              <p class="admin-error" role="status">{{ ui.mcpApprovalRequired }}</p>
+            }
+            @if (tool.previousSchemaHash) {
+              <p class="mono">{{ ui.mcpSchema }} {{ tool.previousSchemaHash }} → {{ tool.schemaHash }}</p>
+            }
+            @if (tool.inputSchema) {
+              <pre class="mono">{{ tool.inputSchema }}</pre>
+            }
+            <label>{{ ui.mcpImpact }}
+              <select [value]="impact()" (change)="impact.set(inputValue($event))">
+                @for (item of impacts; track item) {
+                  <option [value]="item">{{ item }}</option>
+                }
+              </select>
+            </label>
+            <p>
+              <button type="button" class="admin-btn" (click)="approve(tool)">{{ ui.mcpApprove }}</button>
+            </p>
+            <label>{{ ui.aiKnowledgeBotId }}<input [value]="botId()" (input)="botId.set(inputValue($event))" /></label>
+            <label>{{ ui.aiSkillClassification }}
+              <select [value]="classification()" (change)="classification.set(inputValue($event))">
+                @for (item of classifications; track item) {
+                  <option [value]="item">{{ item }}</option>
+                }
+              </select>
+            </label>
+            <label>{{ ui.mcpChannel }}<input [value]="channelId()" (input)="channelId.set(inputValue($event))" /></label>
+            <p>
+              <button type="button" class="admin-btn admin-btn--ghost" (click)="grant(tool)">{{ ui.mcpGrant }}</button>
+            </p>
+            <label>{{ ui.mcpArguments }}<textarea [value]="argumentsText()" (input)="argumentsText.set(inputValue($event))"></textarea></label>
+            <p>
+              <button type="button" class="admin-btn" (click)="call(tool)">{{ ui.mcpCall }}</button>
+            </p>
+          </section>
+        }
+
+        @if (callResult(); as result) {
+          <p data-testid="mcp-call" [class.admin-error]="result.approvalRequired || result.error" [class.admin-feedback]="!result.error">
+            @if (result.approvalRequired) {
+              {{ ui.mcpApprovalRequired }}
+            } @else if (result.text) {
+              {{ result.text }}
+            } @else if (result.error) {
+              {{ ui.mcpError }}
+            }
+          </p>
+        }
+      </section>
+    }
+
+    @if (saved()) {
+      <p class="admin-feedback" role="status">{{ ui.mcpSaved }}</p>
+    }
+    @if (actionError()) {
+      <p class="admin-error" role="alert">{{ actionError() }}</p>
+    }
+  }
+</article>

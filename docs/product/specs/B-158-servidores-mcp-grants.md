@@ -59,12 +59,12 @@ interseção do solicitante, bot, tool, resource e policy atual.
 
 ## Aceite
 
-- [ ] Bot consulta tool read-only do ERP apenas no scope concedido.
-- [ ] Tool nova ou schema alterado fica negado até aprovação.
-- [ ] Token revogado/audience incorreta falha fechado e não vaza.
-- [ ] Tool fora do grant, servidor desativado ou cross-tenant não executa.
-- [ ] Resultado inválido/muito grande é rejeitado/quarentenado.
-- [ ] Nenhum subprocesso arbitrário é lançado por configuração de workspace.
+- [x] Bot consulta tool read-only do ERP apenas no scope concedido.
+- [x] Tool nova ou schema alterado fica negado até aprovação.
+- [x] Token revogado/audience incorreta falha fechado e não vaza.
+- [x] Tool fora do grant, servidor desativado ou cross-tenant não executa.
+- [x] Resultado inválido/muito grande é rejeitado/quarentenado.
+- [x] Nenhum subprocesso arbitrário é lançado por configuração de workspace.
 
 ## Testes
 
