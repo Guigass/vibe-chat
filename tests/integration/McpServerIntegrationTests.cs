@@ -116,6 +116,14 @@ public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
         auth.Secret.Ciphertext.Should().BeNull();
         var version = await db.AiBotVersions.IgnoreQueryFilters().Where(x => x.BotId == bot).ToListAsync();
         version.Should().OnlyContain(item => item.McpToolGrantIds.Length == 0);
+
+        var processor = host.Services.GetRequiredService<OutboxProcessor>();
+        for (var i = 0; i < 8 && await processor.ProcessBatchAsync(CancellationToken.None) > 0; i++)
+        {
+        }
+
+        (await db.OutboxMessages.IgnoreQueryFilters().CountAsync(x =>
+            x.Type == PublicEventCatalog.McpAudited && x.ProcessedAt == null)).Should().Be(0);
     }
 
     [Fact]
