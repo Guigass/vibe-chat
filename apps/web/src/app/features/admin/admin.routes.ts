@@ -126,6 +126,11 @@ export const ADMIN_CHILD_ROUTES: Routes = [
     loadComponent: () => import('./admin-ai-knowledge.page').then((m) => m.AdminAiKnowledgePage),
   },
   {
+    path: 'mcp',
+    canActivate: [adminAreaGuard('mcp')],
+    loadComponent: () => import('./admin-mcp.page').then((m) => m.AdminMcpPage),
+  },
+  {
     path: '**',
     redirectTo: 'overview',
   },

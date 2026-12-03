@@ -32,6 +32,7 @@ describe('admin-permissions (B-106)', () => {
       'aiBots',
       'aiSkills',
       'aiKnowledge',
+      'mcp',
     ]);
     expect(hasWorkspaceAdmin('Admin')).toBe(true);
   });
@@ -48,6 +49,7 @@ describe('admin-permissions (B-106)', () => {
     expect(canAccessArea('Auditor', 'aiBots')).toBe(false);
     expect(canAccessArea('Auditor', 'aiSkills')).toBe(false);
     expect(canAccessArea('Auditor', 'aiKnowledge')).toBe(false);
+    expect(canAccessArea('Auditor', 'mcp')).toBe(false);
     expect(canAccessArea('Auditor', 'settings')).toBe(false);
     expect(canAccessArea('Auditor', 'onboarding')).toBe(false);
     expect(firstAllowedPath('Auditor')).toBe('overview');

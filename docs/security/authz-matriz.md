@@ -464,6 +464,18 @@ inventário vazio. A matriz é conferida por método HTTP + path.
 | POST | `/admin/ai/knowledge/workspaces/{workspaceId:guid}/{sourceId:guid}/purge` | permission | `ai.knowledge.manage` | ✗ | ✗ | ✓ | Também limpa o texto da versão |
 | POST | `/admin/ai/knowledge/workspaces/{workspaceId:guid}/{sourceId:guid}/grants` | permission | `ai.knowledge.manage` | ✗ | ✗ | ✓ | Bot do mesmo workspace |
 | POST | `/admin/ai/knowledge/workspaces/{workspaceId:guid}/{sourceId:guid}/grants/{grantId:guid}/revoke` | permission | `ai.knowledge.manage` | ✗ | ✗ | ✓ | Retrieval perde a citação na hora |
+| GET | `/admin/integrations/mcp/workspaces/{workspaceId:guid}` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | B-158; flag off → 404 `McpDisabled`; sem token |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | HTTPS, audience = resource = endpoint; `stdio` → 400 |
+| GET | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | Outro tenant → 404; máscara do token |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/discover` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | `tools/list`; schema novo fica bloqueado |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/enable` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | Só depois do protocolo negociado |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/disable` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | Chamada seguinte negada |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/rotate` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | Audience errada não troca o segredo |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/revoke` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | Apaga o envelope e os grants |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/tools/{toolId:guid}/approve` | permission | `integration.mcp.manage` | ✗ | ✗ | ✓ | Classe local; annotation do servidor não decide |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/grants` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Só tool aprovada, no hash atual |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/grants/{grantId:guid}/revoke` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Efeito imediato |
+| POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/call` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Interseção bot/tool/canal/classe; alto impacto → 403 |
 | POST | `/dev/seed` | exempt | AllowAnonymous lab | — | — | — | Só Development |
 | GET | `/workspaces/{workspaceId:guid}/compliance/access` | permission | `workspace.read` | ✓ | ✓ | ✓ | B-129; flag off → 404 `LegalHoldDisabled` |
 | GET | `/workspaces/{workspaceId:guid}/compliance/grants` | permission | `workspace.admin` | ✗ | ✗ | ✓ | Lista nomeações |

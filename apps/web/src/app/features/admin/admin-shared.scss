@@ -73,6 +73,41 @@
   font: inherit;
 }
 
+.admin-form {
+  display: grid;
+  gap: var(--vc-space-3);
+  max-width: 36rem;
+  margin: 0;
+}
+
+.admin-form label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  color: var(--vc-ink-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.admin-form input,
+.admin-form select,
+.admin-form textarea {
+  width: 100%;
+  min-height: var(--vc-control-height);
+  padding: var(--vc-space-2) var(--vc-space-3);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-sm);
+  background: var(--vc-surface);
+  color: var(--vc-ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.admin-form textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
 .admin-panel {
   display: flex;
   flex-direction: column;
@@ -170,4 +205,14 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+@media (max-width: 640px) {
+  .admin-panel {
+    padding: var(--vc-space-3);
+  }
+
+  .admin-form {
+    max-width: none;
+  }
 }

@@ -75,6 +75,15 @@ public static class AuditActions
     public const string IntegrationPluginInteractive = "integration.plugin.interactive";
     public const string IntegrationPluginAction = "integration.plugin.action";
     public const string IntegrationPluginAttachment = "integration.plugin.attachment";
+    public const string McpRegister = "integration.mcp.register";
+    public const string McpDiscover = "integration.mcp.discover";
+    public const string McpEnable = "integration.mcp.enable";
+    public const string McpDisable = "integration.mcp.disable";
+    public const string McpRotate = "integration.mcp.rotate";
+    public const string McpRevoke = "integration.mcp.revoke";
+    public const string McpApprove = "integration.mcp.approve";
+    public const string McpGrant = "integration.mcp.grant";
+    public const string McpCall = "integration.mcp.call";
     public const string DeveloperCredentialCreate = "developer.credential.create";
     public const string DeveloperCredentialRotate = "developer.credential.rotate";
     public const string DeveloperCredentialRevoke = "developer.credential.revoke";

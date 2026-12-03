@@ -160,7 +160,7 @@ public static class RolePermissionCatalog
         Permissions.Automation.Manage, Permissions.Automation.Notify, Permissions.Automation.Connector,
         Permissions.Incident.Manage, Permissions.Incident.Export,
         Permissions.Connector.Manage,
-        Permissions.Integration.Read, Permissions.Integration.Manage,
+        Permissions.Integration.Read, Permissions.Integration.Manage, Permissions.Integration.McpManage,
         Permissions.Live.Share, Permissions.Live.Record
     ];
 

@@ -976,6 +976,42 @@ CREATE POLICY tenant_isolation_bot_channel_scopes ON integrations.bot_channel_sc
     USING ("TenantId" = app.current_tenant_id())
     WITH CHECK ("TenantId" = app.current_tenant_id());
 
+ALTER TABLE IF EXISTS integrations.mcp_servers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.mcp_servers FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.mcp_auth_references ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.mcp_auth_references FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.mcp_tools ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.mcp_tools FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.mcp_tool_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.mcp_tool_versions FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.bot_mcp_grants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS integrations.bot_mcp_grants FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS tenant_isolation_mcp_servers ON integrations.mcp_servers;
+CREATE POLICY tenant_isolation_mcp_servers ON integrations.mcp_servers
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_mcp_auth_references ON integrations.mcp_auth_references;
+CREATE POLICY tenant_isolation_mcp_auth_references ON integrations.mcp_auth_references
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_mcp_tools ON integrations.mcp_tools;
+CREATE POLICY tenant_isolation_mcp_tools ON integrations.mcp_tools
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_mcp_tool_versions ON integrations.mcp_tool_versions;
+CREATE POLICY tenant_isolation_mcp_tool_versions ON integrations.mcp_tool_versions
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_bot_mcp_grants ON integrations.bot_mcp_grants;
+CREATE POLICY tenant_isolation_bot_mcp_grants ON integrations.bot_mcp_grants
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
 ALTER TABLE IF EXISTS identity.visual_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS identity.visual_preferences FORCE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS integrations.plugins ENABLE ROW LEVEL SECURITY;

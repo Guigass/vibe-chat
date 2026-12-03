@@ -650,6 +650,21 @@ Superfície implementada, R3. A ameaça principal é página ou versão sobreviv
 
 Superfície implementada, R2. A ameaça principal é a chave do provedor entrar na definição, o bot herdar `workspace.admin`, ou o rollback reescrever uma versão já publicada. O controle é: flag off por default; RLS `FORCE` em `ai.bot_definitions`, `ai.bot_versions`, `ai.bot_channel_scopes` e `ai.model_bindings`; `ai.bot.manage` só no papel de workspace admin; `Role.Bot` não recebe essa permissão; propriedade de segredo responde 400 e não é persistida; outbox e audit levam o hash do prompt, não o texto; rollback só muda o ponteiro da versão ativa.
 
+## Servidores MCP (B-158)
+
+Superfície implementada, R3. A ameaça principal é o modelo virar confused
+deputy, um workspace lançar `stdio`, ou o token do ERP vazar na resposta, no
+audit ou num resultado de tool. O controle é: flag `Features:Mcp:Enabled` off;
+RLS `FORCE` em `integrations.mcp_servers`, `mcp_auth_references`, `mcp_tools`,
+`mcp_tool_versions` e `bot_mcp_grants`; `integration.mcp.manage` registra e
+`ai.bot.manage` só concede tool já aprovada; transporte diferente de
+Streamable HTTP responde `StdioRejected` e não há subprocesso; allowlist, DNS
+em duas leituras e bloqueio de redirect; audience e resource iguais ao
+endpoint; segredo só no envelope ADR-020; schema novo fica bloqueado; chamada
+exige a interseção do grant; alto impacto e comunicação externa ficam 403 até
+B-160; resultado grande ou com instrução injetada volta 422 sem o texto. Outro
+tenant recebe 404 sem o token. ADR-069.
+
 ## Fontes de conhecimento para bots (B-157)
 
 Superfície implementada, R3. A ameaça principal é um vetor sobreviver à

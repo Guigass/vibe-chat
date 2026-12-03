@@ -121,7 +121,9 @@ public sealed class InfrastructureRegistrationTests
             "Scoped:AiSkillCatalogService:AiSkillCatalogService",
             "Singleton:BotKnowledgeVectorIndex:BotKnowledgeVectorIndex",
             "Scoped:IBotKnowledgeDirectory:HttpBotKnowledgeDirectory",
-            "Scoped:BotKnowledgeService:BotKnowledgeService");
+            "Scoped:BotKnowledgeService:BotKnowledgeService",
+            "Singleton:IMcpTransport:HttpMcpTransport",
+            "Scoped:McpServerService:McpServerService");
 
         worker.Should().Equal(signalR.Select(entry => entry
             .Replace("Scoped:IChatPublisher:SignalRChatPublisher", "Scoped:IChatPublisher:RedisChannelChatPublisher", StringComparison.Ordinal)

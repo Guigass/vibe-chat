@@ -1143,3 +1143,73 @@ Schema:
 }
 ```
 
+### integrations.mcp.audited.v1 v1
+
+- Wire: `integrations.mcp.audited.v1`
+- Status: active
+- Changelog: MCP discovery, grant or call. Secrets and tool results are not properties.
+
+Exemplo:
+
+```json
+{
+  "serverId": "00000000-0000-0000-0000-00000000000b",
+  "workspaceId": "00000000-0000-0000-0000-000000000002",
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "actorId": "00000000-0000-0000-0000-000000000004",
+  "action": "integration.mcp.call",
+  "status": "ok",
+  "toolName": "stock",
+  "schemaHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "serverId",
+    "workspaceId",
+    "tenantId",
+    "actorId",
+    "action",
+    "status",
+    "toolName",
+    "schemaHash"
+  ],
+  "properties": {
+    "serverId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "action": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "toolName": {
+      "type": "string"
+    },
+    "schemaHash": {
+      "type": "string"
+    }
+  }
+}
+```
+

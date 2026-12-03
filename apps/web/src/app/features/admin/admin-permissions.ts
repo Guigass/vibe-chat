@@ -23,7 +23,8 @@ export type AdminAreaId =
   | 'chatBackup'
   | 'aiBots'
   | 'aiSkills'
-  | 'aiKnowledge';
+  | 'aiKnowledge'
+  | 'mcp';
 
 const WORKSPACE_ADMIN_ROLES = new Set(['PlatformOwner', 'WorkspaceOwner', 'Admin']);
 const ADMIN_DASHBOARD_ROLES = new Set([...WORKSPACE_ADMIN_ROLES, 'Auditor']);
@@ -56,6 +57,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { id: 'aiBots', label: ui.adminNavAiBots, path: 'ai-bots' },
   { id: 'aiSkills', label: ui.adminNavAiSkills, path: 'ai-skills' },
   { id: 'aiKnowledge', label: ui.adminNavAiKnowledge, path: 'ai-knowledge' },
+  { id: 'mcp', label: ui.adminNavMcp, path: 'mcp' },
 ] as const;
 
 export function hasAdminDashboard(role?: string | null): boolean {
@@ -94,6 +96,7 @@ export function canAccessArea(role: string | undefined | null, area: AdminAreaId
     case 'aiBots':
     case 'aiSkills':
     case 'aiKnowledge':
+    case 'mcp':
       return hasWorkspaceAdmin(role);
     default:
       return false;

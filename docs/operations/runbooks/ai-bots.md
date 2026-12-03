@@ -23,3 +23,4 @@ basta desligar a flag. Isso não reescreve o histórico.
 
 Skills (B-156) usam a mesma flag. O runbook está em `ai-skills.md`.
 Fontes de conhecimento (B-157) usam `Features:BotKnowledge:Enabled` e o runbook `ai-knowledge.md`.
+Servidores MCP (B-158) usam `Features:Mcp:Enabled` e o runbook `mcp-servers.md`.

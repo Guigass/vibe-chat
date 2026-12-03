@@ -67,6 +67,7 @@ original.
 | [059](ADR-059-offline-sync.md) | Sync offline no cliente PWA | Accepted |
 | [067](ADR-067-notas-reuniao.md) | Transcrição e notas de reunião com consentimento | Accepted |
 | [068](ADR-068-canvas-colaborativo.md) | Canvas colaborativo sobre as páginas B-120 | Accepted |
+| [069](ADR-069-servidores-mcp.md) | Servidores MCP remotos e grants mínimos | Accepted; B-158, flag off |
 
 ## Quando criar um ADR
 

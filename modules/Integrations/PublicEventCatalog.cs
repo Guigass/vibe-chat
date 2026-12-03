@@ -28,6 +28,7 @@ public static class PublicEventCatalog
     public const string KnowledgeChanged = "knowledge.source.changed.v1";
     public const string KnowledgeRemoved = "knowledge.source.removed.v1";
     public const string KnowledgeIndexed = "knowledge.index.completed.v1";
+    public const string McpAudited = "integrations.mcp.audited.v1";
 
     private static readonly JsonSerializerOptions CanonicalJson = new()
     {
@@ -386,7 +387,8 @@ public static class PublicEventCatalog
             KnowledgeEvent(KnowledgeAccepted, "Accepted knowledge source. Body text is not a property."),
             KnowledgeEvent(KnowledgeChanged, "Knowledge source changed. Body text is not a property."),
             KnowledgeEvent(KnowledgeRemoved, "Knowledge source removed. Chunk text is not a property."),
-            KnowledgeEvent(KnowledgeIndexed, "Knowledge index completed. Chunk text is not a property.")
+            KnowledgeEvent(KnowledgeIndexed, "Knowledge index completed. Chunk text is not a property."),
+            McpEvent()
         ];
     }
 
@@ -419,6 +421,37 @@ public static class PublicEventCatalog
                 ["contentSha256"] = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
                 ["kind"] = "file",
                 ["status"] = "Ready"
+            });
+
+    private static PublicEventVersion McpEvent() =>
+        Version(
+            McpAudited,
+            1,
+            McpAudited,
+            PublicEventStatus.Active,
+            null,
+            "MCP discovery, grant or call. Secrets and tool results are not properties.",
+            ObjectSchema(
+                false,
+                ["serverId", "workspaceId", "tenantId", "actorId", "action", "status", "toolName", "schemaHash"],
+                ("serverId", StringSchema("uuid")),
+                ("workspaceId", StringSchema("uuid")),
+                ("tenantId", StringSchema("uuid")),
+                ("actorId", StringSchema("uuid")),
+                ("action", StringSchema()),
+                ("status", StringSchema()),
+                ("toolName", StringSchema()),
+                ("schemaHash", StringSchema())),
+            new JsonObject
+            {
+                ["serverId"] = "00000000-0000-0000-0000-00000000000b",
+                ["workspaceId"] = "00000000-0000-0000-0000-000000000002",
+                ["tenantId"] = "00000000-0000-0000-0000-000000000001",
+                ["actorId"] = "00000000-0000-0000-0000-000000000004",
+                ["action"] = "integration.mcp.call",
+                ["status"] = "ok",
+                ["toolName"] = "stock",
+                ["schemaHash"] = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
             });
 
     private static PublicEventVersion SkillEvent(string eventType, string changelog) =>

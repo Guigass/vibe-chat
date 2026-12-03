@@ -309,6 +309,7 @@ public static class Permissions
     {
         public const string Read = "integration.read";
         public const string Manage = "integration.manage";
+        public const string McpManage = "integration.mcp.manage";
     }
 
     public static class Live
