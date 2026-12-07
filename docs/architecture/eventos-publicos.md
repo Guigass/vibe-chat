@@ -1213,3 +1213,459 @@ Schema:
 }
 ```
 
+### ai.bot.run.started.v1 v1
+
+- Wire: `ai.bot.run.started.v1`
+- Status: active
+- Changelog: Run started. Prompt text is not a property.
+
+Exemplo:
+
+```json
+{
+  "runId": "00000000-0000-0000-0000-000000000010",
+  "botId": "00000000-0000-0000-0000-000000000008",
+  "workspaceId": "00000000-0000-0000-0000-000000000002",
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "version": 1,
+  "actorId": "00000000-0000-0000-0000-000000000004",
+  "correlationId": "00000000-0000-0000-0000-000000000011",
+  "promptSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "provider": "mock",
+  "modelId": "mock"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "runId",
+    "botId",
+    "workspaceId",
+    "tenantId",
+    "version",
+    "actorId",
+    "correlationId",
+    "promptSha256",
+    "provider",
+    "modelId"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "botId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "promptSha256": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string"
+    },
+    "modelId": {
+      "type": "string"
+    }
+  }
+}
+```
+
+### ai.bot.run.completed.v1 v1
+
+- Wire: `ai.bot.run.completed.v1`
+- Status: active
+- Changelog: Run finished. Output text is not a property.
+
+Exemplo:
+
+```json
+{
+  "runId": "00000000-0000-0000-0000-000000000010",
+  "botId": "00000000-0000-0000-0000-000000000008",
+  "workspaceId": "00000000-0000-0000-0000-000000000002",
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "version": 1,
+  "actorId": "00000000-0000-0000-0000-000000000004",
+  "correlationId": "00000000-0000-0000-0000-000000000011",
+  "status": "completed",
+  "stopReason": "completed",
+  "promptTokens": 12,
+  "completionTokens": 4,
+  "estimatedCostUsd": 0.02,
+  "latencyMs": 40
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "runId",
+    "botId",
+    "workspaceId",
+    "tenantId",
+    "version",
+    "actorId",
+    "correlationId",
+    "status",
+    "stopReason",
+    "promptTokens",
+    "completionTokens",
+    "estimatedCostUsd",
+    "latencyMs"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "botId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string"
+    },
+    "stopReason": {
+      "type": "string"
+    },
+    "promptTokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completionTokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "estimatedCostUsd": {
+      "type": "number"
+    },
+    "latencyMs": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
+```
+
+### ai.bot.tool.requested.v1 v1
+
+- Wire: `ai.bot.tool.requested.v1`
+- Status: active
+- Changelog: Tool requested. Arguments are not a property.
+
+Exemplo:
+
+```json
+{
+  "runId": "00000000-0000-0000-0000-000000000010",
+  "toolCallId": "00000000-0000-0000-0000-000000000012",
+  "workspaceId": "00000000-0000-0000-0000-000000000002",
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "correlationId": "00000000-0000-0000-0000-000000000011",
+  "causationId": "00000000-0000-0000-0000-000000000013",
+  "toolName": "stock",
+  "schemaHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "runId",
+    "toolCallId",
+    "workspaceId",
+    "tenantId",
+    "correlationId",
+    "causationId",
+    "toolName",
+    "schemaHash"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "toolCallId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "causationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "toolName": {
+      "type": "string"
+    },
+    "schemaHash": {
+      "type": "string"
+    }
+  }
+}
+```
+
+### ai.bot.tool.completed.v1 v1
+
+- Wire: `ai.bot.tool.completed.v1`
+- Status: active
+- Changelog: Tool finished. Result text is not a property.
+
+Exemplo:
+
+```json
+{
+  "runId": "00000000-0000-0000-0000-000000000010",
+  "toolCallId": "00000000-0000-0000-0000-000000000012",
+  "workspaceId": "00000000-0000-0000-0000-000000000002",
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "correlationId": "00000000-0000-0000-0000-000000000011",
+  "causationId": "00000000-0000-0000-0000-000000000013",
+  "status": "completed"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "runId",
+    "toolCallId",
+    "workspaceId",
+    "tenantId",
+    "correlationId",
+    "causationId",
+    "status"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "toolCallId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "causationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string"
+    }
+  }
+}
+```
+
+### ai.bot.approval.decided.v1 v1
+
+- Wire: `ai.bot.approval.decided.v1`
+- Status: active
+- Changelog: Approval decision. No prompt or tool result.
+
+Exemplo:
+
+```json
+{
+  "runId": "00000000-0000-0000-0000-000000000010",
+  "approvalId": "00000000-0000-0000-0000-000000000014",
+  "workspaceId": "00000000-0000-0000-0000-000000000002",
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "correlationId": "00000000-0000-0000-0000-000000000011",
+  "causationId": "00000000-0000-0000-0000-000000000013",
+  "decision": "approved",
+  "reasonCode": "approval.granted"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "runId",
+    "approvalId",
+    "workspaceId",
+    "tenantId",
+    "correlationId",
+    "causationId",
+    "decision",
+    "reasonCode"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "approvalId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "causationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "decision": {
+      "type": "string"
+    },
+    "reasonCode": {
+      "type": "string"
+    }
+  }
+}
+```
+
+### ai.bot.policy.denied.v1 v1
+
+- Wire: `ai.bot.policy.denied.v1`
+- Status: active
+- Changelog: Policy denial. Reason code only.
+
+Exemplo:
+
+```json
+{
+  "runId": "00000000-0000-0000-0000-000000000010",
+  "decisionId": "00000000-0000-0000-0000-000000000015",
+  "workspaceId": "00000000-0000-0000-0000-000000000002",
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "correlationId": "00000000-0000-0000-0000-000000000011",
+  "reasonCode": "policy.deny"
+}
+```
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "runId",
+    "decisionId",
+    "workspaceId",
+    "tenantId",
+    "correlationId",
+    "reasonCode"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "decisionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "workspaceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reasonCode": {
+      "type": "string"
+    }
+  }
+}
+```
+

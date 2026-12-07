@@ -105,6 +105,13 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
     public DbSet<BotKnowledgeChunk> BotKnowledgeChunks => Set<BotKnowledgeChunk>();
     public DbSet<BotKnowledgeIngestionJob> BotKnowledgeIngestionJobs => Set<BotKnowledgeIngestionJob>();
     public DbSet<BotKnowledgeGrant> BotKnowledgeGrants => Set<BotKnowledgeGrant>();
+    public DbSet<BotRun> BotRuns => Set<BotRun>();
+    public DbSet<BotRunStep> BotRunSteps => Set<BotRunStep>();
+    public DbSet<BotToolCall> BotToolCalls => Set<BotToolCall>();
+    public DbSet<BotApproval> BotApprovals => Set<BotApproval>();
+    public DbSet<BotPolicyDecision> BotPolicyDecisions => Set<BotPolicyDecision>();
+    public DbSet<BotRunTranscript> BotRunTranscripts => Set<BotRunTranscript>();
+    public DbSet<BotRunReport> BotRunReports => Set<BotRunReport>();
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<DigestSchedule> DigestSchedules => Set<DigestSchedule>();
     public DbSet<DigestRun> DigestRuns => Set<DigestRun>();
@@ -1829,6 +1836,113 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
             entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
             entity.Property(x => x.GrantedBy).HasConversion(v => v.Value, v => new UserId(v));
             entity.HasIndex(x => new { x.TenantId, x.BotId, x.SourceId, x.RevokedAt });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotRun>(entity =>
+        {
+            entity.ToTable("bot_runs", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.ActorUserId).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.DelegatorUserId).HasConversion(
+                v => v.HasValue ? v.Value.Value : (Guid?)null,
+                v => v.HasValue ? new UserId(v.Value) : null);
+            entity.Property(x => x.PromptSha256).HasMaxLength(BotAuditPolicies.MaxHashLength);
+            entity.Property(x => x.Provider).HasMaxLength(BotAuditPolicies.MaxProviderLength);
+            entity.Property(x => x.ModelId).HasMaxLength(BotAuditPolicies.MaxModelLength);
+            entity.Property(x => x.ParametersHash).HasMaxLength(BotAuditPolicies.MaxHashLength);
+            entity.Property(x => x.PolicyVersion).HasMaxLength(BotAuditPolicies.MaxPolicyLength);
+            entity.Property(x => x.Status).HasMaxLength(16);
+            entity.Property(x => x.StopReason).HasMaxLength(32);
+            entity.Property(x => x.SkillVersionIds).HasColumnType("uuid[]");
+            entity.Property(x => x.KnowledgeGrantIds).HasColumnType("uuid[]");
+            entity.Property(x => x.McpToolGrantIds).HasColumnType("uuid[]");
+            entity.Property(x => x.Omitted).HasColumnType("text[]");
+            entity.Property(x => x.EstimatedCostUsd).HasPrecision(12, 4);
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(80);
+            entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.IdempotencyKey }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.CreatedAt });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotRunStep>(entity =>
+        {
+            entity.ToTable("bot_run_steps", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.Kind).HasMaxLength(16);
+            entity.Property(x => x.Status).HasMaxLength(32);
+            entity.Property(x => x.Summary).HasMaxLength(BotAuditPolicies.MaxSummaryLength);
+            entity.HasIndex(x => new { x.TenantId, x.RunId, x.Ordinal });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotToolCall>(entity =>
+        {
+            entity.ToTable("bot_tool_calls", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.ToolName).HasMaxLength(BotAuditPolicies.MaxToolNameLength);
+            entity.Property(x => x.SchemaHash).HasMaxLength(BotAuditPolicies.MaxHashLength);
+            entity.Property(x => x.Status).HasMaxLength(16);
+            entity.Property(x => x.Effect).HasMaxLength(16);
+            entity.Property(x => x.ArgumentsJson).HasColumnType("jsonb");
+            entity.Property(x => x.ResultJson).HasColumnType("jsonb");
+            entity.HasIndex(x => new { x.TenantId, x.RunId });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotApproval>(entity =>
+        {
+            entity.ToTable("bot_approvals", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.ActorUserId).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.Decision).HasMaxLength(16);
+            entity.Property(x => x.ReasonCode).HasMaxLength(BotAuditPolicies.MaxReasonLength);
+            entity.HasIndex(x => new { x.TenantId, x.RunId });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotPolicyDecision>(entity =>
+        {
+            entity.ToTable("bot_policy_decisions", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.PolicyVersion).HasMaxLength(BotAuditPolicies.MaxPolicyLength);
+            entity.Property(x => x.ReasonCode).HasMaxLength(BotAuditPolicies.MaxReasonLength);
+            entity.Property(x => x.Outcome).HasMaxLength(16);
+            entity.HasIndex(x => new { x.TenantId, x.RunId });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotRunTranscript>(entity =>
+        {
+            entity.ToTable("bot_run_transcripts", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.Body).HasMaxLength(BotAuditPolicies.MaxTranscriptLength);
+            entity.HasIndex(x => new { x.TenantId, x.RunId }).IsUnique();
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotRunReport>(entity =>
+        {
+            entity.ToTable("bot_run_reports", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.ReporterUserId).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.ReasonCode).HasMaxLength(BotAuditPolicies.MaxReasonLength);
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(80);
+            entity.HasIndex(x => new { x.TenantId, x.RunId });
             entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
         });
 

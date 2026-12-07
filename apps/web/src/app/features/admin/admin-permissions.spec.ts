@@ -33,13 +33,14 @@ describe('admin-permissions (B-106)', () => {
       'aiSkills',
       'aiKnowledge',
       'mcp',
+      'botAudit',
     ]);
     expect(hasWorkspaceAdmin('Admin')).toBe(true);
   });
 
   it('Auditor sees dashboard areas but not settings or plugins', () => {
     const items = visibleNavItems('Auditor');
-    expect(items.map((i) => i.id)).toEqual(['overview', 'members', 'conversations', 'audit', 'diagnostics']);
+    expect(items.map((i) => i.id)).toEqual(['overview', 'members', 'conversations', 'audit', 'diagnostics', 'botAudit']);
     expect(canAccessArea('Auditor', 'diagnostics')).toBe(true);
     expect(canAccessArea('Auditor', 'capacity')).toBe(false);
     expect(canAccessArea('Auditor', 'developer')).toBe(false);
@@ -50,6 +51,7 @@ describe('admin-permissions (B-106)', () => {
     expect(canAccessArea('Auditor', 'aiSkills')).toBe(false);
     expect(canAccessArea('Auditor', 'aiKnowledge')).toBe(false);
     expect(canAccessArea('Auditor', 'mcp')).toBe(false);
+    expect(canAccessArea('Auditor', 'botAudit')).toBe(true);
     expect(canAccessArea('Auditor', 'settings')).toBe(false);
     expect(canAccessArea('Auditor', 'onboarding')).toBe(false);
     expect(firstAllowedPath('Auditor')).toBe('overview');

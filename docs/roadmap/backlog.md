@@ -234,6 +234,7 @@ Os itens abaixo estão catalogados e ordenados no roadmap executável
 | B-155 | Catálogo e versionamento de bots com IA | **Done** — W18; flag `Features:AiBots:Enabled` off; versão imutável e rollback; [spec](../product/specs/B-155-catalogo-versionamento-bots-ia.md) |
 | B-156 | Skills personalizadas e declarativas para bots | **Done** — W18; mesma flag off; manifesto `vibechat.bot.skill.v1`; [spec](../product/specs/B-156-skills-personalizadas-bots.md) |
 | B-158 | Servidores MCP e grants de tools | **Done** — W18; flag `Features:Mcp:Enabled` off; ADR-069; [spec](../product/specs/B-158-servidores-mcp-grants.md) |
+| B-159 | Auditoria, custos e observabilidade de bots | **Done** — W18; flag `Features:BotAudit:Enabled` off; ADR-070; [spec](../product/specs/B-159-auditoria-observabilidade-bots.md) |
 
 Todos possuem decisão e spec. A elegibilidade concreta continua dependendo de
 deps `Done`, ausência de PR concorrente e gates R0–R3 de

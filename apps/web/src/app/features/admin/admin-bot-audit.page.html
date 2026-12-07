@@ -1,0 +1,103 @@
+<article class="admin-panel" data-testid="bot-audit-page">
+  <p class="admin-panel__lead">{{ ui.botAuditLead }}</p>
+
+  @if (loading()) {
+    <p class="admin-empty" role="status">{{ ui.botAuditLoading }}</p>
+  } @else if (disabled()) {
+    <p class="admin-empty" role="status" data-testid="bot-audit-disabled">{{ ui.botAuditDisabled }}</p>
+  } @else if (denied()) {
+    <p class="admin-error" role="alert" data-testid="bot-audit-denied">{{ ui.botAuditDenied }}</p>
+  } @else if (loadError()) {
+    <p class="admin-error" role="alert">{{ ui.botAuditError }}</p>
+  } @else if (selected(); as detail) {
+    <p>
+      <button type="button" class="admin-btn admin-btn--ghost" (click)="close()">{{ ui.botAuditBack }}</button>
+    </p>
+    <p class="mono">{{ ui.botAuditVersion }} {{ detail.botVersion }} · {{ statusLabel(detail.status) }}</p>
+    @if (detail.omitted.length) {
+      <p data-testid="bot-audit-omitted">{{ ui.botAuditOmitted }}</p>
+    }
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>{{ ui.botAuditTools }}</th>
+            <th>{{ ui.botAuditStatus }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (tool of detail.tools; track tool.id) {
+            <tr>
+              <td class="mono">{{ tool.toolName }}</td>
+              <td>{{ statusLabel(tool.status) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>{{ ui.botAuditApprovals }} {{ detail.approvals.length }}</p>
+    @if (actionError()) {
+      <p class="admin-error" role="alert">{{ actionError() }}</p>
+    }
+    @if (reported()) {
+      <p role="status" data-testid="bot-audit-reported">{{ ui.botAuditReported }}</p>
+    } @else {
+      <button type="button" class="admin-btn" data-testid="bot-audit-report" (click)="report()">{{ ui.botAuditReport }}</button>
+    }
+  } @else {
+    @if (metrics(); as stats) {
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <tbody>
+            <tr>
+              <th>{{ ui.botAuditRuns }}</th>
+              <td data-testid="bot-audit-runs">{{ stats.runs }}</td>
+              <th>{{ ui.botAuditErrors }}</th>
+              <td>{{ stats.errors }}</td>
+            </tr>
+            <tr>
+              <th>{{ ui.botAuditLatency }}</th>
+              <td>{{ stats.p95LatencyMs }}</td>
+              <th>{{ ui.botAuditCost }}</th>
+              <td>{{ stats.estimatedCostUsd }}</td>
+            </tr>
+            <tr>
+              <th>{{ ui.botAuditSafety }}</th>
+              <td>{{ stats.policyDenies }}</td>
+              <th>{{ ui.botAuditTools }}</th>
+              <td>{{ stats.toolDenies }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (runs().length === 0) {
+      <p class="admin-empty" data-testid="bot-audit-empty">{{ ui.botAuditEmpty }}</p>
+    } @else {
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>{{ ui.botAuditVersion }}</th>
+              <th>{{ ui.botAuditStatus }}</th>
+              <th>{{ ui.botAuditCost }}</th>
+              <th>{{ ui.botAuditLatency }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (run of runs(); track run.id) {
+              <tr>
+                <td>
+                  <button type="button" class="admin-btn admin-btn--ghost" (click)="open(run.id)">{{ run.botVersion }}</button>
+                </td>
+                <td>{{ statusLabel(run.status) }}</td>
+                <td>{{ run.estimatedCostUsd }}</td>
+                <td>{{ run.latencyMs }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</article>

@@ -131,6 +131,11 @@ export const ADMIN_CHILD_ROUTES: Routes = [
     loadComponent: () => import('./admin-mcp.page').then((m) => m.AdminMcpPage),
   },
   {
+    path: 'bot-audit',
+    canActivate: [adminAreaGuard('botAudit')],
+    loadComponent: () => import('./admin-bot-audit.page').then((m) => m.AdminBotAuditPage),
+  },
+  {
     path: '**',
     redirectTo: 'overview',
   },

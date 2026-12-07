@@ -650,6 +650,18 @@ Superfície implementada, R3. A ameaça principal é página ou versão sobreviv
 
 Superfície implementada, R2. A ameaça principal é a chave do provedor entrar na definição, o bot herdar `workspace.admin`, ou o rollback reescrever uma versão já publicada. O controle é: flag off por default; RLS `FORCE` em `ai.bot_definitions`, `ai.bot_versions`, `ai.bot_channel_scopes` e `ai.model_bindings`; `ai.bot.manage` só no papel de workspace admin; `Role.Bot` não recebe essa permissão; propriedade de segredo responde 400 e não é persistida; outbox e audit levam o hash do prompt, não o texto; rollback só muda o ponteiro da versão ativa.
 
+## Auditoria de bots (B-159)
+
+Superfície implementada, R3. A ameaça principal é o audit virar cópia do
+prompt, o SIEM levar o transcript ou um tenant ler o run de outro. O controle
+é: flag `Features:BotAudit:Enabled` off; transcript em flag e tabela separadas;
+RLS `FORCE` nas sete tabelas `ai.bot_runs`, `bot_run_steps`, `bot_tool_calls`,
+`bot_approvals`, `bot_policy_decisions`, `bot_run_transcripts` e
+`bot_run_reports`; `ai.audit.read` não sai de `ai.bot.manage`; redação de
+segredo antes de gravar e falha fechada se o canário permanecer; outbox e
+export sem corpo; purge não apaga o metadata; hold ativo preserva o
+transcript. Outro tenant não recebe o id. ADR-070.
+
 ## Servidores MCP (B-158)
 
 Superfície implementada, R3. A ameaça principal é o modelo virar confused
