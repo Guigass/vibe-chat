@@ -29,6 +29,12 @@ public static class PublicEventCatalog
     public const string KnowledgeRemoved = "knowledge.source.removed.v1";
     public const string KnowledgeIndexed = "knowledge.index.completed.v1";
     public const string McpAudited = "integrations.mcp.audited.v1";
+    public const string BotRunStarted = "ai.bot.run.started.v1";
+    public const string BotRunCompleted = "ai.bot.run.completed.v1";
+    public const string BotToolRequested = "ai.bot.tool.requested.v1";
+    public const string BotToolCompleted = "ai.bot.tool.completed.v1";
+    public const string BotApprovalDecided = "ai.bot.approval.decided.v1";
+    public const string BotPolicyDenied = "ai.bot.policy.denied.v1";
 
     private static readonly JsonSerializerOptions CanonicalJson = new()
     {
@@ -388,7 +394,89 @@ public static class PublicEventCatalog
             KnowledgeEvent(KnowledgeChanged, "Knowledge source changed. Body text is not a property."),
             KnowledgeEvent(KnowledgeRemoved, "Knowledge source removed. Chunk text is not a property."),
             KnowledgeEvent(KnowledgeIndexed, "Knowledge index completed. Chunk text is not a property."),
-            McpEvent()
+            McpEvent(),
+            BotAuditEvent(BotRunStarted, "Run started. Prompt text is not a property.",
+                ["runId", "botId", "workspaceId", "tenantId", "version", "actorId", "correlationId", "promptSha256", "provider", "modelId"],
+                new JsonObject
+                {
+                    ["runId"] = "00000000-0000-0000-0000-000000000010",
+                    ["botId"] = "00000000-0000-0000-0000-000000000008",
+                    ["workspaceId"] = "00000000-0000-0000-0000-000000000002",
+                    ["tenantId"] = "00000000-0000-0000-0000-000000000001",
+                    ["version"] = 1,
+                    ["actorId"] = "00000000-0000-0000-0000-000000000004",
+                    ["correlationId"] = "00000000-0000-0000-0000-000000000011",
+                    ["promptSha256"] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    ["provider"] = "mock",
+                    ["modelId"] = "mock"
+                }),
+            BotAuditEvent(BotRunCompleted, "Run finished. Output text is not a property.",
+                ["runId", "botId", "workspaceId", "tenantId", "version", "actorId", "correlationId", "status", "stopReason", "promptTokens", "completionTokens", "estimatedCostUsd", "latencyMs"],
+                new JsonObject
+                {
+                    ["runId"] = "00000000-0000-0000-0000-000000000010",
+                    ["botId"] = "00000000-0000-0000-0000-000000000008",
+                    ["workspaceId"] = "00000000-0000-0000-0000-000000000002",
+                    ["tenantId"] = "00000000-0000-0000-0000-000000000001",
+                    ["version"] = 1,
+                    ["actorId"] = "00000000-0000-0000-0000-000000000004",
+                    ["correlationId"] = "00000000-0000-0000-0000-000000000011",
+                    ["status"] = "completed",
+                    ["stopReason"] = "completed",
+                    ["promptTokens"] = 12,
+                    ["completionTokens"] = 4,
+                    ["estimatedCostUsd"] = 0.02,
+                    ["latencyMs"] = 40
+                }),
+            BotAuditEvent(BotToolRequested, "Tool requested. Arguments are not a property.",
+                ["runId", "toolCallId", "workspaceId", "tenantId", "correlationId", "causationId", "toolName", "schemaHash"],
+                new JsonObject
+                {
+                    ["runId"] = "00000000-0000-0000-0000-000000000010",
+                    ["toolCallId"] = "00000000-0000-0000-0000-000000000012",
+                    ["workspaceId"] = "00000000-0000-0000-0000-000000000002",
+                    ["tenantId"] = "00000000-0000-0000-0000-000000000001",
+                    ["correlationId"] = "00000000-0000-0000-0000-000000000011",
+                    ["causationId"] = "00000000-0000-0000-0000-000000000013",
+                    ["toolName"] = "stock",
+                    ["schemaHash"] = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }),
+            BotAuditEvent(BotToolCompleted, "Tool finished. Result text is not a property.",
+                ["runId", "toolCallId", "workspaceId", "tenantId", "correlationId", "causationId", "status"],
+                new JsonObject
+                {
+                    ["runId"] = "00000000-0000-0000-0000-000000000010",
+                    ["toolCallId"] = "00000000-0000-0000-0000-000000000012",
+                    ["workspaceId"] = "00000000-0000-0000-0000-000000000002",
+                    ["tenantId"] = "00000000-0000-0000-0000-000000000001",
+                    ["correlationId"] = "00000000-0000-0000-0000-000000000011",
+                    ["causationId"] = "00000000-0000-0000-0000-000000000013",
+                    ["status"] = "completed"
+                }),
+            BotAuditEvent(BotApprovalDecided, "Approval decision. No prompt or tool result.",
+                ["runId", "approvalId", "workspaceId", "tenantId", "correlationId", "causationId", "decision", "reasonCode"],
+                new JsonObject
+                {
+                    ["runId"] = "00000000-0000-0000-0000-000000000010",
+                    ["approvalId"] = "00000000-0000-0000-0000-000000000014",
+                    ["workspaceId"] = "00000000-0000-0000-0000-000000000002",
+                    ["tenantId"] = "00000000-0000-0000-0000-000000000001",
+                    ["correlationId"] = "00000000-0000-0000-0000-000000000011",
+                    ["causationId"] = "00000000-0000-0000-0000-000000000013",
+                    ["decision"] = "approved",
+                    ["reasonCode"] = "approval.granted"
+                }),
+            BotAuditEvent(BotPolicyDenied, "Policy denial. Reason code only.",
+                ["runId", "decisionId", "workspaceId", "tenantId", "correlationId", "reasonCode"],
+                new JsonObject
+                {
+                    ["runId"] = "00000000-0000-0000-0000-000000000010",
+                    ["decisionId"] = "00000000-0000-0000-0000-000000000015",
+                    ["workspaceId"] = "00000000-0000-0000-0000-000000000002",
+                    ["tenantId"] = "00000000-0000-0000-0000-000000000001",
+                    ["correlationId"] = "00000000-0000-0000-0000-000000000011",
+                    ["reasonCode"] = "policy.deny"
+                })
         ];
     }
 
@@ -453,6 +541,25 @@ public static class PublicEventCatalog
                 ["toolName"] = "stock",
                 ["schemaHash"] = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
             });
+
+    private static PublicEventVersion BotAuditEvent(string eventType, string changelog, string[] required, JsonObject example)
+    {
+        var properties = new (string Name, JsonObject Schema)[required.Length];
+        for (var i = 0; i < required.Length; i++)
+        {
+            properties[i] = (required[i], BotAuditSchema(required[i]));
+        }
+
+        return Version(eventType, 1, eventType, PublicEventStatus.Active, null, changelog, ObjectSchema(false, required, properties), example);
+    }
+
+    private static JsonObject BotAuditSchema(string name) => name switch
+    {
+        "version" or "promptTokens" or "completionTokens" or "latencyMs" => IntegerSchema(0),
+        "estimatedCostUsd" => new JsonObject { ["type"] = "number" },
+        "runId" or "botId" or "workspaceId" or "tenantId" or "actorId" or "correlationId" or "causationId" or "toolCallId" or "approvalId" or "decisionId" => StringSchema("uuid"),
+        _ => StringSchema()
+    };
 
     private static PublicEventVersion SkillEvent(string eventType, string changelog) =>
         Version(

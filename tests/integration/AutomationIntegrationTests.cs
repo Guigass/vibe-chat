@@ -38,15 +38,18 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
 
         using var alice = Client("alice");
         var messageId = Guid.NewGuid();
-        var sent = await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+        await using (await FreezeDispatcherAsync(created.Id))
         {
-            messageId,
-            idempotencyKey = $"msg-{messageId:N}",
-            body = secretBody,
-        });
-        sent.StatusCode.Should().Be(HttpStatusCode.Accepted, await sent.Content.ReadAsStringAsync());
+            var sent = await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+            {
+                messageId,
+                idempotencyKey = $"msg-{messageId:N}",
+                body = secretBody,
+            });
+            sent.StatusCode.Should().Be(HttpStatusCode.Accepted, await sent.Content.ReadAsStringAsync());
+        }
 
-        await DrainAsync();
+        await DrainUntilRunAsync(created.Id, messageId.ToString("D"));
 
         await using var db = factory.CreateMigratorDbContext();
         var originEventId = messageId.ToString("D");
@@ -122,13 +125,17 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
 
         using var alice = Client("alice");
         var deniedId = Guid.NewGuid();
-        (await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+        await using (await FreezeDispatcherAsync(created.Id))
         {
-            messageId = deniedId,
-            idempotencyKey = $"deny-{deniedId:N}",
-            body = "sem-capability",
-        })).StatusCode.Should().Be(HttpStatusCode.Accepted);
-        await DrainAsync();
+            (await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+            {
+                messageId = deniedId,
+                idempotencyKey = $"deny-{deniedId:N}",
+                body = "sem-capability",
+            })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        }
+
+        await DrainUntilRunAsync(created.Id, deniedId.ToString("D"));
         await using (var db = factory.CreateMigratorDbContext())
         {
             (await db.Messages.IgnoreQueryFilters().CountAsync(row => row.Body == marker)).Should().Be(0);
@@ -143,16 +150,28 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
         }
 
         var startId = Guid.NewGuid();
-        (await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+        await using (await FreezeDispatcherAsync(created.Id))
         {
-            messageId = startId,
-            idempotencyKey = $"start-{startId:N}",
-            body = "inicio-loop",
-        })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+            {
+                messageId = startId,
+                idempotencyKey = $"start-{startId:N}",
+                body = "inicio-loop",
+            })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        }
 
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < 40; i++)
         {
+            await DrainBacklogAsync();
             await DrainAsync();
+            await using var probe = factory.CreateMigratorDbContext();
+            var echoesNow = await probe.Messages.IgnoreQueryFilters().CountAsync(row => row.Body == marker);
+            var stopped = await probe.AuditEvents.IgnoreQueryFilters().AnyAsync(row =>
+                row.Action == AutomationPolicies.LoopStopped && row.EntityId == created.Id.ToString());
+            if (echoesNow > 0 && stopped)
+            {
+                break;
+            }
         }
 
         await using var after = factory.CreateMigratorDbContext();
@@ -279,12 +298,14 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
         }
     }
 
-    private async Task QuiesceAutomationsAsync()
+    private async Task QuiesceAutomationsAsync() => await QuiesceExceptAsync(null);
+
+    private async Task QuiesceExceptAsync(Guid? keepId)
     {
         using var warmup = factory.CreateClient();
         await using var db = factory.CreateMigratorDbContext();
         var enabled = await db.AutomationDefinitions.IgnoreQueryFilters()
-            .Where(row => row.Enabled)
+            .Where(row => row.Enabled && (keepId == null || row.Id != keepId))
             .ToListAsync();
         if (enabled.Count == 0)
         {
@@ -304,6 +325,61 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
         using var scope = factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<OutboxProcessor>().ProcessBatchAsync(CancellationToken.None);
         await scope.ServiceProvider.GetRequiredService<AutomationService>().ProcessBatchAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Holds the hosted outbox dispatcher so a stale batch cannot re-enable other
+    /// automations, then leaves only <paramref name="automationId"/> enabled.
+    /// </summary>
+    private async Task<IAsyncDisposable> FreezeDispatcherAsync(Guid automationId)
+    {
+        var hold = await factory.Services.GetRequiredService<OutboxProcessor>().HoldBatchAsync(CancellationToken.None);
+        await QuiesceExceptAsync(automationId);
+        await AbandonPendingRunsAsync();
+        return hold;
+    }
+
+    private async Task AbandonPendingRunsAsync()
+    {
+        await using var db = factory.CreateMigratorDbContext();
+        var pending = await db.AutomationRuns.IgnoreQueryFilters()
+            .Where(row => row.Status == AutomationRunStatus.Pending)
+            .ToListAsync();
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var run in pending)
+        {
+            run.Status = AutomationRunStatus.Skipped;
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// The shared fixture can leave the new message behind older outbox rows
+    /// (CI runs 47815575869 and 47823952945). Drain the backlog, then stop once
+    /// this event has an executed step.
+    /// </summary>
+    private async Task DrainUntilRunAsync(Guid automationId, string eventId)
+    {
+        await DrainBacklogAsync();
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            await DrainAsync();
+            await using var db = factory.CreateMigratorDbContext();
+            var run = await db.AutomationRuns.IgnoreQueryFilters()
+                .Where(row => row.AutomationId == automationId && row.EventId == eventId && row.Status != AutomationRunStatus.Pending)
+                .OrderBy(row => row.CreatedAt)
+                .FirstOrDefaultAsync();
+            if (run is not null
+                && await db.AutomationSteps.IgnoreQueryFilters().AnyAsync(row => row.RunId == run.Id))
+            {
+                return;
+            }
+        }
     }
 
     private HttpClient Client(string user)
