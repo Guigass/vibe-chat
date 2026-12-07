@@ -35,17 +35,19 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
         published.Capabilities.Should().Contain(Permissions.Message.Send);
         await DrainBacklogAsync();
         await PostOk<AutomationDto>(demo, $"{Path(created.Id)}/enable");
-        await QuiesceExceptAsync(created.Id);
 
         using var alice = Client("alice");
         var messageId = Guid.NewGuid();
-        var sent = await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+        await using (await FreezeDispatcherAsync(created.Id))
         {
-            messageId,
-            idempotencyKey = $"msg-{messageId:N}",
-            body = secretBody,
-        });
-        sent.StatusCode.Should().Be(HttpStatusCode.Accepted, await sent.Content.ReadAsStringAsync());
+            var sent = await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+            {
+                messageId,
+                idempotencyKey = $"msg-{messageId:N}",
+                body = secretBody,
+            });
+            sent.StatusCode.Should().Be(HttpStatusCode.Accepted, await sent.Content.ReadAsStringAsync());
+        }
 
         await DrainUntilRunAsync(created.Id, messageId.ToString("D"));
 
@@ -121,15 +123,18 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
             await db.SaveChangesAsync();
         }
 
-        await QuiesceExceptAsync(created.Id);
         using var alice = Client("alice");
         var deniedId = Guid.NewGuid();
-        (await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+        await using (await FreezeDispatcherAsync(created.Id))
         {
-            messageId = deniedId,
-            idempotencyKey = $"deny-{deniedId:N}",
-            body = "sem-capability",
-        })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+            {
+                messageId = deniedId,
+                idempotencyKey = $"deny-{deniedId:N}",
+                body = "sem-capability",
+            })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        }
+
         await DrainUntilRunAsync(created.Id, deniedId.ToString("D"));
         await using (var db = factory.CreateMigratorDbContext())
         {
@@ -144,14 +149,16 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
             await db.SaveChangesAsync();
         }
 
-        await QuiesceExceptAsync(created.Id);
         var startId = Guid.NewGuid();
-        (await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+        await using (await FreezeDispatcherAsync(created.Id))
         {
-            messageId = startId,
-            idempotencyKey = $"start-{startId:N}",
-            body = "inicio-loop",
-        })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+            (await alice.PostAsJsonAsync($"/api/v1/channels/{ChannelId}/messages", new
+            {
+                messageId = startId,
+                idempotencyKey = $"start-{startId:N}",
+                body = "inicio-loop",
+            })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        }
 
         for (var i = 0; i < 40; i++)
         {
@@ -321,13 +328,45 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
     }
 
     /// <summary>
-    /// One batch can miss the new message when older outbox rows fill the page
-    /// (CI run 47815575869, same timing as #242). Stop as soon as the run exists
-    /// so a later echo is not drained into a second post.
+    /// Holds the hosted outbox dispatcher so a stale batch cannot re-enable other
+    /// automations, then leaves only <paramref name="automationId"/> enabled.
+    /// </summary>
+    private async Task<IAsyncDisposable> FreezeDispatcherAsync(Guid automationId)
+    {
+        var hold = await factory.Services.GetRequiredService<OutboxProcessor>().HoldBatchAsync(CancellationToken.None);
+        await QuiesceExceptAsync(automationId);
+        await AbandonPendingRunsAsync();
+        return hold;
+    }
+
+    private async Task AbandonPendingRunsAsync()
+    {
+        await using var db = factory.CreateMigratorDbContext();
+        var pending = await db.AutomationRuns.IgnoreQueryFilters()
+            .Where(row => row.Status == AutomationRunStatus.Pending)
+            .ToListAsync();
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var run in pending)
+        {
+            run.Status = AutomationRunStatus.Skipped;
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// The shared fixture can leave the new message behind older outbox rows
+    /// (CI runs 47815575869 and 47823952945). Drain the backlog, then stop once
+    /// this event has an executed step.
     /// </summary>
     private async Task DrainUntilRunAsync(Guid automationId, string eventId)
     {
-        for (var attempt = 0; attempt < 40; attempt++)
+        await DrainBacklogAsync();
+        for (var attempt = 0; attempt < 20; attempt++)
         {
             await DrainAsync();
             await using var db = factory.CreateMigratorDbContext();
@@ -340,8 +379,6 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
             {
                 return;
             }
-
-            await Task.Delay(50);
         }
     }
 
