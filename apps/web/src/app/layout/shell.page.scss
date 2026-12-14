@@ -14,8 +14,11 @@
   background: var(--vc-bg-atmosphere);
 }
 
-.shell--context-open,
-.shell--thread-open {
+/* BUG-031: qualquer painel de contexto renderizado abre a terceira coluna.
+   Antes a classe vinha de uma lista de stores no template do shell, e todo
+   painel novo (knowledge, decisions, tasks, forms) caia fora do grid.
+   Mesmo predicado de `vc-shell-context:has(aside)` usado mais abaixo. */
+.shell:has(vc-shell-context aside) {
   grid-template-columns: var(--vc-sidebar-width) 1fr var(--vc-context-width);
 }
 
@@ -23,8 +26,7 @@
   grid-template-columns: 1fr;
 }
 
-.shell--sidebar-collapsed.shell--context-open,
-.shell--sidebar-collapsed.shell--thread-open {
+.shell--sidebar-collapsed:has(vc-shell-context aside) {
   grid-template-columns: 1fr var(--vc-context-width);
 }
 
@@ -838,11 +840,9 @@ vc-shell-context:has(aside) {
 /* UX-003: overlay rail on narrow viewports (aligned with SHELL_NARROW_MEDIA_QUERY). */
 @media (max-width: 960px) {
   .shell,
-  .shell--context-open,
-  .shell--thread-open,
+  .shell:has(vc-shell-context aside),
   .shell--sidebar-collapsed,
-  .shell--sidebar-collapsed.shell--context-open,
-  .shell--sidebar-collapsed.shell--thread-open {
+  .shell--sidebar-collapsed:has(vc-shell-context aside) {
     grid-template-columns: 1fr;
   }
 

@@ -8,6 +8,7 @@ import { Avatar } from '../../../shared/ui/avatar/avatar';
   selector: 'vc-member-profile-drawer',
   standalone: true,
   imports: [A11yModule, Avatar],
+  host: { '(document:keydown.escape)': 'onEscape($event)' },
   template: `
     @if (store.openUserId()) {
       <div class="profile-drawer__backdrop" (click)="store.close()"></div>
@@ -127,6 +128,13 @@ export class MemberProfileDrawer {
       this.about.set(card.about ?? '');
       this.highlight.set(card.highlightMessage ?? '');
     });
+  }
+
+  /** BUG-032: Escape fecha o drawer e o backdrop, como nos demais overlays do shell. */
+  onEscape(event: Event): void {
+    if (!this.store.openUserId()) return;
+    event.preventDefault();
+    this.store.close();
   }
 
   read(event: Event): string {
