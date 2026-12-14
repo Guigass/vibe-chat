@@ -18,6 +18,9 @@ import { Badge, VcTooltip } from '../../../shared/ui';
   imports: [Badge, VcTooltip],
   template: `
     <div class="channel-list__shortcuts" [class.channel-list__shortcuts--compact]="navCompact()">
+      @if (!navCompact()) {
+        <p class="channel-list__shortcuts-label">{{ ui.navTools }}</p>
+      }
       <button
         type="button"
         class="channel-list__saved"
@@ -206,6 +209,17 @@ import { Badge, VcTooltip } from '../../../shared/ui';
       padding: 0 var(--vc-space-3) var(--vc-space-2);
     }
     .channel-list__shortcuts--compact { padding-inline: var(--vc-space-2); }
+    /* Same label as the nav's own sections: below the conversations these
+       buttons need to read as a section, not as more channels. */
+    .channel-list__shortcuts-label {
+      margin: 0;
+      padding: 0.15rem var(--vc-space-2) 0;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--vc-ink-muted);
+      font-weight: 700;
+    }
     .channel-list__saved {
       width: 100%;
       display: grid;

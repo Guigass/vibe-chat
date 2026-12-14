@@ -6,10 +6,9 @@ import { describe, expect, it } from 'vitest';
 const layoutDir = dirname(fileURLToPath(import.meta.url));
 const scss = readFileSync(join(layoutDir, 'shell.page.scss'), 'utf8');
 const html = readFileSync(join(layoutDir, 'shell.page.html'), 'utf8');
-const shortcuts = readFileSync(
-  join(layoutDir, '..', 'features', 'chat', 'channel-list', 'nav-shortcuts.ts'),
-  'utf8',
-);
+const chatDir = join(layoutDir, '..', 'features', 'chat', 'channel-list');
+const shortcuts = readFileSync(join(chatDir, 'nav-shortcuts.ts'), 'utf8');
+const channelList = readFileSync(join(chatDir, 'channel-list.ts'), 'utf8');
 
 describe('rail do shell', () => {
   it('abre a rail com o espaco, e nao com o nome do produto', () => {
@@ -59,5 +58,17 @@ describe('rail do shell', () => {
     const tooltips = shortcuts.match(/\[vcTooltip\]="navCompact\(\) \? [\w.]+ : [\w.]+"/g) ?? [];
     // O subtitulo virou tooltip: a informacao continua la, fora da altura.
     expect(tooltips.length).toBe(7);
+  });
+
+  it('poe as conversas antes das ferramentas', () => {
+    const nav = channelList.indexOf('<vc-sidebar-nav');
+    const tools = channelList.indexOf('<vc-nav-shortcuts');
+    expect(nav).toBeGreaterThan(-1);
+    expect(tools).toBeGreaterThan(-1);
+    // Invertido, sete ferramentas empurram o primeiro canal para fora da
+    // primeira vista: a navegacao secundaria passa na frente do conteudo.
+    expect(tools).toBeGreaterThan(nav);
+    // Abaixo das conversas elas precisam de rotulo, ou leem como mais canais.
+    expect(shortcuts).toContain('ui.navTools');
   });
 });

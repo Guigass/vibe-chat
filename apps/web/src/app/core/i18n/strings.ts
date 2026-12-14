@@ -770,6 +770,7 @@ export const ui = {
   navConfidential: $localize`:@@nav.confidential:Confidencial`,
   navRecent: $localize`:@@nav.recent:Recentes`,
   navMembers: $localize`:@@nav.members:Membros`,
+  navTools: $localize`:@@nav.tools:Ferramentas`,
   navCancelConversation: $localize`:@@nav.cancelConversation:Cancelar conversa`,
   navNewConversation: $localize`:@@nav.newConversation:Nova conversa`,
   navGroupDm: $localize`:@@nav.groupDm:DM em grupo`,

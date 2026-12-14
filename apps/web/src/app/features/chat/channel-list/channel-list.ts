@@ -27,10 +27,6 @@ import { ui } from '../../../core/i18n/strings';
           <vc-skeleton height="2rem" />
         </div>
       } @else {
-        @if (!channels.isGuest()) {
-          <vc-nav-shortcuts [navCompact]="navCompact()" />
-        }
-
         @if (channels.pendingAnnouncements().length) {
           <section class="channel-list__inbox" [attr.aria-label]="ui.inboxAnnouncements">
             @if (!navCompact()) {
@@ -80,6 +76,12 @@ import { ui } from '../../../core/i18n/strings';
           (savePersonalMembers)="onSavePersonal($event)"
           (channelMuteAction)="onChannelMuteAction($event)"
         />
+
+        <!-- Conversas primeiro: as ferramentas sao navegacao, e nao devem
+             empurrar o conteudo do espaco para fora da primeira vista. -->
+        @if (!channels.isGuest()) {
+          <vc-nav-shortcuts [navCompact]="navCompact()" />
+        }
       }
     </div>
   `,

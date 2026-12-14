@@ -204,6 +204,13 @@ formam uma linha só, e 4px de diferença se enxergam.
 Carrega `data-surface="dark"`: o preenchimento de marca é escuro nos dois temas,
 então a tinta precisa ser a do tema escuro mesmo sob `data-theme="light"`.
 
+### Ordem da rail
+
+Marca, filtro, **conversas**, **ferramentas**, rodapé. As conversas vêm antes:
+são o conteúdo do espaço, e navegação secundária não as empurra para fora da
+primeira vista. As ferramentas ganham o rótulo `Ferramentas` (`ui.navTools`)
+para lerem como seção, e não como mais canais.
+
 ### Ferramentas da rail
 
 Uma linha, uma altura, sem subtítulo e sem cartão. O subtítulo que havia em cada
