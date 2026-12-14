@@ -2,13 +2,28 @@
 
 ## Direção visual
 
+**Expressivo com marca.** A cor da marca ocupa superfícies, não só botões; o display
+é expressivo; a profundidade vem de elevação e de um gradiente discreto; o motion é
+intencional, em dois ou três pontos, nunca ambiente.
+
 VibeChat **não** deve parecer Slack, Discord ou WhatsApp.
 
-**Estética:** oceano/teal + charcoal — profissional, calmo, com presença. Tipografia expressiva. Superfícies com profundidade sutil (gradientes e textura leve), não flat monocromático.
+### A cor vem do logo
+
+`#08454D` é a cor exata do símbolo em `logo.png` — o tom dominante dos pixels, não uma
+aproximação. Toda a paleta sai dela: um teal profundo, frio, com os neutros na mesma
+temperatura.
+
+Isso corrige o defeito da paleta anterior, que misturava uma escala quente (os `stone-*`
+do Tailwind, que puxam para o marrom) sobre superfícies frias. A mistura não aparece num
+token isolado; aparece na tela inteira, como uma sujeira que ninguém sabe nomear.
 
 ### Brand test
 
-Se remover a navegação e o primeiro viewport puder pertencer a outro produto genérico de chat, a marca está fraca. O nome **VibeChat** e a paleta teal/charcoal devem dominar o hero e o shell.
+Se remover a navegação e o primeiro viewport puder pertencer a outro produto genérico de
+chat, a marca está fraca. A marca aparece por `--vc-surface-brand` nas superfícies e pelo
+símbolo; **o wordmark não entra no app** — quem está logado já sabe em que produto está.
+O wordmark pertence à entrada, ao e-mail e à página pública.
 
 ---
 
@@ -16,107 +31,106 @@ Se remover a navegação e o primeiro viewport puder pertencer a outro produto g
 
 | Papel | Família | Uso |
 |-------|---------|-----|
-| Display / Brand | **Sora** | Logo wordmark, títulos de seção, empty states |
+| Display / Brand | **Sora** | Wordmark, títulos de seção, empty states |
 | UI / Corpo | **IBM Plex Sans** | Mensagens, navegação, formulários, densidades |
-| Mono (opcional) | **IBM Plex Mono** | Código, IDs técnicos em admin |
+| Mono | **IBM Plex Mono** | Código, IDs técnicos em admin |
 
 Evitar: Inter, Roboto, Arial, system-ui como face principal.
-
-Import sugerido (Google Fonts ou self-host):
-
-```css
-/* Sora + IBM Plex Sans */
-```
 
 ---
 
 ## Tokens CSS
 
-### Temas
+### Fonte única
 
-Suportar **light** e **dark** desde o início via `data-theme="light|dark"` no `html`.
+`apps/web/src/styles/_tokens.scss`. **Esta página não repete os valores**: a cópia que
+existia aqui divergiu do código sem que ninguém percebesse, que é exatamente o que uma
+segunda fonte de verdade faz.
 
-```css
-:root,
-[data-theme="light"] {
-  /* Brand */
-  --vc-brand: #0f766e;          /* teal 700 — AA para texto/CTA */
-  --vc-on-brand: #ffffff;
-  --vc-brand-hover: #0f766e;    /* teal 700 */
-  --vc-brand-soft: #ccfbf1;     /* teal 100 */
-  --vc-brand-ink: #134e4a;      /* teal 900 */
+Os temas trocam por `data-theme="light|dark"` no `html`. Um bloco que precise ser escuro
+sob um tema claro — o hero do login é o caso — pede a paleta escura com
+`data-surface="dark"` em vez de redeclarar cores.
 
-  /* Neutrals charcoal */
-  --vc-ink: #1c1917;            /* stone/charcoal */
-  --vc-ink-muted: #57534e;
-  --vc-ink-subtle: #68615c;
-  --vc-surface: #f8fafc;        /* cool light, não cream #F4F1EA */
-  --vc-surface-elevated: #ffffff;
-  --vc-border: #e7e5e4;
+### Paleta
 
-  /* Atmosphere */
-  --vc-bg-atmosphere:
-    radial-gradient(1200px 600px at 10% -10%, rgba(13, 148, 136, 0.18), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(15, 23, 42, 0.06), transparent 50%),
-    var(--vc-surface);
+| Token | Claro | Escuro | Papel |
+|-------|-------|--------|-------|
+| `--vc-surface` | `#F4F7F7` | `#06181B` | Leito da página e da timeline |
+| `--vc-surface-elevated` | `#FFFFFF` | `#0F2A30` | Painéis e cartões |
+| `--vc-surface-sunken` | `#E9EFF0` | `#041214` | Fundo de controle, barra inferior |
+| `--vc-surface-brand` | `#08454D` | `#08454D` | Topo da rail; igual nos dois temas, por design |
+| `--vc-ink` | `#0B2A2E` | `#E4EFEF` | Texto principal |
+| `--vc-ink-muted` | `#4C6A6E` | `#9CB5B8` | Texto secundário |
+| `--vc-ink-subtle` | `#5E797C` | `#7E999C` | Piso do legível (4,66:1) |
+| `--vc-brand` | `#08454D` | `#3FA8B0` | Marca |
+| `--vc-accent` | `#0A6C78` | `#4FBAC2` | Ação, seleção, links |
+| `--vc-accent-quiet` | `#DCEDEF` | `#10343B` | Fundo de item selecionado e de chip |
+| `--vc-border` | `#D7E2E3` | `#17353B` | Divisão decorativa |
+| `--vc-border-control` | `#768F92` | `#527B84` | Borda de controle (≥3:1, WCAG 1.4.11) |
+| `--vc-msg-mine` | `#D9EBED` | `#174C56` | Bolha própria |
+| `--vc-msg-theirs` | `#FFFFFF` | `#143840` | Bolha dos outros |
+| `--vc-msg-mine-muted` | `#4C6A6E` | `#C5D9DB` | Texto secundário **dentro** da bolha |
 
-  /* Semantic */
-  --vc-danger: #b91c1c;
-  --vc-success: #047857;
-  --vc-warning: #b45309;
-  --vc-info: #0369a1;
+`--vc-msg-mine-muted` não é o muted da página: ele assenta numa superfície colorida e
+precisa passar 4,5:1 também sobre cada bolha de acento personalizado.
 
-  /* Chat */
-  --vc-msg-mine: #ccfbf1;
-  --vc-msg-theirs: #ffffff;
-  --vc-composer-bg: #ffffff;
+### Escala de espaçamento
 
-  /* Motion */
-  --vc-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --vc-dur-fast: 120ms;
-  --vc-dur-med: 220ms;
+O número do token **é** o múltiplo de 4px: `--vc-space-6` são 24px. Um token cujo nome e
+valor discordam transforma todo uso dele em adivinhação. Degraus: 1, 2, 3, 4, 6, 8, 12.
 
-  /* Radius — contido; evitar pills rounded-full em tudo */
-  --vc-radius-sm: 6px;
-  --vc-radius-md: 10px;
-  --vc-radius-lg: 16px;
+Todo valor de espaçamento é um degrau. Um `7px` ou um `10px` num arquivo é sempre um
+descuido, e é o tipo de coisa que ninguém sabe nomear ao olhar, só sente.
 
-  /* Type */
-  --vc-font-display: "Sora", sans-serif;
-  --vc-font-body: "IBM Plex Sans", sans-serif;
-  --vc-font-mono: "IBM Plex Mono", monospace;
-}
+### Regras que o sistema impõe
 
-[data-theme="dark"] {
-  --vc-brand: #2dd4bf;          /* teal 400 */
-  --vc-brand-hover: #5eead4;
-  --vc-brand-soft: #134e4a;
-  --vc-brand-ink: #99f6e4;
+- **O acento não contorna.** Seleção é barra de 3px em `--vc-accent` à esquerda mais
+  fundo `--vc-accent-quiet`. Contorno saturado em volta de um chip ou de uma linha grita
+  sem hierarquizar.
+- **Textura de fundo é textura.** A marca d'água é o símbolo **uma vez**, grande
+  (260–320px), a no máximo 3% de opacidade, ancorado num canto por onde o texto não passa.
+  Nunca um motivo repetido: ladrilhado a 26px o símbolo vira uma grade de anéis
+  perfeitamente legível por mais que a opacidade caia.
+- **Um gradiente por tela.** Radial, da marca, largo, ancorado fora do canto, atrás de tudo.
+- **A navegação não compete com o conteúdo.** Ferramentas são linhas de uma altura, sem
+  subtítulo e sem cartão.
+- **A sua mensagem fica do outro lado.** A mensagem de quem está lendo encosta à direita,
+  com avatar, nome, hora, anexo e reações espelhados. A cor acompanha de leve. O lado só
+  se lê se houver recuo do lado oposto: a coluna tem teto (660px no desktop, ~75% no
+  celular), e é a faixa vazia à esquerda que comunica.
+- **A faixa de digitação pertence ao composer**, não à conversa: `space-3` acima,
+  `space-2` até o composer. Ela não rola com as mensagens.
+- **O separador de dia só aparece quando há dois dias** na tela.
+- **O contador não cobre o ícone.** 16×16 no canto superior direito, com anel de 2px na
+  cor da superfície atrás. Com ícone de 20px o limite é dois dígitos; a partir de três, `9+`.
+- **Densidade é um contrato.** `space-3` entre mensagens do mesmo autor, `space-5` entre
+  autores diferentes. Espaçamento uniforme vira lista indistinta.
 
-  --vc-ink: #f5f5f4;
-  --vc-ink-muted: #a8a29e;
-  --vc-ink-subtle: #78716c;
-  --vc-surface: #0c0f12;        /* charcoal deep */
-  --vc-surface-elevated: #161a1f;
-  --vc-border: #292524;
+### O que trava essas regras
 
-  --vc-bg-atmosphere:
-    radial-gradient(1000px 500px at 0% 0%, rgba(45, 212, 191, 0.12), transparent 55%),
-    radial-gradient(800px 400px at 100% 0%, rgba(15, 23, 42, 0.9), transparent 50%),
-    var(--vc-surface);
+`apps/web/src/design-system.spec.ts`:
 
-  --vc-msg-mine: #115e59;
-  --vc-msg-theirs: #1c1917;
-  --vc-composer-bg: #161a1f;
-}
-```
+1. nenhum literal de cor em componente — só na declaração de um token, mais quatro
+   exceções com motivo escrito;
+2. toda `var(--vc-*)` usada existe — uma que não existe derruba a declaração inteira e
+   não pinta nada (era o caso de `--vc-bg`, `--vc-line` e `--vc-radius-pill`);
+3. a escala de espaçamento em degraus de 4px, com nome e valor de acordo;
+4. `[data-surface="dark"]` continua partilhando o bloco do tema escuro.
+
+### Telas de referência
+
+Desenhadas e medidas em Claude Design — conversa (claro e escuro), thread, entrada,
+administração e celular, mais o próprio sistema com o raciocínio de cada regra:
+
+- Telas: <https://claude.ai/artifact/CpKLeBTtxFc34qoPqWmEi6>
+- Design system: <https://claude.ai/artifact/SKaxWBo2wXcE7VqyiPQq2E>
 
 ### Densidade
 
 Suportar **comfortable** e **compact** via `data-density="comfortable|compact"` no `html`
 (persistido em `localStorage` como `vc.density`). O default é `comfortable`.
 
-A densidade **não** altera a escala global `--vc-space-1…8`; só tokens da
+A densidade **não** altera a escala global `--vc-space-*`; só tokens da
 superfície do chat (sidebar rows, timeline, bolhas, composer).
 
 ```css
@@ -203,7 +217,7 @@ Não transformar o shell em dashboard com stats, strips e callouts.
 
 - **spartan/ui** (`@spartan-ng/brain` + estilos Helm copiados/próprios) — MIT,
   headless, CDK
-- Tokens `--vc-*` mandam o visual (teal/charcoal, Sora / IBM Plex Sans); sem skin
+- Tokens `--vc-*` mandam o visual (teal profundo, Sora / IBM Plex Sans); sem skin
   shadcn/Ant Design default na UI final
 - Angular CDK para overlays, a11y, drag-drop e lists
 - Shell de chat: composição própria em `shared/ui`; spartan onde a primitiva couber

@@ -33,7 +33,7 @@
       width: 120px;
       max-height: 72px;
       border-radius: var(--vc-radius-sm);
-      background: #000;
+      background: var(--vc-media-backdrop);
       object-fit: contain;
       flex-shrink: 0;
     }

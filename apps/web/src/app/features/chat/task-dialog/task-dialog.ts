@@ -167,7 +167,7 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
     }
     .task-dialog button[type='submit'] {
       background: var(--vc-brand);
-      color: var(--vc-on-brand, #fff);
+      color: var(--vc-on-brand);
       border-color: transparent;
     }
   `,

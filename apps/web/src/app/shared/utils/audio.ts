@@ -19,9 +19,9 @@ export function drawAudioWaveform(
   const width = canvas.width;
   const height = canvas.height;
   ctx.clearRect(0, 0, width, height);
-  const playedColor = getComputedStyle(canvas).getPropertyValue('--vc-brand').trim() || '#0d9488';
+  const playedColor = getComputedStyle(canvas).getPropertyValue('--vc-brand').trim() || '#3fa8b0';
   const remainingColor =
-    getComputedStyle(canvas).getPropertyValue('--vc-ink-subtle').trim() || '#78716c';
+    getComputedStyle(canvas).getPropertyValue('--vc-ink-subtle').trim() || '#7e999c';
 
   const supplied = waveform?.length ? waveform : FALLBACK_WAVEFORM;
   const samples = supplied.map((value) => Math.min(100, Math.max(0, value)));

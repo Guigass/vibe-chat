@@ -105,13 +105,13 @@ import { MarkdownBlocks } from './markdown-blocks';
       font-weight: 600;
     }
     .json-str {
-      color: color-mix(in srgb, var(--vc-success, #2a9d8f) 70%, var(--vc-ink));
+      color: color-mix(in srgb, var(--vc-success) 70%, var(--vc-ink));
     }
     .json-lit {
       color: color-mix(in srgb, var(--vc-brand) 60%, var(--vc-ink));
     }
     .json-num {
-      color: color-mix(in srgb, var(--vc-warning, #e9c46a) 70%, var(--vc-ink));
+      color: color-mix(in srgb, var(--vc-warning) 70%, var(--vc-ink));
     }
   `,
 })

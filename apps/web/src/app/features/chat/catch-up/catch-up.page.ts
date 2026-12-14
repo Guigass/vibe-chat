@@ -122,7 +122,7 @@ import { Workspace } from '../../../shared/models/chat.models';
     }
     h1, h2 { font-family: var(--vc-font-display); font-weight: 560; }
     .catch__lead, .catch__bar { color: var(--vc-ink-muted); }
-    .catch__settings, section { display: grid; gap: var(--vc-space-3); margin: var(--vc-space-5) 0; }
+    .catch__settings, section { display: grid; gap: var(--vc-space-3); margin: var(--vc-space-6) 0; }
     label { display: grid; gap: var(--vc-space-1); }
     a { color: var(--vc-brand); }
     ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--vc-space-2); }

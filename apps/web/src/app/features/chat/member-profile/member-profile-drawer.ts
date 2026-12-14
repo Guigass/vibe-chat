@@ -107,7 +107,7 @@ import { Avatar } from '../../../shared/ui/avatar/avatar';
     }
     .profile-drawer__name { margin: 0; font-weight: 600; }
     .profile-drawer p { margin: 0; }
-    .profile-drawer__error { color: var(--vc-danger, #b42318); }
+    .profile-drawer__error { color: var(--vc-danger); }
   `,
 })
 export class MemberProfileDrawer {

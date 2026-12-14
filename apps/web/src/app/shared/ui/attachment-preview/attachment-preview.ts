@@ -288,7 +288,7 @@ import { AudioMessage } from '../audio-message/audio-message';
       width: 100%;
       max-height: 320px;
       border-radius: var(--vc-radius-sm);
-      background: #000;
+      background: var(--vc-media-backdrop);
     }
     .vc-att__download {
       font-size: 0.75rem;

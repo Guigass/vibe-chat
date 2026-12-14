@@ -7,6 +7,20 @@
   --vc-radius-sm: 6px;
   --vc-radius-md: 10px;
   --vc-radius-lg: 16px;
+  --vc-radius-full: 999px;
+
+  /* Names components already use. Without these, var() resolves to nothing
+     and the declaration is dropped: --vc-bg, --vc-line and --vc-radius-pill
+     were each painting nothing wherever they appeared. */
+  --vc-radius: var(--vc-radius-md);
+  --vc-radius-pill: var(--vc-radius-full);
+  --vc-bg: var(--vc-surface);
+  --vc-line: var(--vc-border);
+  --vc-shadow-overlay: var(--vc-shadow-lg);
+  --vc-split-side: 16rem;
+
+  /* Media viewers letterbox on black in both themes, by design. */
+  --vc-media-backdrop: #000000;
 
   --vc-font-display: 'Sora', sans-serif;
   --vc-font-body: 'IBM Plex Sans', sans-serif;
@@ -16,9 +30,9 @@
   --vc-space-2: 0.5rem;
   --vc-space-3: 0.75rem;
   --vc-space-4: 1rem;
-  --vc-space-5: 1.25rem;
   --vc-space-6: 1.5rem;
   --vc-space-8: 2rem;
+  --vc-space-12: 3rem;
 
   --vc-sidebar-width: 280px;
   --vc-context-width: 372px;
@@ -75,53 +89,59 @@
 
 /* Light colors only when not dark — must not sit on bare :root (that always matches). */
 html:not([data-theme='dark']) {
-  --vc-brand: #0f766e;
-  --vc-on-brand: #ffffff;
-  --vc-msg-mine-muted: #57534e;
-  --vc-brand-hover: #0f766e;
-  --vc-brand-soft: #ccfbf1;
-  --vc-brand-ink: #134e4a;
-  --vc-accent: #2dd4bf;
-  --vc-accent-muted: #0d9488;
+  --vc-brand: #08454D;
+  --vc-on-brand: #F2F8F8;
+  --vc-msg-mine-muted: #4C6A6E;
+  --vc-brand-hover: #063840;
+  --vc-brand-soft: #DCEDEF;
+  --vc-brand-ink: #0A6C78;
+  --vc-accent: #0A6C78;
+  --vc-accent-muted: #0E7F8C;
+  --vc-accent-hover: #0E7F8C;
+  --vc-accent-quiet: #DCEDEF;
 
-  --vc-ink: #1c1917;
-  --vc-ink-muted: #57534e;
-  --vc-ink-subtle: #68615c;
-  --vc-surface: #f8fafc;
-  --vc-surface-elevated: #ffffff;
-  --vc-border: #e7e5e4;
-  --vc-color-bg: #f8fafc;
-  --vc-color-surface: #ffffff;
-  --vc-color-accent: #0f766e;
-  --vc-color-accent-muted: #0f766e;
-  --vc-color-text: #1c1917;
-  --vc-color-text-muted: #57534e;
+  --vc-ink: #0B2A2E;
+  --vc-ink-muted: #4C6A6E;
+  --vc-ink-subtle: #5E797C;
+  --vc-ink-on-brand: #F2F8F8;
+  --vc-ink-on-accent: #FFFFFF;
+  --vc-surface: #F4F7F7;
+  --vc-surface-elevated: #FFFFFF;
+  --vc-surface-brand: #08454D;
+  --vc-border: #D7E2E3;
+  --vc-border-control: #768F92;
+  --vc-color-bg: #F4F7F7;
+  --vc-color-surface: #FFFFFF;
+  --vc-color-accent: #0A6C78;
+  --vc-color-accent-muted: #0E7F8C;
+  --vc-color-text: #0B2A2E;
+  --vc-color-text-muted: #4C6A6E;
 
+  /* One pool of brand light, anchored outside the corner, behind everything. */
   --vc-bg-atmosphere:
-    radial-gradient(1200px 600px at 10% -10%, rgba(13, 148, 136, 0.18), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(15, 23, 42, 0.06), transparent 50%),
+    radial-gradient(1100px 520px at 12% -8%, rgba(8, 69, 77, 0.1), transparent 70%),
     var(--vc-surface);
 
-  --vc-danger: #b91c1c;
-  --vc-success: #047857;
-  --vc-warning: #b45309;
-  --vc-info: #0369a1;
-  --vc-presence-online: #047857;
-  --vc-presence-away: #b45309;
-  --vc-presence-offline: #a8a29e;
+  --vc-danger: #A3302A;
+  --vc-success: #14694A;
+  --vc-warning: #7A5200;
+  --vc-info: #0A6C78;
+  --vc-presence-online: #14694A;
+  --vc-presence-away: #7A5200;
+  --vc-presence-offline: #5E797C;
 
-  --vc-msg-mine: #ccfbf1;
-  --vc-msg-theirs: #ffffff;
-  --vc-composer-bg: #ffffff;
+  --vc-msg-mine: #D9EBED;
+  --vc-msg-theirs: #FFFFFF;
+  --vc-composer-bg: #FFFFFF;
   --vc-chat-wallpaper: url('/assets/background/light_chat.webp');
 
-  --vc-focus-ring: 0 0 0 3px rgba(13, 148, 136, 0.35);
-  --vc-shadow-soft: 0 8px 30px rgba(15, 23, 42, 0.08);
+  --vc-focus-ring: 0 0 0 3px rgba(10, 108, 120, 0.35);
+  --vc-shadow-soft: 0 8px 30px rgba(11, 42, 46, 0.08);
 
   --vc-text: var(--vc-ink);
   --vc-text-muted: var(--vc-ink-muted);
   --vc-border-subtle: color-mix(in srgb, var(--vc-border) 65%, transparent);
-  --vc-surface-sunken: color-mix(in srgb, var(--vc-ink) 5%, var(--vc-surface));
+  --vc-surface-sunken: #E9EFF0;
   --vc-surface-raised: var(--vc-surface-elevated);
   --vc-warning-soft: color-mix(in srgb, var(--vc-warning) 18%, var(--vc-surface));
 }
@@ -130,50 +150,64 @@ html:not([data-theme='dark']) {
   Dark colors on html[data-theme='dark'] (0,1,1) beat :root (0,1,0).
   html:not([data-theme='dark']) does not match, so light colors are not applied.
 */
-html[data-theme='dark'] {
-  --vc-brand: #2dd4bf;
-  --vc-on-brand: #042f2e;
-  --vc-msg-mine-muted: #e7e5e4;
-  --vc-brand-hover: #5eead4;
-  --vc-brand-soft: #134e4a;
-  --vc-brand-ink: #99f6e4;
-  --vc-accent: #2dd4bf;
-  --vc-accent-muted: #0d9488;
+/* Also serves a surface that is dark whatever the theme is, such as the
+   login hero: it opts in with data-surface="dark" instead of restating colors. */
+html[data-theme='dark'],
+[data-surface='dark'] {
+  --vc-brand: #3FA8B0;
+  --vc-on-brand: #04181B;
+  /* Secondary text inside the own bubble, not the page muted: it sits on a
+     colored surface and must clear 4.5:1 on every accent bubble too. */
+  --vc-msg-mine-muted: #C5D9DB;
+  --vc-brand-hover: #6FD0D6;
+  --vc-brand-soft: #10343B;
+  --vc-brand-ink: #6FD0D6;
+  --vc-accent: #4FBAC2;
+  --vc-accent-muted: #3FA8B0;
+  --vc-accent-hover: #6FD0D6;
+  --vc-accent-quiet: #10343B;
 
-  --vc-ink: #f5f5f4;
-  --vc-ink-muted: #a8a29e;
-  --vc-ink-subtle: #a8a29e;
-  --vc-surface: #0c0f12;
-  --vc-surface-elevated: #161a1f;
-  --vc-border: #292524;
-  --vc-color-bg: #0f1419;
-  --vc-color-surface: #1a2332;
-  --vc-color-accent: #2dd4bf;
-  --vc-color-accent-muted: #0d9488;
-  --vc-color-text: #e8eef4;
-  --vc-color-text-muted: #8b9cb3;
+  --vc-ink: #E4EFEF;
+  --vc-ink-muted: #9CB5B8;
+  --vc-ink-subtle: #7E999C;
+  --vc-ink-on-brand: #F2F8F8;
+  --vc-ink-on-accent: #04181B;
+  --vc-surface: #06181B;
+  --vc-surface-elevated: #0F2A30;
+  --vc-surface-brand: #08454D;
+  --vc-border: #17353B;
+  --vc-border-control: #527B84;
+  --vc-color-bg: #06181B;
+  --vc-color-surface: #0B2126;
+  --vc-color-accent: #4FBAC2;
+  --vc-color-accent-muted: #3FA8B0;
+  --vc-color-text: #E4EFEF;
+  --vc-color-text-muted: #9CB5B8;
 
   --vc-bg-atmosphere:
-    radial-gradient(1000px 500px at 0% 0%, rgba(45, 212, 191, 0.12), transparent 55%),
-    radial-gradient(800px 400px at 100% 0%, rgba(15, 23, 42, 0.9), transparent 50%),
+    radial-gradient(1100px 520px at 12% -8%, rgba(63, 168, 176, 0.13), transparent 70%),
     var(--vc-surface);
 
-  --vc-msg-mine: #115e59;
-  --vc-msg-theirs: #1c1917;
-  --vc-composer-bg: #161a1f;
+  --vc-danger: #F08A80;
+  --vc-success: #5FC79A;
+  --vc-warning: #E3B259;
+  --vc-info: #4FBAC2;
+  --vc-presence-online: #5FC79A;
+  --vc-presence-away: #E3B259;
+  --vc-presence-offline: #7E999C;
+
+  --vc-msg-mine: #174C56;
+  --vc-msg-theirs: #143840;
+  --vc-composer-bg: #0B2126;
   --vc-chat-wallpaper: url('/assets/background/dark_chat.webp');
 
-  --vc-presence-online: #2dd4bf;
-  --vc-presence-away: #fbbf24;
-  --vc-presence-offline: #57534e;
-
-  --vc-focus-ring: 0 0 0 3px rgba(45, 212, 191, 0.35);
-  --vc-shadow-soft: 0 12px 40px rgba(0, 0, 0, 0.35);
+  --vc-focus-ring: 0 0 0 3px rgba(111, 208, 214, 0.35);
+  --vc-shadow-soft: 0 12px 40px rgba(0, 0, 0, 0.42);
 
   --vc-text: var(--vc-ink);
   --vc-text-muted: var(--vc-ink-muted);
   --vc-border-subtle: color-mix(in srgb, var(--vc-border) 65%, transparent);
-  --vc-surface-sunken: color-mix(in srgb, var(--vc-ink) 5%, var(--vc-surface));
+  --vc-surface-sunken: #041214;
   --vc-surface-raised: var(--vc-surface-elevated);
   --vc-warning-soft: color-mix(in srgb, var(--vc-warning) 18%, var(--vc-surface));
 }

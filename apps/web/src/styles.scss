@@ -147,14 +147,14 @@ h3,
 
 html:not([data-theme='dark']) {
   color-scheme: light;
-  --primary-foreground: #ffffff;
+  --primary-foreground: var(--vc-on-brand);
   --secondary: color-mix(in srgb, var(--vc-ink) 8%, var(--vc-surface));
   --muted: color-mix(in srgb, var(--vc-ink) 6%, var(--vc-surface));
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --primary-foreground: #042f2e;
+  --primary-foreground: var(--vc-on-brand);
   --secondary: color-mix(in srgb, var(--vc-ink) 10%, var(--vc-surface));
   --muted: color-mix(in srgb, var(--vc-ink) 8%, var(--vc-surface));
 }

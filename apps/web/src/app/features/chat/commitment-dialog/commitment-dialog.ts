@@ -147,7 +147,7 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
     }
     .commitment-dialog button[type='submit'] {
       background: var(--vc-brand);
-      color: var(--vc-on-brand, #fff);
+      color: var(--vc-on-brand);
       border-color: transparent;
     }
   `,

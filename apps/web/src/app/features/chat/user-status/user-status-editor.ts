@@ -215,7 +215,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
     }
     .status-editor__error {
       margin: 0;
-      color: var(--vc-danger, #b42318);
+      color: var(--vc-danger);
     }
     .status-editor__actions {
       display: flex;

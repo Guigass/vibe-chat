@@ -198,7 +198,7 @@ const MAX_TARGETS = 5;
     .fwd__warn {
       margin: 0;
       font-size: 0.85rem;
-      color: var(--vc-warning, #b45309);
+      color: var(--vc-warning);
     }
     .fwd__comment {
       display: grid;
@@ -214,7 +214,7 @@ const MAX_TARGETS = 5;
     .fwd__header button {
       border: 1px solid var(--vc-border);
       background: var(--vc-brand);
-      color: var(--vc-on-brand, #fff);
+      color: var(--vc-on-brand);
       border-radius: var(--vc-radius-sm);
       padding: 0.45rem 0.85rem;
       cursor: pointer;

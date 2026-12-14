@@ -1,0 +1,117 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const SRC = dirname(fileURLToPath(import.meta.url));
+const TOKENS = join(SRC, 'styles', '_tokens.scss');
+
+/**
+ * Colors, radii and spacing live in styles/_tokens.scss and reach components as
+ * custom properties. A literal in a component is a value the themes cannot
+ * follow: it survives a palette change and quietly breaks dark mode or contrast.
+ *
+ * Each exception below is a place where a custom property cannot reach, and says
+ * why. Nothing is excluded for being inconvenient to migrate.
+ */
+const HEX_EXCEPTIONS: ReadonlyArray<{ file: string; why: string }> = [
+  {
+    file: 'index.html',
+    why: 'The theme-color meta tag is read by the browser chrome before CSS loads.',
+  },
+  {
+    file: 'app/shared/utils/audio.ts',
+    why: 'Canvas reads the token at runtime; the literal only covers an empty string.',
+  },
+  {
+    file: 'app/features/chat/appearance-panel/appearance-panel.ts',
+    why: 'Swatches sample the wallpaper assets, so they are data about images, not UI color.',
+  },
+  {
+    file: 'app/core/services/visual-preferences.ts',
+    why: 'Mirrors VisualPreferenceCatalog on the API; a shared contract, not a local choice.',
+  },
+];
+
+const EXTENSIONS = ['.scss', '.css', '.html', '.ts'];
+/** A hex in a custom-property declaration is the token itself being defined. */
+const DECLARATION = /--[\w-]+\s*:\s*[^;]*#[0-9a-fA-F]{3,8}/;
+const HEX = /#[0-9a-fA-F]{3,8}\b/;
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) return sourceFiles(full);
+    return EXTENSIONS.some((ext) => entry.endsWith(ext)) ? [full] : [];
+  });
+}
+
+function relativePath(file: string): string {
+  return relative(SRC, file).split('\\').join('/');
+}
+
+describe('design system', () => {
+  const files = sourceFiles(SRC);
+
+  it('keeps color literals out of components', () => {
+    const allowed = new Set(HEX_EXCEPTIONS.map((e) => e.file));
+    const offenders: string[] = [];
+
+    for (const file of files) {
+      const rel = relativePath(file);
+      if (rel === 'styles/_tokens.scss' || rel.endsWith('.spec.ts') || allowed.has(rel)) continue;
+
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          if (HEX.test(line) && !DECLARATION.test(line)) {
+            offenders.push(`${rel}:${i + 1} ${line.trim()}`);
+          }
+        });
+    }
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('defines every --vc- custom property it uses', () => {
+    const defined = new Set<string>();
+    const used = new Map<string, string>();
+
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      for (const [, name] of text.matchAll(/(--vc-[\w-]+)\s*:/g)) defined.add(name);
+      for (const [, name] of text.matchAll(/var\((--vc-[\w-]+)/g)) {
+        if (!used.has(name)) used.set(name, relativePath(file));
+      }
+    }
+
+    // A var() that resolves to nothing drops the whole declaration, so the rule
+    // paints nothing at all rather than falling back to something visible.
+    const undefinedNames = [...used].filter(([name]) => !defined.has(name));
+    expect(undefinedNames).toEqual([]);
+  });
+
+  it('keeps the spacing scale on 4px steps', () => {
+    const tokens = readFileSync(TOKENS, 'utf8');
+    const offenders: string[] = [];
+
+    for (const [, step, value] of tokens.matchAll(/--vc-space-(\d+):\s*([\d.]+)rem/g)) {
+      const px = Number(value) * 16;
+      // The name is the step count, so --vc-space-6 is 6 x 4px. A token whose
+      // name and value disagree makes every use of it a guess.
+      if (px % 4 !== 0 || px !== Number(step) * 4) {
+        offenders.push(`--vc-space-${step} is ${px}px`);
+      }
+    }
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('lets a surface be dark without restating the palette', () => {
+    const tokens = readFileSync(TOKENS, 'utf8');
+    // The login hero is dark under a light data-theme. It opts in by attribute;
+    // if this selector drifts away from the dark block, the hero silently
+    // inherits light ink on a dark gradient (UX-001).
+    expect(tokens).toMatch(/html\[data-theme='dark'\],\s*\n\[data-surface='dark'\]\s*\{/);
+  });
+});
