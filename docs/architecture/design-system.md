@@ -192,14 +192,24 @@ Não transformar o shell em dashboard com stats, strips e callouts.
 
 ### Topo da rail
 
-Quadrado de 2rem com o logo do tenant ou a inicial, nome do espaço e — quando há
-mais de um workspace — o workspace ativo em segunda linha, com chevron. O `<select>`
+Quadrado de 2rem com o logo do tenant ou a inicial, nome do espaço e, em segunda
+linha, quem está por perto (`%online% de %total% online`) ou — quando há mais de
+um workspace — o workspace ativo, com chevron. O `<select>`
 nativo continua sendo o controle real, transparente sobre o bloco: mantém foco,
 teclado e o nome para leitor de tela; o bloco é só o que o olho lê.
 
-O bloco é `4rem` de altura, igual ao cabeçalho de canal ao lado, com uma borda
-invisível na cor do fundo para compensar a borda do cabeçalho. As duas barras
-formam uma linha só, e 4px de diferença se enxergam.
+O bloco tem `--vc-topbar` (4,75rem), igual ao cabeçalho de canal ao lado, com uma
+borda invisível na cor do fundo para compensar a borda do cabeçalho. As duas
+barras formam uma linha só, e 4px de diferença se enxergam. A altura é a que o
+cabeçalho precisa para o nome do canal sobre a contagem de membros; o bloco de
+marca acompanha, em vez de espremer o título.
+
+O cabeçalho do canal traz o nome em `--vc-font-display`, 20px: é a manchete da
+página, não mais um rótulo.
+
+Ao lado do filtro fica o **iniciar conversa** — a ação primária da rail, e não
+um botão enterrado no fim da seção de membros. Ele só aparece quando há alguém
+para escolher.
 
 Carrega `data-surface="dark"`: o preenchimento de marca é escuro nos dois temas,
 então a tinta precisa ser a do tema escuro mesmo sob `data-theme="light"`.
@@ -210,6 +220,18 @@ Marca, filtro, **conversas**, **ferramentas**, rodapé. As conversas vêm antes:
 são o conteúdo do espaço, e navegação secundária não as empurra para fora da
 primeira vista. As ferramentas ganham o rótulo `Ferramentas` (`ui.navTools`)
 para lerem como seção, e não como mais canais.
+
+### Densidade da rail
+
+A navegação lê em **14px**, não nos 16px da página: um nome de canal é um
+rótulo para varrer, não texto corrido. A linha confortável tem **34px**
+(`--vc-density-row: 2.125rem`) e a compacta 28px; canto de 8px
+(`--vc-radius-row`), mais fechado que o de cartão.
+
+Nada na rail tem borda ou fundo em repouso. O canal ativo ganha
+`inset 3px 0 0 var(--vc-accent)` — uma aba, não uma linha com um traço ao lado.
+Rótulo de seção em `--vc-ink-subtle`, peso 600: orienta, não compete com as
+linhas abaixo dele.
 
 ### Ferramentas da rail
 

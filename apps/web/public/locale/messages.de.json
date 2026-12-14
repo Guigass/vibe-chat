@@ -377,6 +377,7 @@
     "nav.recent": "Zuletzt",
     "nav.members": "Mitglieder",
     "nav.tools": "Werkzeuge",
+    "space.presence": "%online% von %total% online",
     "nav.cancelConversation": "Unterhaltung abbrechen",
     "nav.newConversation": "Neue Unterhaltung",
     "nav.groupDm": "Gruppen-DM",

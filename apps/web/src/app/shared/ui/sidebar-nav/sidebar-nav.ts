@@ -38,6 +38,22 @@ function matchesFilter(text: string, query: string): boolean {
             [placeholder]="ui.navFilterPh"
             [(value)]="filterQuery"
           />
+          @if (canStartConversation()) {
+            <button
+              type="button"
+              class="vc-sidebar-nav__compose"
+              data-testid="nav-compose"
+              [attr.aria-label]="ui.navNewConversation"
+              [vcTooltip]="ui.navNewConversation"
+              position="right"
+              (click)="startConversation()"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+                <path d="m14 6 4 4" />
+              </svg>
+            </button>
+          }
         </div>
       }
       @if (hasFilter() && isEmpty()) {
@@ -391,7 +407,35 @@ function matchesFilter(text: string, query: string): boolean {
       position: sticky;
       top: 0;
       z-index: 1;
+      display: flex;
+      gap: var(--vc-space-2);
+      align-items: stretch;
       background: inherit;
+    }
+    .vc-sidebar-nav__filter vc-input {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    /* Starting a conversation is the rail's primary action; it belongs beside
+       the filter, not at the bottom of the members section. */
+    .vc-sidebar-nav__compose {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 2.375rem;
+      border: 1px solid var(--vc-border-control);
+      border-radius: var(--vc-radius-sm);
+      background: var(--vc-color-surface);
+      color: var(--vc-ink);
+      cursor: pointer;
+    }
+    .vc-sidebar-nav__compose:hover {
+      border-color: var(--vc-accent);
+      color: var(--vc-accent);
+    }
+    .vc-sidebar-nav__compose:focus-visible {
+      outline: 2px solid var(--vc-accent);
+      outline-offset: 2px;
     }
     .vc-sidebar-nav__empty {
       margin: 0;
@@ -420,8 +464,9 @@ function matchesFilter(text: string, query: string): boolean {
       font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--vc-ink-muted);
-      font-weight: 700;
+      /* A section label orients; it does not compete with the rows under it. */
+      color: var(--vc-ink-subtle);
+      font-weight: 600;
     }
     ul {
       list-style: none;
@@ -476,9 +521,11 @@ function matchesFilter(text: string, query: string): boolean {
       gap: 0.55rem;
       align-items: center;
       min-height: var(--vc-density-row);
-      padding: 0 0.7rem;
+      padding: 0 0.625rem;
       border: 0;
-      border-radius: var(--vc-radius-md);
+      border-radius: var(--vc-radius-row);
+      font-size: var(--vc-text-sm);
+      line-height: 1.4;
       background: transparent;
       color: var(--vc-ink-muted);
       text-align: left;
@@ -632,6 +679,23 @@ export class SidebarNav {
   readonly channelType = signal('Public');
   readonly confidentialAck = signal(false);
   readonly pickerOpen = signal(false);
+
+  /* The picker lives inside the members section, which only renders when there
+     is someone to pick. Without this guard the button would open nothing. */
+  readonly canStartConversation = computed(
+    () => this.members().length > 0 || this.contactSections().length > 0,
+  );
+
+  startConversation(): void {
+    // A filter in place can hide the very section the picker sits in.
+    this.filterQuery.set('');
+    this.pickerOpen.set(true);
+    queueMicrotask(() => {
+      document
+        .querySelector('[data-testid="group-dm-picker"]')
+        ?.scrollIntoView({ block: 'nearest' });
+    });
+  }
   readonly personalOpen = signal(false);
   readonly personalName = signal('');
   readonly renamingId = signal<string | null>(null);

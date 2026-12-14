@@ -771,6 +771,7 @@ export const ui = {
   navRecent: $localize`:@@nav.recent:Recentes`,
   navMembers: $localize`:@@nav.members:Membros`,
   navTools: $localize`:@@nav.tools:Ferramentas`,
+  spacePresence: $localize`:@@space.presence:%online% de %total% online`,
   navCancelConversation: $localize`:@@nav.cancelConversation:Cancelar conversa`,
   navNewConversation: $localize`:@@nav.newConversation:Nova conversa`,
   navGroupDm: $localize`:@@nav.groupDm:DM em grupo`,

@@ -217,37 +217,41 @@ import { Badge, VcTooltip } from '../../../shared/ui';
       font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--vc-ink-muted);
-      font-weight: 700;
+      color: var(--vc-ink-subtle);
+      font-weight: 600;
     }
+    /* No border and no fill at rest: a tool is a row in the nav, not a card.
+       Seven outlined boxes made the rail read as a dashboard. */
     .channel-list__saved {
       width: 100%;
       display: grid;
       grid-template-columns: auto 1fr auto;
       align-items: center;
       gap: var(--vc-space-2);
-      min-height: calc(var(--vc-density-row) + 0.25rem);
-      padding: 0.4rem 0.65rem;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-md);
+      min-height: var(--vc-density-row);
+      padding: 0 0.625rem;
+      border: 0;
+      border-radius: var(--vc-radius-row);
       background: transparent;
-      color: var(--vc-ink);
+      color: var(--vc-ink-muted);
       text-align: left;
       cursor: pointer;
       position: relative;
       font: inherit;
+      font-size: var(--vc-text-sm);
+      line-height: 1.4;
     }
     .channel-list__saved:hover {
-      border-color: color-mix(in srgb, var(--vc-brand) 45%, var(--vc-border));
-      background: color-mix(in srgb, var(--vc-brand) 8%, transparent);
+      background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+      color: var(--vc-ink);
     }
     .channel-list__saved--active {
-      border-color: color-mix(in srgb, var(--vc-brand) 55%, var(--vc-border));
-      background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
+      background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
+      color: var(--vc-ink);
     }
     .channel-list__saved:focus-visible { outline: 2px solid var(--vc-brand); outline-offset: 2px; }
-    .channel-list__saved-icon { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; color: var(--vc-brand); }
-    .channel-list__saved-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .channel-list__saved-icon { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; color: currentcolor; opacity: 0.85; }
+    .channel-list__saved-label { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .channel-list__saved--compact {
       grid-template-columns: 1fr;
       width: 2.25rem;
@@ -255,7 +259,6 @@ import { Badge, VcTooltip } from '../../../shared/ui';
       margin-inline: auto;
       padding: 0;
       justify-items: center;
-      border-color: transparent;
       background: transparent;
     }
     .channel-list__saved-dot {

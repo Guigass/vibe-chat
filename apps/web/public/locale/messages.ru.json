@@ -377,6 +377,7 @@
     "nav.recent": "Недавние",
     "nav.members": "Участники",
     "nav.tools": "Инструменты",
+    "space.presence": "%online% из %total% в сети",
     "nav.cancelConversation": "Отменить разговор",
     "nav.newConversation": "Новый разговор",
     "nav.groupDm": "Групповой DM",

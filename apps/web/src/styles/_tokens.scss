@@ -6,6 +6,8 @@
 
   --vc-radius-sm: 6px;
   --vc-radius-md: 10px;
+  /* Nav rows: a tighter corner than cards, as drawn. */
+  --vc-radius-row: 8px;
   --vc-radius-lg: 16px;
   --vc-radius-full: 999px;
 
@@ -40,15 +42,17 @@
   --vc-space-12: 3rem;
 
   /* The rail's brand block and the channel header are one horizontal line
-     across the app. They share this height so the two bars end together. */
-  --vc-topbar: 4.5rem;
+     across the app. They share this height so the two bars end together.
+     76px is what the header needs for a 20px title over its member count;
+     the brand block simply follows, rather than the title being squeezed. */
+  --vc-topbar: 4.75rem;
 
   --vc-sidebar-width: 280px;
   --vc-context-width: 372px;
 
   /* Density defaults = comfortable (aligned with index.html data-density). */
-  --vc-density-row: 2.75rem;
-  --vc-space-row: 0.55rem;
+  --vc-density-row: 2.125rem;
+  --vc-space-row: 0.5rem;
   --vc-timeline-pad: var(--vc-space-4);
   --vc-timeline-gap: var(--vc-space-3);
   --vc-msg-pad-block: 0.65rem;
@@ -226,7 +230,7 @@ html[data-theme='dark'],
 }
 
 html[data-density='compact'] {
-  --vc-density-row: 2rem;
+  --vc-density-row: 1.75rem;
   --vc-space-row: 0.35rem;
   --vc-timeline-pad: var(--vc-space-2);
   --vc-timeline-gap: 0.4rem;
@@ -238,8 +242,8 @@ html[data-density='compact'] {
 }
 
 html[data-density='comfortable'] {
-  --vc-density-row: 2.75rem;
-  --vc-space-row: 0.55rem;
+  --vc-density-row: 2.125rem;
+  --vc-space-row: 0.5rem;
   --vc-timeline-pad: var(--vc-space-4);
   --vc-timeline-gap: var(--vc-space-3);
   --vc-msg-pad-block: 0.65rem;

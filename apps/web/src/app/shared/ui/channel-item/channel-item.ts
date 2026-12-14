@@ -112,9 +112,13 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       align-items: center;
       gap: var(--vc-space-row);
       min-height: var(--vc-density-row);
-      padding: 0 0.7rem;
+      padding: 0 0.625rem;
       border: 0;
-      border-radius: var(--vc-radius-md);
+      border-radius: var(--vc-radius-row);
+      /* The rail reads at 14px, not at the page's 16px: a channel name is a
+         label to scan, not body text. */
+      font-size: var(--vc-text-sm);
+      line-height: 1.4;
       background: transparent;
       color: var(--vc-ink-muted);
       text-align: left;
@@ -128,19 +132,12 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
       color: var(--vc-ink);
     }
+    /* The accent bar runs the full height and follows the row's corner, so the
+       active channel reads as a tab, not as a row with a dash beside it. */
     .vc-channel--active {
       background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
+      box-shadow: inset 3px 0 0 var(--vc-accent);
       color: var(--vc-ink);
-    }
-    .vc-channel--active::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 20%;
-      bottom: 20%;
-      width: 3px;
-      border-radius: 999px;
-      background: var(--vc-brand);
     }
     .vc-channel__hash {
       font-family: var(--vc-font-mono);

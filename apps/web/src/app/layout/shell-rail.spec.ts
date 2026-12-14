@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest';
 const layoutDir = dirname(fileURLToPath(import.meta.url));
 const scss = readFileSync(join(layoutDir, 'shell.page.scss'), 'utf8');
 const html = readFileSync(join(layoutDir, 'shell.page.html'), 'utf8');
+const uiDir = join(layoutDir, '..', 'shared', 'ui');
+const tokens = readFileSync(join(layoutDir, '..', '..', 'styles', '_tokens.scss'), 'utf8');
+const channelItem = readFileSync(join(uiDir, 'channel-item', 'channel-item.ts'), 'utf8');
+const sidebarNav = readFileSync(join(uiDir, 'sidebar-nav', 'sidebar-nav.ts'), 'utf8');
 const chatDir = join(layoutDir, '..', 'features', 'chat', 'channel-list');
 const shortcuts = readFileSync(join(chatDir, 'nav-shortcuts.ts'), 'utf8');
 const channelList = readFileSync(join(chatDir, 'channel-list.ts'), 'utf8');
@@ -70,5 +74,32 @@ describe('rail do shell', () => {
     expect(tools).toBeGreaterThan(nav);
     // Abaixo das conversas elas precisam de rotulo, ou leem como mais canais.
     expect(shortcuts).toContain('ui.navTools');
+  });
+
+  it('le a navegacao a 14px, e nao aos 16 da pagina', () => {
+    // Um nome de canal e um rotulo para varrer, nao texto corrido. Aos 16px a
+    // linha vai a 44px e a rail parece inflada.
+    for (const css of [channelItem, sidebarNav, shortcuts]) {
+      expect(css).toMatch(/font-size:\s*var\(--vc-text-sm\)/);
+    }
+    expect(tokens).toMatch(/--vc-density-row:\s*2\.125rem/);
+  });
+
+  it('nao poe cartao em volta das linhas da rail', () => {
+    // Sete caixas com borda faziam a rail ler como painel, nao como navegacao.
+    const tool = shortcuts.match(/\.channel-list__saved \{([^}]+)\}/)?.[1] ?? '';
+    expect(tool).toMatch(/border:\s*0/);
+    expect(tool).toMatch(/background:\s*transparent/);
+    // O canal ativo e uma aba: a barra corre a altura toda, colada na borda.
+    expect(channelItem).toMatch(/box-shadow:\s*inset 3px 0 0 var\(--vc-accent\)/);
+  });
+
+  it('poe o iniciar conversa ao lado do filtro', () => {
+    const filtro = sidebarNav.indexOf('vc-sidebar-nav__filter');
+    const compor = sidebarNav.indexOf('vc-sidebar-nav__compose');
+    expect(compor).toBeGreaterThan(filtro);
+    // So aparece quando ha alguem para escolher: o picker vive dentro da secao
+    // de membros, e sem ela o botao abriria o nada.
+    expect(sidebarNav).toContain('canStartConversation()');
   });
 });

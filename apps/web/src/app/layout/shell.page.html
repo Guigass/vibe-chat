@@ -29,6 +29,8 @@
           <span class="shell__space-name" data-vc-brand-name>VibeChat</span>
           @if (showWorkspaceSelector()) {
             <span class="shell__space-current">{{ channels.activeWorkspace()?.name }}</span>
+          } @else if (spacePresenceLabel()) {
+            <span class="shell__space-current" data-testid="space-presence">{{ spacePresenceLabel() }}</span>
           }
         </span>
         @if (showWorkspaceSelector()) {

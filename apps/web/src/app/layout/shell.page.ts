@@ -78,7 +78,7 @@ import { collectFilesFromDataTransfer } from '../features/chat/composer/attachme
 import { hasAdminDashboard } from '../features/admin/admin-permissions';
 import { defaultSidebarOpen, readNavCompact, SHELL_NARROW_MEDIA_QUERY, writeNavCompact } from './shell-viewport';
 import { LocaleService } from '../core/i18n/locale.service';
-import { ui } from '../core/i18n/strings';
+import { ui, fillTemplate } from '../core/i18n/strings';
 import { pluralCount } from '../core/i18n/format';
 import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-banner'; import { FederationBanner } from './federation-banner'; import { E2eeBanner } from './e2ee-banner'; import { HuddleControl } from './huddle-control';
 @Component({
@@ -402,6 +402,16 @@ export class ShellPage implements OnInit, OnDestroy {
     const role = this.channels.activeWorkspace()?.role;
     return role === 'Admin' || role === 'WorkspaceOwner' || role === 'PlatformOwner';
   });
+  /** Second line of the rail's brand block: who is around, as drawn. Null
+   * until the directory has loaded, so the line never reads "0 de 0 online". */
+  readonly spacePresenceLabel = computed(() => {
+    const members = this.channels.members();
+    if (!members.length) return null;
+    const presence = this.channels.presence();
+    const online = members.filter((m) => presence[m.userId] === 'online').length;
+    return fillTemplate(ui.spacePresence, { online, total: members.length });
+  });
+
   /** Workspace select: expanded rail only, and only when there is a choice. */
   readonly showWorkspaceSelector = computed(
     () => this.channels.workspaces().length > 1 && !(this.navCompact() && !this.narrowViewport()),

@@ -461,10 +461,13 @@ html[data-wallpaper] .shell__conversation::after {
   max-width: 100%;
 }
 
+/* The channel name is the page's headline: display face, 20px, as drawn. */
 .shell__title h1 {
   margin: 0;
-  font-size: var(--vc-text-lg);
-  line-height: var(--vc-leading-tight);
+  font-family: var(--vc-font-display);
+  font-size: var(--vc-text-xl);
+  letter-spacing: -0.01em;
+  line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
