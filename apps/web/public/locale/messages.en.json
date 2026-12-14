@@ -377,6 +377,7 @@
     "nav.recent": "Recents",
     "nav.members": "Members",
     "nav.tools": "Tools",
+    "nav.conversations": "Conversations",
     "space.presence": "%online% of %total% online",
     "nav.cancelConversation": "Cancel conversation",
     "nav.newConversation": "New conversation",

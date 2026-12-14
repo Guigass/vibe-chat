@@ -239,6 +239,19 @@ sozinho. A sobreposição diz "um grupo" num relance; um número não diz.
 Abre com a mensagem, não com uma barra de ferramentas: formatação, emoji e
 anexo ficam na linha de baixo, junto, como desenhado.
 
+### Seções da rail
+
+As telas têm **Conversas** e **Ferramentas**, não cinco blocos. O nome do espaço
+só informa quando há escolha de espaço: com um único espaço nomeado, canais e
+DMs entram sob `Conversas` (`ui.navConversations`) numa lista só, sem os rótulos
+`Geral`, `Outros` e `Recentes`. Com dois ou mais, os nomes voltam — aí a
+organização por espaço é real e ajuda.
+
+O diretório de pessoas **não fica aberto**: em repouso a rail é só `Conversas` e
+`Ferramentas`, como no desenho. Ele vem quando é pedido — ao escrever no filtro
+ou ao clicar em compor, ao lado dele — e aí aparece inteiro, com as seções do
+diretório e os controles de nova conversa e novo grupo pessoal.
+
 ### Densidade da rail
 
 A navegação lê em **14px**, não nos 16px da página: um nome de canal é um

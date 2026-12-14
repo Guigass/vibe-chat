@@ -377,6 +377,7 @@
     "nav.recent": "최근",
     "nav.members": "멤버",
     "nav.tools": "도구",
+    "nav.conversations": "대화",
     "space.presence": "%total%명 중 %online%명 온라인",
     "nav.cancelConversation": "대화 취소",
     "nav.newConversation": "새 대화",

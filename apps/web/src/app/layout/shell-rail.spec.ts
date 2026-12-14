@@ -94,6 +94,23 @@ describe('rail do shell', () => {
     expect(channelItem).toMatch(/box-shadow:\s*inset 3px 0 0 var\(--vc-accent\)/);
   });
 
+  it('chama a lista de Conversas quando nao ha escolha de espaco', () => {
+    // Cinco rotulos onde o desenho tem um. O nome do espaco so informa quando
+    // ha mais de um espaco; abaixo disso e ruido sobre uma lista unica.
+    expect(sidebarNav).toContain('showSpaceLabels()');
+    expect(sidebarNav).toContain('ui.navConversations');
+    expect(sidebarNav).toMatch(/filteredGroups\(\)\.filter\(\(group\) => group\.space\)\.length > 1/);
+  });
+
+  it('guarda o diretorio de pessoas ate ser pedido', () => {
+    // Em repouso a rail e Conversas e Ferramentas, como o desenho. As pessoas
+    // vem pelo filtro ou pelo botao de compor, nunca abertas por cima delas.
+    expect(sidebarNav).toMatch(/peopleOpen\(\)[\s\S]{0,80}filteredContactSections\(\)\.length/);
+    // Os dois caminhos de diretorio, o com secoes e o de lista simples.
+    expect(sidebarNav).toMatch(/\(compact\(\) \|\| peopleOpen\(\)\) && filteredMembers\(\)\.length/);
+    expect(sidebarNav).toMatch(/peopleOpen = computed\([\s\S]{0,160}hasFilter\(\)[\s\S]{0,80}pickerOpen\(\)/);
+  });
+
   it('poe o iniciar conversa ao lado do filtro', () => {
     const filtro = sidebarNav.indexOf('vc-sidebar-nav__filter');
     const compor = sidebarNav.indexOf('vc-sidebar-nav__compose');

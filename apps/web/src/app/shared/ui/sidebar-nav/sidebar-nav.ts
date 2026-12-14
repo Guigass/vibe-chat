@@ -61,9 +61,12 @@ function matchesFilter(text: string, query: string): boolean {
       }
       @if (filteredGroups().length) {
         <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navChannels">
+          @if (!compact() && !showSpaceLabels()) {
+            <p class="vc-sidebar-nav__label">{{ ui.navConversations }}</p>
+          }
           @for (group of filteredGroups(); track group.space?.id ?? 'ungrouped') {
             <div class="vc-sidebar-nav__space">
-              @if (!compact()) {
+              @if (!compact() && showSpaceLabels()) {
                 <p class="vc-sidebar-nav__label">{{ displaySpaceName(group.space?.name) }}</p>
               }
               <ul>
@@ -144,8 +147,8 @@ function matchesFilter(text: string, query: string): boolean {
         </section>
       }
       @if (filteredDirects().length) {
-        <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navRecent">
-          @if (!compact()) {
+        <section class="vc-sidebar-nav__block vc-sidebar-nav__block--tight" [attr.aria-label]="ui.navRecent">
+          @if (!compact() && showSpaceLabels()) {
             <p class="vc-sidebar-nav__label">{{ ui.navRecent }}</p>
           }
           <ul>
@@ -168,7 +171,7 @@ function matchesFilter(text: string, query: string): boolean {
           </ul>
         </section>
       }
-      @if (!compact() && filteredContactSections().length) {
+      @if (!compact() && peopleOpen() && filteredContactSections().length) {
         <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navMembers" data-testid="contact-sections">
           <p class="vc-sidebar-nav__label">{{ ui.navMembers }}</p>
           @if (contactError()) {
@@ -320,7 +323,7 @@ function matchesFilter(text: string, query: string): boolean {
             </div>
           }
         </section>
-      } @else if (filteredMembers().length) {
+      } @else if ((compact() || peopleOpen()) && filteredMembers().length) {
         <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navMembers">
           @if (!compact()) {
             <p class="vc-sidebar-nav__label">{{ ui.navMembers }}</p>
@@ -457,6 +460,11 @@ function matchesFilter(text: string, query: string): boolean {
     .vc-sidebar-nav__space {
       display: grid;
       gap: 0.15rem;
+    }
+    /* Without its own label the DM list is a continuation of the channels
+       above, not a new block: it should not open a gap. */
+    .vc-sidebar-nav__block--tight:not(:has(.vc-sidebar-nav__label)) {
+      margin-top: calc(var(--vc-space-2) * -1);
     }
     .vc-sidebar-nav__label {
       margin: 0;
@@ -682,6 +690,15 @@ export class SidebarNav {
 
   /* The picker lives inside the members section, which only renders when there
      is someone to pick. Without this guard the button would open nothing. */
+  /* Em repouso a rail e Conversas e Ferramentas, como no desenho. O diretorio
+   * de pessoas nao fica aberto competindo com as conversas: ele vem quando se
+   * pede, pelo filtro ou pelo botao de compor ao lado dele. */
+  /* Na rail estreita nao ha filtro nem botao de compor: as caras continuam
+   * sendo o unico caminho para uma conversa nova, e por isso ficam. */
+  readonly peopleOpen = computed(
+    () => this.hasFilter() || this.pickerOpen() || this.personalOpen(),
+  );
+
   readonly canStartConversation = computed(
     () => this.members().length > 0 || this.contactSections().length > 0,
   );
@@ -701,6 +718,13 @@ export class SidebarNav {
   readonly renamingId = signal<string | null>(null);
   readonly renameValue = signal('');
   readonly confirmDeleteId = signal<string | null>(null);
+  /* A space name only tells you something when there is a choice of space.
+   * With one named space the labels are noise, and the rail reads as the
+   * screens draw it: a single "Conversas", channels and DMs together. */
+  readonly showSpaceLabels = computed(
+    () => this.filteredGroups().filter((group) => group.space).length > 1,
+  );
+
   readonly collapsed = signal<ReadonlySet<string>>(new Set());
   readonly peopleDraft = signal<Record<string, string[]>>({});
   readonly selectedIds = signal<string[]>([]);

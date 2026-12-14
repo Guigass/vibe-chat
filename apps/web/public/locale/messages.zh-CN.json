@@ -377,6 +377,7 @@
     "nav.recent": "最近",
     "nav.members": "成员",
     "nav.tools": "工具",
+    "nav.conversations": "对话",
     "space.presence": "%total% 人中 %online% 人在线",
     "nav.cancelConversation": "取消对话",
     "nav.newConversation": "新对话",
