@@ -44,6 +44,8 @@ public static class DependencyInjection
         services.AddSingleton<VibeChat.Infrastructure.Ai.BotKnowledgeVectorIndex>();
         services.AddScoped<VibeChat.Infrastructure.Ai.IBotKnowledgeDirectory, VibeChat.Infrastructure.Ai.HttpBotKnowledgeDirectory>();
         services.AddScoped<VibeChat.Infrastructure.Ai.BotKnowledgeService>();
+        services.Configure<VibeChat.AI.BotAuditOptions>(configuration.GetSection(VibeChat.AI.BotAuditOptions.SectionName));
+        services.Configure<VibeChat.AI.BotTranscriptOptions>(configuration.GetSection(VibeChat.AI.BotTranscriptOptions.SectionName));
         services.Configure<VibeChat.Integrations.McpOptions>(configuration.GetSection(VibeChat.Integrations.McpOptions.SectionName));
         services.Configure<VibeChat.Integrations.BotToolWriteOptions>(configuration.GetSection(VibeChat.Integrations.BotToolWriteOptions.SectionName));
         services.AddHttpClient(HttpMcpTransport.HttpClientName, client =>
@@ -57,6 +59,7 @@ public static class DependencyInjection
         });
         services.AddSingleton<VibeChat.Integrations.IMcpTransport, HttpMcpTransport>();
         services.AddScoped<McpServerService>();
+        services.AddScoped<VibeChat.Infrastructure.Ai.BotAuditService>();
         services.AddInfrastructureHealthChecks();
         return services;
     }

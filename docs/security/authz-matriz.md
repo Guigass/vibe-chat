@@ -476,6 +476,13 @@ inventário vazio. A matriz é conferida por método HTTP + path.
 | POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/grants` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Só tool aprovada, no hash atual |
 | POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/{serverId:guid}/grants/{grantId:guid}/revoke` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Efeito imediato |
 | POST | `/admin/integrations/mcp/workspaces/{workspaceId:guid}/call` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Interseção bot/tool/canal/classe; alto impacto → 403 |
+| GET | `/admin/ai/audit/workspaces/{workspaceId:guid}/metrics` | permission | `ai.audit.read` | ✗ | ✓ | ✓ | B-159; sem PII; flag off → 404 `BotAuditDisabled` |
+| GET | `/admin/ai/audit/workspaces/{workspaceId:guid}/export` | permission | `ai.audit.read` | ✗ | ✓ | ✓ | Export minimizado; outro tenant não vê o id |
+| GET | `/admin/ai/audit/workspaces/{workspaceId:guid}/runs` | permission | `ai.audit.read` | ✗ | ✓ | ✓ | Cursor estável |
+| POST | `/admin/ai/audit/workspaces/{workspaceId:guid}/runs` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Idempotency-Key; sem correlation nada é gravado |
+| GET | `/admin/ai/audit/workspaces/{workspaceId:guid}/runs/{runId:guid}` | permission | `ai.audit.read` | ✗ | ✓ | ✓ | Sem prompt, segredo ou transcript |
+| POST | `/admin/ai/audit/workspaces/{workspaceId:guid}/purge` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Apaga transcript vencido; hold preserva |
+| POST | `/workspaces/{workspaceId:guid}/ai/audit/runs/{runId:guid}/reports` | permission | `message.read` | ✓ | ✓ | ✓ | Só reason code; nota livre não é gravada |
 | POST | `/dev/seed` | exempt | AllowAnonymous lab | — | — | — | Só Development |
 | GET | `/workspaces/{workspaceId:guid}/compliance/access` | permission | `workspace.read` | ✓ | ✓ | ✓ | B-129; flag off → 404 `LegalHoldDisabled` |
 | GET | `/workspaces/{workspaceId:guid}/compliance/grants` | permission | `workspace.admin` | ✗ | ✗ | ✓ | Lista nomeações |

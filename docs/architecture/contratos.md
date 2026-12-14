@@ -588,6 +588,20 @@ Servidor remoto por Streamable HTTP. Flag `Features:Mcp:Enabled` (**off** por de
 | Call | `{ botId, serverId, toolName, arguments, channelId, userId, classification, confirmed }`. Fora do grant, servidor desligado ou drift → **403**. `write-high-impact` e `external-communication` → **403** até B-160. `write-reversible` exige `Features:BotToolWrites:Enabled` e `confirmed`. Argumento com nome de segredo → **400** `McpPassthroughRejected`. Resultado grande ou com instrução injetada → **422**, sem o texto |
 | Segredo | Resposta só com `tokenMask`. Revogar zera o envelope. Audit e outbox `integrations.mcp.audited.v1` não levam token nem resultado |
 
+### Auditoria e observabilidade de bots (B-159)
+
+Registro explicável de uma execução. Flag `Features:BotAudit:Enabled` (**off** por default; 404 `BotAuditDisabled`). O corpo opcional usa `Features:BotTranscript:Enabled` (**off**). O chat não depende das duas.
+
+| Item | Regra |
+|------|--------|
+| Tabelas | `ai.bot_runs`, `ai.bot_run_steps`, `ai.bot_tool_calls`, `ai.bot_approvals`, `ai.bot_policy_decisions`, `ai.bot_run_transcripts`, `ai.bot_run_reports`. `TenantId` + FORCE RLS |
+| AuthZ | `ai.audit.read` lista, detalha, mede e exporta (Auditor e Admin). `ai.bot.manage` grava e purga. `message.read` reporta. Member não lista. Outro tenant não vê o id |
+| `POST …/admin/ai/audit/workspaces/{workspaceId}/runs` | Snapshot de ids, hashes, status, tokens, custo estimado e latência. `Idempotency-Key`. Tool/aprovação sem correlation/causation → **400** `BotAuditCorrelationRequired` e nada é gravado. Segredo restante → **400** `BotAuditSecretRejected`. Acima do teto → **409** `BotAuditQuotaExceeded` |
+| Consulta | `GET …/runs`, `GET …/runs/{runId}`, `GET …/metrics`, `GET …/export`. Métricas e export não levam prompt, transcript nem argumento. O detalhe mostra argumento já redigido e `omitted` |
+| Report | `POST /workspaces/{workspaceId}/ai/audit/runs/{runId}/reports` `{ reasonCode }`. Nota livre não é persistida |
+| Eventos | `ai.bot.run.started.v1`, `ai.bot.run.completed.v1`, `ai.bot.tool.requested.v1`, `ai.bot.tool.completed.v1`, `ai.bot.approval.decided.v1`, `ai.bot.policy.denied.v1`. Sem corpo. O mesmo fato vai a `audit.audit_events` para o SIEM |
+| Purge | `POST …/purge`. Apaga transcript vencido. Não apaga run nem audit. Hold ativo no workspace preserva o transcript |
+
 ### Inbox unificada (B-117)
 
 Consulta reconstruível. Não há segunda fonte de leitura: menção e DM usam

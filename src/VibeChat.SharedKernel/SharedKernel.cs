@@ -240,6 +240,7 @@ public static class Permissions
         public const string ManageBots = "ai.bot.manage";
         public const string ManageSkills = "ai.skill.manage";
         public const string ManageKnowledge = "ai.knowledge.manage";
+        public const string AuditRead = "ai.audit.read";
     }
 
     public static class Announcement

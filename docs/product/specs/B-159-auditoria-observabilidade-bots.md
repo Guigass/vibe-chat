@@ -56,12 +56,12 @@ uma fonte citada continua sujeito à ACL atual.
 
 ## Aceite
 
-- [ ] Run pode ser explicado por IDs/versões, ator, sources/tools e decisions.
-- [ ] Secret/corpo integral/chain-of-thought não aparece em log/audit default.
-- [ ] Budget, token/custo estimado e latência são agregáveis sem PII.
-- [ ] Aprovação e tool effect compartilham correlation/causation.
-- [ ] Export/SIEM minimizado e cross-tenant falham fechados.
-- [ ] Retention/purge de transcript não apaga audit mínimo obrigatório.
+- [x] Run pode ser explicado por IDs/versões, ator, sources/tools e decisions.
+- [x] Secret/corpo integral/chain-of-thought não aparece em log/audit default.
+- [x] Budget, token/custo estimado e latência são agregáveis sem PII.
+- [x] Aprovação e tool effect compartilham correlation/causation.
+- [x] Export/SIEM minimizado e cross-tenant falham fechados.
+- [x] Retention/purge de transcript não apaga audit mínimo obrigatório.
 
 ## Testes
 
