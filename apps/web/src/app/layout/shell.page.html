@@ -4,8 +4,6 @@
   [class.shell--sidebar-collapsed]="!sidebarOpen()"
   [class.shell--narrow]="narrowViewport()"
   [class.shell--nav-compact]="navCompact() && !narrowViewport()"
-  [class.shell--context-open]="membersOpen() || pins.panelOpen() || saved.panelOpen() || followedThreads.panelOpen() || notificationPrefs.panelOpen() || inbox.panelOpen()"
-  [class.shell--thread-open]="threads.open()"
 >
   @if (narrowViewport() && sidebarOpen()) {
     <button
