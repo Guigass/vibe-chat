@@ -27,8 +27,8 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
-| BUG-032 | Shell / perfil    | Drawer de membro não fecha com Escape; o backdrop bloqueia a página  | Baixa      | Aberto                                       |
-| BUG-031 | Shell / knowledge | Knowledge base abre fora do grid do shell, no canto inferior esquerdo | Média      | Aberto                                       |
+| BUG-032 | Shell / perfil    | Drawer de membro não fecha com Escape; o backdrop bloqueia a página  | Baixa      | **Done** — PR #245 |
+| BUG-031 | Shell / knowledge | Knowledge base abre fora do grid do shell, no canto inferior esquerdo | Média      | **Done** — PR #245 |
 | BUG-030 | Login / Keycloak  | Volume novo: id de client duplicado; Keycloak reinicia e o OIDC não sobe | Média      | Aberto                                       |
 | BUG-029 | Header / busca    | Hífen no meio da palavra vira exclusão; `Bem-vindo` não acha a mensagem | Baixa      | Aberto                                       |
 | BUG-028 | Shell / perfil    | Painel My profile corta o formulário; Save profile fica fora do mouse | Média      | Aberto                                       |
@@ -56,7 +56,11 @@ Regras do registro:
 
 ### BUG-032 — Drawer de perfil de membro não fecha com Escape
 
-- Status: **Aberto**
+- Status: **Done** — PR #245. O drawer passou a escutar Escape no próprio
+  componente (`host: '(document:keydown.escape)'`), com guard para não agir
+  fechado. Verificado no lab (DM com Bob, Ver perfil, Escape): o drawer e o
+  backdrop somem e o foco volta para Ver perfil; Fechar painel segue
+  funcionando. Coberto por `member-profile-drawer.spec.ts` (3 testes).
 - Severidade: **Baixa**. Ver perfil abre e Close panel fecha o drawer. Escape
   não fecha, e o backdrop cobre o resto da página até o botão. Não é
   **Média**: o contorno é um clique em Close panel, sem reload e sem painel
@@ -96,7 +100,12 @@ Regras do registro:
 
 ### BUG-031 — Knowledge base renderiza fora do layout do shell
 
-- Status: **Aberto**
+- Status: **Done** — PR #245. A terceira coluna do shell deixou de depender da
+  lista de stores em `shell--context-open` e passou a `:has(vc-shell-context
+  aside)`, o mesmo predicado de `vc-shell-context:has(aside)`. Verificado no
+  lab (Compose `apps`, 1280×800, Alice via DevAuth, pt-BR): Conhecimento abre
+  na coluna de contexto, com cabeçalho e Fechar, como Inbox e Membros; Fechar
+  continua fechando. Decisions, Tasks e Forms entram pela mesma regra.
 - Severidade: **Média**. O painel abre, os campos respondem e Close fecha. A
   tarefa de abrir a base ainda se completa. Não é **Alta**: não trava o
   shell, não exige reload e não bloqueia ler nem enviar em `#geral`. Não é
