@@ -16,16 +16,37 @@
 
   <aside
     class="shell__sidebar vc-anim-sidebar"
-    [class.shell__sidebar--no-workspace]="!showWorkspaceSelector()"
     [attr.aria-hidden]="!sidebarOpen()"
     [attr.inert]="!sidebarOpen() ? '' : null"
   >
-    <div class="shell__brand">
-      <span class="shell__wordmark">
-        <img class="shell__brand-logo" data-vc-brand-logo alt="" hidden />
-        <span class="shell__wordmark-full" data-vc-brand-name>VibeChat</span>
-        <span class="shell__wordmark-short" aria-hidden="true" data-vc-brand-mark>V</span>
-      </span>
+    <div class="shell__brand" data-surface="dark">
+      <div class="shell__space">
+        <span class="shell__space-mark" aria-hidden="true">
+          <img class="shell__brand-logo" data-vc-brand-logo alt="" hidden />
+          <span class="shell__space-initial" data-vc-brand-mark>V</span>
+        </span>
+        <span class="shell__space-copy">
+          <span class="shell__space-name" data-vc-brand-name>VibeChat</span>
+          @if (showWorkspaceSelector()) {
+            <span class="shell__space-current">{{ channels.activeWorkspace()?.name }}</span>
+          }
+        </span>
+        @if (showWorkspaceSelector()) {
+          <svg class="shell__space-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m7 10 5 5 5-5" />
+          </svg>
+          <select
+            class="shell__space-select"
+            [value]="channels.activeWorkspace()?.id || ''"
+            (change)="onWorkspaceChange($event)"
+            [attr.aria-label]="ui.workspace + ': ' + (channels.activeWorkspace()?.name || '')"
+          >
+            @for (ws of channels.workspaces(); track ws.id) {
+              <option [value]="ws.id">{{ ws.name }}</option>
+            }
+          </select>
+        }
+      </div>
       <div class="shell__brand-actions">
         @if (!narrowViewport()) {
           <vc-icon-button
@@ -57,21 +78,6 @@
         </vc-icon-button>
       </div>
     </div>
-
-    @if (showWorkspaceSelector()) {
-      <label class="shell__workspace">
-        <span class="vc-sr-only">{{ ui.workspace }}</span>
-        <select
-          [value]="channels.activeWorkspace()?.id || ''"
-          (change)="onWorkspaceChange($event)"
-          [attr.aria-label]="ui.workspace + ': ' + (channels.activeWorkspace()?.name || '')"
-        >
-          @for (ws of channels.workspaces(); track ws.id) {
-            <option [value]="ws.id">{{ ws.name }}</option>
-          }
-        </select>
-      </label>
-    }
 
     <vc-channel-list [navCompact]="navCompact() && !narrowViewport()" />
 

@@ -43,18 +43,14 @@
 
 .shell__sidebar {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
   gap: var(--vc-space-3);
-  padding: var(--vc-space-3) 0;
+  padding: 0 0 var(--vc-space-3);
   border-right: 1px solid var(--vc-border);
   background: color-mix(in srgb, var(--vc-surface-elevated) 92%, transparent);
   min-height: 0;
   height: 100%;
   overflow: hidden;
-}
-
-.shell__sidebar--no-workspace {
-  grid-template-rows: auto 1fr auto;
 }
 
 .shell--sidebar-collapsed .shell__sidebar {
@@ -71,16 +67,9 @@
   gap: var(--vc-space-1);
 }
 
-.shell__wordmark-short {
+.shell--nav-compact .shell__space-copy,
+.shell--nav-compact .shell__space-chevron {
   display: none;
-}
-
-.shell--nav-compact .shell__wordmark-full {
-  display: none;
-}
-
-.shell--nav-compact .shell__wordmark-short {
-  display: inline;
 }
 
 .shell--nav-compact .shell__brand {
@@ -136,62 +125,112 @@
   padding: 0;
 }
 
+/* The top of the rail says which workspace you are in, not which product.
+   data-surface="dark" in the markup keeps the ink legible on the brand fill
+   under a light theme; the invisible border matches the header's, so the two
+   bars end on the same line. */
 .shell__brand {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--vc-space-4);
+  gap: var(--vc-space-2);
+  min-height: var(--vc-topbar);
+  padding: 0 var(--vc-space-3);
+  background: var(--vc-surface-brand);
+  border-bottom: 1px solid var(--vc-surface-brand);
 }
 
-.shell__wordmark {
+.shell__space {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--vc-space-2);
   min-width: 0;
-  font-family: var(--vc-font-display);
-  font-weight: 700;
-  font-size: 1.35rem;
-  letter-spacing: -0.03em;
-  color: var(--vc-brand);
+  flex: 1 1 auto;
+  padding: var(--vc-space-1);
+  border-radius: var(--vc-radius-md);
 }
 
+.shell__space-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-brand-raised);
+  font-family: var(--vc-font-body);
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--vc-ink-on-brand);
+  overflow: hidden;
+}
+
+.shell__space-copy {
+  display: grid;
+  min-width: 0;
+}
+
+.shell__space-name {
+  font-family: var(--vc-font-body);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  color: var(--vc-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell__space-current {
+  font-size: var(--vc-text-xs);
+  line-height: 1.35;
+  color: var(--vc-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell__space-chevron {
+  flex: none;
+  color: var(--vc-ink-muted);
+}
+
+/* The native select stays the real control — it keeps focus, keyboard and the
+   screen-reader name; the block above is only what the eye reads. */
+.shell__space-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.shell__space:focus-within {
+  outline: 2px solid var(--vc-accent);
+  outline-offset: 1px;
+}
+
+/* A tenant logo fills the square; without one the initial stands in. */
 .shell__brand-logo {
   display: block;
-  height: 1.75rem;
-  width: auto;
-  max-width: 7.5rem;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  padding: 0.15rem;
 }
 
 .shell__brand-logo[hidden] {
   display: none;
 }
 
-.shell__wordmark-full {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.shell__brand-logo:not([hidden]) + .shell__space-initial {
+  display: none;
 }
 
 .shell--nav-compact .shell__brand-logo {
   display: none;
-}
-
-.shell__workspace {
-  display: block;
-  padding: 0 var(--vc-space-4);
-}
-
-.shell__workspace select {
-  width: 100%;
-  min-height: 2.5rem;
-  border-radius: var(--vc-radius-md);
-  border: 1px solid var(--vc-border);
-  background: var(--vc-surface);
-  color: var(--vc-ink);
-  padding: 0 0.75rem;
-  font-weight: 600;
 }
 
 .shell__sidebar-footer {
@@ -396,12 +435,14 @@ html[data-wallpaper] .shell__conversation::after {
   position: relative;
   z-index: var(--vc-z-dropdown);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--vc-space-2) var(--vc-space-3);
-  padding: var(--vc-space-3) var(--vc-space-4);
+  /* Eight, not twelve: the title and its member count then fit inside
+     --vc-topbar, so this bar and the rail's brand block end on one line. */
+  padding: var(--vc-space-2) var(--vc-space-4);
   border-bottom: 1px solid var(--vc-border);
-  min-height: 4rem;
+  min-height: var(--vc-topbar);
   min-width: 0;
 }
 

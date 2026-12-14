@@ -183,12 +183,34 @@ html[data-density="compact"] {
 
 Primeira viewport do app autenticado = **uma composição**:
 
-1. Brand wordmark (Sora)
+1. Seletor de espaço (topo da rail, em `--vc-surface-brand`)
 2. Lista de spaces/channels (navegação)
 3. Painel de conversa (headline = nome do channel)
 4. Composer
 
 Não transformar o shell em dashboard com stats, strips e callouts.
+
+### Topo da rail
+
+Quadrado de 2rem com o logo do tenant ou a inicial, nome do espaço e — quando há
+mais de um workspace — o workspace ativo em segunda linha, com chevron. O `<select>`
+nativo continua sendo o controle real, transparente sobre o bloco: mantém foco,
+teclado e o nome para leitor de tela; o bloco é só o que o olho lê.
+
+O bloco é `4rem` de altura, igual ao cabeçalho de canal ao lado, com uma borda
+invisível na cor do fundo para compensar a borda do cabeçalho. As duas barras
+formam uma linha só, e 4px de diferença se enxergam.
+
+Carrega `data-surface="dark"`: o preenchimento de marca é escuro nos dois temas,
+então a tinta precisa ser a do tema escuro mesmo sob `data-theme="light"`.
+
+### Ferramentas da rail
+
+Uma linha, uma altura, sem subtítulo e sem cartão. O subtítulo que havia em cada
+uma (`Vista pessoal`, `Origem na conversa`, …) virou tooltip: a informação continua
+disponível sem custar sete linhas de altura na navegação.
+
+Se as ferramentas ocupam mais altura que os canais, a tela está invertida.
 
 ### Landing / marketing (se existir)
 

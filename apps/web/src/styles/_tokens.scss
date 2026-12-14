@@ -23,6 +23,10 @@
   /* Media viewers letterbox on black in both themes, by design. */
   --vc-media-backdrop: #000000;
 
+  /* Raised block inside the brand fill (the workspace square). Same in both
+     themes, because --vc-surface-brand is. */
+  --vc-surface-brand-raised: rgb(255 255 255 / 16%);
+
   --vc-font-display: 'Sora', sans-serif;
   --vc-font-body: 'IBM Plex Sans', sans-serif;
   --vc-font-mono: 'IBM Plex Mono', monospace;
@@ -34,6 +38,10 @@
   --vc-space-6: 1.5rem;
   --vc-space-8: 2rem;
   --vc-space-12: 3rem;
+
+  /* The rail's brand block and the channel header are one horizontal line
+     across the app. They share this height so the two bars end together. */
+  --vc-topbar: 4.5rem;
 
   --vc-sidebar-width: 280px;
   --vc-context-width: 372px;
