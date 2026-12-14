@@ -202,9 +202,17 @@
             class="shell__member-count"
             data-testid="channel-member-count"
             [attr.aria-expanded]="membersOpen()"
+            [attr.aria-label]="memberCountLabel()"
             (click)="toggleMembersPanel()"
           >
-            {{ memberCountLabel() }}
+            @if (memberFaces().length) {
+              <span class="shell__member-faces" aria-hidden="true">
+                @for (face of memberFaces(); track face.userId) {
+                  <vc-avatar [name]="face.displayName" [size]="24" />
+                }
+              </span>
+            }
+            <span class="shell__member-total">{{ memberCountLabel() }}</span>
           </button>
         }
         @if (channels.isGuest()) {

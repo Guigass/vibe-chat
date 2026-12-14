@@ -76,7 +76,14 @@ import {
 import { AttachmentQueueService } from '../features/chat/composer/attachment-queue.service';
 import { collectFilesFromDataTransfer } from '../features/chat/composer/attachment-upload';
 import { hasAdminDashboard } from '../features/admin/admin-permissions';
-import { defaultSidebarOpen, readNavCompact, SHELL_NARROW_MEDIA_QUERY, writeNavCompact } from './shell-viewport';
+import {
+  defaultContextOpen,
+  defaultSidebarOpen,
+  readNavCompact,
+  SHELL_NARROW_MEDIA_QUERY,
+  writeContextOpen,
+  writeNavCompact,
+} from './shell-viewport';
 import { LocaleService } from '../core/i18n/locale.service';
 import { ui, fillTemplate } from '../core/i18n/strings';
 import { pluralCount } from '../core/i18n/format';
@@ -145,6 +152,8 @@ export class ShellPage implements OnInit, OnDestroy {
   readonly inviteError = signal<string | null>(null);
   readonly inviteBusy = signal(false);
   readonly membersOpen = signal(false);
+  /** First faces of the channel, for the header stack the screens show. */
+  readonly memberFaces = signal<{ userId: string; displayName: string }[]>([]);
   readonly memberCount = signal<number | null>(null);
   readonly showChannelMembers = computed(() => {
     const channel = this.channels.activeChannel();
@@ -253,6 +262,7 @@ export class ShellPage implements OnInit, OnDestroy {
   toggleMembersPanel(): void {
     if (this.membersOpen()) {
       this.membersOpen.set(false);
+      writeContextOpen(false);
       return;
     }
     this.threads.close();
@@ -262,10 +272,12 @@ export class ShellPage implements OnInit, OnDestroy {
     this.followedThreads.closePanel();
     this.notificationPrefs.closePanel();
     this.membersOpen.set(true);
+    writeContextOpen(true);
   }
 
   closeMembersPanel(): void {
     this.membersOpen.set(false);
+    writeContextOpen(false);
   }
 
   onMembersChanged(): void {
@@ -292,17 +304,22 @@ export class ShellPage implements OnInit, OnDestroy {
       return;
     }
     if (this.channels.isDemo() || this.auth.isOfflineDemo()) {
-      this.memberCount.set(this.channels.members().length);
+      const demo = this.channels.members();
+      this.memberCount.set(demo.length);
+      this.memberFaces.set(demo.slice(0, 3).map((m) => ({ userId: m.userId, displayName: m.displayName })));
       return;
     }
     const channelId = channel.id;
-    void this.api.getChannelRoster(workspace.id, channelId, { limit: 1 }).then((page) => {
+    // Three, because the stack shows three faces and then a count.
+    void this.api.getChannelRoster(workspace.id, channelId, { limit: 3 }).then((page) => {
       if (this.channels.activeChannel()?.id === channelId) {
         this.memberCount.set(page.total);
+        this.memberFaces.set(page.items.map((m) => ({ userId: m.userId, displayName: m.displayName })));
       }
     }).catch(() => {
       if (this.channels.activeChannel()?.id === channelId) {
         this.memberCount.set(null);
+        this.memberFaces.set([]);
       }
     });
   }
@@ -442,6 +459,11 @@ export class ShellPage implements OnInit, OnDestroy {
       }
       this.lastChannelId = channelId;
       this.refreshMemberCount();
+      // The screens show the channel with its context panel open; honour that
+      // on a wide screen unless this person has closed it before.
+      if (channelId && this.showChannelMembers() && defaultContextOpen(window.innerWidth)) {
+        this.membersOpen.set(true);
+      }
       if (channelId) {
         void this.pins.loadForChannel(channelId);
       }

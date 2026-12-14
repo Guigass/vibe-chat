@@ -837,6 +837,9 @@ html[data-wallpaper] .shell__conversation::after {
 }
 
 .shell__member-count {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
   margin: 0;
   padding: 0;
   border: 0;
@@ -846,6 +849,21 @@ html[data-wallpaper] .shell__conversation::after {
   font-size: var(--vc-text-sm);
   cursor: pointer;
   text-align: start;
+}
+
+/* Who is in here, as faces first and a number second: the overlap says
+   "a group" at a glance, which a count alone never does. */
+.shell__member-faces {
+  display: flex;
+}
+
+.shell__member-faces vc-avatar + vc-avatar {
+  margin-left: -0.5rem;
+}
+
+.shell__member-faces vc-avatar {
+  border-radius: var(--vc-radius-full);
+  box-shadow: 0 0 0 1px var(--vc-surface);
 }
 
 .shell__member-count:hover,

@@ -20,7 +20,6 @@
         <vc-composer-poll-form />
         <vc-composer-slash-notice />
         <div class="composer__shell">
-          <vc-composer-format-toolbar (format)="applyFormat($event)" (emoji)="insertEmoji($event)" />
           <div class="composer__input-wrap">
             <vc-textarea
               #composerTextarea
@@ -51,6 +50,9 @@
             <vc-composer-schedule-fields />
           }
           <div class="composer__actions">
+            <!-- Abaixo do campo, com anexo e emoji: o desenho abre o composer
+                 com a mensagem, nao com uma barra de ferramentas. -->
+            <vc-composer-format-toolbar (format)="applyFormat($event)" (emoji)="insertEmoji($event)" />
             @if (!messages.editingMessage()) {
             <label class="composer__attach">
               <input

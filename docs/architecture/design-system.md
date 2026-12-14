@@ -221,6 +221,24 @@ são o conteúdo do espaço, e navegação secundária não as empurra para fora
 primeira vista. As ferramentas ganham o rótulo `Ferramentas` (`ui.navTools`)
 para lerem como seção, e não como mais canais.
 
+### Painel de contexto
+
+As telas mostram o canal **com o painel aberto** — ele é a terceira coluna da
+composição, não um extra. Em tela larga (≥1280px) ele abre sozinho; quem fechar
+não o vê abrir de novo (`vc.contextPanel`). Abaixo disso fica fechado até ser
+pedido, porque a conversa vem primeiro.
+
+### Cabeçalho do canal
+
+Nome do canal, descrição quando há, e à direita as **caras de quem está no
+canal** — três avatares sobrepostos e a contagem, no lugar de um número
+sozinho. A sobreposição diz "um grupo" num relance; um número não diz.
+
+### Composer
+
+Abre com a mensagem, não com uma barra de ferramentas: formatação, emoji e
+anexo ficam na linha de baixo, junto, como desenhado.
+
 ### Densidade da rail
 
 A navegação lê em **14px**, não nos 16px da página: um nome de canal é um
