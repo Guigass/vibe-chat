@@ -1,9 +1,24 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const SRC = dirname(fileURLToPath(import.meta.url));
+/**
+ * Anchored on angular.json, not on import.meta.url: under `ng test` the spec is
+ * compiled into a build directory, and walking from there scans generated
+ * output instead of the sources these rules are about.
+ */
+function findSrc(): string {
+  let dir = process.cwd();
+  for (let depth = 0; depth < 6; depth += 1) {
+    if (existsSync(join(dir, 'angular.json'))) return join(dir, 'src');
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error(`angular.json not found from ${process.cwd()}`);
+}
+
+const SRC = findSrc();
 const TOKENS = join(SRC, 'styles', '_tokens.scss');
 
 /**
@@ -50,24 +65,29 @@ function relativePath(file: string): string {
   return relative(SRC, file).split('\\').join('/');
 }
 
-describe('design system', () => {
-  const files = sourceFiles(SRC);
+/**
+ * Read once. These rules each need the whole tree (490 files, 3.5 MB), and
+ * re-reading it per case while the rest of the suite runs in parallel is enough
+ * to take the worker down.
+ */
+const SOURCES: ReadonlyArray<{ rel: string; text: string }> = sourceFiles(SRC).map((file) => ({
+  rel: relativePath(file),
+  text: readFileSync(file, 'utf8'),
+}));
 
+describe('design system', () => {
   it('keeps color literals out of components', () => {
     const allowed = new Set(HEX_EXCEPTIONS.map((e) => e.file));
     const offenders: string[] = [];
 
-    for (const file of files) {
-      const rel = relativePath(file);
+    for (const { rel, text } of SOURCES) {
       if (rel === 'styles/_tokens.scss' || rel.endsWith('.spec.ts') || allowed.has(rel)) continue;
 
-      readFileSync(file, 'utf8')
-        .split('\n')
-        .forEach((line, i) => {
-          if (HEX.test(line) && !DECLARATION.test(line)) {
-            offenders.push(`${rel}:${i + 1} ${line.trim()}`);
-          }
-        });
+      text.split('\n').forEach((line, i) => {
+        if (HEX.test(line) && !DECLARATION.test(line)) {
+          offenders.push(`${rel}:${i + 1} ${line.trim()}`);
+        }
+      });
     }
 
     expect(offenders).toEqual([]);
@@ -77,11 +97,10 @@ describe('design system', () => {
     const defined = new Set<string>();
     const used = new Map<string, string>();
 
-    for (const file of files) {
-      const text = readFileSync(file, 'utf8');
+    for (const { rel, text } of SOURCES) {
       for (const [, name] of text.matchAll(/(--vc-[\w-]+)\s*:/g)) defined.add(name);
       for (const [, name] of text.matchAll(/var\((--vc-[\w-]+)/g)) {
-        if (!used.has(name)) used.set(name, relativePath(file));
+        if (!used.has(name)) used.set(name, rel);
       }
     }
 

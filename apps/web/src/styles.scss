@@ -145,6 +145,12 @@ h3,
   --muted-foreground: var(--vc-ink-muted);
 }
 
+html {
+  /* Native controls (range, checkbox, radio, progress) otherwise paint in the
+     browser's own accent, which lands as a pale beige on the dark theme. */
+  accent-color: var(--vc-accent);
+}
+
 html:not([data-theme='dark']) {
   color-scheme: light;
   --primary-foreground: var(--vc-on-brand);

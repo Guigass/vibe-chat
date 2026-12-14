@@ -13,10 +13,13 @@ public static class VisualPreferenceCatalog
     public const string InvalidWallpaper = "InvalidWallpaper";
     public const string InvalidAccent = "InvalidAccent";
 
-    public const string LightInk = "#1c1917";
-    public const string LightMuted = "#57534e";
-    public const string DarkInk = "#f5f5f4";
-    public const string DarkMuted = "#e7e5e4";
+    // Mirrors --vc-ink and --vc-msg-mine-muted per theme in
+    // apps/web/src/styles/_tokens.scss. Both sides must judge an accent against
+    // the same ink, or the API accepts a bubble the UI renders unreadable.
+    public const string LightInk = "#0b2a2e";
+    public const string LightMuted = "#4c6a6e";
+    public const string DarkInk = "#e4efef";
+    public const string DarkMuted = "#c5d9db";
 
     public static readonly IReadOnlyList<string> WallpaperIds = ["tide", "mist", "ember", "slate"];
 

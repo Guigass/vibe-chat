@@ -19,6 +19,7 @@
   --vc-shadow-overlay: var(--vc-shadow-lg);
   --vc-split-side: 16rem;
 
+
   /* Media viewers letterbox on black in both themes, by design. */
   --vc-media-backdrop: #000000;
 
@@ -133,7 +134,9 @@ html:not([data-theme='dark']) {
   --vc-msg-mine: #D9EBED;
   --vc-msg-theirs: #FFFFFF;
   --vc-composer-bg: #FFFFFF;
-  --vc-chat-wallpaper: url('/assets/background/light_chat.webp');
+  /* No image by default: the conversation's texture is the brand watermark
+     drawn by .shell__conversation::after. A chosen wallpaper replaces it. */
+  --vc-chat-wallpaper: none;
 
   --vc-focus-ring: 0 0 0 3px rgba(10, 108, 120, 0.35);
   --vc-shadow-soft: 0 8px 30px rgba(11, 42, 46, 0.08);
@@ -199,7 +202,9 @@ html[data-theme='dark'],
   --vc-msg-mine: #174C56;
   --vc-msg-theirs: #143840;
   --vc-composer-bg: #0B2126;
-  --vc-chat-wallpaper: url('/assets/background/dark_chat.webp');
+  /* No image by default: the conversation's texture is the brand watermark
+     drawn by .shell__conversation::after. A chosen wallpaper replaces it. */
+  --vc-chat-wallpaper: none;
 
   --vc-focus-ring: 0 0 0 3px rgba(111, 208, 214, 0.35);
   --vc-shadow-soft: 0 12px 40px rgba(0, 0, 0, 0.42);

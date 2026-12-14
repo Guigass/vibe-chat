@@ -293,8 +293,17 @@ Arquivos estáticos servidos pelo Angular a partir de `apps/web/public/` (glob `
 | Logo mobile | `/assets/images/logo/logo-mobile.png`, `logo-mobile-black.png`, `logo-moblie-white.png` *(typo no filename preservado)* |
 | Avatar placeholder | `/assets/images/user-ph.png` |
 | Fundo app light/dark | `/assets/background/light.webp`, `/assets/background/dark.webp` |
-| Fundo chat light/dark | `/assets/background/light_chat.webp`, `/assets/background/dark_chat.webp` |
-| Wallpapers pessoais (B-185) | `/assets/background/wallpapers/{tide,mist,ember,slate}-{light,dark}.svg` — catálogo fechado; o padrão continua `light_chat` / `dark_chat` |
+| Fundo chat ilustrado | `/assets/background/light_chat.webp`, `/assets/background/dark_chat.webp` — **não é mais o padrão** (ver abaixo) |
+| Wallpapers pessoais (B-185) | `/assets/background/wallpapers/{tide,mist,ember,slate}-{light,dark}.svg` — catálogo fechado, escolha do usuário |
+
+**O padrão da conversa não é mais um fundo ilustrado.** Os `*_chat.webp` são um
+motivo repetido de desenhos, aplicados com `background-size: cover` sob um véu de
+apenas 28% — ou seja, visíveis a ~72% atrás do texto. Dominavam a tela e disputavam
+com as mensagens.
+
+O padrão agora é a marca d'água de `.shell__conversation::after`: o símbolo uma vez,
+20rem, a 3% (4% no claro, onde é o símbolo escuro), ancorado no canto superior direito.
+Escolher um wallpaper em B-185 substitui a marca d'água — a textura é uma só.
 | Som mensagem | `/assets/audios/msg_n1.mp3` … `msg_n4.mp3` |
 | Favicon / apple | `/favicon.ico`, `/icons/favicon-32x32.png`, `/icons/apple-touch-icon.png` |
 | Ícones PWA | `/icons/icon-72x72.png` … `/icons/icon-512x512.png` (+ variantes `.webp`) |

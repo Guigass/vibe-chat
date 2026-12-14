@@ -335,6 +335,35 @@
   background-position: center;
 }
 
+/* Brand watermark: the symbol once, out of the reading path, at 3%. It is the
+   default texture of the conversation; a chosen wallpaper replaces it. */
+.shell__conversation::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.03;
+  background-image: url('/assets/images/logo/logo-moblie-white.png');
+  background-repeat: no-repeat;
+  background-position: right -5rem top -3rem;
+  background-size: 20rem auto;
+}
+
+html:not([data-theme='dark']) .shell__conversation::after {
+  background-image: url('/assets/images/logo/logo-mobile-black.png');
+  opacity: 0.04;
+}
+
+html[data-wallpaper] .shell__conversation::after {
+  content: none;
+}
+
+.shell__conversation > * {
+  position: relative;
+  z-index: 1;
+}
+
 .shell__conversation > vc-timeline {
   flex: 1 1 auto;
   min-height: 0;
