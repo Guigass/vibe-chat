@@ -1702,6 +1702,8 @@
     "designSystem.name": "이름",
     "designSystem.nameHint": "워크스페이스의 다른 사람에게 보이는 이름입니다.",
     "designSystem.nameError": "두 글자 이상인 이름을 선택하세요.",
+    "designSystem.note": "메모",
+    "designSystem.noteHint": "입력하는 대로 최대 12줄까지 늘어납니다.",
     "designSystem.placeholder": "여기에 입력",
     "designSystem.channel": "채널",
     "designSystem.optionGeneral": "일반",

@@ -1,21 +1,38 @@
-import { Component, input, model } from '@angular/core';
+import { Component, computed, input, model } from '@angular/core';
+
+import { ui } from '../../../core/i18n/strings';
 
 export interface SelectOption {
   value: string;
   label: string;
 }
 
+let proximoId = 0;
+
 @Component({
   selector: 'vc-select',
   standalone: true,
   template: `
-    <label class="vc-field">
+    <div class="vc-field">
       @if (label()) {
-        <span class="vc-field__label">{{ label() }}</span>
+        <label class="vc-field__label" [attr.for]="id()">
+          {{ label() }}
+          @if (required()) {
+            <span class="vc-field__required" aria-hidden="true">*</span>
+            <span class="vc-sr-only">{{ ui.fieldRequired }}</span>
+          }
+        </label>
       }
       <select
         class="vc-field__control"
-        [attr.aria-label]="ariaLabel() || label() || null"
+        [attr.id]="id()"
+        [attr.aria-label]="rotuloInvisivel()"
+        [attr.aria-describedby]="descrito()"
+        [attr.aria-invalid]="error() ? 'true' : null"
+        [attr.aria-errormessage]="error() ? id() + '-erro' : null"
+        [attr.required]="required() ? '' : null"
+        [attr.name]="name() || null"
+        [attr.data-testid]="testId() || null"
         [disabled]="disabled()"
         [value]="value()"
         (change)="onChange($event)"
@@ -25,39 +42,52 @@ export interface SelectOption {
         }
         <ng-content />
       </select>
-    </label>
+      @if (hint() && !error()) {
+        <p class="vc-field__hint" [attr.id]="id() + '-ajuda'">{{ hint() }}</p>
+      }
+      @if (error()) {
+        <p class="vc-field__error" [attr.id]="id() + '-erro'" role="alert">{{ error() }}</p>
+      }
+    </div>
   `,
+  /* Como o campo se monta esta em .vc-field, no styles.scss, igual para os
+     tres. Aqui so o que e do select: o padding do navegador abre espaco para
+     a seta a direita, e sem isso o texto da opcao passa por baixo dela. */
   styles: `
-    :host { display: block; min-width: 0; }
-    .vc-field {
-      display: grid;
-      gap: var(--vc-space-1);
-      width: 100%;
-      min-width: 0;
-    }
-    .vc-field__label {
-      font-size: var(--vc-text-sm);
-      color: var(--vc-ink-muted);
-      font-weight: 500;
+    :host {
+      display: block;
+      min-inline-size: 0;
     }
     .vc-field__control {
-      width: 100%;
-      min-height: var(--vc-control-height);
-      padding: var(--vc-space-2) var(--vc-space-3);
-      border-radius: var(--vc-radius-md);
-      border: 1px solid var(--vc-border);
-      background: var(--vc-surface-elevated);
-      color: var(--vc-ink);
-      font: inherit;
+      padding-inline-end: var(--vc-space-6);
     }
   `,
 })
 export class Select {
+  readonly ui = ui;
   readonly value = model('');
   readonly label = input('');
   readonly ariaLabel = input('');
   readonly disabled = input(false);
   readonly options = input<SelectOption[]>([]);
+  readonly controlId = input('');
+  readonly hint = input('');
+  readonly error = input('');
+  readonly required = input(false);
+  readonly name = input('');
+  readonly testId = input('');
+
+  private readonly proprio = `vc-escolha-${proximoId++}`;
+  readonly id = computed(() => this.controlId() || this.proprio);
+  /* Um select nao tem placeholder de onde tirar nome, entao ou ha rotulo
+     visivel, ou quem monta a tela passa o aria-label. */
+  readonly rotuloInvisivel = computed(() => this.ariaLabel() || null);
+  readonly descrito = computed(() => {
+    const partes: string[] = [];
+    if (this.hint() && !this.error()) partes.push(`${this.id()}-ajuda`);
+    if (this.error()) partes.push(`${this.id()}-erro`);
+    return partes.length ? partes.join(' ') : null;
+  });
 
   onChange(event: Event): void {
     const target = event.target;

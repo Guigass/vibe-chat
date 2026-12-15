@@ -2112,6 +2112,8 @@ export const ui = {
   dsName: $localize`:@@designSystem.name:Nome`,
   dsNameHint: $localize`:@@designSystem.nameHint:Como aparece para o resto do workspace.`,
   dsNameError: $localize`:@@designSystem.nameError:Escolha um nome com ao menos dois caracteres.`,
+  dsNote: $localize`:@@designSystem.note:Observação`,
+  dsNoteHint: $localize`:@@designSystem.noteHint:Cresce conforme você escreve, até doze linhas.`,
   dsPlaceholder: $localize`:@@designSystem.placeholder:Digite aqui`,
   dsChannel: $localize`:@@designSystem.channel:Canal`,
   dsOptionGeneral: $localize`:@@designSystem.optionGeneral:Geral`,

@@ -1702,6 +1702,8 @@
     "designSystem.name": "名前",
     "designSystem.nameHint": "ワークスペースの他のメンバーに表示される名前です。",
     "designSystem.nameError": "2文字以上の名前を選んでください。",
+    "designSystem.note": "メモ",
+    "designSystem.noteHint": "入力に合わせて最大12行まで広がります。",
     "designSystem.placeholder": "ここに入力",
     "designSystem.channel": "チャンネル",
     "designSystem.optionGeneral": "一般",

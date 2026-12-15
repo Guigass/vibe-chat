@@ -4,12 +4,12 @@ import { ui } from '../../../core/i18n/strings';
 import { CommitmentStore } from '../../../core/services/commitment.store';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
-import { IconButton, Input } from '../../../shared/ui';
+import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-commitment-dialog',
   standalone: true,
-  imports: [A11yModule, IconButton, Input],
+  imports: [A11yModule, IconButton, Input, Select, Textarea],
   template: `
     @if (commitments.draft(); as draft) {
       <div class="commitment-dialog__backdrop" (click)="commitments.cancelDraft()"></div>
@@ -42,49 +42,36 @@ import { IconButton, Input } from '../../../shared/ui';
             [value]="title()"
             (valueChange)="title.set($event)"
           />
-          <label>
-            {{ ui.commitmentDescriptionLabel }}
-            <textarea
-              maxlength="500"
-              rows="3"
-              [attr.aria-label]="ui.commitmentDescriptionLabel"
-              [value]="description()"
-              (input)="description.set(inputValue($event))"
-            ></textarea>
-          </label>
-          <label>
-            {{ ui.commitmentOwnerLabel }}
-            <select
-              [attr.aria-label]="ui.commitmentOwnerLabel"
-              [value]="ownerUserId()"
-              (change)="ownerUserId.set(inputValue($event))"
-            >
-              <option value="">{{ ui.commitmentNoOwner }}</option>
-              @for (member of channels.members(); track member.userId) {
-                <option [value]="member.userId">{{ member.displayName }}</option>
-              }
-            </select>
-          </label>
-          <label>
-            {{ ui.commitmentDueLabel }}
-            <input
-              type="datetime-local"
-              [attr.aria-label]="ui.commitmentDueLabel"
-              [value]="dueAt()"
-              (input)="dueAt.set(inputValue($event))"
-            />
-          </label>
-          <label>
-            {{ ui.commitmentVisibilityLabel }}
-            <select
-              [attr.aria-label]="ui.commitmentVisibilityLabel"
-              [value]="visibility()"
-              (change)="onVisibility($event)"
-            >
-              <option value="channel">{{ ui.commitmentVisibilityChannel }}</option>
-              <option value="restricted">{{ ui.commitmentVisibilityRestricted }}</option>
-            </select>
-          </label>
+          <vc-textarea
+            [label]="ui.commitmentDescriptionLabel"
+            [maxlength]="500"
+            [value]="description()"
+            (valueChange)="description.set($event)"
+          />
+          <vc-select
+            [label]="ui.commitmentOwnerLabel"
+            [value]="ownerUserId()"
+            (valueChange)="ownerUserId.set($event)"
+          >
+            <option value="">{{ ui.commitmentNoOwner }}</option>
+            @for (member of channels.members(); track member.userId) {
+              <option [value]="member.userId">{{ member.displayName }}</option>
+            }
+          </vc-select>
+          <vc-input
+            [label]="ui.commitmentDueLabel"
+            type="datetime-local"
+            [value]="dueAt()"
+            (valueChange)="dueAt.set($event)"
+          />
+          <vc-select
+            [label]="ui.commitmentVisibilityLabel"
+            [value]="visibility()"
+            (valueChange)="setVisibility($event)"
+          >
+            <option value="channel">{{ ui.commitmentVisibilityChannel }}</option>
+            <option value="restricted">{{ ui.commitmentVisibilityRestricted }}</option>
+          </vc-select>
           @if (commitments.saveError()) {
             <p role="alert">{{ commitments.saveError() }}</p>
           }
@@ -128,17 +115,11 @@ import { IconButton, Input } from '../../../shared/ui';
     }
     .commitment-dialog h2 { margin: 0; font-size: var(--vc-text-sm); }
     .commitment-dialog form { display: grid; gap: var(--vc-space-3); }
-    .commitment-dialog label { display: grid; gap: 0.25rem; font-size: var(--vc-text-sm); }
-    .commitment-dialog input,
-    .commitment-dialog textarea,
-    .commitment-dialog select {
-      font: inherit;
-      color: var(--vc-ink);
-      background: var(--vc-surface);
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      padding: var(--vc-space-2) var(--vc-space-2);
-    }
+    /* Estas regras vestiam os campos escritos a mao deste dialogo. Agora os
+       campos sao vc-input, vc-select e vc-textarea, que o seletor deste
+       componente nao alcanca — entao ela so pegava o ultimo campo a mao e o
+       deixava com outro fundo e outro raio, o unico diferente entre os sete.
+       Como o campo se veste esta em .vc-field, no styles.scss. */
     .commitment-dialog button {
       font: inherit;
       cursor: pointer;
@@ -177,12 +158,8 @@ export class CommitmentDialog {
     });
   }
 
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-  }
 
-  onVisibility(event: Event): void {
-    const value = this.inputValue(event);
+  setVisibility(value: string): void {
     this.visibility.set(value === 'restricted' ? 'restricted' : 'channel');
   }
 

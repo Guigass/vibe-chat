@@ -315,8 +315,56 @@ vezes** — a cópia do painel de auditoria com `align-items: flex-start`, que
 deixava as duas opções dele com a caixa 2,8px acima do texto, entre 29
 centradas. Como a opção se monta já mora em `.vc-choice`; as cópias saíram.
 
+### O textarea e o select
+
+Os dois componentes **já existiam** — `shared/ui/textarea` e `shared/ui/select`.
+O que não existia era alguém usando:
+
+| componente | usado em | o que se via na tela |
+|---|---|---|
+| `vc-input` | 12 lugares | a aparência do componente |
+| `vc-select` | **1: a própria vitrine** | nunca numa tela real |
+| `vc-textarea` | 2 lugares | **a aparência vinha de fora nos dois** |
+
+E os três declaravam **as mesmas classes** — `.vc-field`, `.vc-field__label`,
+`.vc-field__control` — cada um por conta própria, com valores diferentes: o
+rótulo em `0.85rem` num e `0.875rem` noutro, o fundo em `--vc-composer-bg` num
+e `--vc-surface-elevated` noutro, a altura em `2.75rem` num e
+`--vc-control-height` noutro. Mesmo nome, três aparências. Lado a lado não
+casavam, e quem migrasse um formulário amanhã herdaria a divergência sem saber.
+
+A divergência passou despercebida **porque a vitrine só mostrava dois dos
+três**. O textarea nunca apareceu nela. Agora aparece.
+
+`.vc-field` é uma definição só, em `styles.scss`, e por ser global também
+alcança os `<textarea>` e `<select>` ainda escritos à mão: basta dar-lhes a
+classe. Foi o que fiz com o único campo do diálogo de tarefa que não migrou —
+a escolha múltipla de responsáveis, que guarda uma lista e não um valor.
+
+Textarea e select ganharam o que o input tinha: id próprio, rótulo ligado por
+`for`, ajuda e erro com `aria-describedby`, `aria-invalid`, e a marca de
+obrigatório.
+
+**Migrados:** o diálogo de tarefa (7 campos) e o de compromisso (5). Os dois
+seguiam o padrão `<label>texto<select aria-label="mesmo texto">` — o rótulo
+escrito duas vezes, e quem usa leitor de tela ouvindo só o `aria-label`. No
+diálogo de tarefa, a dica do checklist era `placeholder`: sumia no primeiro
+caractere digitado, justamente quando serve.
+
+Dois detalhes que só aparecem fazendo:
+
+- A peça global dá `resize: vertical`, que ajuda num textarea escrito à mão.
+  No `vc-textarea` ela atrapalha: ele cresce sozinho, e o próximo caractere
+  desfaz o que o usuário arrastou. Lá é `resize: none`.
+- Cada diálogo tinha regras próprias para `input`, `textarea` e `select`, de
+  quando tudo era à mão. Depois da migração elas já não alcançavam nada —
+  o seletor de um componente não entra em outro — **exceto** o último campo à
+  mão, que ficava com outro fundo e outro raio, o único diferente entre sete.
+
 ### O que ainda fica
 
+O `vc-select` não cobre escolha múltipla. Faltam os formulários do
+`admin-members` e os demais textarea e select do admin —
 **29 classes distintas** de ajuda/erro/descrição e os formulários restantes —
 entre eles `admin-settings.page.html`, com 44 campos, que é um passo próprio
 pelo tamanho. Os `textarea` e `select` continuam escritos à mão: o componente

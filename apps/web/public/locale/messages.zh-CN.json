@@ -1702,6 +1702,8 @@
     "designSystem.name": "名称",
     "designSystem.nameHint": "这是工作区中其他人看到的名称。",
     "designSystem.nameError": "请选择至少两个字符的名称。",
+    "designSystem.note": "备注",
+    "designSystem.noteHint": "随输入增长，最多十二行。",
     "designSystem.placeholder": "在此输入",
     "designSystem.channel": "频道",
     "designSystem.optionGeneral": "综合",

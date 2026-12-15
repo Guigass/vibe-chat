@@ -62,6 +62,7 @@
           [value]="''"
         />
         <vc-select [label]="ui.dsChannel" [(value)]="channel" [options]="channelOptions" />
+        <vc-textarea [label]="ui.dsNote" [hint]="ui.dsNoteHint" [(value)]="note" />
       </vc-cluster>
       <vc-card [title]="ui.dsCardTitle">
         <p>{{ ui.dsCardBody }}</p>

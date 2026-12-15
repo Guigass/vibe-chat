@@ -1702,6 +1702,8 @@
     "designSystem.name": "Имя",
     "designSystem.nameHint": "Так его увидят остальные участники рабочего пространства.",
     "designSystem.nameError": "Выберите имя не короче двух символов.",
+    "designSystem.note": "Заметка",
+    "designSystem.noteHint": "Растёт по мере ввода, до двенадцати строк.",
     "designSystem.placeholder": "Введите здесь",
     "designSystem.channel": "Канал",
     "designSystem.optionGeneral": "Общий",

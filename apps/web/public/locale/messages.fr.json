@@ -1702,6 +1702,8 @@
     "designSystem.name": "Nom",
     "designSystem.nameHint": "Tel qu'il apparaît pour le reste de l'espace de travail.",
     "designSystem.nameError": "Choisissez un nom d’au moins deux caractères.",
+    "designSystem.note": "Note",
+    "designSystem.noteHint": "Grandit à mesure que vous écrivez, jusqu’à douze lignes.",
     "designSystem.placeholder": "Saisir ici",
     "designSystem.channel": "Canal",
     "designSystem.optionGeneral": "Général",

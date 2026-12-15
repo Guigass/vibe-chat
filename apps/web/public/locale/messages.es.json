@@ -1702,6 +1702,8 @@
     "designSystem.name": "Nombre",
     "designSystem.nameHint": "Así aparece para el resto del workspace.",
     "designSystem.nameError": "Elige un nombre con al menos dos caracteres.",
+    "designSystem.note": "Nota",
+    "designSystem.noteHint": "Crece a medida que escribes, hasta doce líneas.",
     "designSystem.placeholder": "Escribe aquí",
     "designSystem.channel": "Canal",
     "designSystem.optionGeneral": "General",

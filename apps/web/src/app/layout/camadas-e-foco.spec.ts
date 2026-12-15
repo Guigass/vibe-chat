@@ -287,13 +287,18 @@ describe('a altura de um controle', () => {
     const botao = leia('apps/web/src/app/shared/ui/button/button.ts');
     expect(botao).toContain('height: var(--vc-control-height);');
 
-    const campo = leia('apps/web/src/app/shared/ui/input/input.ts');
-    expect(campo).toContain('height: var(--vc-control-height);');
+    // A altura do campo saiu do input.ts e foi para .vc-field, no styles.scss,
+    // quando as tres copias da classe viraram uma: la ela vale de uma vez para
+    // o vc-input, o vc-textarea e o vc-select.
+    const campo = leia('apps/web/src/styles.scss');
+    const regra = campo.match(/^\.vc-field__control \{[^}]*\}/ms);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).toContain('height: var(--vc-control-height);');
 
     const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
-    const regra = admin.match(/\.admin-btn \{[^}]*\}/s);
-    expect(regra).toBeTruthy();
-    expect(regra![0]).toContain('height: var(--vc-control-height)');
+    const botaoAdmin = admin.match(/\.admin-btn \{[^}]*\}/s);
+    expect(botaoAdmin).toBeTruthy();
+    expect(botaoAdmin![0]).toContain('height: var(--vc-control-height)');
   });
 
   it('tem nome tambem na versao densa', () => {
@@ -428,6 +433,51 @@ describe('a pagina de Configuracoes do admin', () => {
       // O label se esticava pela coluna: um clique no vazio alternava a opcao.
       expect(regra![0], arquivo).toContain('inline-size: fit-content');
       expect(regra![0], arquivo).toContain('cursor: pointer');
+    }
+  });
+});
+
+describe('o campo, um so para os tres', () => {
+  const COMPONENTES = [
+    'apps/web/src/app/shared/ui/input/input.ts',
+    'apps/web/src/app/shared/ui/textarea/textarea.ts',
+    'apps/web/src/app/shared/ui/select/select.ts',
+  ];
+
+  it('nao redefine a aparencia dentro de cada componente', () => {
+    // .vc-field era tres classes de mesmo nome, uma por componente, com
+    // valores diferentes: rotulo em 0.85rem num e 0.875rem noutro, fundo em
+    // --vc-composer-bg num e --vc-surface-elevated noutro, altura em 2.75rem
+    // num e --vc-control-height noutro. Lado a lado nao casavam.
+    for (const arquivo of COMPONENTES) {
+      const estilos = leia(arquivo).match(/styles: `[\s\S]*?\n  `/);
+      expect(estilos, arquivo).toBeTruthy();
+      const decls = estilos![0].replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const propriedade of ['background:', 'border:', 'border-radius:', 'font-size:']) {
+        expect(decls, `${arquivo} / ${propriedade}`).not.toContain(propriedade);
+      }
+    }
+  });
+
+  it('da aos tres o mesmo rotulo ligado, ajuda, erro e obrigatorio', () => {
+    for (const arquivo of COMPONENTES) {
+      const fonte = leia(arquivo);
+      // O rotulo envolvia o controle e repetia o texto em aria-label: quem usa
+      // leitor de tela ouvia so o aria-label, e clicar no rotulo era sorte.
+      expect(fonte, arquivo).toContain('[attr.for]="id()"');
+      expect(fonte, arquivo).toContain('[attr.aria-describedby]="descrito()"');
+      expect(fonte, arquivo).toContain(`[attr.aria-invalid]="error() ? 'true' : null"`);
+      expect(fonte, arquivo).toContain('vc-field__required');
+      expect(fonte, arquivo).toContain('role="alert"');
+    }
+  });
+
+  it('mostra os tres na vitrine', () => {
+    // O vc-select vivia so na vitrine e o vc-textarea nao aparecia nela: foi
+    // por isso que a divergencia entre os tres passou despercebida.
+    const vitrine = leia('apps/web/src/app/features/dev/design-system.page.html');
+    for (const tag of ['<vc-input', '<vc-select', '<vc-textarea']) {
+      expect(vitrine, tag).toContain(tag);
     }
   });
 });

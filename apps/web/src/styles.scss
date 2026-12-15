@@ -412,6 +412,93 @@ html[data-theme='dark'] {
    82vw, calc(100vw - var(--vc-space-8))) e seis paddings diferentes, metade
    em valores crus. A largura continua sendo escolha de cada um — uma paleta
    de comandos nao tem a largura de uma confirmacao —, o resto vem daqui. */
+/* O campo: rotulo, controle, ajuda e erro.
+
+   As classes .vc-field eram tres, uma dentro de cada componente — vc-input,
+   vc-textarea e vc-select —, com o mesmo nome e valores diferentes: o rotulo
+   em 0.85rem num e 0.875rem noutro, o fundo do controle em --vc-composer-bg
+   num e --vc-surface-elevated noutro, a altura em 2.75rem num e
+   --vc-control-height noutro. Lado a lado nao casavam, e quem migrasse um
+   formulario amanha herdaria a divergencia sem saber. Aqui e uma definicao so,
+   global, que tambem alcanca os textarea e select ainda escritos a mao. */
+.vc-field {
+  display: grid;
+  gap: var(--vc-space-1);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.vc-field__label {
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+  color: var(--vc-ink-muted);
+}
+
+/* A unica marca de obrigatorio do app. A estrela e decorativa; quem le com
+   leitor de tela ouve a palavra. */
+.vc-field__required {
+  margin-inline-start: 0.125rem;
+  color: var(--vc-danger);
+}
+
+.vc-field__control {
+  inline-size: 100%;
+  min-inline-size: 0;
+  /* height, nao min-height: com min-height a conta de cada lugar vencia o
+     token — entrelinha 24 + padding 16 + bordas 2 davam 42. A caixa fecha na
+     altura pedida, e o que estiver dentro se acomoda nela. */
+  height: var(--vc-control-height);
+  padding: var(--vc-space-2) var(--vc-space-3);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+  color: var(--vc-ink);
+  font: inherit;
+  line-height: 1.25;
+}
+
+/* O textarea cresce com o texto: para ele a altura e piso, nao medida. */
+textarea.vc-field__control {
+  height: auto;
+  min-block-size: var(--vc-control-height);
+  max-block-size: 12rem;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+/* Um select de multipla escolha mostra varias linhas de uma vez: quem manda
+   na altura e a lista, nao o token de uma linha so. */
+select[multiple].vc-field__control {
+  height: auto;
+  padding-inline-start: 0;
+}
+
+.vc-field__control::placeholder {
+  color: var(--vc-ink-subtle);
+}
+
+.vc-field__control:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Um campo invalido tambem se mostra invalido, nao so se anuncia. */
+.vc-field__control[aria-invalid='true'] {
+  border-color: var(--vc-danger);
+}
+
+.vc-field__hint {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  color: var(--vc-ink-muted);
+}
+
+.vc-field__error {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  color: var(--vc-danger);
+}
+
 .vc-dialog__backdrop {
   position: fixed;
   inset: 0;

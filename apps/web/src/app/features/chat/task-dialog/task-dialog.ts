@@ -5,12 +5,12 @@ import { TaskStore } from '../../../core/services/task.store';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { MessageStore } from '../../../core/services/message.store';
 import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service';
-import { IconButton, Input } from '../../../shared/ui';
+import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-task-dialog',
   standalone: true,
-  imports: [A11yModule, IconButton, Input],
+  imports: [A11yModule, IconButton, Input, Select, Textarea],
   template: `
     @if (tasks.draft(); as draft) {
       <div class="task-dialog__backdrop" (click)="tasks.cancelDraft()"></div>
@@ -34,19 +34,17 @@ import { IconButton, Input } from '../../../shared/ui';
           </vc-icon-button>
         </header>
         @if (!draft.messageId) {
-          <label>
-            {{ ui.taskOriginLabel }}
-            <select
-              data-testid="task-origin"
-              [attr.aria-label]="ui.taskOriginLabel"
-              (change)="messageId.set(inputValue($event))"
-            >
-              <option value="">{{ ui.taskOriginEmpty }}</option>
-              @for (message of origins(); track message.id) {
-                <option [value]="message.id">{{ message.label }}</option>
-              }
-            </select>
-          </label>
+          <vc-select
+            [label]="ui.taskOriginLabel"
+            testId="task-origin"
+            [value]="messageId()"
+            (valueChange)="messageId.set($event)"
+          >
+            <option value="">{{ ui.taskOriginEmpty }}</option>
+            @for (message of origins(); track message.id) {
+              <option [value]="message.id">{{ message.label }}</option>
+            }
+          </vc-select>
         }
         <vc-input
           [label]="ui.taskTitleLabel"
@@ -55,62 +53,60 @@ import { IconButton, Input } from '../../../shared/ui';
           [value]="title()"
           (valueChange)="title.set($event)"
         />
-        <label>
-          {{ ui.taskDescriptionLabel }}
-          <textarea
-            rows="2"
-            [attr.aria-label]="ui.taskDescriptionLabel"
-            [value]="description()"
-            (input)="description.set(inputValue($event))"
-          ></textarea>
-        </label>
-        <label>
-          {{ ui.taskAssigneesLabel }}
+        <vc-textarea
+          [label]="ui.taskDescriptionLabel"
+          [value]="description()"
+          (valueChange)="description.set($event)"
+        />
+        <!-- O vc-select ainda nao cobre multipla escolha, que guarda uma lista
+             e nao um valor. Ate cobrir, o campo usa a mesma peca .vc-field a
+             mao: sem ela ficava com outro fundo e outro raio, o unico diferente
+             no meio dos seis migrados. -->
+        <div class="vc-field">
+          <label class="vc-field__label" for="task-assignees">
+            {{ ui.taskAssigneesLabel }}
+          </label>
           <select
+            id="task-assignees"
+            class="vc-field__control"
             multiple
-            [attr.aria-label]="ui.taskAssigneesLabel"
             (change)="onAssignees($event)"
           >
             @for (member of channels.members(); track member.userId) {
               <option [value]="member.userId">{{ member.displayName }}</option>
             }
           </select>
-        </label>
-        <label>
-          {{ ui.taskPriorityLabel }}
-          <select [attr.aria-label]="ui.taskPriorityLabel" (change)="onPriority($event)">
-            <option value="low">{{ ui.taskPriorityLow }}</option>
-            <option value="normal" selected>{{ ui.taskPriorityNormal }}</option>
-            <option value="high">{{ ui.taskPriorityHigh }}</option>
-            <option value="urgent">{{ ui.taskPriorityUrgent }}</option>
-          </select>
-        </label>
-        <label>
-          {{ ui.taskDueLabel }}
-          <input
-            type="datetime-local"
-            [attr.aria-label]="ui.taskDueLabel"
-            [value]="dueAt()"
-            (input)="dueAt.set(inputValue($event))"
-          />
-        </label>
-        <label>
-          {{ ui.taskChecklistLabel }}
-          <textarea
-            rows="3"
-            [attr.aria-label]="ui.taskChecklistLabel"
-            [placeholder]="ui.taskChecklistHint"
-            [value]="checklist()"
-            (input)="checklist.set(inputValue($event))"
-          ></textarea>
-        </label>
-        <label>
-          {{ ui.taskVisibilityLabel }}
-          <select [attr.aria-label]="ui.taskVisibilityLabel" (change)="onVisibility($event)">
-            <option value="channel">{{ ui.taskVisibilityChannel }}</option>
-            <option value="restricted">{{ ui.taskVisibilityRestricted }}</option>
-          </select>
-        </label>
+        </div>
+        <vc-select
+          [label]="ui.taskPriorityLabel"
+          [value]="priority()"
+          (valueChange)="setPriority($event)"
+        >
+          <option value="low">{{ ui.taskPriorityLow }}</option>
+          <option value="normal">{{ ui.taskPriorityNormal }}</option>
+          <option value="high">{{ ui.taskPriorityHigh }}</option>
+          <option value="urgent">{{ ui.taskPriorityUrgent }}</option>
+        </vc-select>
+        <vc-input
+          [label]="ui.taskDueLabel"
+          type="datetime-local"
+          [value]="dueAt()"
+          (valueChange)="dueAt.set($event)"
+        />
+        <vc-textarea
+          [label]="ui.taskChecklistLabel"
+          [hint]="ui.taskChecklistHint"
+          [value]="checklist()"
+          (valueChange)="checklist.set($event)"
+        />
+        <vc-select
+          [label]="ui.taskVisibilityLabel"
+          [value]="visibility()"
+          (valueChange)="setVisibility($event)"
+        >
+          <option value="channel">{{ ui.taskVisibilityChannel }}</option>
+          <option value="restricted">{{ ui.taskVisibilityRestricted }}</option>
+        </vc-select>
         @if (tasks.saveError()) {
           <p role="alert">{{ tasks.saveError() }}</p>
         }
@@ -154,17 +150,11 @@ import { IconButton, Input } from '../../../shared/ui';
       gap: var(--vc-space-2);
     }
     .task-dialog h2 { margin: 0; font-size: var(--vc-text-sm); }
-    .task-dialog label { display: grid; gap: 0.25rem; font-size: var(--vc-text-sm); }
-    .task-dialog input,
-    .task-dialog textarea,
-    .task-dialog select {
-      font: inherit;
-      color: var(--vc-ink);
-      background: var(--vc-surface);
-      border: 1px solid var(--vc-line);
-      border-radius: var(--vc-radius-sm);
-      padding: var(--vc-space-1) 0.5rem;
-    }
+    /* Estas regras vestiam os campos escritos a mao deste dialogo. Agora os
+       campos sao vc-input, vc-select e vc-textarea, que o seletor deste
+       componente nao alcanca — entao ela so pegava o ultimo campo a mao e o
+       deixava com outro fundo e outro raio, o unico diferente entre os sete.
+       Como o campo se veste esta em .vc-field, no styles.scss. */
     .task-dialog button {
       font: inherit;
       color: var(--vc-ink);
@@ -222,22 +212,18 @@ export class TaskDialog {
       }));
   }
 
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-  }
 
   onAssignees(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.assigneeUserIds.set(Array.from(select.selectedOptions).map((option) => option.value));
   }
 
-  onPriority(event: Event): void {
-    const value = this.inputValue(event);
+  setPriority(value: string): void {
     this.priority.set(value === 'low' || value === 'high' || value === 'urgent' ? value : 'normal');
   }
 
-  onVisibility(event: Event): void {
-    this.visibility.set(this.inputValue(event) === 'restricted' ? 'restricted' : 'channel');
+  setVisibility(value: string): void {
+    this.visibility.set(value === 'restricted' ? 'restricted' : 'channel');
   }
 
   async onSubmit(event: Event): Promise<void> {
