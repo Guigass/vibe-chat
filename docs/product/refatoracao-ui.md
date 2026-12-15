@@ -26,7 +26,7 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | L4 | **Declarar incidente** era uma faixa de 1128×34 atravessando o topo de todas as telas, acima do cabeçalho do canal, para todo admin, o tempo todo — um botão da largura da tela para uma ação que se usa quase nunca. | corrigido: o topo só avisa de incidente ativo; declarar mora nos detalhes do canal |
 | L5 | **Nova conversa** usava um ícone de lápis — que ao lado de um campo de texto se lê "editar a busca" — e tinha a mesma borda e o mesmo fundo do campo, então parecia um botão *do* campo, não a ação primária da barra. | corrigido: lápis sobre folha, e o peso de ação primária |
 | L6 | A barra da **conversa privada** media 127px: `@Bob`, "Mensagem direta", "Ver perfil" e "Offline" empilhados um sob o outro, enquanto a busca ao lado media 38. | corrigido: em linha, 76px, como a de um canal |
-| L7 | **Recuperar o dia** está invertido: a tela promete "o que mudou nas conversas" e abre mostrando um formulário de preferências — agendamento, horário, entrega, salvar. O resumo, que é a razão da tela, só aparece depois de clicar em "Gerar agora", lá no fim. Também não tem seção nenhuma, e ocupa uma coluna estreita com três quartos da tela vazios. | aberto — é redesenho, não ajuste |
+| L7 | **Recuperar o dia** estava invertido: a tela promete "o que mudou nas conversas" e abria num formulário de preferências — agendamento, horário, entrega, salvar — com o resumo escondido atrás de "Gerar agora", lá no fim. | corrigido: o resumo é buscado ao abrir e fica no topo; as preferências ficam recolhidas depois dele |
 | L3 | O conjunto não se compara bem a outros apps de chat. | aberto |
 
 ## Admin

@@ -20,93 +20,113 @@ import { Workspace } from '../../../shared/models/chat.models';
       @if (disabled()) {
         <p role="status" data-testid="catch-up-disabled">{{ ui.catchUpDisabled }}</p>
       } @else {
-        <form class="catch__settings" (submit)="save($event)">
-          <h2>{{ ui.catchUpSettings }}</h2>
-          <label><input type="checkbox" [checked]="enabled()" (change)="enabled.set(checked($event))" /> {{ ui.catchUpEnabled }}</label>
-          <label>
-            {{ ui.catchUpDaily }} / {{ ui.catchUpWeekly }}
-            <select [value]="cadence()" (change)="setCadence($event)" data-testid="catch-up-cadence">
-              <option value="daily">{{ ui.catchUpDaily }}</option>
-              <option value="weekly">{{ ui.catchUpWeekly }}</option>
-            </select>
-          </label>
-          <label>
-            {{ ui.catchUpTime }}
-            <input type="time" [value]="localTime()" (input)="localTime.set(value($event))" />
-          </label>
-          @if (cadence() === 'weekly') {
+        <!-- O resumo e a razao desta tela, entao e o que ela mostra ao abrir.
+             Antes a pagina abria num formulario de agendamento — horario,
+             entrega, salvar — e o resumo so aparecia depois de um clique em
+             "Gerar agora", la no fim. -->
+        <section class="catch__digest" aria-live="polite">
+          @if (workspaces().length > 1) {
             <label>
-              {{ ui.catchUpWeekday }}
-              <select [value]="weekday()" (change)="weekday.set(+value($event))">
-                @for (day of days; track day.value) {
-                  <option [value]="day.value">{{ day.label }}</option>
+              {{ ui.workspace }}
+              <select [value]="workspaceId()" (change)="workspaceId.set(value($event))">
+                @for (workspace of workspaces(); track workspace.id) {
+                  <option [value]="workspace.id">{{ workspace.name }}</option>
                 }
               </select>
             </label>
           }
-          <label>
-            {{ ui.catchUpDelivery }}
-            <select [value]="delivery()" (change)="setDelivery($event)">
-              <option value="in_app">{{ ui.catchUpInApp }}</option>
-              <option value="email">{{ ui.catchUpEmail }}</option>
-              <option value="push">{{ ui.catchUpPush }}</option>
-            </select>
-          </label>
-          <label><input type="checkbox" [checked]="includeAi()" (change)="includeAi.set(checked($event))" /> {{ ui.catchUpIncludeAi }}</label>
-          <button type="submit" class="vc-btn" data-testid="catch-up-save" [disabled]="saving()">{{ ui.catchUpSave }}</button>
-          @if (saved()) {
-            <p role="status">{{ ui.catchUpSaved }}</p>
-          }
-        </form>
-
-        @if (workspaces().length > 1) {
-          <label>
-            {{ ui.workspace }}
-            <select [value]="workspaceId()" (change)="workspaceId.set(value($event))">
-              @for (workspace of workspaces(); track workspace.id) {
-                <option [value]="workspace.id">{{ workspace.name }}</option>
-              }
-            </select>
-          </label>
-        }
-
-        <button type="button" class="vc-btn" data-testid="catch-up-generate" (click)="generate()" [disabled]="loading() || !workspaceId()">
-          {{ loading() ? ui.catchUpLoading : ui.catchUpGenerate }}
-        </button>
-
-        @if (error()) {
-          <p role="alert">{{ ui.catchUpError }}</p>
-        }
-        @if (digest(); as view) {
-          <p data-testid="catch-up-ai" role="status">{{ aiLabel(view) }}</p>
-          @if (view.summary) {
-            <p>{{ view.summary }}</p>
-          }
-          @if (view.externalDeferred || view.status === 'partial') {
-            <p>{{ ui.catchUpPartial }}</p>
-          }
-          @if (itemCount(view) === 0) {
-            <p data-testid="catch-up-empty">{{ ui.catchUpEmpty }}</p>
-          }
-          @for (section of view.sections; track section.kind) {
-            @if (section.items.length) {
-              <section>
-                <h2>{{ sectionLabel(section.kind) }}</h2>
-                <ul>
-                  @for (item of section.items; track item.sourceId) {
-                    <li>
-                      <span>{{ item.channelName }}</span>
-                      <a
-                        data-testid="catch-up-item"
-                        [href]="openHref(item.channelId, item.messageId, item.sequence)"
-                      >{{ ui.catchUpOpen }}</a>
-                    </li>
-                  }
-                </ul>
-              </section>
+          @if (loading()) {
+            <p data-testid="catch-up-loading">{{ ui.catchUpLoading }}</p>
+          } @else if (error()) {
+            <p role="alert">{{ ui.catchUpError }}</p>
+            <button type="button" class="vc-btn" data-testid="catch-up-generate" (click)="generate()">
+              {{ ui.catchUpGenerate }}
+            </button>
+          } @else if (digest(); as view) {
+            <p data-testid="catch-up-ai" role="status">{{ aiLabel(view) }}</p>
+            @if (view.summary) {
+              <p>{{ view.summary }}</p>
             }
+            @if (view.externalDeferred || view.status === 'partial') {
+              <p>{{ ui.catchUpPartial }}</p>
+            }
+            @if (itemCount(view) === 0) {
+              <p data-testid="catch-up-empty">{{ ui.catchUpEmpty }}</p>
+            }
+            @for (section of view.sections; track section.kind) {
+              @if (section.items.length) {
+                <section>
+                  <h2>{{ sectionLabel(section.kind) }}</h2>
+                  <ul>
+                    @for (item of section.items; track item.sourceId) {
+                      <li>
+                        <span>{{ item.channelName }}</span>
+                        <a
+                          data-testid="catch-up-item"
+                          [href]="openHref(item.channelId, item.messageId, item.sequence)"
+                        >{{ ui.catchUpOpen }}</a>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+            }
+            <button
+              type="button"
+              class="catch__again"
+              data-testid="catch-up-generate"
+              (click)="generate()"
+              [disabled]="!workspaceId()"
+            >{{ ui.catchUpGenerate }}</button>
+          } @else {
+            <button type="button" class="vc-btn" data-testid="catch-up-generate" (click)="generate()" [disabled]="!workspaceId()">
+              {{ ui.catchUpGenerate }}
+            </button>
           }
-        }
+        </section>
+
+        <!-- Quando e como receber isto por conta propria e ajuste, nao e a
+             tela: fica recolhido, depois do que se veio ler. -->
+        <details class="catch__prefs">
+          <summary>{{ ui.catchUpSettings }}</summary>
+          <form class="catch__settings" (submit)="save($event)">
+            <label><input type="checkbox" [checked]="enabled()" (change)="enabled.set(checked($event))" /> {{ ui.catchUpEnabled }}</label>
+            <label>
+              {{ ui.catchUpDaily }} / {{ ui.catchUpWeekly }}
+              <select [value]="cadence()" (change)="setCadence($event)" data-testid="catch-up-cadence">
+                <option value="daily">{{ ui.catchUpDaily }}</option>
+                <option value="weekly">{{ ui.catchUpWeekly }}</option>
+              </select>
+            </label>
+            <label>
+              {{ ui.catchUpTime }}
+              <input type="time" [value]="localTime()" (input)="localTime.set(value($event))" />
+            </label>
+            @if (cadence() === 'weekly') {
+              <label>
+                {{ ui.catchUpWeekday }}
+                <select [value]="weekday()" (change)="weekday.set(+value($event))">
+                  @for (day of days; track day.value) {
+                    <option [value]="day.value">{{ day.label }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <label>
+              {{ ui.catchUpDelivery }}
+              <select [value]="delivery()" (change)="setDelivery($event)">
+                <option value="in_app">{{ ui.catchUpInApp }}</option>
+                <option value="email">{{ ui.catchUpEmail }}</option>
+                <option value="push">{{ ui.catchUpPush }}</option>
+              </select>
+            </label>
+            <label><input type="checkbox" [checked]="includeAi()" (change)="includeAi.set(checked($event))" /> {{ ui.catchUpIncludeAi }}</label>
+            <button type="submit" class="vc-btn" data-testid="catch-up-save" [disabled]="saving()">{{ ui.catchUpSave }}</button>
+            @if (saved()) {
+              <p role="status">{{ ui.catchUpSaved }}</p>
+            }
+          </form>
+        </details>
       }
     </main>
   `,
@@ -126,6 +146,11 @@ import { Workspace } from '../../../shared/models/chat.models';
     label { display: grid; gap: var(--vc-space-1); }
     a { color: var(--vc-brand); }
     ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--vc-space-2); }
+    .catch__digest { display: grid; gap: var(--vc-space-3); margin-block: var(--vc-space-6); }
+    .catch__prefs { border-top: 1px solid var(--vc-border); padding-top: var(--vc-space-4); }
+    .catch__prefs summary { cursor: pointer; color: var(--vc-ink-muted); font-family: var(--vc-font-display); }
+    .catch__prefs[open] summary { margin-bottom: var(--vc-space-3); }
+    .catch__again { justify-self: start; border: 1px solid var(--vc-border-control); border-radius: var(--vc-radius-sm); background: transparent; color: var(--vc-ink-muted); padding: var(--vc-space-1) var(--vc-space-3); cursor: pointer; }
     li { display: flex; justify-content: space-between; gap: var(--vc-space-3); padding-block: var(--vc-space-2); border-bottom: 1px solid var(--vc-border); }
   `,
 })
@@ -164,6 +189,10 @@ export class CatchUpPage implements OnInit {
       const workspaces = await this.directory.getWorkspaces();
       this.workspaces.set(workspaces);
       this.workspaceId.set(workspaces[0]?.id ?? '');
+      // a tela existe para mostrar o resumo: ela mesma o busca
+      if (this.workspaceId()) {
+        await this.generate();
+      }
     } catch (error) {
       if (statusOf(error) === 404) {
         this.disabled.set(true);
