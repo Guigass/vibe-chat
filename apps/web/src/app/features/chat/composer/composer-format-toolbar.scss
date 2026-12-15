@@ -39,7 +39,7 @@
     }
     .composer__emoji vc-emoji-picker {
       /* Anchored by CDK overlay; host only marks the origin box. */
-      z-index: 0;
+      z-index: var(--vc-z-base);
     }
 
 @media (max-width: 720px) {

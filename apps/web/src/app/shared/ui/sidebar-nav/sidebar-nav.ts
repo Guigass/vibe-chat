@@ -409,7 +409,7 @@ function matchesFilter(text: string, query: string): boolean {
     .vc-sidebar-nav__filter {
       position: sticky;
       top: 0;
-      z-index: 1;
+      z-index: var(--vc-z-raised);
       display: flex;
       gap: var(--vc-space-2);
       align-items: stretch;

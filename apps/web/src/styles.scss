@@ -214,7 +214,7 @@ html[data-theme='dark'] {
 /* Compact-rail tooltips (BrnTooltip overlay; lives outside encapsulation). */
 .vc-tooltip {
   position: relative;
-  z-index: 50;
+  z-index: var(--vc-z-toast);
   max-width: 16rem;
   padding: var(--vc-space-2) var(--vc-space-3);
   border: 1px solid var(--vc-border);

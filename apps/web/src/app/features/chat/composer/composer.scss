@@ -66,7 +66,7 @@
       left: 0;
       right: 0;
       bottom: calc(100% + 0.35rem);
-      z-index: 20;
+      z-index: var(--vc-z-dropdown);
     }
 
 

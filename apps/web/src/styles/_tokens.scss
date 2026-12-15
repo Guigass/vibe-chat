@@ -77,7 +77,12 @@
   --vc-shadow-md: 0 8px 24px color-mix(in srgb, var(--vc-ink, #1c1917) 18%, transparent);
   --vc-shadow-lg: 0 16px 40px color-mix(in srgb, var(--vc-ink, #1c1917) 22%, transparent);
 
-  /* Stacking. CDK overlays stay above --vc-z-skip. */
+  /* Stacking. CDK overlays stay above --vc-z-skip.
+     Estas camadas valem entre componentes: quem sobe a este nivel passa por
+     cima de outra parte do app, e por isso tem nome. Ordenar irmaos dentro de
+     um mesmo componente e outra coisa, e continua sendo um numero pequeno
+     (1-9) perto de quem ele cobre — nomear isso so faria parecer global um
+     empilhamento que nao sai dali. */
   --vc-z-base: 0;
   --vc-z-raised: 1;
   --vc-z-sticky: 10;

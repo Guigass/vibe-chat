@@ -282,7 +282,26 @@ Sem texto na tela, o nome da ação passa a viver no `label` do `vc-icon-button`
 mais o fundo em `--vc-accent` (`.vc-icon-btn--on`), já que não há mais troca de
 texto para anunciá-lo. Todo botão da barra que alterna um estado usa esse par.
 
-### O contrato de um diálogo
+### Camadas
+
+`--vc-z-base` … `--vc-z-skip` valem **entre componentes**: quem sobe a esse
+nível passa por cima de outra parte do app, e por isso tem nome — `30` não diz
+nada, `--vc-z-overlay` diz onde fica. Um par backdrop/conteúdo é o token e
+`calc(… + 1)`.
+
+Ordenar irmãos dentro de um mesmo componente é outra coisa, e continua sendo um
+número pequeno (1–9) perto de quem ele cobre: na timeline, a barra de ações da
+mensagem fica acima do separador de dia, e isso não sai dali. `design-system.spec.ts`
+recusa qualquer `z-index` de 10 para cima que não venha de um token.
+
+## Controles de uma linha
+
+Campo de texto e `select` lado a lado têm de fechar na mesma altura
+(`--vc-control-height`, 40px). O campo herdava a entrelinha do corpo, 24px, e
+24 + 8 + 8 + duas bordas passavam dos 40: ficava 2px mais alto que o vizinho.
+A entrelinha do campo cabe na altura.
+
+## O contrato de um diálogo
 
 Todo diálogo deste app promete o mesmo a quem usa teclado, e
 `dialog-contract.spec.ts` recusa o próximo que nascer sem uma destas:

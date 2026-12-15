@@ -36,6 +36,10 @@ import { Component, input, model, output } from '@angular/core';
     .vc-field__control {
       width: 100%;
       min-height: var(--vc-control-height);
+      /* O campo herdava a entrelinha do corpo (24px), e 24 + 8 + 8 + as duas
+         bordas passavam dos 40px do controle: ao lado de um select, que fecha
+         em 40, ele ficava 2px mais alto. Aqui a entrelinha cabe na altura. */
+      line-height: 1.25;
       padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       border: 1px solid var(--vc-border);

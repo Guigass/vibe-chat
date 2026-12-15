@@ -99,11 +99,11 @@ const MAX_TARGETS = 5;
       position: fixed;
       inset: 0;
       background: color-mix(in srgb, var(--vc-ink) 40%, transparent);
-      z-index: 40;
+      z-index: var(--vc-z-modal);
     }
     .fwd {
       position: fixed;
-      z-index: 41;
+      z-index: calc(var(--vc-z-modal) + 1);
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);

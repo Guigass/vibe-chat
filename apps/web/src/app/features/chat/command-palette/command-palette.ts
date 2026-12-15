@@ -120,11 +120,11 @@ import { pluralCount } from '../../../core/i18n/format';
       position: fixed;
       inset: 0;
       background: color-mix(in srgb, var(--vc-ink) 45%, transparent);
-      z-index: 60;
+      z-index: var(--vc-z-skip);
     }
     .cp {
       position: fixed;
-      z-index: 61;
+      z-index: calc(var(--vc-z-skip) + 1);
       top: 14vh;
       left: 50%;
       transform: translateX(-50%);

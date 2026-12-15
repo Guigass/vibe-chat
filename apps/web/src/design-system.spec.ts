@@ -152,6 +152,20 @@ describe('design system', () => {
     expect(soltos).toEqual([]);
   });
 
+  it('nomeia as camadas que passam por cima de outra parte do app', () => {
+    // Uma camada de 10 para cima cobre outro componente, e so se entende ao
+    // lado das outras: --vc-z-dropdown diz onde fica, 30 nao diz nada. Abaixo
+    // de 10 e ordem entre irmaos do mesmo componente, que nao sai dali.
+    const soltas: string[] = [];
+    for (const { rel, text } of SOURCES) {
+      if (rel.endsWith('_tokens.scss')) continue;
+      for (const [, valor] of text.matchAll(/^[ \t]*z-index:\s*(-?\d+);/gm)) {
+        if (Number(valor) >= 10) soltas.push(`${rel}: z-index: ${valor}`);
+      }
+    }
+    expect(soltas).toEqual([]);
+  });
+
   it('lets a surface be dark without restating the palette', () => {
     const tokens = readFileSync(TOKENS, 'utf8');
     // The login hero is dark under a light data-theme. It opts in by attribute;

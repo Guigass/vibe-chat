@@ -118,7 +118,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
     :host {
       position: fixed;
       inset: 0;
-      z-index: 40;
+      z-index: var(--vc-z-modal);
       display: grid;
       place-items: end center;
       padding: var(--vc-space-4);

@@ -236,7 +236,7 @@
     }
     .vc-msg__react-more vc-emoji-picker {
       /* Anchored by CDK overlay; host only marks the origin box. */
-      z-index: 0;
+      z-index: var(--vc-z-base);
     }
     .vc-msg-menu__reactions button,
     .vc-msg__toolbar-btn {

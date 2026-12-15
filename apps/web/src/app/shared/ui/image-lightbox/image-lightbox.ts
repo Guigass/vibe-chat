@@ -68,11 +68,11 @@ export interface LightboxImage {
       position: fixed;
       inset: 0;
       background: color-mix(in srgb, var(--vc-ink) 55%, transparent);
-      z-index: 50;
+      z-index: var(--vc-z-toast);
     }
     .lb {
       position: fixed;
-      z-index: 51;
+      z-index: calc(var(--vc-z-toast) + 1);
       inset: var(--vc-space-4);
       display: flex;
       flex-direction: column;
