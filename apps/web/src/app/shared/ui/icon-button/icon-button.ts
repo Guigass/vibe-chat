@@ -8,8 +8,10 @@ import { VcTooltip } from '../tooltip/tooltip';
   template: `
     <button
       class="vc-icon-btn"
+      [class.vc-icon-btn--on]="pressed()"
       type="button"
       [disabled]="disabled()"
+      [attr.aria-pressed]="pressed()"
       [attr.aria-label]="label()"
       [attr.title]="overlayTooltip() ? null : label()"
       [vcTooltip]="overlayTooltip() ? label() : null"
@@ -40,6 +42,17 @@ import { VcTooltip } from '../tooltip/tooltip';
       color: var(--vc-ink);
       background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
     }
+    /* Um botao que liga e desliga algo precisa dizer em que estado esta: sem
+       rotulo visivel, so a cor e o aria-pressed contam isso. */
+    .vc-icon-btn--on {
+      color: var(--vc-ink-on-brand);
+      background: var(--vc-accent);
+      border-color: var(--vc-accent);
+    }
+    .vc-icon-btn--on:hover:not(:disabled) {
+      color: var(--vc-ink-on-brand);
+      background: var(--vc-accent);
+    }
     .vc-icon-btn:disabled {
       opacity: 0.45;
       cursor: not-allowed;
@@ -56,6 +69,8 @@ import { VcTooltip } from '../tooltip/tooltip';
 })
 export class IconButton {
   readonly label = input.required<string>();
+  /** Null for an ordinary button; true/false make it a toggle. */
+  readonly pressed = input<boolean | null>(null);
   readonly disabled = input(false);
   /** When true, show BrnTooltip instead of native title (compact rail). */
   readonly overlayTooltip = input(false);

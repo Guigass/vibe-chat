@@ -256,6 +256,15 @@ sozinho. A sobreposição diz "um grupo" num relance; um número não diz.
 Abre com a mensagem, não com uma barra de ferramentas: formatação, emoji e
 anexo ficam na linha de baixo, junto, como desenhado.
 
+A barra abaixo do campo é **só de ícones** — nenhum rótulo em texto, como no
+desenho. Agendar e Agendados e lembretes eram os dois que sobravam: escritos,
+pesavam mais que o próprio campo de mensagem.
+
+Sem texto na tela, o nome da ação passa a viver no `label` do `vc-icon-button`
+(que vira `aria-label` e tooltip) e o liga/desliga é contado por `aria-pressed`
+mais o fundo em `--vc-accent` (`.vc-icon-btn--on`), já que não há mais troca de
+texto para anunciá-lo. Todo botão da barra que alterna um estado usa esse par.
+
 ### Seções da rail
 
 As telas têm **Conversas** e **Ferramentas**, não cinco blocos. O nome do espaço
