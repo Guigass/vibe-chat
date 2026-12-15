@@ -102,14 +102,14 @@
           <span>{{ ui.adminAiWorkspace }}</span>
         </label>
         <label class="settings__field settings__field--narrow">
-          <span>Provider</span>
+          <span>{{ ui.adminProvider }}</span>
           <select form="admin-settings-form" name="aiProvider" [value]="s.ai.provider">
             <option value="Mock" [selected]="s.ai.provider === 'Mock'">Mock</option>
             <option value="OpenRouter" [selected]="s.ai.provider === 'OpenRouter'">OpenRouter</option>
           </select>
         </label>
         <label class="settings__field">
-          <span>OpenRouter base URL</span>
+          <span>{{ ui.adminOpenRouterBaseUrl }}</span>
           <input
             form="admin-settings-form"
             name="openRouterBaseUrl"
@@ -171,7 +171,7 @@
         </label>
         <div class="settings__row">
           <label class="settings__field">
-            <span>Host</span>
+            <span>{{ ui.adminSmtpHostLabel }}</span>
             <input
               form="admin-settings-form"
               name="smtpHost"
@@ -202,7 +202,7 @@
             />
           </label>
           <label class="settings__field">
-            <span>From</span>
+            <span>{{ ui.adminSmtpFromLabel }}</span>
             <input
               form="admin-settings-form"
               name="smtpFrom"
@@ -219,7 +219,7 @@
             name="useStartTls"
             [checked]="s.email.useStartTls"
           />
-          <span>STARTTLS</span>
+          <span>{{ ui.adminStartTls }}</span>
         </label>
       </fieldset>
       <form class="settings__cred" (submit)="rotateCredential('smtp', $event)">
@@ -257,10 +257,10 @@
         <form class="settings__fields" (submit)="saveWebhook(endpoint, $event)">
           <label class="settings__field">
             <span>{{ ui.adminWebhookName }}</span>
-            <input name="name" [value]="endpoint.name" autocomplete="off" />
+            <input name="name" type="text" [value]="endpoint.name" autocomplete="off" />
           </label>
           <label class="settings__field">
-            <span>URL</span>
+            <span>{{ ui.adminWebhookUrlLabel }}</span>
             <input name="url" type="url" [value]="endpoint.url" autocomplete="off" />
           </label>
           <label class="settings__check">
@@ -342,10 +342,10 @@
       <form id="webhook-add-form" class="settings__fields" (submit)="addWebhook($event)">
         <label class="settings__field">
           <span>{{ ui.adminWebhookName }}</span>
-          <input name="name" autocomplete="off" />
+          <input name="name" type="text" autocomplete="off" />
         </label>
         <label class="settings__field">
-          <span>URL</span>
+          <span>{{ ui.adminWebhookUrlLabel }}</span>
           <input name="url" type="url" autocomplete="off" placeholder="https://example.com/hooks/vibechat" />
         </label>
         <label class="settings__field">
@@ -610,7 +610,7 @@
           />
         </label>
         <label class="settings__field settings__field--narrow">
-          <span>Batch</span>
+          <span>{{ ui.adminAuditBatch }}</span>
           <input
             form="admin-settings-form"
             name="retentionBatchSize"
@@ -659,7 +659,7 @@
           <span>{{ ui.adminPreviewEnabled }}</span>
         </label>
         <label class="settings__field settings__field--narrow">
-          <span>Timeout (ms)</span>
+          <span>{{ ui.adminAuditTimeoutMs }}</span>
           <input
             form="admin-settings-form"
             name="linkPreviewTimeoutMs"
@@ -697,14 +697,15 @@
         <form id="admin-vapid-form" class="settings__cred" (submit)="rotateVapid($event)">
           <label class="settings__field">
             <span>{{ ui.adminPublicKey }}</span>
-            <input name="publicKey" type="text" value="" autocomplete="off" />
+            <!-- Base64 de ~87 caracteres: e o unico type=text longo da pagina. -->
+            <input class="settings__field-long" name="publicKey" type="text" value="" autocomplete="off" />
           </label>
           <label class="settings__field">
             <span>{{ ui.adminPrivateKey }}</span>
             <input name="privateKey" type="password" value="" autocomplete="new-password" />
           </label>
           <label class="settings__field">
-            <span>Subject</span>
+            <span>{{ ui.adminVapidSubject }}</span>
             <input name="subject" type="text" [value]="push.vapidSubject ?? 'mailto:ops@localhost'" autocomplete="off" />
           </label>
           <button
@@ -881,9 +882,17 @@
   }
 
   .settings__check {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    /* Como a opcao se monta — a caixa, o alinhamento, o espaco ate o texto —
+       esta em .vc-choice, no styles.scss, e vale para todo label com checkbox
+       dentro. Aqui ficava uma segunda definicao da mesma coisa; sobrou o que e
+       so desta pagina.
+
+       E o label se esticava pelos 977px da coluna: um clique no vazio, a
+       centenas de pixels do texto, alternava a opcao, e o cursor dizia que ali
+       nao havia nada para clicar. O alvo passa a ser do tamanho do que se ve. */
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    cursor: pointer;
     font-size: 0.9rem;
   }
 

@@ -309,6 +309,10 @@
    — entrelinha 24, padding 16, bordas 2 — ao lado de selects e botoes de 40. */
 .settings__field input,
 .settings__field select {
+  /* Sem largura propria o input ficava no tamanho padrao do navegador (~20
+     caracteres) e estourava o campo estreito, em vez de acompanha-lo. */
+  inline-size: 100%;
+  min-inline-size: 0;
   height: var(--vc-control-height);
   padding: 0 var(--vc-space-2);
   border: 1px solid var(--vc-border);
@@ -316,6 +320,37 @@
   background: var(--vc-surface);
   color: var(--vc-ink);
   font: inherit;
+}
+
+/* A largura de um campo vinha do container em que o autor o pos, nao do que o
+   campo guarda. .settings__fields e um grid de uma coluna, entao tudo que cai
+   dentro dele estica: "Dias de retencao", cujo maior valor e 3650, ficava com
+   640px, enquanto "Anexos / mensagem", cujo maior valor e 10, ficava com 120 —
+   na mesma pagina, um ao lado do outro. Um campo largo promete uma resposta
+   longa, e oito campos numericos atravessavam a tela para caber quatro
+   digitos. Agora a largura vem do tipo: o maior numero da pagina (10485760)
+   cabe folgado em 9rem. */
+.settings__field:has(input[type='number']) {
+  flex: 0 1 9rem;
+  /* O min-width de 11rem da regra base vence qualquer max-width — e por CSS,
+     nao por especificidade — entao sem zera-lo o campo nunca encolhe. Era o
+     que mantinha "Tamanho max. (bytes)" em 176px ao lado de irmaos de 144.
+     Com isso a largura vem do tipo, e a classe --narrow do HTML fica a mais. */
+  min-inline-size: 0;
+  max-inline-size: 9rem;
+}
+
+.settings__field:has(input[type='text']),
+.settings__field:has(input[type='email']) {
+  max-inline-size: 24rem;
+}
+
+/* Enderecos, chaves e segredos sao longos de verdade e ficam com a linha. */
+.settings__field:has(input[type='url']),
+.settings__field:has(input[type='password']),
+.settings__field:has(input.settings__field-long) {
+  flex: 1 1 100%;
+  max-inline-size: none;
 }
 
 .settings__field textarea {

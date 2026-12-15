@@ -271,6 +271,50 @@ E os três diálogos (tarefa, compromisso, perfil) fechavam com a palavra
 painéis de verdade, que fecham no "×". Dois deles ainda chamavam de "Fechar
 painel" o botão que, ao lado de "Criar", é **Cancelar**.
 
+### As Configurações do admin
+
+A página tem 44 campos, e migrar a tag de cada um não era o trabalho. Olhando
+a tela, o que estava errado era outra coisa.
+
+**A largura de um campo vinha do container, não do que ele guarda.**
+`.settings__fields` é um grid de uma coluna, então tudo que cai dentro dele
+estica. Resultado na mesma página: "Anexos / mensagem", cujo maior valor é
+**10**, tinha 120px; "Dias de retenção", cujo maior valor é **3650**, tinha
+**640px**. Oito campos numéricos atravessavam a tela para caber quatro
+dígitos, enquanto quatro outros, idênticos em natureza, ficavam estreitos. Um
+campo largo promete uma resposta longa.
+
+Agora a largura vem do tipo — o `max` de cada campo numérico já dizia quantos
+dígitos cabem, e o maior da página (10485760) cabe folgado em 9rem:
+
+| grupo | largura | o que é |
+|---|---|---|
+| número | 144px | os 12, do "10" ao "10485760" |
+| texto curto | 266px | host, usuário, remetente |
+| texto médio | 384px | nome, subject |
+| longo | 640px | URLs, chaves, segredos |
+
+Três coisas atrapalharam no caminho, e cada uma é uma regra para a próxima vez:
+
+- **O CSS lê o atributo, não a propriedade.** Dois campos não declaravam
+  `type`: para o DOM são `text`, para `input[type='text']` não são nada.
+- **`min-width` vence `max-width`**, por CSS e não por especificidade. A regra
+  base dava `min-width: 11rem` a todo campo, então nenhum teto encolhia nada.
+- **`:has()` leva a especificidade do argumento.**
+  `:has(input[type='text'])` é (0,2,1) e vencia `:has(.settings__field-long)`,
+  que é (0,2,0) — nomear o elemento empata, e aí a ordem decide.
+
+**Dez rótulos estavam escritos direto no template** — Provider, Host, From,
+URL, Batch, Subject, Timeout (ms), STARTTLS e a base URL do OpenRouter. A
+página não traduzia. Agora são chaves, nos nove locales.
+
+**O alvo de clique de uma opção tinha 977px**, a largura da coluna: clicar no
+vazio a centenas de pixels do texto alternava a opção, e o cursor dizia que
+ali não havia nada para clicar. E `.settings__check` estava definida **três
+vezes** — a cópia do painel de auditoria com `align-items: flex-start`, que
+deixava as duas opções dele com a caixa 2,8px acima do texto, entre 29
+centradas. Como a opção se monta já mora em `.vc-choice`; as cópias saíram.
+
 ### O que ainda fica
 
 **29 classes distintas** de ajuda/erro/descrição e os formulários restantes —

@@ -375,3 +375,59 @@ describe('um erro de formulario', () => {
     expect(regra![0]).not.toContain('--vc-ink-muted');
   });
 });
+
+describe('a pagina de Configuracoes do admin', () => {
+  const html = leia('apps/web/src/app/features/admin/admin-settings.page.html');
+
+  it('nao escreve rotulo de campo direto no template', () => {
+    // Dez rotulos — Provider, Host, From, URL, Batch, Subject, Timeout (ms),
+    // STARTTLS e a base URL do OpenRouter — estavam em texto cru: a pagina
+    // nao traduzia. AGENTS.md: texto visivel so via i18n.
+    const crus = [...html.matchAll(/<span>([^{<][^<]*)<\/span>/g)].map((m) => m[1].trim());
+    expect(crus).toEqual([]);
+  });
+
+  it('declara o type de cada campo, porque e dele que vem a largura', () => {
+    // O CSS le o atributo, nao a propriedade: um <input> sem type e "text"
+    // para o DOM e nada para input[type='text'], entao escapava da regra de
+    // largura e esticava pela coluna inteira.
+    const semTipo = [...html.matchAll(/<input\b[^>]*>/gs)].filter(
+      (m) => !m[0].includes('type='),
+    );
+    expect(semTipo.map((m) => m[0].replace(/\s+/g, ' ').slice(0, 60))).toEqual([]);
+  });
+
+  it('da ao campo a largura do que ele guarda', () => {
+    const scss = leia('apps/web/src/app/features/admin/admin-shared.scss');
+    // Sem zerar o min-width da regra base, nenhum max-width encolhe o campo:
+    // em CSS o minimo vence o maximo.
+    const numero = scss.match(/\.settings__field:has\(input\[type='number'\]\) \{[^}]*\}/s);
+    expect(numero).toBeTruthy();
+    expect(numero![0]).toContain('min-inline-size: 0');
+    expect(numero![0]).toContain('max-inline-size: 9rem');
+    // :has(input.x) e :has(input[type='text']) empatam em especificidade, e ai
+    // a ordem decide; :has(.x) sozinho perde e o campo longo nao estica.
+    expect(scss).toContain(".settings__field:has(input.settings__field-long)");
+  });
+
+  it('tem uma definicao so para a opcao', () => {
+    // Eram tres copias de .settings__check, e a do painel de auditoria usava
+    // align-items: flex-start: as duas opcoes dele saiam com a caixa colada no
+    // topo, 2,8px acima do texto, entre 29 opcoes centradas.
+    for (const arquivo of [
+      'apps/web/src/app/features/admin/admin-settings.page.html',
+      'apps/web/src/app/features/admin/content-audit-panel.scss',
+    ]) {
+      const regra = leia(arquivo).match(/\.settings__check \{[^}]*\}/s);
+      expect(regra, arquivo).toBeTruthy();
+      // Sem os comentarios: eles citam o que foi tirado, e o teste casaria
+      // com a propria explicacao.
+      const decls = regra![0].replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(decls, arquivo).not.toContain('align-items');
+      expect(decls, arquivo).not.toContain('display:');
+      // O label se esticava pela coluna: um clique no vazio alternava a opcao.
+      expect(regra![0], arquivo).toContain('inline-size: fit-content');
+      expect(regra![0], arquivo).toContain('cursor: pointer');
+    }
+  });
+});

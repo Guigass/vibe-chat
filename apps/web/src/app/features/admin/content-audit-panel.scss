@@ -16,8 +16,13 @@ form {
 }
 
 .settings__check {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
+  /* Terceira copia da mesma opcao, e a unica com align-items: flex-start — por
+     isso as duas opcoes deste painel tinham a caixa colada no topo, 2,8px
+     acima do texto, enquanto as outras 29 da pagina ficavam centradas. Como a
+     opcao se monta esta em .vc-choice, no styles.scss, que e global e alcanca
+     este componente; aqui sobra o que e so dele. */
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  cursor: pointer;
   font-size: 0.9rem;
 }

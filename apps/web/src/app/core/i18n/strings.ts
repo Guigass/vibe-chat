@@ -1487,6 +1487,17 @@ export const ui = {
   adminAiKill: $localize`:@@admin.aiKill:Kill switch da instância (IA)`,
   adminAiWorkspace: $localize`:@@admin.aiWorkspace:Habilitada neste workspace`,
   adminNewOpenRouterKey: $localize`:@@admin.newOpenRouterKey:Nova API key (OpenRouter)`,
+  /* Dez rotulos de campo estavam escritos direto no template: a pagina de
+     Configuracoes nao traduzia. */
+  adminProvider: $localize`:@@admin.provider:Provider`,
+  adminOpenRouterBaseUrl: $localize`:@@admin.openRouterBaseUrl:OpenRouter base URL`,
+  adminSmtpHostLabel: $localize`:@@admin.smtpHostLabel:Host`,
+  adminSmtpFromLabel: $localize`:@@admin.smtpFromLabel:From`,
+  adminStartTls: $localize`:@@admin.startTls:STARTTLS`,
+  adminWebhookUrlLabel: $localize`:@@admin.webhookUrlLabel:URL`,
+  adminAuditBatch: $localize`:@@admin.auditBatch:Batch`,
+  adminAuditTimeoutMs: $localize`:@@admin.auditTimeoutMs:Timeout (ms)`,
+  adminVapidSubject: $localize`:@@admin.vapidSubject:Subject`,
   adminReplaceKey: $localize`:@@admin.replaceKey:Substituir chave`,
   adminEmailSmtp: $localize`:@@admin.emailSmtp:E-mail / SMTP`,
   adminEmailKill: $localize`:@@admin.emailKill:Kill switch da instância (e-mail)`,
