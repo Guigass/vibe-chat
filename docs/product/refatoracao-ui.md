@@ -74,6 +74,29 @@ Duas pistas para quem continuar: conteúdo que **cresce depois** de carregar
 redimensionar a janela durante a abertura cancela o controlador. Falta saber de
 quem vem o relato: qual conversa, e se tinha mídia ou não lidas.
 
+## O padrão por trás de quase todos estes bugs
+
+Cinco telas, cinco causas diferentes na superfície — e a mesma por baixo:
+**o estilo estava escrito, mas no lugar errado.**
+
+| onde | o que estava escrito | por que não valia |
+| --- | --- | --- |
+| perfil | `z-index` no `:host` | `display: contents` apaga a caixa, e com ela o z-index |
+| largura dos campos do admin | regra em `admin-shared.scss` | encapsulada; a classe é do componente pai |
+| hierarquia das Configurações | três cópias em três arquivos | a do `<style>` do template vinha por último e vencia |
+| menu de cada tela | um menu por componente | nada compartilhado para herdar |
+| rodapé da coluna | cinco links e cinco iniciais | nunca foi decidido que aquilo é um menu |
+
+Daí as duas regras que valem para o resto da refatoração:
+
+1. **Um lugar só por decisão visual.** Menu → `.vc-menu` em `styles.scss`.
+   Vazio → `vc-empty-state`. Hierarquia do admin → `admin-shared.scss`. Uma
+   cópia a mais não é redundância inofensiva: é a que vai vencer a cascata.
+2. **Olhar, não medir.** Toda métrica desta página estava dentro da escala
+   enquanto as telas estavam ruins. Cada problema real apareceu em minutos
+   depois de abrir a tela e olhar — e três sondas minhas por `querySelector`
+   deram falso positivo onde o screenshot mostrou a verdade.
+
 ## Débito que atrapalha o resto
 
 `apps/web/src/app/layout/shell.page.scss` vive a 15,97 kB de um teto rígido de
