@@ -188,6 +188,7 @@ export const ui = {
 
   cancel: $localize`:@@common.cancel:Cancelar`,
   close: $localize`:@@common.close:Fechar`,
+  fieldRequired: $localize`:@@common.fieldRequired:obrigatório`,
   retry: $localize`:@@common.retry:Tentar novamente`,
   loading: $localize`:@@common.loading:Carregando…`,
   remove: $localize`:@@common.remove:Remover`,
@@ -2098,6 +2099,8 @@ export const ui = {
   dsGhost: $localize`:@@designSystem.ghost:Fantasma`,
   dsSubtle: $localize`:@@designSystem.subtle:Suave`,
   dsName: $localize`:@@designSystem.name:Nome`,
+  dsNameHint: $localize`:@@designSystem.nameHint:Como aparece para o resto do workspace.`,
+  dsNameError: $localize`:@@designSystem.nameError:Escolha um nome com ao menos dois caracteres.`,
   dsPlaceholder: $localize`:@@designSystem.placeholder:Digite aqui`,
   dsChannel: $localize`:@@designSystem.channel:Canal`,
   dsOptionGeneral: $localize`:@@designSystem.optionGeneral:Geral`,

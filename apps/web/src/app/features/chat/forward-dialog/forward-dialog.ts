@@ -22,7 +22,7 @@ const MAX_TARGETS = 5;
         </header>
 
         <label class="fwd__search">
-          <span class="sr-only">{{ ui.forwardSearchAria }}</span>
+          <span class="vc-sr-only">{{ ui.forwardSearchAria }}</span>
           <input
             type="search"
             [value]="query()"

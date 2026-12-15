@@ -7,6 +7,7 @@
             <vc-input
               [label]="ui.composerPollQuestion"
               [placeholder]="ui.composerPollQuestionPh"
+              [required]="true"
               [(value)]="pollQuestion"
             />
             @for (option of pollOptions(); track $index; let i = $index) {

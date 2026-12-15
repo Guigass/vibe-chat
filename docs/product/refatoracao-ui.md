@@ -211,9 +211,39 @@ Um susto que não era: achei que o login anunciasse erro com `role="status"`.
 Não: o erro usa `role="alert"`, e o `status` é do aviso de SSO indisponível,
 onde é o papel certo.
 
-### O que fica
+### O vc-input completo (resolvido)
 
-**29 classes distintas** de ajuda/erro/descrição, uma por componente, e o
-`vc-input` sem lugar para ajuda, erro ou marca de obrigatório — enquanto 53
-arquivos escrevem o próprio `<label>` e só 7 usam `vc-input`. Unificar isso é
-um passo próprio, maior que este.
+O componente só tinha rótulo. Por isso 53 arquivos escreviam o próprio
+`<label>` — era o único jeito de mostrar uma ajuda ou um erro ao lado do campo.
+
+**O preço disso não aparecia na tela.** No app inteiro havia **um**
+`aria-describedby` e **nenhum** `aria-invalid`. A ajuda estava escrita e não
+chegava a quem usa leitor de tela; um campo inválido não se anunciava inválido.
+E não havia **nenhuma** marca de obrigatório: um campo que precisa ser
+preenchido era igual a um que pode ser pulado.
+
+O componente agora recebe `hint`, `error` e `required`, e faz o que ninguém faz
+à mão em 53 lugares:
+
+- gera um id e liga o `<label for>` a ele, sempre;
+- aponta `aria-describedby` para a ajuda ou para o erro, e **o alvo existe**;
+- põe `aria-invalid` e `role="alert"` quando há erro, com borda vermelha no
+  campo — inválido se vê, não só se anuncia;
+- esconde a ajuda enquanto há erro, porque dois textos sob o mesmo campo
+  competem e o erro é o que importa naquele momento;
+- marca o obrigatório com uma estrela decorativa e a palavra para quem ouve;
+- **não** põe `aria-label` quando há rótulo visível, que venceria o texto da
+  tela e permitiria que os dois divergissem sem ninguém notar.
+
+Os oito testes olham o DOM montado, não o texto do arquivo.
+
+**De quebra, um bug achado no caminho:** a classe de texto só para leitor de
+tela é `.vc-sr-only`, mas dois lugares usavam `sr-only`, sem prefixo — que não
+existe. Esses dois textos, escritos para ninguém ver, estavam visíveis na tela.
+
+### O que ainda fica
+
+**29 classes distintas** de ajuda/erro/descrição, uma por componente, e os 53
+arquivos que ainda escrevem o próprio `<label>`. O componente agora dá conta
+deles; migrá-los é trabalho de volume, um formulário por vez, e cada migração
+muda larguras e espaçamentos que precisam ser olhados.

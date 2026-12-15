@@ -160,7 +160,7 @@
               <td class="mono">{{ member.email }}</td>
               <td>
                 @if (canEditRole(member)) {
-                  <label class="sr-only" [attr.for]="'role-' + member.userId"
+                  <label class="vc-sr-only" [attr.for]="'role-' + member.userId"
                     >{{ fillTemplate(ui.adminRoleOf, { name: member.displayName }) }}</label
                   >
                   <hlm-select

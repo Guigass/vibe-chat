@@ -48,7 +48,19 @@
       </vc-toolbar>
       <vc-tabs [tabs]="tabs" [(active)]="tab" />
       <vc-cluster>
-        <vc-input [label]="ui.dsName" [placeholder]="ui.dsPlaceholder" [(value)]="name" />
+        <vc-input
+          [label]="ui.dsName"
+          [placeholder]="ui.dsPlaceholder"
+          [hint]="ui.dsNameHint"
+          [required]="true"
+          [(value)]="name"
+        />
+        <vc-input
+          [label]="ui.dsName"
+          [placeholder]="ui.dsPlaceholder"
+          [error]="ui.dsNameError"
+          [value]="''"
+        />
         <vc-select [label]="ui.dsChannel" [(value)]="channel" [options]="channelOptions" />
       </vc-cluster>
       <vc-card [title]="ui.dsCardTitle">
