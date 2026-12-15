@@ -97,7 +97,6 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
     }
     .capture__actions button:focus-visible, .capture__banner button:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .capture__error { color: var(--vc-danger); }
     @media (max-width: 960px) {

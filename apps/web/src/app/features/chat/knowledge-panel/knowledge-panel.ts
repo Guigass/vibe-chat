@@ -48,10 +48,8 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
           <button type="submit" data-testid="knowledge-create-collection" [disabled]="knowledge.saving()">{{ ui.knowledgeCreateCollection }}</button>
         </form>
       }
-      <!-- Sem colecao nenhuma a lista nao entra: uma <ul> vazia nao mostra
-           nada e mesmo assim o leitor de tela anuncia "lista, 0 itens". Falta
-           aqui a palavra que diz que nao ha colecoes — a string nao existe em
-           nenhum dos nove locales, e inventa-la nao e decisao de quem passa. -->
+      <!-- Sem colecao nenhuma a lista nao entra: uma <ul> vazia nao mostra nada
+           e mesmo assim o leitor de tela anuncia "lista, 0 itens". -->
       @if (knowledge.collections().length) {
         <ul>
           @for (collection of knowledge.collections(); track collection.id) {
@@ -60,6 +58,8 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
             </li>
           }
         </ul>
+      } @else {
+        <vc-empty-state [title]="ui.knowledgeCollectionsEmpty" [inline]="true" />
       }
       @if (knowledge.results(); as results) {
         @if (results.length) {

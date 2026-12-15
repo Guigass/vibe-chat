@@ -80,7 +80,6 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
     }
     .federation__actions button:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .federation__error { color: var(--vc-ink); }
   `,

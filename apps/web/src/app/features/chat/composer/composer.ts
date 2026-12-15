@@ -43,6 +43,7 @@ import { ComposerSlashNotice } from './composer-slash-notice';
 import { ComposerSlashSession } from './composer-slash-session';
 import { ComposerState } from './composer-state';
 import { ComposerSubmit } from './composer-submit';
+import { ComposerDrawers } from './composer-drawers';
 
 /** Lembra se a regua de formatacao estava aberta, como o painel de contexto. */
 const FORMAT_BAR_KEY = 'vc.composerFormatBar';
@@ -130,6 +131,7 @@ export class Composer {
    * sempre; quem nunca formata nao paga por quatro icones permanentes. */
   readonly formatBarOpen = signal(readFormatBarOpen());
   readonly moreOpen = signal(false);
+  private readonly drawers = inject(ComposerDrawers);
 
   /** Enquete e agendamento: o que nao se usa a cada mensagem. */
   readonly moreActions = computed(() => {
@@ -154,11 +156,27 @@ export class Composer {
         key: 'schedule-list',
         label: this.schedule.panelOpen() ? ui.scheduleCloseList : ui.scheduleOpenList,
         pressed: this.schedule.panelOpen(),
-        run: () => this.schedule.togglePanel(),
+        run: () => this.toggleSchedulePanel(),
       });
     }
     return actions;
   });
+
+  /* A agenda e aberta de dentro do menu de mais acoes, entao chega aqui com
+   * 'mais' marcado como a gaveta da vez; o painel toma o lugar. O store de
+   * agenda nao conhece o coordenador de proposito: ele vive em core, e a
+   * coordenacao e assunto do composer. */
+  private toggleSchedulePanel(): void {
+    this.schedule.togglePanel();
+    if (this.schedule.panelOpen()) this.drawers.abrir('agenda');
+    else this.drawers.fechar('agenda');
+  }
+
+  /** O menu de mais acoes abriu: o que estava flutuando no mesmo canto sai. */
+  openMoreMenu(): void {
+    this.moreOpen.set(true);
+    this.drawers.abrir('mais');
+  }
 
   toggleFormatBar(): void {
     this.formatBarOpen.update((open) => {

@@ -133,7 +133,6 @@ interface ChoiceOption {
     }
     .appearance__choice:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .appearance__swatch {
       width: 0.85rem;

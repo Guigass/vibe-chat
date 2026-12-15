@@ -129,7 +129,6 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
     }
     .notes__banner button:focus-visible, .notes button:focus-visible, :host > button:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .notes__error { color: var(--vc-danger); }
     @media (max-width: 960px) {

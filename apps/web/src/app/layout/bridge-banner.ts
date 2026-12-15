@@ -81,7 +81,6 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
     }
     .bridge__actions button:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .bridge__error { color: var(--vc-ink); }
   `,

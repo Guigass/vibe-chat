@@ -118,7 +118,7 @@ const reactions = ['👍', '✅', '👀', '🎉'] as const;
       line-height: 1.2; padding: 0.25rem 0.6rem; cursor: pointer;
     }
     .huddle__toggle:focus-visible, .huddle__actions button:focus-visible, .huddle__close:focus-visible {
-      outline: none; box-shadow: var(--vc-focus-ring);
+      outline: none;
     }
     .huddle__toggle[aria-expanded='true'] { background: color-mix(in srgb, var(--vc-accent) 16%, var(--vc-surface)); }
     .huddle__panel {

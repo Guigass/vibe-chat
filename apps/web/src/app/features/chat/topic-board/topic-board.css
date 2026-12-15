@@ -60,7 +60,6 @@
 .topic-board__composer textarea:focus-visible,
 .topic-board button:focus-visible {
   outline: none;
-  box-shadow: var(--vc-focus-ring);
 }
 
 .topic-board__messages {

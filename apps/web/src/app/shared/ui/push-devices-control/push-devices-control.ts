@@ -77,7 +77,6 @@ import { ui } from '../../../core/i18n/strings';
     }
     .vc-push-devices__remove:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
   `,
 })

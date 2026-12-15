@@ -44,10 +44,14 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       } @else if (saved.error()) {
         <p class="saved-panel__status" role="alert">{{ saved.error() }}</p>
       } @else if (!saved.items().length) {
-        <vc-empty-state
-          [title]="saved.showCompleted() ? ui.savedEmptyDone : ui.savedEmptyHint"
-          [inline]="true"
-        />
+        @if (saved.showCompleted()) {
+          <!-- Um filtro sem resultado: quem marcou "concluidos" sabe o que fez. -->
+          <vc-empty-state [title]="ui.savedEmptyDone" [inline]="true" />
+        } @else {
+          <!-- Nada salvo e o comeco de todo mundo: diz o fato e explica para
+               que serve a lista, que e o que a dica sempre teve a dizer. -->
+          <vc-empty-state [title]="ui.savedEmpty" [description]="ui.savedEmptyHint" />
+        }
       } @else {
         <ul class="saved-panel__list">
           @for (item of saved.items(); track item.messageId) {

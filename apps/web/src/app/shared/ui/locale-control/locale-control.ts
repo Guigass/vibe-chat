@@ -39,7 +39,6 @@ import { ui } from '../../../core/i18n/strings';
     }
     .locale-control select:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .locale-control--field {
       display: block;

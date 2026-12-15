@@ -4,6 +4,7 @@ import { LocaleService } from '../../../core/i18n/locale.service';
 import { EmojiPicker } from '../../../shared/ui/emoji-picker/emoji-picker';
 import { ComposerMentions } from './composer-mentions';
 import { ComposerSlashSession } from './composer-slash-session';
+import { ComposerDrawers } from './composer-drawers';
 
 /* O emoji morava na regua de formatacao. Agora que a regua abre sob demanda,
  * ele precisa de casa propria: inserir um emoji e algo que se faz sempre, nao
@@ -36,7 +37,7 @@ import { ComposerSlashSession } from './composer-slash-session';
         [open]="open()"
         [locale]="emojiLocale()"
         (select)="insert($event)"
-        (closed)="open.set(false)"
+        (closed)="close()"
       />
     </div>
   `,
@@ -47,19 +48,29 @@ export class ComposerEmojiButton {
   private readonly mentions = inject(ComposerMentions);
   private readonly slashSession = inject(ComposerSlashSession);
   readonly ui = ui;
-  readonly open = signal(false);
+  private readonly drawers = inject(ComposerDrawers);
+  /* Quem manda e o coordenador: se outra gaveta tomou a vez, o seletor fecha
+     sozinho, sem que o botao de la precise conhecer este aqui. */
+  readonly open = computed(() => this.drawers.estaAbertaSinal('emoji')());
   readonly emojiLocale = computed(() => (this.locales.locale() === 'en' ? 'en' : 'pt'));
   readonly emoji = output<string>();
 
   toggle(event: Event): void {
     event.stopPropagation();
-    this.open.update((value) => !value);
+    // Pelo coordenador: abrir o emoji tem de fechar o menu de mais acoes, que
+    // mora no mesmo canto e ficava empilhado por cima dele.
+    this.drawers.alternar('emoji');
     this.mentions.close();
     this.slashSession.close();
   }
 
+  /** O seletor pediu para fechar (Esc, clique fora). */
+  close(): void {
+    this.drawers.fechar('emoji');
+  }
+
   insert(value: string): void {
-    this.open.set(false);
+    this.drawers.fechar('emoji');
     this.emoji.emit(value);
   }
 }

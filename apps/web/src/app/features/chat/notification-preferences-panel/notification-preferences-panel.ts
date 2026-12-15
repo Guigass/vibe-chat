@@ -289,7 +289,6 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
     .notif-panel__choice input:focus-visible,
     .notif-panel__day:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .notif-panel__choice--legend {
       font-weight: 600;
@@ -405,7 +404,6 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
     }
     .notif-panel__chip-remove:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .notif-panel__suggestions {
       list-style: none;
@@ -436,7 +434,6 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
     }
     .notif-panel__suggest:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .notif-panel__actions {
       display: flex;

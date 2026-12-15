@@ -76,13 +76,19 @@ import { Avatar } from '../../../shared/ui/avatar/avatar';
     }
   `,
   styles: `
-    :host { position: fixed; inset: 0; z-index: var(--vc-z-modal); display: contents; }
+    /* O host nao desenha nada (display: contents), e por isso position, inset
+       e z-index nele nao valiam nada: o painel abria ATRAS das mensagens, com
+       o fundo escuro sem escurecer coisa alguma. Quem se posiciona sao os dois
+       filhos, e e neles que a camada tem de estar. */
+    :host { display: contents; }
     .profile-drawer__backdrop {
       position: fixed; inset: 0; border: 0;
+      z-index: var(--vc-z-modal);
       background: color-mix(in srgb, var(--vc-ink) 35%, transparent);
     }
     .profile-drawer {
       position: fixed; top: 0; right: 0; bottom: 0; width: min(24rem, 100%);
+      z-index: calc(var(--vc-z-modal) + 1);
       overflow: auto; display: grid; align-content: start; gap: var(--vc-space-3);
       padding: var(--vc-space-4); border-left: 1px solid var(--vc-border);
       background: var(--vc-surface-elevated); color: var(--vc-ink);

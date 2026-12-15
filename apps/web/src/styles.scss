@@ -62,7 +62,6 @@ a:hover {
 :focus-visible {
   outline: 2px solid var(--vc-brand) !important;
   outline-offset: 2px;
-  box-shadow: var(--vc-focus-ring);
 }
 
 .vc-skip-link {
@@ -78,9 +77,27 @@ a:hover {
 .vc-skip-link:focus { transform: none; }
 
 /* Include compact controls; inline links in message prose retain text layout. */
-button, input:not([type='hidden']), select, textarea, [role='button'] {
+button, input:not([type='hidden']):not([type='checkbox']):not([type='radio']),
+select, textarea, [role='button'] {
   min-width: 24px;
   min-height: 24px;
+}
+
+/* A caixinha de um checkbox nao e o alvo: o alvo e o rotulo inteiro, que e
+   onde a pessoa clica. Forcar 24px na caixa so a inchava — 1,7 vez a altura
+   do texto ao lado — sem aumentar area clicavel nenhuma. A caixa acompanha o
+   texto, e o rotulo garante o alvo. */
+input[type='checkbox'], input[type='radio'] {
+  inline-size: var(--vc-space-4);
+  block-size: var(--vc-space-4);
+  flex: none;
+}
+
+label:has(> input[type='checkbox']), label:has(> input[type='radio']) {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  min-height: var(--vc-space-6);
 }
 input::placeholder, textarea::placeholder {
   color: var(--vc-ink-muted);
@@ -296,4 +313,16 @@ html[data-theme='dark'] {
   .vc-tooltip[data-state='closed'] {
     animation: none;
   }
+}
+
+/* Um campo de 1137px e uma linha que ninguem le: o olho perde a volta e o que
+   foi digitado se perde na faixa vazia. Metade dos campos das Configuracoes do
+   admin passava de 700px. Formulario tem largura de leitura, nao largura de
+   tela. Mora aqui, e nao em admin-shared.scss, porque .admin-shell__content e
+   do componente pai: de dentro do estilo encapsulado de cada pagina o seletor
+   nunca casaria. */
+.admin-shell__content input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+.admin-shell__content select,
+.admin-shell__content textarea {
+  max-width: 40rem;
 }
