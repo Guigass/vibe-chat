@@ -3,6 +3,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
 import { ScheduleStore } from '../../../core/services/schedule.store';
 import { ScheduleItem } from '../../../shared/models/chat.models';
 import { Button } from '../../../shared/ui';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 function browserTimeZone(): string {
   try {
@@ -21,7 +22,7 @@ function defaultLocalInput(): string {
 @Component({
   selector: 'vc-schedule-panel',
   standalone: true,
-  imports: [Button],
+  imports: [Button, EmptyState],
   template: `
     <section class="schedule-panel" [attr.aria-label]="ui.composerScheduleList">
       <header class="schedule-panel__header">
@@ -66,7 +67,7 @@ function defaultLocalInput(): string {
       } @else if (schedule.error(); as error) {
         <p role="alert">{{ error }}</p>
       } @else if (!schedule.items().length) {
-        <p>{{ ui.composerScheduleEmpty }}</p>
+        <vc-empty-state [title]="ui.composerScheduleEmpty" [inline]="true" />
       } @else {
         <ul class="schedule-panel__list">
           @for (item of schedule.items(); track item.id) {

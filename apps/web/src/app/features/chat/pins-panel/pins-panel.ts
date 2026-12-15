@@ -3,11 +3,12 @@ import { PinStore } from '../../../core/services/pin.store';
 import { PinnedMessageItem } from '../../../shared/models/chat.models';
 import { IconButton } from '../../../shared/ui';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-pins-panel',
   standalone: true,
-  imports: [IconButton],
+  imports: [IconButton, EmptyState],
   template: `
     <section class="pins-panel" [attr.aria-label]="ui.pinnedMessages">
       <header class="pins-panel__header">
@@ -22,7 +23,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       } @else if (error()) {
         <p class="pins-panel__status" role="alert">{{ error() }}</p>
       } @else if (!pins().length) {
-        <p class="pins-panel__status">{{ ui.pinsEmpty }}</p>
+        <vc-empty-state [title]="ui.pinsEmpty" [inline]="true" />
       } @else {
         <ul class="pins-panel__list">
           @for (pin of pins(); track pin.messageId) {

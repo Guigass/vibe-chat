@@ -3,11 +3,12 @@ import { SavedStore } from '../../../core/services/saved.store';
 import { SavedMessageItem } from '../../../shared/models/chat.models';
 import { IconButton } from '../../../shared/ui';
 import { ui } from '../../../core/i18n/strings';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-saved-panel',
   standalone: true,
-  imports: [IconButton],
+  imports: [IconButton, EmptyState],
   template: `
     <section class="saved-panel" [attr.aria-label]="ui.savedMessages">
       <header class="saved-panel__header">
@@ -43,13 +44,10 @@ import { ui } from '../../../core/i18n/strings';
       } @else if (saved.error()) {
         <p class="saved-panel__status" role="alert">{{ saved.error() }}</p>
       } @else if (!saved.items().length) {
-        <p class="saved-panel__status">
-          @if (saved.showCompleted()) {
-            {{ ui.savedEmptyDone }}
-          } @else {
-            {{ ui.savedEmptyHint }}
-          }
-        </p>
+        <vc-empty-state
+          [title]="saved.showCompleted() ? ui.savedEmptyDone : ui.savedEmptyHint"
+          [inline]="true"
+        />
       } @else {
         <ul class="saved-panel__list">
           @for (item of saved.items(); track item.messageId) {

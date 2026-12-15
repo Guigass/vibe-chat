@@ -9,11 +9,12 @@ import { PinStore } from '../../../core/services/pin.store';
 import { idsEqual } from '../../../core/services/message-sync';
 import { ChannelRosterMember, PinnedMessageItem } from '../../../shared/models/chat.models';
 import { Avatar, Button, IconButton, Input } from '../../../shared/ui';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-channel-members-panel',
   standalone: true,
-  imports: [Avatar, Button, IconButton, Input],
+  imports: [Avatar, Button, IconButton, Input, EmptyState],
   template: `
     <section class="members-panel" data-testid="channel-members-panel" [attr.aria-label]="ui.channelDetails">
       <header class="members-panel__header">
@@ -48,7 +49,7 @@ import { Avatar, Button, IconButton, Input } from '../../../shared/ui';
       } @else if (error() && !members().length) {
         <p class="members-panel__status" role="alert">{{ error() }}</p>
       } @else if (!members().length) {
-        <p class="members-panel__status">{{ ui.channelMembersEmpty }}</p>
+        <vc-empty-state [title]="ui.channelMembersEmpty" [inline]="true" />
       } @else {
         @for (group of presenceGroups(); track group.key) {
           <section class="members-panel__group" [attr.data-testid]="'channel-details-' + group.key">
@@ -114,7 +115,7 @@ import { Avatar, Button, IconButton, Input } from '../../../shared/ui';
           />
           @if (addQuery().trim()) {
             @if (!candidates().length) {
-              <p class="members-panel__status">{{ ui.channelMembersSearchEmpty }}</p>
+              <vc-empty-state [title]="ui.channelMembersSearchEmpty" [inline]="true" />
             } @else {
               <ul class="members-panel__list">
                 @for (candidate of candidates(); track candidate.userId) {

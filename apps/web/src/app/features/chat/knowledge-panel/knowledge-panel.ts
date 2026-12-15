@@ -3,11 +3,12 @@ import { ui } from '../../../core/i18n/strings';
 import { KnowledgeStore } from '../../../core/services/knowledge.store';
 import { CanvasEditor } from './canvas-editor';
 import { CanvasSession } from './canvas-session';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-knowledge-panel',
   standalone: true,
-  imports: [CanvasEditor],
+  imports: [CanvasEditor, EmptyState],
   template: `
     <section class="knowledge-panel" [attr.aria-label]="ui.knowledgePanel" data-testid="knowledge-panel">
       <header>
@@ -47,21 +48,29 @@ import { CanvasSession } from './canvas-session';
           <button type="submit" data-testid="knowledge-create-collection" [disabled]="knowledge.saving()">{{ ui.knowledgeCreateCollection }}</button>
         </form>
       }
-      <ul>
-        @for (collection of knowledge.collections(); track collection.id) {
-          <li [style.padding-inline-start]="collection.parentId ? 'var(--vc-space-3)' : '0'">
-            <button type="button" (click)="knowledge.selectCollection(collection.id)">{{ collection.title }}</button>
-          </li>
-        }
-      </ul>
-      @if (knowledge.results(); as results) {
+      <!-- Sem colecao nenhuma a lista nao entra: uma <ul> vazia nao mostra
+           nada e mesmo assim o leitor de tela anuncia "lista, 0 itens". Falta
+           aqui a palavra que diz que nao ha colecoes — a string nao existe em
+           nenhum dos nove locales, e inventa-la nao e decisao de quem passa. -->
+      @if (knowledge.collections().length) {
         <ul>
-          @for (item of results; track item.id) {
-            <li><button type="button" (click)="knowledge.selectPage(item.id)">{{ item.title }}</button></li>
-          } @empty {
-            <li>{{ ui.knowledgeEmpty }}</li>
+          @for (collection of knowledge.collections(); track collection.id) {
+            <li [style.padding-inline-start]="collection.parentId ? 'var(--vc-space-3)' : '0'">
+              <button type="button" (click)="knowledge.selectCollection(collection.id)">{{ collection.title }}</button>
+            </li>
           }
         </ul>
+      }
+      @if (knowledge.results(); as results) {
+        @if (results.length) {
+          <ul>
+            @for (item of results; track item.id) {
+              <li><button type="button" (click)="knowledge.selectPage(item.id)">{{ item.title }}</button></li>
+            }
+          </ul>
+        } @else {
+          <vc-empty-state [title]="ui.knowledgeEmpty" [inline]="true" />
+        }
       }
       @if (knowledge.selectedCollectionId()) {
         @if (knowledge.canEdit()) {
@@ -73,13 +82,15 @@ import { CanvasSession } from './canvas-session';
             <button type="submit" data-testid="knowledge-create-page" [disabled]="knowledge.saving()">{{ ui.knowledgeCreatePage }}</button>
           </form>
         }
-        <ul>
-          @for (item of knowledge.pages(); track item.id) {
-            <li><button type="button" (click)="knowledge.selectPage(item.id)">{{ item.title }}</button></li>
-          } @empty {
-            <li>{{ ui.knowledgeEmpty }}</li>
-          }
-        </ul>
+        @if (knowledge.pages().length) {
+          <ul>
+            @for (item of knowledge.pages(); track item.id) {
+              <li><button type="button" (click)="knowledge.selectPage(item.id)">{{ item.title }}</button></li>
+            }
+          </ul>
+        } @else {
+          <vc-empty-state [title]="ui.knowledgeEmpty" [inline]="true" />
+        }
       }
       @if (knowledge.page(); as page) {
         <form (submit)="save($event)">

@@ -3,11 +3,12 @@ import { ui } from '../../../core/i18n/strings';
 import { TaskStore } from '../../../core/services/task.store';
 import { TaskItem, TaskListState, TaskView } from '../../../core/api/task-api.service';
 import { IconButton } from '../../../shared/ui/icon-button/icon-button';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-task-panel',
   standalone: true,
-  imports: [IconButton],
+  imports: [IconButton, EmptyState],
   template: `
     <section class="task-panel" [attr.aria-label]="ui.taskPanel" data-testid="task-panel">
       <header>
@@ -35,7 +36,7 @@ import { IconButton } from '../../../shared/ui/icon-button/icon-button';
       } @else if (tasks.error()) {
         <p role="alert">{{ tasks.error() }}</p>
       } @else if (!tasks.items().length) {
-        <p>{{ ui.taskEmpty }}</p>
+        <vc-empty-state [title]="ui.taskEmpty" [inline]="true" />
       } @else {
         <ul>
           @for (item of tasks.items(); track item.id) {

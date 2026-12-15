@@ -1,13 +1,30 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 
+/**
+ * O vazio de um painel ou de uma lista.
+ *
+ * Sao duas coisas diferentes, e o app tem as duas: um painel que ainda nao tem
+ * nada convida a primeira acao e merece o bloco inteiro; um filtro sem
+ * resultado nao convida a nada — quem filtrou sabe o que fez, e so precisa
+ * saber que ali nao tem. Dar o mesmo peso aos dois faz o filtro gritar.
+ *
+ * Antes de existir esta escolha, cada painel resolvia por conta: na mesma
+ * terceira coluna conviviam tres tamanhos de fonte e duas cores para dizer "nao
+ * tem nada", e os que nao tinham classe herdavam a cor do texto normal — um
+ * aviso de ausencia com o peso visual de uma mensagem de verdade.
+ */
 @Component({
   selector: 'vc-empty-state',
   standalone: true,
   template: `
-    <div class="vc-empty">
-      <h3>{{ title() }}</h3>
-      @if (description()) {
-        <p>{{ description() }}</p>
+    <div class="vc-empty" [class.vc-empty--inline]="inline()" [attr.role]="role()">
+      @if (inline()) {
+        <p class="vc-empty__line">{{ title() }}</p>
+      } @else {
+        <h3>{{ title() }}</h3>
+        @if (description()) {
+          <p>{{ description() }}</p>
+        }
       }
       <div class="vc-empty__actions">
         <ng-content />
@@ -30,9 +47,29 @@ import { Component, input } from '@angular/core';
       max-width: 28rem;
       line-height: 1.5;
     }
+    /* Um filtro sem resultado e uma nota ao lado do que se filtrou, nao um
+       convite: fica onde a lista estaria, discreto, sem ocupar a coluna. */
+    .vc-empty--inline {
+      text-align: start;
+      padding: var(--vc-space-3) 0;
+    }
+    .vc-empty__line {
+      margin: 0;
+      font-size: var(--vc-text-sm);
+    }
+    .vc-empty--inline .vc-empty__actions:empty {
+      display: none;
+    }
   `,
 })
 export class EmptyState {
   readonly title = input.required<string>();
   readonly description = input<string>('');
+  /** Uma nota discreta no lugar da lista, para filtro sem resultado. */
+  readonly inline = input(false);
+  /* Um painel que fica vazio enquanto a pessoa olha — ela mudou o filtro, ou a
+   * ultima tarefa saiu da lista — tem de se anunciar, senao a lista some em
+   * silencio para quem usa leitor de tela. O vazio de entrada nao: ja estava
+   * assim quando o painel abriu. */
+  protected readonly role = computed(() => (this.inline() ? 'status' : null));
 }

@@ -282,7 +282,25 @@ Sem texto na tela, o nome da ação passa a viver no `label` do `vc-icon-button`
 mais o fundo em `--vc-accent` (`.vc-icon-btn--on`), já que não há mais troca de
 texto para anunciá-lo. Todo botão da barra que alterna um estado usa esse par.
 
-### Camadas
+### O vazio
+
+São duas coisas, e o app tem as duas. Um painel que ainda não tem nada convida
+à primeira ação e merece o bloco inteiro — `vc-empty-state` com `title` e
+`description`. Um filtro sem resultado não convida a nada: quem filtrou sabe o
+que fez e só precisa saber que ali não tem — `[inline]="true"`, uma linha
+discreta onde a lista estaria. Dar o mesmo peso aos dois faz o filtro gritar.
+
+A lista que esvazia enquanto a pessoa olha — ela mudou o filtro, a última tarefa
+saiu — se anuncia (`role="status"`); o vazio de entrada não, porque já estava
+assim quando o painel abriu.
+
+No admin, 25 páginas dizem isso por `.admin-empty`, que carrega os mesmos
+valores do modo discreto.
+
+Uma lista sem itens não entra no DOM: não mostra nada e mesmo assim o leitor de
+tela anuncia "lista, 0 itens".
+
+## Camadas
 
 `--vc-z-base` … `--vc-z-skip` valem **entre componentes**: quem sobe a esse
 nível passa por cima de outra parte do app, e por isso tem nome — `30` não diz

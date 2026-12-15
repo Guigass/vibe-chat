@@ -3,11 +3,12 @@ import { FollowedThreadsStore } from '../../../core/services/followed-threads.st
 import { FollowedThreadItem } from '../../../shared/models/chat.models';
 import { IconButton, Badge } from '../../../shared/ui';
 import { ui } from '../../../core/i18n/strings';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-followed-threads-panel',
   standalone: true,
-  imports: [IconButton, Badge],
+  imports: [IconButton, Badge, EmptyState],
   template: `
     <section class="followed-threads-panel" [attr.aria-label]="ui.channelFollowedThreads">
       <header class="followed-threads-panel__header">
@@ -22,8 +23,10 @@ import { ui } from '../../../core/i18n/strings';
       } @else if (followed.error()) {
         <p class="followed-threads-panel__status" role="alert">{{ followed.error() }}</p>
       } @else if (!followed.items().length) {
-        <p class="followed-threads-panel__status">{{ ui.threadFollowEmpty }}</p>
-        <p class="followed-threads-panel__hint">{{ ui.threadFollowEmptyHint }}</p>
+        <vc-empty-state
+          [title]="ui.threadFollowEmpty"
+          [description]="ui.threadFollowEmptyHint"
+        />
       } @else {
         <ul class="followed-threads-panel__list">
           @for (item of followed.items(); track item.threadId) {
@@ -68,15 +71,10 @@ import { ui } from '../../../core/i18n/strings';
       font-weight: 600;
     }
 
-    .followed-threads-panel__status,
-    .followed-threads-panel__hint {
+    .followed-threads-panel__status {
       margin: 0;
       color: var(--vc-text-muted);
       font-size: var(--vc-text-sm);
-    }
-
-    .followed-threads-panel__hint {
-      font-size: var(--vc-text-xs);
     }
 
     .followed-threads-panel__list {

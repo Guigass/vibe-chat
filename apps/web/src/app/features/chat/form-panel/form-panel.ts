@@ -4,11 +4,12 @@ import { FormField, FormFieldType, FormSchema } from '../../../core/api/form-api
 import { FormStore } from '../../../core/services/form.store';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { IconButton } from '../../../shared/ui/icon-button/icon-button';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-form-panel',
   standalone: true,
-  imports: [IconButton],
+  imports: [IconButton, EmptyState],
   template: `
     <section class="form-panel" [attr.aria-label]="ui.formPanel" data-testid="form-panel">
       <header>
@@ -145,7 +146,7 @@ import { IconButton } from '../../../shared/ui/icon-button/icon-button';
         } @else if (forms.error()) {
           <p role="alert">{{ forms.error() }}</p>
         } @else if (!forms.items().length) {
-          <p>{{ ui.formEmpty }}</p>
+          <vc-empty-state [title]="ui.formEmpty" [inline]="true" />
         } @else {
           <ul>
             @for (item of forms.items(); track item.id) {

@@ -2,10 +2,12 @@ import { Component, effect, inject, signal } from '@angular/core';
 import { IncidentApiService, IncidentDetail, IncidentSeverity } from '../../../core/api/incident-api.service';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { ChannelStore } from '../../../core/services/channel.store';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-incident-banner',
   standalone: true,
+  imports: [EmptyState],
   template: `
     @if (incident(); as room) {
       <section class="incident" [attr.data-severity]="room.severity" data-testid="incident-banner" [attr.aria-label]="ui.incidentBanner">
@@ -50,7 +52,7 @@ import { ChannelStore } from '../../../core/services/channel.store';
             </ul>
             <h2>{{ ui.incidentTimeline }}</h2>
             @if (room.timeline.length === 0) {
-              <p>{{ ui.incidentEmptyTimeline }}</p>
+              <vc-empty-state [title]="ui.incidentEmptyTimeline" [inline]="true" />
             } @else {
               <ul>
                 @for (item of room.timeline; track item.id) {

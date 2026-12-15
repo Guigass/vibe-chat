@@ -4,11 +4,12 @@ import { ui } from '../../../core/i18n/strings';
 import { CommitmentStore } from '../../../core/services/commitment.store';
 import { IconButton } from '../../../shared/ui';
 import { CommitmentKind } from '../../../core/api/commitment-api.service';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-commitment-panel',
   standalone: true,
-  imports: [IconButton, DatePipe],
+  imports: [IconButton, DatePipe, EmptyState],
   template: `
     <section class="commitment-panel" [attr.aria-label]="ui.commitmentPanel" data-testid="commitment-panel">
       <header>
@@ -40,7 +41,7 @@ import { CommitmentKind } from '../../../core/api/commitment-api.service';
       } @else if (commitments.error()) {
         <p role="alert">{{ commitments.error() }}</p>
       } @else if (!commitments.items().length) {
-        <p>{{ ui.commitmentEmpty }}</p>
+        <vc-empty-state [title]="ui.commitmentEmpty" [inline]="true" />
       } @else {
         <ul>
           @for (item of commitments.items(); track item.id) {

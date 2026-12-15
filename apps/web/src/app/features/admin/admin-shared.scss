@@ -132,9 +132,14 @@
   max-width: 62ch;
 }
 
+/* "Nao tem nada aqui" tem de soar igual nos dois lados do produto: estes
+   valores sao os do modo discreto de vc-empty-state, que e a referencia. O
+   admin diz isso em 25 paginas por esta classe, e troca-las por componente
+   nao mudaria um pixel do resultado. */
 .admin-empty {
   margin: 0;
   color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
 }
 
 .admin-feedback {

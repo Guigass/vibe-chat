@@ -3,11 +3,12 @@ import { InboxItem } from '../../../core/api/inbox-api.service';
 import { ui } from '../../../core/i18n/strings';
 import { InboxStore } from '../../../core/services/inbox.store';
 import { IconButton } from '../../../shared/ui';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-inbox-panel',
   standalone: true,
-  imports: [IconButton],
+  imports: [IconButton, EmptyState],
   template: `
     <section class="inbox-panel" [attr.aria-label]="ui.inboxTitle">
       <header class="inbox-panel__header">
@@ -44,9 +45,10 @@ import { IconButton } from '../../../shared/ui';
       } @else if (inbox.error()) {
         <p class="inbox-panel__status" role="alert">{{ inbox.error() }}</p>
       } @else if (!inbox.items().length) {
-        <p class="inbox-panel__status">
-          {{ inbox.stateFilter() === 'snoozed' ? ui.inboxEmptySnoozed : ui.inboxEmpty }}
-        </p>
+        <vc-empty-state
+          [title]="inbox.stateFilter() === 'snoozed' ? ui.inboxEmptySnoozed : ui.inboxEmpty"
+          [inline]="true"
+        />
       } @else {
         <ul
           class="inbox-panel__list"
