@@ -100,11 +100,11 @@ interface ChoiceOption {
     .appearance__hint,
     .appearance__error {
       margin: 0;
-      color: var(--vc-ink-muted);
-      font-size: 0.8rem;
-    }
-    .appearance__error {
+      /* Eram duas regras com este mesmo seletor, e a primeira pedia
+         ink-muted: um erro mais apagado que o texto em volta, vencido pela
+         segunda. */
       color: var(--vc-danger);
+      font-size: var(--vc-text-sm);
     }
     .appearance__choices {
       display: flex;

@@ -65,6 +65,8 @@ import { ChannelStore } from '../core/services/channel.store';
     .e2ee__meta,
     .e2ee__error { margin: 0; max-width: 100%; }
     .e2ee__title { color: var(--vc-ink); }
+    /* Vinha sem cor: um erro na cor do texto em volta nao se le como erro. */
+    .e2ee__error { color: var(--vc-danger); }
     .e2ee__actions {
       display: flex;
       flex-wrap: wrap;

@@ -25,7 +25,7 @@
             <fieldset>
               <legend>{{ ui.adminOnboardingChoose }}</legend>
               @for (template of builtins(); track template.id) {
-                <label [attr.for]="'template-' + template.id">
+                <label class="vc-choice" [attr.for]="'template-' + template.id">
                   <input
                     type="radio"
                     name="workspaceTemplate"

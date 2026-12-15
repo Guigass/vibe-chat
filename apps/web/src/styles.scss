@@ -93,10 +93,12 @@ input[type='checkbox'], input[type='radio'] {
   flex: none;
 }
 
+/* Todo label com um controle de escolha dentro e uma opcao, e a aparencia de
+   uma opcao esta em .vc-choice, no fim deste arquivo: um lugar so. Esta regra
+   existia em paralelo, com `display: flex`, e vencia .vc-choice na cascata
+   (um :has leva a especificidade do que esta dentro dele), de modo que marcar
+   a classe nao mudava nada. */
 label:has(> input[type='checkbox']), label:has(> input[type='radio']) {
-  display: flex;
-  align-items: center;
-  gap: var(--vc-space-2);
   min-height: var(--vc-space-6);
 }
 input::placeholder, textarea::placeholder {
@@ -444,4 +446,35 @@ html[data-theme='dark'] {
   margin: 0;
   font-size: var(--vc-text-md);
   font-weight: 600;
+}
+
+/* Uma opcao: o controle, o nome e, quando houver, a explicacao. Escrita com
+   `display: grid` de uma coluna so, uma opcao vira tres coisas soltas — a
+   bolinha numa linha, o nome embaixo, a explicacao embaixo dela — e deixa de
+   parecer uma escolha. Duas colunas resolvem: o controle a esquerda, e tudo o
+   mais alinhado a direita dele. */
+.vc-choice,
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--vc-space-2);
+  row-gap: var(--vc-space-1);
+}
+
+.vc-choice > input,
+label:has(> input[type='checkbox']) > input,
+label:has(> input[type='radio']) > input {
+  grid-row: 1;
+  margin: 0;
+  accent-color: var(--vc-brand);
+}
+
+/* O nome fica na linha do controle; a explicacao desce, mas alinhada ao nome
+   e nao ao controle, para a opcao ler como um bloco so. */
+.vc-choice > :not(input),
+label:has(> input[type='checkbox']) > :not(input),
+label:has(> input[type='radio']) > :not(input) {
+  grid-column: 2;
 }

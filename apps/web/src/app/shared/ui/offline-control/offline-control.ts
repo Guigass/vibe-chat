@@ -45,7 +45,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
     .offline-control__hint {
       margin: 0 0 var(--vc-space-2);
       color: var(--vc-ink-muted);
-      font-size: 0.8rem;
+      font-size: var(--vc-text-sm);
       line-height: 1.45;
     }
     .offline-control__action {

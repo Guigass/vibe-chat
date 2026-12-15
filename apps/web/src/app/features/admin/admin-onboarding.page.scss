@@ -28,18 +28,13 @@
   border: 0;
 }
 
+/* Como e a opcao: .vc-choice, em styles.scss. Aqui so o cartao em volta. */
 .admin-choice label {
-  display: grid;
-  gap: var(--vc-space-1);
   min-height: 3rem;
-  padding: 0.75rem;
+  padding: var(--vc-space-3);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
   background: var(--vc-surface);
-}
-
-.admin-choice input {
-  accent-color: var(--vc-brand);
 }
 
 .admin-onboarding__actions {

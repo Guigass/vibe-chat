@@ -772,7 +772,7 @@ html[data-wallpaper] .shell__conversation::after {
 .shell__hint {
   margin: 0;
   padding: 0.5rem var(--vc-space-4);
-  font-size: 0.82rem;
+  font-size: var(--vc-text-sm);
   color: var(--vc-warning);
   border-bottom: 1px solid var(--vc-border);
 }

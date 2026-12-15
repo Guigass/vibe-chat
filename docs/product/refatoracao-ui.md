@@ -173,3 +173,47 @@ grossa e clara sobre o tema escuro. Não havia estilo de barra em lugar nenhum
 do app — só num `textarea`. Todas as outras eram a do sistema. Agora é uma só,
 fina, pedida uma vez na raiz, com a cor vindo de um token para acompanhar o
 tema.
+
+## Formulários e campos (parcial)
+
+### A opção que não parecia uma opção
+
+No Onboarding, escolher um template mostrava a bolinha numa linha, o nome
+embaixo dela e a explicação embaixo do nome — três coisas soltas em vez de uma
+escolha. A causa era `display: grid` de uma coluna só em `.admin-choice label`.
+
+Tentei consertar com uma peça nova, `.vc-choice`, e **não mudou nada na tela**.
+Havia uma regra anônima, `label:has(> input[type='checkbox'])`, dizendo a mesma
+coisa com `display: flex` — e vencendo, porque **um `:has` leva a especificidade
+do que está dentro dele**: `(0,1,1)` contra `(0,1,0)` da classe. Marcar a classe
+no HTML era inócuo.
+
+As duas viraram a mesma regra. Agora é grid de duas colunas: o controle à
+esquerda, o nome na linha dele, e a explicação alinhada ao nome — não ao
+controle. Vale para todo `label` com checkbox ou rádio dentro, sem precisar
+marcar classe: 31 opções nas Configurações e 4 no editor de status, nenhuma
+desalinhada.
+
+**O padrão volta a aparecer**: uma regra anônima e uma peça nomeada dizendo a
+mesma coisa, e a anônima vencendo em silêncio.
+
+### Erros
+
+Dos lugares que mostram erro, nove pintam de `--vc-danger`. Três banners
+(bridge, e2ee, federation) tinham a regra `__error` agrupada com outras,
+definindo só margem: **o erro saía na cor do texto em volta**. O painel de
+aparência tinha duas regras `.appearance__error`, a primeira pedindo
+`ink-muted` — um erro mais apagado que o texto comum — vencida pela segunda.
+E quatro arquivos escreviam o tamanho à mão: 0,75 / 0,8 / 0,82 / 0,85rem para a
+mesma coisa.
+
+Um susto que não era: achei que o login anunciasse erro com `role="status"`.
+Não: o erro usa `role="alert"`, e o `status` é do aviso de SSO indisponível,
+onde é o papel certo.
+
+### O que fica
+
+**29 classes distintas** de ajuda/erro/descrição, uma por componente, e o
+`vc-input` sem lugar para ajuda, erro ou marca de obrigatório — enquanto 53
+arquivos escrevem o próprio `<label>` e só 7 usam `vc-input`. Unificar isso é
+um passo próprio, maior que este.

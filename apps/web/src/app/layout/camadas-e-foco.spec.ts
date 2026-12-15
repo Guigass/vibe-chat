@@ -322,3 +322,56 @@ describe('a altura de um controle', () => {
     expect(regra![0]).toContain('var(--vc-density-row)');
   });
 });
+
+describe('uma opcao', () => {
+  it('tem um lugar so que diz como ela e', () => {
+    // Havia duas: uma regra anonima com label:has(...) e a peca .vc-choice.
+    // Um :has leva a especificidade do que esta dentro dele, entao a anonima
+    // vencia, e marcar a classe no HTML nao mudava nada na tela.
+    const global = leia('apps/web/src/styles.scss');
+    // Ancorado no comeco da linha, senao casa com a propria mencao a
+    // .vc-choice dentro do comentario la de cima. [\s\S] e nao \n porque os
+    // arquivos deste repo estao em CRLF.
+    const regra = global.match(/^\.vc-choice,[\s\S]*?\}/m);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).toContain("label:has(> input[type='checkbox'])");
+    expect(regra![0]).toContain('grid-template-columns: auto 1fr;');
+  });
+
+  it('poe o controle ao lado do nome, nao em cima', () => {
+    // Com uma coluna so, uma opcao virava tres coisas soltas: a bolinha numa
+    // linha, o nome embaixo, a explicacao embaixo dela.
+    const onboarding = leia('apps/web/src/app/features/admin/admin-onboarding.page.scss');
+    const regra = onboarding.match(/\.admin-choice label \{[^}]*\}/s);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).not.toContain('display: grid');
+  });
+
+  it('alinha a explicacao ao nome, nao ao controle', () => {
+    const global = leia('apps/web/src/styles.scss');
+    expect(global).toContain('grid-column: 2;');
+  });
+});
+
+describe('um erro de formulario', () => {
+  it('e pintado de erro em todo lugar', () => {
+    // Em tres banners a regra __error so dava margem, e a mensagem saia na
+    // cor do texto em volta.
+    for (const arquivo of [
+      'apps/web/src/app/layout/bridge-banner.ts',
+      'apps/web/src/app/layout/e2ee-banner.ts',
+      'apps/web/src/app/layout/federation-banner.ts',
+    ]) {
+      const fonte = leia(arquivo);
+      const nome = arquivo.split('/').pop()!.replace('-banner.ts', '');
+      expect(fonte, arquivo).toContain(`.${nome === 'e2ee' ? 'e2ee' : nome}__error { color: var(--vc-danger); }`);
+    }
+  });
+
+  it('nao e mais apagado que o texto em volta', () => {
+    const appearance = leia('apps/web/src/app/features/chat/appearance-panel/appearance-panel.ts');
+    const regra = appearance.match(/\.appearance__error \{[^}]*\}/s);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).not.toContain('--vc-ink-muted');
+  });
+});

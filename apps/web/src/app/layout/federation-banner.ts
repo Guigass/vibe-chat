@@ -61,6 +61,8 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
       max-width: 100%;
     }
     .federation__dest { color: var(--vc-ink); }
+    /* Vinha sem cor: um erro na cor do texto em volta nao se le como erro. */
+    .federation__error { color: var(--vc-danger); }
     .federation__actions {
       display: flex;
       flex-wrap: wrap;

@@ -62,6 +62,8 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
       max-width: 100%;
     }
     .bridge__dest { color: var(--vc-ink); }
+    /* Vinha sem cor: um erro na cor do texto em volta nao se le como erro. */
+    .bridge__error { color: var(--vc-danger); }
     .bridge__actions {
       display: flex;
       flex-wrap: wrap;

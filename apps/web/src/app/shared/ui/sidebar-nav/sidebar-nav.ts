@@ -531,7 +531,7 @@ function matchesFilter(text: string, query: string): boolean {
     .vc-sidebar-nav__error {
       margin: 0;
       color: var(--vc-danger);
-      font-size: 0.85rem;
+      font-size: var(--vc-text-sm);
     }
     .vc-sidebar-nav__member {
       width: 100%;
