@@ -20,6 +20,7 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
         [cdkTrapFocusAutoCapture]="true"
         [attr.aria-labelledby]="titleId"
         data-testid="commitment-dialog"
+        (keydown.escape)="$event.stopPropagation(); commitments.cancelDraft()"
       >
         <header>
           <h2 [id]="titleId">

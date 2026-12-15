@@ -56,7 +56,9 @@ describe('Admin shell (B-106)', () => {
   it('renders lateral nav for Admin without permission warnings', () => {
     const host = shellFixture.nativeElement as HTMLElement;
     expect(host.querySelector('.admin-shell__nav-link')).toBeTruthy();
-    expect(host.textContent).toContain('Settings');
+    // Pelo rotulo de i18n, nao por um texto fixo: era 'Settings' cravado aqui
+    // que deixava passar o unico item da nav que nunca fora traduzido.
+    expect(host.textContent).toContain(ui.adminNavSettings);
     expect(host.textContent).not.toContain('Sem permissão');
     expect(host.textContent).not.toContain(ui.adminNoAccessHeading);
   });

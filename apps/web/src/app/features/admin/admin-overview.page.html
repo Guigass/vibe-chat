@@ -52,17 +52,17 @@
   .admin__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
-    gap: 0.85rem;
-    margin-bottom: 1.25rem;
+    gap: var(--vc-space-3);
+    margin-bottom: var(--vc-space-4);
   }
 
   .stat {
-    padding: 1rem 1.1rem;
+    padding: 1rem var(--vc-space-4);
     border: 1px solid var(--vc-border);
     border-radius: var(--vc-radius-md);
     background: var(--vc-surface-elevated);
     display: grid;
-    gap: 0.45rem;
+    gap: var(--vc-space-2);
   }
 
   .stat span {
@@ -80,12 +80,12 @@
   .admin__lower {
     display: grid;
     grid-template-columns: 1.4fr 1fr;
-    gap: 0.85rem;
+    gap: var(--vc-space-3);
   }
 
   .health h2,
   .meta h2 {
-    margin: 0 0 0.85rem;
+    margin: 0 0 var(--vc-space-3);
     font-size: 1rem;
   }
 
@@ -94,7 +94,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.65rem;
+    gap: var(--vc-space-3);
   }
 
   .health li {
@@ -123,7 +123,7 @@
   }
 
   .admin-build-id {
-    margin: 0.35rem 0 0.85rem;
+    margin: var(--vc-space-1) 0 var(--vc-space-3);
     color: var(--vc-ink-muted);
     font-size: 0.8rem;
   }

@@ -20,6 +20,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       [cdkTrapFocusAutoCapture]="true"
       [attr.aria-labelledby]="titleId"
       data-testid="user-status-editor"
+      (keydown.escape)="$event.stopPropagation(); closed.emit()"
     >
       <header class="status-editor__head">
         <h2 [id]="titleId">{{ ui.statusEditorTitle }}</h2>

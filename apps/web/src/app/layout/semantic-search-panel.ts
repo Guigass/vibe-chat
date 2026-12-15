@@ -1,3 +1,4 @@
+import { A11yModule } from '@angular/cdk/a11y';
 import { Component, effect, inject, signal } from '@angular/core';
 import { ApiService } from '../core/api/api.service';
 import { ui } from '../core/i18n/strings';
@@ -9,7 +10,7 @@ import { Button, Input } from '../shared/ui';
 @Component({
   selector: 'vc-semantic-search',
   standalone: true,
-  imports: [Button, Input],
+  imports: [Button, Input, A11yModule],
   template: `
     @if (!channels.isGuest() && available()) {
       <div class="semantic">
@@ -17,7 +18,17 @@ import { Button, Input } from '../shared/ui';
           {{ ui.searchSemanticLabel }}
         </vc-button>
         @if (open()) {
-          <div class="semantic__panel" role="dialog" [attr.aria-label]="ui.searchSemanticLabel">
+          <!-- Um painel que se diz dialogo tem de se comportar como um: o foco
+               entra nele e Esc o fecha, como no huddle e nos outros. -->
+          <div
+            class="semantic__panel"
+            role="dialog"
+            aria-modal="true"
+            cdkTrapFocus
+            [cdkTrapFocusAutoCapture]="true"
+            [attr.aria-label]="ui.searchSemanticLabel"
+            (keydown.escape)="$event.stopPropagation(); open.set(false)"
+          >
             <vc-input
               controlId="vc-semantic-query"
               [(value)]="query"

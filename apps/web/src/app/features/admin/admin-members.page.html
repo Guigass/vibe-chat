@@ -196,7 +196,7 @@
 
 <style>
   .invite {
-    margin: 0 0 1.1rem;
+    margin: 0 0 var(--vc-space-4);
     padding: 1rem;
   }
 
@@ -206,7 +206,7 @@
   }
 
   .invite__hint {
-    margin: 0.3rem 0 0.75rem;
+    margin: var(--vc-space-1) 0 0.75rem;
     color: var(--vc-ink-muted);
     font-size: 0.85rem;
     max-width: 62ch;
@@ -214,14 +214,14 @@
 
   .dept {
     display: grid;
-    gap: 0.6rem;
-    margin-top: 0.9rem;
+    gap: var(--vc-space-2);
+    margin-top: var(--vc-space-4);
   }
 
   .dept__people {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem 0.9rem;
+    gap: var(--vc-space-2) var(--vc-space-4);
     border: 0;
     margin: 0;
     padding: 0;
@@ -230,20 +230,20 @@
   .dept__check {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--vc-space-1);
     font-size: 0.85rem;
   }
 
   .invite__row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.65rem;
+    gap: var(--vc-space-3);
     align-items: flex-end;
   }
 
   .invite__field {
     display: grid;
-    gap: 0.3rem;
+    gap: var(--vc-space-1);
     min-width: 11rem;
     flex: 1 1 11rem;
   }
@@ -256,7 +256,7 @@
 
   .invite__field input,
   .roles__select {
-    padding: 0.4rem 0.55rem;
+    padding: var(--vc-space-2) var(--vc-space-2);
     border: 1px solid var(--vc-border);
     border-radius: var(--vc-radius-sm);
     background: var(--vc-surface);

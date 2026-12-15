@@ -1,3 +1,4 @@
+import { A11yModule } from '@angular/cdk/a11y';
 import { Component, effect, inject, signal } from '@angular/core';
 import { ui } from '../../../core/i18n/strings';
 import { TaskStore } from '../../../core/services/task.store';
@@ -8,6 +9,7 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
 @Component({
   selector: 'vc-task-dialog',
   standalone: true,
+  imports: [A11yModule],
   template: `
     @if (tasks.draft(); as draft) {
       <div class="task-dialog__backdrop" (click)="tasks.cancelDraft()"></div>
@@ -15,9 +17,12 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
         class="task-dialog"
         role="dialog"
         aria-modal="true"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
         [attr.aria-labelledby]="titleId"
         data-testid="task-dialog"
         (submit)="onSubmit($event)"
+        (keydown.escape)="$event.stopPropagation(); tasks.cancelDraft()"
       >
         <header>
           <h2 [id]="titleId">{{ ui.taskDialogTitle }}</h2>

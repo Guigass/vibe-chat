@@ -28,6 +28,11 @@
 }
 
 .admin-shell__back {
+  /* Era um link de 21px de altura: abaixo dos 24px que a WCAG pede para um
+     alvo, e o unico caminho de volta ao chat. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--vc-space-6);
   margin: 0 0 var(--vc-space-3) var(--vc-space-3);
   color: var(--vc-ink-muted);
   font-size: var(--vc-text-sm);

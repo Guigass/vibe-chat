@@ -282,7 +282,25 @@ Sem texto na tela, o nome da ação passa a viver no `label` do `vc-icon-button`
 mais o fundo em `--vc-accent` (`.vc-icon-btn--on`), já que não há mais troca de
 texto para anunciá-lo. Todo botão da barra que alterna um estado usa esse par.
 
-### A escala de espaço
+### O contrato de um diálogo
+
+Todo diálogo deste app promete o mesmo a quem usa teclado, e
+`dialog-contract.spec.ts` recusa o próximo que nascer sem uma destas:
+
+| promessa | como |
+| --- | --- |
+| o foco entra | `cdkTrapFocus [cdkTrapFocusAutoCapture]="true"` |
+| o foco não escapa por trás | o mesmo trap |
+| Esc fecha | `(keydown.escape)="$event.stopPropagation(); …"` no próprio diálogo |
+| o leitor de tela sabe | `aria-modal="true"` sempre que o foco está preso |
+| tem nome | `aria-label` ou `aria-labelledby` |
+
+Esc escuta **no diálogo**, não no documento: com o foco preso dentro, ele
+sempre recebe a tecla, e o `stopPropagation` evita fechar junto o que está
+atrás. Prender o foco é dizer "só eu existo agora" — por isso `aria-modal`
+anda com o trap, nunca sem ele.
+
+## A escala de espaço
 
 Espaçamento vem da escala de 4px — `--vc-space-1` a `--vc-space-12`, onde o
 número é a contagem de passos: `--vc-space-6` é 6 × 4px. **Não há meio degrau.**

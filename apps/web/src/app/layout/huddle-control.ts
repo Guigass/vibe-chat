@@ -38,6 +38,7 @@ const reactions = ['👍', '✅', '👀', '🎉'] as const;
           <div
             class="huddle__panel"
             role="dialog"
+            aria-modal="true"
             data-testid="huddle-panel"
             [attr.aria-label]="ui.huddleStart"
             cdkTrapFocus
