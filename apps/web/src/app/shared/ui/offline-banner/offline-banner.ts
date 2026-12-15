@@ -6,13 +6,10 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
   selector: 'vc-offline-banner',
   standalone: true,
   template: `
-    @if (offline.ready()) {
-      <div class="offline-toggle">
-        <button type="button" data-testid="offline-data-toggle" (click)="toggle()">
-          {{ offline.confirmingClear() ? ui.offlineConfirmDisable : offline.enabled() ? ui.offlineDisable : offline.cryptoMissing() ? ui.offlineCrypto : ui.offlineEnable }}
-        </button>
-      </div>
-    }
+    <!-- O liga/desliga dos dados offline e um ajuste do aparelho, e mora em
+         Configuracoes: ocupava uma faixa fixa no alto de toda tela, e com ele
+         ligado o rotulo virava uma acao destrutiva sempre a mao. Aqui ficam so
+         os avisos e a fila, que sao estado e passam. -->
     @if (offline.ready() && offline.enabled() && !online()) {
       <div class="vc-banner vc-banner--warn" role="status" data-testid="offline-banner">
         {{ ui.offlineBanner }}
@@ -40,25 +37,6 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
     }
   `,
   styles: `
-    .offline-toggle {
-      display: flex;
-      justify-content: center;
-      padding: 0.4rem 0.75rem;
-      background: var(--vc-surface-elevated);
-      border-bottom: 1px solid var(--vc-border);
-    }
-    .offline-toggle button {
-      max-width: 100%;
-      border: 1px solid var(--vc-border);
-      background: transparent;
-      color: var(--vc-ink);
-      border-radius: var(--vc-radius-sm);
-      padding: 0.35rem 0.7rem;
-      font: inherit;
-      font-size: 0.85rem;
-      line-height: 1.3;
-      text-align: center;
-    }
     .vc-banner {
       display: flex;
       align-items: center;

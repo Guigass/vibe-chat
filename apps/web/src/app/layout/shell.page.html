@@ -222,11 +222,12 @@
         }
       </div>
 
+      @if (!channels.isGuest()) {
       <div
         class="shell__search"
         [class.is-focused]="searchFocused()"
         [class.is-open]="searchOpen()"
-        [hidden]="channels.isGuest()"
+        [class.is-expanded]="searchExpanded()"
       >
         <vc-input
           controlId="vc-search"
@@ -234,7 +235,7 @@
           [placeholder]="ui.searchPlaceholder"
           [ariaLabel]="ui.searchAria"
           (focused)="onSearchFocus()"
-          (blurred)="searchFocused.set(false)"
+          (blurred)="searchFocused.set(false); collapseSearchIfEmpty()"
         />
         @if (searchChips().length) {
           <div class="shell__search-chips" [attr.aria-label]="ui.searchFilters">
@@ -384,6 +385,24 @@
           </div>
         }
       </div>
+      }
+      <!-- Na tela estreita a busca custava uma linha inteira so para esperar
+           ser usada. Ali ela recolhe numa lupa; na larga, onde ha espaco,
+           continua um campo, que se acha sem precisar procurar. -->
+      @if (!channels.isGuest()) {
+        <vc-icon-button
+          class="shell__search-open"
+          data-testid="search-open"
+          [label]="ui.searchOpenNarrow"
+          [attr.aria-expanded]="searchExpanded()"
+          (click)="expandSearch()"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+        </vc-icon-button>
+      }
 
       <div class="shell__actions">
         <vc-semantic-search />

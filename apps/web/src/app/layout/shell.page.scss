@@ -7,24 +7,24 @@
   --shell-gap: 0;
   display: grid;
   grid-template-columns: var(--vc-sidebar-width) 1fr;
-  /* B-072: lock shell to viewport — page must not scroll */
+  // B-072: lock shell to viewport — page must not scroll
   height: 100dvh;
   max-height: 100dvh;
   overflow: hidden;
   background: var(--vc-bg-atmosphere);
 }
 
-/* BUG-031: qualquer painel de contexto renderizado abre a terceira coluna.
-   Antes a classe vinha de uma lista de stores no template do shell, e todo
-   painel novo (knowledge, decisions, tasks, forms) caia fora do grid.
-   Mesmo predicado de `vc-shell-context:has(aside)` usado mais abaixo. */
+// BUG-031: qualquer painel de contexto renderizado abre a terceira coluna.
+// Antes a classe vinha de uma lista de stores no template do shell, e todo
+// painel novo (knowledge, decisions, tasks, forms) caia fora do grid.
+// Mesmo predicado de `vc-shell-context:has(aside)` usado mais abaixo.
 .shell:has(vc-shell-context aside) {
   grid-template-columns: var(--vc-sidebar-width) 1fr var(--vc-context-width);
 }
 
-/* Os detalhes do canal sao nomes e trechos curtos, nao mensagens inteiras: a
-   coluna e mais estreita que a da thread, como nos dois desenhos (300 contra
-   380). O painel que sabe do que precisa ajusta a sua coluna. */
+// Os detalhes do canal sao nomes e trechos curtos, nao mensagens inteiras: a
+// coluna e mais estreita que a da thread, como nos dois desenhos (300 contra
+// 380). O painel que sabe do que precisa ajusta a sua coluna.
 .shell:has(vc-channel-members-panel) {
   --vc-context-width: 300px;
 }
@@ -132,10 +132,10 @@
   padding: 0;
 }
 
-/* The top of the rail says which workspace you are in, not which product.
-   data-surface="dark" in the markup keeps the ink legible on the brand fill
-   under a light theme; the invisible border matches the header's, so the two
-   bars end on the same line. */
+// The top of the rail says which workspace you are in, not which product.
+// data-surface="dark" in the markup keeps the ink legible on the brand fill
+// under a light theme; the invisible border matches the header's, so the two
+// bars end on the same line.
 .shell__brand {
   display: flex;
   align-items: center;
@@ -204,8 +204,8 @@
   color: var(--vc-ink-muted);
 }
 
-/* The native select stays the real control — it keeps focus, keyboard and the
-   screen-reader name; the block above is only what the eye reads. */
+// The native select stays the real control — it keeps focus, keyboard and the
+// screen-reader name; the block above is only what the eye reads.
 .shell__space-select {
   position: absolute;
   inset: 0;
@@ -220,7 +220,7 @@
   outline-offset: 1px;
 }
 
-/* A tenant logo fills the square; without one the initial stands in. */
+// A tenant logo fills the square; without one the initial stands in.
 .shell__brand-logo {
   display: block;
   width: 100%;
@@ -358,7 +358,7 @@
   background: color-mix(in srgb, var(--vc-surface) 88%, transparent);
 }
 
-/* Angular hosts between flex children — keep header/banner fixed, timeline fills */
+// Angular hosts between flex children — keep header/banner fixed, timeline fills
 .shell__main > vc-connection-banner,
 .shell__main > vc-update-banner,
 .shell__main > .shell__header,
@@ -381,8 +381,8 @@
   background-position: center;
 }
 
-/* Brand watermark: the symbol once, out of the reading path, at 3%. It is the
-   default texture of the conversation; a chosen wallpaper replaces it. */
+// Brand watermark: the symbol once, out of the reading path, at 3%. It is the
+// default texture of the conversation; a chosen wallpaper replaces it.
 .shell__conversation::after {
   content: '';
   position: absolute;
@@ -445,8 +445,8 @@ html[data-wallpaper] .shell__conversation::after {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--vc-space-2) var(--vc-space-3);
-  /* Eight, not twelve: the title and its member count then fit inside
-     --vc-topbar, so this bar and the rail's brand block end on one line. */
+  // Eight, not twelve: the title and its member count then fit inside
+  // --vc-topbar, so this bar and the rail's brand block end on one line.
   padding: var(--vc-space-2) var(--vc-space-4);
   border-bottom: 1px solid var(--vc-border);
   min-height: var(--vc-topbar);
@@ -458,7 +458,7 @@ html[data-wallpaper] .shell__conversation::after {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--vc-space-1);
-  /* OPS-E2E-B098: never collapse to 0 — Playwright treats a 0×n h1 as hidden. */
+  // OPS-E2E-B098: never collapse to 0 — Playwright treats a 0×n h1 as hidden.
   min-width: 6.5rem;
   flex: 1 1 12rem;
 }
@@ -468,7 +468,7 @@ html[data-wallpaper] .shell__conversation::after {
   max-width: 100%;
 }
 
-/* The channel name is the page's headline: display face, 20px, as drawn. */
+// The channel name is the page's headline: display face, 20px, as drawn.
 .shell__title h1 {
   margin: 0;
   font-family: var(--vc-font-display);
@@ -619,15 +619,17 @@ html[data-wallpaper] .shell__conversation::after {
 
 .shell__search {
   position: relative;
+  // flex-grow 0: a base ja e o teto, e um max-width igual a ela nao faz nada
   flex: 0 1 min(22rem, 42vw);
-  width: min(22rem, 42vw);
   min-width: 10rem;
-  max-width: min(22rem, 42vw);
 }
 
-.shell__search[hidden] {
-  display: none !important;
+
+// Na tela larga ha espaco de sobra: a busca fica aberta, e a lupa nao existe.
+.shell__search-open {
+  display: none;
 }
+
 
 .shell__search.is-open .shell__search-panel,
 .shell__search.is-focused .shell__search-panel {
@@ -858,8 +860,8 @@ html[data-wallpaper] .shell__conversation::after {
   text-align: start;
 }
 
-/* Who is in here, as faces first and a number second: the overlap says
-   "a group" at a glance, which a count alone never does. */
+// Who is in here, as faces first and a number second: the overlap says
+// "a group" at a glance, which a count alone never does.
 .shell__member-faces {
   display: flex;
 }
@@ -935,7 +937,7 @@ vc-shell-context:has(aside) {
   font-size: 0.88rem;
 }
 
-/* UX-003: overlay rail on narrow viewports (aligned with SHELL_NARROW_MEDIA_QUERY). */
+// UX-003: overlay rail on narrow viewports (aligned with SHELL_NARROW_MEDIA_QUERY).
 @media (max-width: 960px) {
   .shell,
   .shell:has(vc-shell-context aside),
@@ -967,21 +969,33 @@ vc-shell-context:has(aside) {
     box-shadow: var(--vc-shadow-soft);
   }
 
+  // Aqui a linha e cara: a busca espera recolhida e so abre quando pedida,
+  // pela lupa ou pelo atalho. O botao e o mesmo dos vizinhos do cabecalho,
+  // com o alvo de toque que eles ja trazem; com a busca aberta a base o
+  // esconde de novo, e um seletor so diz as duas coisas.
+  .shell__search:not(.is-expanded) ~ .shell__search-open {
+    display: inline-flex;
+  }
+
   .shell__search {
     order: 5;
     flex: 1 1 100%;
-    width: 100%;
     max-width: none;
     min-width: 0;
   }
 
-  .shell__search-panel {
-    left: 0;
-    right: 0;
-    width: 100%;
+  .shell__search:not(.is-expanded) {
+    display: none;
   }
 
-  /* Keep channel title readable; AI actions are secondary on narrow. */
+
+  // right ja vem da base; com as duas pontas ancoradas, auto estica o painel
+  .shell__search-panel {
+    left: 0;
+    width: auto;
+  }
+
+  // Keep channel title readable; AI actions are secondary on narrow.
   .shell__actions > vc-summarize-button,
   .shell__actions > vc-suggest-reply-button {
     display: none;

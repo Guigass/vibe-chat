@@ -1,14 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  HostListener,
-  OnDestroy,
-  OnInit,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, ActivatedRoute } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { AuthService } from '../core/auth/auth.service';
@@ -31,6 +21,10 @@ import { Composer } from '../features/chat/composer/composer'; import { Timeline
 import { TopicBoard } from '../features/chat/topic-board/topic-board';
 import { ShellContext } from './shell-context';
 import { InboxStore } from '../core/services/inbox.store';
+import { CommitmentStore } from '../core/services/commitment.store';
+import { TaskStore } from '../core/services/task.store';
+import { FormStore } from '../core/services/form.store';
+import { KnowledgeStore } from '../core/services/knowledge.store';
 import { SuggestReplyButton } from '../features/ai/suggest-reply-button';
 import { SummarizeButton } from '../features/ai/summarize-button';
 import {
@@ -130,6 +124,10 @@ export class ShellPage implements OnInit, OnDestroy {
   readonly push = inject(PushNotificationService);
   readonly notificationPrefs = inject(NotificationPreferencesStore);
   readonly inbox = inject(InboxStore);
+  readonly commitments = inject(CommitmentStore);
+  readonly tasks = inject(TaskStore);
+  readonly forms = inject(FormStore);
+  readonly knowledge = inject(KnowledgeStore);
   readonly userStatus = inject(UserStatusStore);
   private readonly profiles = inject(MemberProfileStore);
   private readonly api = inject(ApiService);
@@ -260,19 +258,10 @@ export class ShellPage implements OnInit, OnDestroy {
   }
 
   toggleMembersPanel(): void {
-    if (this.membersOpen()) {
-      this.membersOpen.set(false);
-      writeContextOpen(false);
-      return;
-    }
-    this.threads.close();
-    this.pins.closePanel();
-    this.saved.closePanel();
-    this.inbox.closePanel();
-    this.followedThreads.closePanel();
-    this.notificationPrefs.closePanel();
-    this.membersOpen.set(true);
-    writeContextOpen(true);
+    const aberto = this.membersOpen();
+    this.closeContextPanels();
+    writeContextOpen(!aberto);
+    if (!aberto) this.membersOpen.set(true);
   }
 
   closeMembersPanel(): void {
@@ -377,6 +366,8 @@ export class ShellPage implements OnInit, OnDestroy {
   readonly fileDragActive = signal(false);
   readonly search = signal('');
   readonly searchFocused = signal(false);
+  /** So conta na tela estreita, onde a busca recolhe numa lupa. */
+  readonly searchExpanded = signal(false);
   readonly searchResults = signal<SearchMessageHit[]>([]);
   readonly searchChannels = signal<SearchChannelHit[]>([]);
   readonly searchPeople = signal<SearchPersonHit[]>([]);
@@ -447,11 +438,7 @@ export class ShellPage implements OnInit, OnDestroy {
       const channelId = this.channels.activeChannelId() ?? null;
       if (this.lastChannelId !== null && this.lastChannelId !== channelId) {
         this.closeDmPanel();
-        this.membersOpen.set(false);
-        this.threads.close();
-        this.pins.closePanel();
-        this.saved.closePanel();
-    this.inbox.closePanel();
+        this.closeContextPanels();
         // Narrow overlay: free the timeline after a channel/DM pick.
         if (this.narrowViewport()) {
           this.sidebarOpen.set(false);
@@ -561,7 +548,7 @@ export class ShellPage implements OnInit, OnDestroy {
       }
       if (this.saved.panelOpen()) {
         this.saved.closePanel();
-    this.inbox.closePanel();
+        this.inbox.closePanel();
         return;
       }
       if (this.pins.panelOpen()) {
@@ -582,6 +569,7 @@ export class ShellPage implements OnInit, OnDestroy {
       }
       this.searchFocused.set(false);
       this.searchOpen.set(false);
+      this.collapseSearchIfEmpty();
       (document.activeElement as HTMLElement | null)?.blur?.();
       return;
     }
@@ -624,11 +612,28 @@ export class ShellPage implements OnInit, OnDestroy {
   }
 
   focusMessageSearch(): void {
+    this.searchExpanded.set(true);
     this.searchFocused.set(true);
     this.searchOpen.set(true);
     this.refreshRecentSearches();
-    const el = document.getElementById('vc-search') as HTMLInputElement | null;
-    el?.focus();
+    // Recolhida, a busca so entra no DOM depois deste ciclo: o foco espera por
+    // ela, senao quem toca na lupa abre o campo e fica sem poder digitar.
+    const focar = () => (document.getElementById('vc-search') as HTMLInputElement | null)?.focus();
+    focar();
+    setTimeout(focar);
+  }
+
+  /** Abre a busca recolhida da tela estreita; o atalho faz o mesmo. */
+  expandSearch(): void {
+    this.focusMessageSearch();
+  }
+
+  /* Volta a recolher quando nao ha o que mostrar: um campo aberto e vazio
+   * ocupa a linha a toa, que era o problema de origem. */
+  collapseSearchIfEmpty(): void {
+    if (!this.search().trim() && !this.searchChips().length) {
+      this.searchExpanded.set(false);
+    }
   }
 
   private async cycleActiveChannel(
@@ -696,13 +701,30 @@ export class ShellPage implements OnInit, OnDestroy {
     });
   }
 
-  togglePreferences(): void {
+  /* A terceira coluna mostra um painel de cada vez: shell-context escolhe por
+   * uma cadeia de @else if. Quem abre um painel tem de fechar os outros, ou o
+   * botao parece morto — o painel abre no estado, mas outro mais acima na
+   * cadeia continua desenhado. Era o que acontecia com Configuracoes enquanto
+   * os detalhes do canal estivessem abertos. Fechar fica num lugar so, para
+   * nenhum abridor novo precisar lembrar dos dez vizinhos. */
+  private closeContextPanels(): void {
     this.threads.close();
     this.pins.closePanel();
     this.saved.closePanel();
     this.inbox.closePanel();
     this.followedThreads.closePanel();
-    this.notificationPrefs.togglePanel();
+    this.notificationPrefs.closePanel();
+    this.commitments.closePanel();
+    this.tasks.closePanel();
+    this.forms.closePanel();
+    this.knowledge.closePanel();
+    this.membersOpen.set(false);
+  }
+
+  togglePreferences(): void {
+    const aberto = this.notificationPrefs.panelOpen();
+    this.closeContextPanels();
+    if (!aberto) this.notificationPrefs.openPanel();
   }
 
   openPinsPanel(): void {
@@ -913,6 +935,7 @@ export class ShellPage implements OnInit, OnDestroy {
   private closeSearch(): void {
     this.searchOpen.set(false);
     this.searchFocused.set(false);
+    this.collapseSearchIfEmpty();
   }
 
   private async jumpToSearchMessage(channelId: string, sequence: number, messageId: string): Promise<void> {

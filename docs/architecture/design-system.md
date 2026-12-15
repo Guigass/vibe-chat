@@ -282,7 +282,29 @@ Sem texto na tela, o nome da ação passa a viver no `label` do `vc-icon-button`
 mais o fundo em `--vc-accent` (`.vc-icon-btn--on`), já que não há mais troca de
 texto para anunciá-lo. Todo botão da barra que alterna um estado usa esse par.
 
-### Seções da rail
+### O repouso do shell
+
+O que o app mostra sem ninguém pedir é o que ele cobra de quem só quer
+conversar. Duas regras saíram daí:
+
+- **Ajuste não é aviso.** Um liga/desliga mora em Configurações, não numa faixa
+  fixa no alto da tela. Os dados offline ficavam lá, e com eles ligados o rótulo
+  da faixa virava uma ação destrutiva ao alcance de qualquer toque. Na faixa
+  ficam só avisos e filas: estado, que passa.
+- **A busca recolhe onde a linha é cara.** Abaixo de 960px ela espera numa lupa
+  e abre pela lupa ou pelo atalho, com o foco já no campo; acima, continua um
+  campo aberto, que se acha sem procurar. Vazia e sem chips, volta a recolher.
+
+## Um painel de cada vez
+
+A terceira coluna desenha **um** painel: `shell-context` escolhe por uma cadeia
+de `@else if`. Quem abre um painel tem de fechar os outros, ou o botão parece
+morto — o painel abre no estado, mas outro mais acima na cadeia continua na
+tela. Era o que acontecia com Configurações enquanto os detalhes do canal
+estivessem abertos. Fechar está em `closeContextPanels()`, num lugar só:
+**um painel novo entra na cadeia e nessa lista, sempre nas duas.**
+
+## Seções da rail
 
 As telas têm **Conversas** e **Ferramentas**, não cinco blocos. O nome do espaço
 só informa quando há escolha de espaço: com um único espaço nomeado, canais e

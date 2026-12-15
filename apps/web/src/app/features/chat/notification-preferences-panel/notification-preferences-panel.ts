@@ -8,6 +8,7 @@ import { NotificationPreferencesStore } from '../../../core/services/notificatio
 import { PushNotificationService } from '../../../core/services/push-notification.service';
 import { NotificationLevel, NotificationPreferences, WorkspaceMember } from '../../../shared/models/chat.models';
 import { AppearancePanel } from '../appearance-panel/appearance-panel';
+import { OfflineControl } from '../../../shared/ui/offline-control/offline-control';
 import { Button, IconButton, Input, LocaleControl, PushDevicesControl } from '../../../shared/ui';
 
 const PRIORITY_CONTACT_LIMIT = 50;
@@ -59,7 +60,7 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
 @Component({
   selector: 'vc-notification-preferences-panel',
   standalone: true,
-  imports: [AppearancePanel, Button, IconButton, Input, LocaleControl, PushDevicesControl],
+  imports: [AppearancePanel, Button, IconButton, Input, LocaleControl, PushDevicesControl, OfflineControl],
   template: `
     <section class="notif-panel" data-testid="prefs-panel" [attr.aria-label]="ui.settings">
       <header class="notif-panel__header">
@@ -80,6 +81,8 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
       </fieldset>
 
       <vc-appearance-panel />
+
+      <vc-offline-control />
 
       @if (store.loading() && !store.preferences()) {
         <p class="notif-panel__status">{{ ui.notifLoading }}</p>
