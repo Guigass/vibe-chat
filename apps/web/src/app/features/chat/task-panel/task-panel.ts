@@ -11,7 +11,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   imports: [IconButton, EmptyState],
   template: `
     <section class="task-panel" [attr.aria-label]="ui.taskPanel" data-testid="task-panel">
-      <header>
+      <header class="vc-panel__head">
         <h2>{{ ui.taskPanel }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="tasks.closePanel()">
           <span aria-hidden="true">×</span>
@@ -91,12 +91,6 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       gap: var(--vc-space-3);
       min-height: 0;
       padding: var(--vc-space-3);
-    }
-    .task-panel header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--vc-space-2);
     }
     .task-panel h2,
     .task-panel p { margin: 0; }

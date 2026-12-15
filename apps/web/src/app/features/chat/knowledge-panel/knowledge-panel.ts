@@ -4,16 +4,21 @@ import { KnowledgeStore } from '../../../core/services/knowledge.store';
 import { CanvasEditor } from './canvas-editor';
 import { CanvasSession } from './canvas-session';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { IconButton } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-knowledge-panel',
   standalone: true,
-  imports: [CanvasEditor, EmptyState],
+  imports: [CanvasEditor, EmptyState, IconButton],
   template: `
     <section class="knowledge-panel" [attr.aria-label]="ui.knowledgePanel" data-testid="knowledge-panel">
-      <header>
+      <header class="vc-panel__head">
         <h2>{{ ui.knowledgePanel }}</h2>
-        <button type="button" (click)="knowledge.closePanel()">{{ ui.knowledgeClose }}</button>
+        <!-- Os outros seis paineis da coluna fecham no "x"; so este fechava
+             numa palavra, com rotulo proprio. -->
+        <vc-icon-button [label]="ui.closePanel" (click)="knowledge.closePanel()">
+          <span aria-hidden="true">×</span>
+        </vc-icon-button>
       </header>
       @if (knowledge.error(); as error) {
         <p role="alert">{{ error }}</p>
@@ -144,7 +149,6 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       padding: var(--vc-space-3);
       min-width: 0;
     }
-    .knowledge-panel header { display: flex; justify-content: space-between; align-items: center; gap: var(--vc-space-2); }
     .knowledge-panel h2, .knowledge-panel h3, .knowledge-panel p { margin: 0; }
     .knowledge-panel h2 { font-size: var(--vc-text-sm); }
     .knowledge-panel form, .knowledge-panel label { display: grid; gap: var(--vc-space-1); }

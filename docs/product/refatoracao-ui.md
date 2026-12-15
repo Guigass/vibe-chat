@@ -22,7 +22,7 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | # | o que acontece | estado |
 | --- | --- | --- |
 | L1 | O rodapé do menu lateral ocupa **216px de 900 — 24% da coluna** com cinco itens empilhados (status, Recuperar o dia, Compliance, Meu perfil, Sair). Slack e Discord põem tudo isso atrás de um clique no avatar, em ~40px. Pergunta em aberto: precisa ficar ali? | aberto |
-| L2 | As asides. | aberto, falta detalhar |
+| L2 | Os sete painéis da terceira coluna escreviam cada um o seu cabeçalho: **três alturas (48/36/34) e duas fontes (16/14)** para a mesma peça, e o Conhecimento fechava numa palavra enquanto os outros fechavam no "×". | corrigido: `.vc-panel__head` compartilhado — 40px e 14px nos sete |
 | L4 | **Declarar incidente** era uma faixa de 1128×34 atravessando o topo de todas as telas, acima do cabeçalho do canal, para todo admin, o tempo todo — um botão da largura da tela para uma ação que se usa quase nunca. | corrigido: o topo só avisa de incidente ativo; declarar mora nos detalhes do canal |
 | L5 | **Nova conversa** usava um ícone de lápis — que ao lado de um campo de texto se lê "editar a busca" — e tinha a mesma borda e o mesmo fundo do campo, então parecia um botão *do* campo, não a ação primária da barra. | corrigido: lápis sobre folha, e o peso de ação primária |
 | L6 | A barra da **conversa privada** media 127px: `@Bob`, "Mensagem direta", "Ver perfil" e "Offline" empilhados um sob o outro, enquanto a busca ao lado media 38. | corrigido: em linha, 76px, como a de um canal |
@@ -96,6 +96,14 @@ Daí as duas regras que valem para o resto da refatoração:
    enquanto as telas estavam ruins. Cada problema real apareceu em minutos
    depois de abrir a tela e olhar — e três sondas minhas por `querySelector`
    deram falso positivo onde o screenshot mostrou a verdade.
+
+## O `.vc-btn` não segue a altura de controle
+
+Ao alinhar o composer apareceu uma inconsistência maior que ele: `.vc-btn`
+fecha em 30px, `vc-icon-btn` em 36 e `--vc-control-height` vale 40. **Três
+alturas de controle no mesmo sistema.** No composer isso foi resolvido na
+regra local, porque era o que estava na tela; a inconsistência de fundo segue
+aberta e mexer nela toca o app inteiro, então merece um passo só dela.
 
 ## Débito que atrapalha o resto
 

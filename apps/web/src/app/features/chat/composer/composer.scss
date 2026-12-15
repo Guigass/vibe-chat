@@ -155,7 +155,10 @@
       max-width: 100%;
     }
     .composer__actions ::ng-deep .vc-btn {
-      min-height: 1.85rem;
+      /* 2.25rem e a altura de vc-icon-btn, que e o que esta ao lado: com
+         1.85rem o Enviar media 30px entre botoes de 36 e ficava afundado na
+         propria barra. */
+      min-height: 2.25rem;
       padding: 0.25rem 0.75rem;
       font-size: 0.82rem;
     }

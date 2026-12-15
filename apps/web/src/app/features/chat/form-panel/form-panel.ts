@@ -12,7 +12,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   imports: [IconButton, EmptyState],
   template: `
     <section class="form-panel" [attr.aria-label]="ui.formPanel" data-testid="form-panel">
-      <header>
+      <header class="vc-panel__head">
         <h2>{{ ui.formPanel }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="forms.closePanel()">
           <span aria-hidden="true">×</span>
@@ -159,7 +159,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   `,
   styles: `
     .form-panel { display: grid; gap: var(--vc-space-3); padding: var(--vc-space-3); }
-    .form-panel header, .form-panel__actions, .form-panel__field { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); align-items: center; }
+    .form-panel__actions, .form-panel__field { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); align-items: center; }
     .form-panel h2, .form-panel h3, .form-panel p { margin: 0; }
     .form-panel h2 { font-size: var(--vc-text-sm); }
     .form-panel__hint { color: var(--vc-ink-muted); font-size: var(--vc-text-sm); }

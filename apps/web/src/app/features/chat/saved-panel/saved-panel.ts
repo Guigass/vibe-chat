@@ -11,7 +11,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   imports: [IconButton, EmptyState],
   template: `
     <section class="saved-panel" [attr.aria-label]="ui.savedMessages">
-      <header class="saved-panel__header">
+      <header class="vc-panel__head">
         <h2>{{ ui.channelSaved }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="saved.closePanel()">
           <span aria-hidden="true">×</span>
@@ -102,18 +102,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       padding: var(--vc-space-4);
     }
 
-    .saved-panel__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--vc-space-2);
-    }
 
-    .saved-panel__header h2 {
-      margin: 0;
-      font-size: var(--vc-text-sm);
-      font-weight: 600;
-    }
 
     .saved-panel__filters {
       display: flex;

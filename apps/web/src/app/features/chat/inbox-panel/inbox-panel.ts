@@ -11,15 +11,16 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   imports: [IconButton, EmptyState],
   template: `
     <section class="inbox-panel" [attr.aria-label]="ui.inboxTitle">
-      <header class="inbox-panel__header">
-        <div>
-          <h2>{{ ui.inboxTitle }}</h2>
-          <p>{{ ui.inboxHint }}</p>
-        </div>
+      <header class="vc-panel__head">
+        <h2>{{ ui.inboxTitle }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="inbox.closePanel()">
           <span aria-hidden="true">×</span>
         </vc-icon-button>
       </header>
+      <!-- A dica e conteudo do painel, nao parte da barra de titulo: dentro
+           dela, empilhada sob o h2, era o unico cabecalho dos sete com altura
+           diferente. -->
+      <p class="inbox-panel__lead">{{ ui.inboxHint }}</p>
 
       <div class="inbox-panel__filters" role="group" [attr.aria-label]="ui.inboxFilters">
         <select [value]="inbox.typeFilter()" (change)="onType($event)" [attr.aria-label]="ui.inboxFilters">
@@ -107,13 +108,17 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       background: var(--vc-surface-elevated);
       color: var(--vc-ink);
     }
-    .inbox-panel__header, .inbox-panel__filters, .inbox-panel__actions {
+    .inbox-panel__lead {
+      margin: 0;
+      color: var(--vc-ink-muted);
+      font-size: var(--vc-text-sm);
+    }
+    .inbox-panel__filters, .inbox-panel__actions {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: var(--vc-space-2);
     }
-    .inbox-panel__header h2, .inbox-panel__header p { margin: 0; }
     .inbox-panel__header p, .inbox-panel__open small, .inbox-panel__open span {
       color: var(--vc-ink-muted);
     }

@@ -369,3 +369,29 @@ html[data-theme='dark'] {
   border: 0;
   border-top: 1px solid var(--vc-border-subtle);
 }
+
+/* O cabecalho de um painel da terceira coluna. Os sete painéis escreviam o
+   seu — tres com classe propria, quatro com <header> nu — e todos com as
+   mesmas quatro linhas de flex copiadas. So que o da caixa de entrada esquecia
+   o font-size do h2, e por isso vinha com 16px onde os outros tinham 14; o de
+   conhecimento fechava em 34px onde os outros tinham 36. Tres alturas e duas
+   fontes para a mesma peca. Daqui em diante e uma. */
+.vc-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vc-space-2);
+  /* a altura de um controle: o cabecalho tem o botao de fechar dentro */
+  min-height: var(--vc-control-height);
+}
+
+.vc-panel__head h2 {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  font-weight: 600;
+}
+
+.vc-panel__head p {
+  margin: 0;
+  color: var(--vc-ink-muted);
+}

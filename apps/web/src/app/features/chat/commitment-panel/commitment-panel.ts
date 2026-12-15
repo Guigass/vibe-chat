@@ -12,7 +12,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   imports: [IconButton, DatePipe, EmptyState],
   template: `
     <section class="commitment-panel" [attr.aria-label]="ui.commitmentPanel" data-testid="commitment-panel">
-      <header>
+      <header class="vc-panel__head">
         <h2>{{ ui.commitmentPanel }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="commitments.closePanel()">
           <span aria-hidden="true">×</span>
@@ -94,12 +94,6 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       min-height: 0;
       padding: var(--vc-space-4);
       overflow: auto;
-    }
-    .commitment-panel header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--vc-space-2);
     }
     .commitment-panel h2,
     .commitment-panel h3,

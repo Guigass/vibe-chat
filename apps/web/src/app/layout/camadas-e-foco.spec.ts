@@ -213,3 +213,67 @@ describe('a hierarquia das Configuracoes', () => {
     expect(painel).not.toContain('ui.adminSaveSettings');
   });
 });
+
+const PAINEIS = [
+  'inbox-panel',
+  'saved-panel',
+  'followed-threads-panel',
+  'commitment-panel',
+  'task-panel',
+  'form-panel',
+  'knowledge-panel',
+];
+
+describe('os paineis da terceira coluna', () => {
+  it('usam o mesmo cabecalho, nao um por painel', () => {
+    // Eram sete cabecalhos escritos a mao — tres com classe propria, quatro
+    // com <header> nu — e as mesmas quatro linhas de flex copiadas em todos.
+    // So que o da caixa de entrada esquecia o font-size do h2 e vinha com
+    // 16px onde os outros tinham 14, e o de conhecimento fechava em 34 onde
+    // os outros tinham 36: tres alturas e duas fontes para a mesma peca.
+    const global = leia('apps/web/src/styles.scss');
+    expect(global).toContain('.vc-panel__head {');
+    expect(global).toContain('.vc-panel__head h2 {');
+
+    for (const painel of PAINEIS) {
+      const fonte = leia(`apps/web/src/app/features/chat/${painel}/${painel}.ts`);
+      expect(fonte, `${painel} usa o cabecalho comum`).toContain(
+        '<header class="vc-panel__head">',
+      );
+      expect(fonte, `${painel} nao redefine o cabecalho`).not.toMatch(
+        /\.[a-z-]+ header \{|\.[a-z-]+__header \{/,
+      );
+    }
+  });
+
+  it('fecham todos do mesmo jeito', () => {
+    // O de conhecimento fechava numa palavra, com rotulo proprio, enquanto os
+    // outros seis fechavam no "x".
+    const conhecimento = leia(
+      'apps/web/src/app/features/chat/knowledge-panel/knowledge-panel.ts',
+    );
+    expect(conhecimento).toContain('<vc-icon-button [label]="ui.closePanel"');
+  });
+});
+
+describe('a barra do composer', () => {
+  it('tem o emoji na mesma peca dos outros botoes', () => {
+    // Era o unico escrito como <button> cru, pedindo uma classe definida no
+    // componente ao lado — que o Angular nao traz para dentro dele. Media
+    // 27px no meio de botoes de 36.
+    const emoji = leia(
+      'apps/web/src/app/features/chat/composer/composer-emoji-button.ts',
+    );
+    expect(emoji).toContain('<vc-icon-button');
+    expect(emoji).not.toContain('class="composer__icon-btn"');
+  });
+
+  it('nao afunda o Enviar entre os icones', () => {
+    // So a regra do botao: o 1.85rem que fica e o do campo de texto, que e a
+    // altura minima de uma caixa que cresce com o que se digita.
+    const scss = leia('apps/web/src/app/features/chat/composer/composer.scss');
+    const regra = scss.match(/\.composer__actions ::ng-deep \.vc-btn \{[^}]*\}/s);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).toContain('min-height: 2.25rem');
+  });
+});

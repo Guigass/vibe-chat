@@ -2,6 +2,7 @@ import { Component, computed, inject, output, signal } from '@angular/core';
 import { ui } from '../../../core/i18n/strings';
 import { LocaleService } from '../../../core/i18n/locale.service';
 import { EmojiPicker } from '../../../shared/ui/emoji-picker/emoji-picker';
+import { IconButton } from '../../../shared/ui';
 import { ComposerMentions } from './composer-mentions';
 import { ComposerSlashSession } from './composer-slash-session';
 import { ComposerDrawers } from './composer-drawers';
@@ -12,16 +13,17 @@ import { ComposerDrawers } from './composer-drawers';
 @Component({
   selector: 'vc-composer-emoji-button',
   standalone: true,
-  imports: [EmojiPicker],
+  imports: [EmojiPicker, IconButton],
   template: `
     <div class="composer__emoji">
-      <button
-        type="button"
-        class="composer__icon-btn"
+      <!-- Era o unico botao desta barra escrito como <button> cru: a classe
+           .composer__icon-btn que ele pedia e definida no componente ao lado,
+           e o Angular nao a traz para ca. Media 27px entre botoes de 36. -->
+      <vc-icon-button
         data-testid="composer-emoji"
-        [attr.aria-label]="ui.composerInsertEmoji"
+        [label]="ui.composerInsertEmoji"
+        [pressed]="open()"
         aria-haspopup="dialog"
-        [attr.aria-expanded]="open()"
         (click)="toggle($event)"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -32,7 +34,7 @@ import { ComposerDrawers } from './composer-drawers';
           <path d="M16 5h6" />
           <path d="M19 2v6" />
         </svg>
-      </button>
+      </vc-icon-button>
       <vc-emoji-picker
         [open]="open()"
         [locale]="emojiLocale()"

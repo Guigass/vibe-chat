@@ -11,7 +11,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   imports: [IconButton, Badge, EmptyState],
   template: `
     <section class="followed-threads-panel" [attr.aria-label]="ui.channelFollowedThreads">
-      <header class="followed-threads-panel__header">
+      <header class="vc-panel__head">
         <h2>{{ ui.channelFollowedThreads }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="followed.closePanel()">
           <span aria-hidden="true">×</span>
@@ -58,18 +58,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       padding: var(--vc-space-4);
     }
 
-    .followed-threads-panel__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--vc-space-2);
-    }
 
-    .followed-threads-panel__header h2 {
-      margin: 0;
-      font-size: var(--vc-text-sm);
-      font-weight: 600;
-    }
 
     .followed-threads-panel__status {
       margin: 0;
