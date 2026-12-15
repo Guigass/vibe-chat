@@ -228,6 +228,23 @@ composição, não um extra. Em tela larga (≥1280px) ele abre sozinho; quem fe
 não o vê abrir de novo (`vc.contextPanel`). Abaixo disso fica fechado até ser
 pedido, porque a conversa vem primeiro.
 
+O painel é **Detalhes do canal**, não uma lista de gente. Ele traz, nesta ordem:
+
+1. **Fixados · N** — cada mensagem fixada é um cartão com o trecho (duas linhas)
+   e `autor · dia mês`; clicar pula para a mensagem. Os fixados são carregados
+   pelo próprio painel, sem depender de alguém ter aberto o painel de fixados.
+2. **Online agora · N** — avatar de 28px, nome e o estado à direita.
+   `Ausente` conta como por perto: o que separa as duas listas é dar para falar
+   com a pessoa agora, não a cor do ponto.
+3. **Offline · N** — nome apagado (`--vc-ink-muted`) e um anel vazio no lugar do
+   ponto; a ausência de preenchimento diz o estado sem gastar uma palavra por
+   linha. Presença desconhecida entra aqui.
+4. **Ver todos os N membros**, quando há mais página.
+
+As ações por pessoa (mensagem direta, remover) aparecem no lugar do estado, na
+linha apontada ou com foco — a lista é para ler de relance, e dois botões por
+pessoa a tornavam ilegível.
+
 ### Cabeçalho do canal
 
 Nome do canal, descrição quando há, e à direita as **caras de quem está no

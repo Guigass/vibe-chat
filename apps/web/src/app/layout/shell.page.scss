@@ -22,6 +22,13 @@
   grid-template-columns: var(--vc-sidebar-width) 1fr var(--vc-context-width);
 }
 
+/* Os detalhes do canal sao nomes e trechos curtos, nao mensagens inteiras: a
+   coluna e mais estreita que a da thread, como nos dois desenhos (300 contra
+   380). O painel que sabe do que precisa ajusta a sua coluna. */
+.shell:has(vc-channel-members-panel) {
+  --vc-context-width: 300px;
+}
+
 .shell--sidebar-collapsed {
   grid-template-columns: 1fr;
 }
