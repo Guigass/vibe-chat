@@ -19,6 +19,12 @@
   --vc-bg: var(--vc-surface);
   --vc-line: var(--vc-border);
   --vc-shadow-overlay: var(--vc-shadow-lg);
+  /* O escurecimento atras de um dialogo. Cada um escolhia o seu — 35%, 40%,
+     45%, 55% — e a tela escurecia diferente conforme o que abria. Sao duas
+     intencoes, nao quatro: o normal, e o forte de quando o conteudo e visual
+     e tudo em volta tem de sumir. */
+  --vc-scrim: color-mix(in srgb, var(--vc-ink) 40%, transparent);
+  --vc-scrim-strong: color-mix(in srgb, var(--vc-ink) 62%, transparent);
   --vc-split-side: 16rem;
 
 

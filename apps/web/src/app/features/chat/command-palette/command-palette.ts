@@ -119,12 +119,12 @@ import { pluralCount } from '../../../core/i18n/format';
     .cp-backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 45%, transparent);
-      z-index: var(--vc-z-skip);
+      background: var(--vc-scrim);
+      z-index: var(--vc-z-modal);
     }
     .cp {
       position: fixed;
-      z-index: calc(var(--vc-z-skip) + 1);
+      z-index: calc(var(--vc-z-modal) + 1);
       top: 14vh;
       left: 50%;
       transform: translateX(-50%);
@@ -137,7 +137,7 @@ import { pluralCount } from '../../../core/i18n/format';
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
       border: 1px solid var(--vc-border);
-      box-shadow: 0 16px 48px color-mix(in srgb, var(--vc-ink) 22%, transparent);
+      box-shadow: var(--vc-shadow-overlay);
       animation: cp-in var(--vc-dur-fast) var(--vc-ease-out);
     }
     .cp--sheet {

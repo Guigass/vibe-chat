@@ -49,10 +49,10 @@ import { MessageVersionItem } from '../../../shared/messaging/message-history';
     }
   `,
   styles: `
-    .mh-backdrop { position: fixed; inset: 0; background: color-mix(in srgb, var(--vc-ink) 35%, transparent); }
+    .mh-backdrop { position: fixed; inset: 0; background: var(--vc-scrim); }
     .mh { position: fixed; inset: 12vh auto auto 50%; transform: translateX(-50%); width: min(32rem, calc(100vw - 2rem));
       max-height: 70vh; overflow: auto; background: var(--vc-surface); color: var(--vc-ink);
-      border: 1px solid var(--vc-border); border-radius: var(--vc-radius, 12px); padding: 1rem; z-index: 30; }
+      border: 1px solid var(--vc-border); border-radius: var(--vc-radius-md); padding: var(--vc-space-4); z-index: var(--vc-z-modal); }
     .mh__header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
     .mh__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
     .mh__list p, .mh__current { white-space: pre-wrap; }

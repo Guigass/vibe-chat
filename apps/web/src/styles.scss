@@ -395,3 +395,53 @@ html[data-theme='dark'] {
   margin: 0;
   color: var(--vc-ink-muted);
 }
+
+/* As barras de rolagem eram as do sistema em todo lugar menos num textarea:
+   grossas e claras sobre o tema escuro, puxando a atencao de listas que sao o
+   proprio conteudo. Sao herdadas, entao basta pedir uma vez na raiz, e a cor
+   acompanha o tema porque vem de um token. */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vc-border) transparent;
+}
+
+/* A caixa de um dialogo. Onze deles escreviam a sua: cinco jeitos de dizer
+   "nao encoste na borda" (calc(100vw - 2rem), 100%, calc(100vw - 2.5rem),
+   82vw, calc(100vw - var(--vc-space-8))) e seis paddings diferentes, metade
+   em valores crus. A largura continua sendo escolha de cada um — uma paleta
+   de comandos nao tem a largura de uma confirmacao —, o resto vem daqui. */
+.vc-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--vc-z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--vc-space-4);
+  background: var(--vc-scrim);
+}
+
+.vc-dialog {
+  max-width: 100%;
+  max-height: calc(100dvh - var(--vc-space-8));
+  overflow: auto;
+  padding: var(--vc-space-4);
+  border: 1px solid var(--vc-border-subtle);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+  box-shadow: var(--vc-shadow-overlay);
+}
+
+.vc-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vc-space-2);
+  min-height: var(--vc-control-height);
+  margin-bottom: var(--vc-space-3);
+}
+
+.vc-dialog__head h2 {
+  margin: 0;
+  font-size: var(--vc-text-md);
+  font-weight: 600;
+}

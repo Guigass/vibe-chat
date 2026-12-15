@@ -99,12 +99,12 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
     .commitment-dialog__backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 35%, transparent);
-      z-index: var(--vc-z-overlay);
+      background: var(--vc-scrim);
+      z-index: var(--vc-z-modal);
     }
     .commitment-dialog {
       position: fixed;
-      z-index: calc(var(--vc-z-overlay) + 1);
+      z-index: calc(var(--vc-z-modal) + 1);
       top: 12vh;
       left: 50%;
       transform: translateX(-50%);
@@ -115,7 +115,7 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
       color: var(--vc-ink);
-      box-shadow: var(--vc-shadow-overlay, 0 12px 40px color-mix(in srgb, var(--vc-ink) 18%, transparent));
+      box-shadow: var(--vc-shadow-overlay);
     }
     .commitment-dialog header,
     .commitment-dialog__actions {

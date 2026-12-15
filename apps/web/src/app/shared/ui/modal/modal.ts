@@ -7,9 +7,9 @@ import { Component, input, model } from '@angular/core';
   imports: [A11yModule],
   template: `
     @if (open()) {
-      <div class="vc-modal__backdrop" (click)="close()">
+      <div class="vc-dialog__backdrop" (click)="close()">
         <div
-          class="vc-modal"
+          class="vc-dialog"
           role="dialog"
           aria-modal="true"
           cdkTrapFocus
@@ -18,7 +18,7 @@ import { Component, input, model } from '@angular/core';
           (click)="$event.stopPropagation()"
           (keydown.escape)="close()"
         >
-          <header class="vc-modal__head">
+          <header class="vc-dialog__head">
             <h2 [id]="titleId()">{{ title() }}</h2>
             <button type="button" class="vc-modal__close" (click)="close()">{{ closeLabel() }}</button>
           </header>
@@ -27,6 +27,9 @@ import { Component, input, model } from '@angular/core';
       </div>
     }
   `,
+  /* As classes vem de styles.scss: um dialogo e a mesma caixa em todo lugar,
+     e este componente existe justamente para nao reescreve-la. Sem elas aqui,
+     .vc-modal__backdrop e .vc-modal nao tinham estilo em lugar nenhum. */
   styles: `:host { display: contents; }`,
 })
 export class Modal {

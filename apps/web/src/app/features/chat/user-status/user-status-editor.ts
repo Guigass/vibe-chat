@@ -3,13 +3,14 @@ import { Component, effect, inject, output, signal } from '@angular/core';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { UserStatusStore } from '../../../core/services/user-status.store';
 import { UserStatusStateName } from '../../../shared/status/user-status';
+import { IconButton } from '../../../shared/ui';
 
 const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom'];
 
 @Component({
   selector: 'vc-user-status-editor',
   standalone: true,
-  imports: [A11yModule],
+  imports: [A11yModule, IconButton],
   template: `
     <div class="status-editor__backdrop" (click)="closed.emit()"></div>
     <section
@@ -22,9 +23,13 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       data-testid="user-status-editor"
       (keydown.escape)="$event.stopPropagation(); closed.emit()"
     >
-      <header class="status-editor__head">
+      <header class="vc-dialog__head">
         <h2 [id]="titleId">{{ ui.statusEditorTitle }}</h2>
-        <button type="button" class="status-editor__close" (click)="closed.emit()">{{ ui.closePanel }}</button>
+        <!-- Chamava a si mesmo de "painel" e fechava escrito, enquanto os
+             paineis de verdade fecham no x. -->
+        <vc-icon-button [label]="ui.close" (click)="closed.emit()">
+          <span aria-hidden="true">&times;</span>
+        </vc-icon-button>
       </header>
       <p class="status-editor__lead">{{ ui.statusEditorLead }}</p>
 
@@ -127,11 +132,11 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       position: absolute;
       inset: 0;
       border: 0;
-      background: color-mix(in srgb, var(--vc-ink) 35%, transparent);
+      background: var(--vc-scrim);
     }
     .status-editor {
       position: relative;
-      width: min(28rem, 100%);
+      width: min(28rem, calc(100vw - 2rem));
       max-height: min(90dvh, 40rem);
       overflow: auto;
       display: grid;

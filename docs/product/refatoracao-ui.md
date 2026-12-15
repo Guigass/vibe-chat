@@ -135,3 +135,41 @@ ninguém pode clicar.
 16 kB, e **toda** mudança no shell esbarra nele. A parte natural a extrair é a
 busca: 3,3 kB de CSS e 169 linhas de template próprias. Enquanto isso não sair,
 cada melhoria no shell custa raspar bytes de outro lugar.
+
+## Diálogos e overlays (resolvido)
+
+Onze diálogos, e cada um decidia por conta própria **o quanto escurecer a
+tela** (35%, 40%, 45%, 55%), **em que camada ficar** (overlay 30, modal 40, e a
+paleta de comandos em skip 60, acima até dos avisos) e **que sombra usar** (uma
+escrita à mão, duas pedindo `--vc-shadow-md`, que é outra sombra).
+
+A explicação está num só arquivo: `shared/ui/modal/modal.ts`. O componente
+compartilhado existe, tem a estrutura certa — backdrop, foco preso, Esc,
+cabeçalho com título e fechar — e **não tinha estilo nenhum**: `.vc-modal` e
+`.vc-modal__backdrop` estavam escritas no HTML e definidas em lugar nenhum. A
+peça comum era uma casca, então ninguém a usava: só a página de design system.
+
+O que ficou:
+
+| decisão | onde mora agora |
+| --- | --- |
+| escurecer a tela | `--vc-scrim` e `--vc-scrim-strong` |
+| a caixa | `.vc-dialog` e `.vc-dialog__head` em `styles.scss` |
+| a camada | `--vc-z-modal`, em todos os que escurecem a tela |
+| a sombra | `--vc-shadow-overlay` |
+
+**Modal e popover não são a mesma coisa**, e os testes passaram a dizer isso: o
+huddle, a busca semântica e o seletor de emoji são presos a um botão, e é certo
+que tenham camada e sombra mais leves. O que separa os dois é escurecer a tela.
+
+Dois achados de tabela: o editor de status chamava a si mesmo de "painel" e
+fechava com a palavra escrita, enquanto os painéis de verdade fecham no "×"; e
+há **seis chaves de i18n diferentes** com o mesmo texto "Fechar".
+
+### A barra de rolagem
+
+Enquanto media os diálogos, a barra de rolagem da paleta saltava à vista:
+grossa e clara sobre o tema escuro. Não havia estilo de barra em lugar nenhum
+do app — só num `textarea`. Todas as outras eram a do sistema. Agora é uma só,
+fina, pedida uma vez na raiz, com a cor vindo de um token para acompanhar o
+tema.

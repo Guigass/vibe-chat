@@ -123,12 +123,12 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
     .task-dialog__backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 35%, transparent);
-      z-index: var(--vc-z-overlay);
+      background: var(--vc-scrim);
+      z-index: var(--vc-z-modal);
     }
     .task-dialog {
       position: fixed;
-      z-index: calc(var(--vc-z-overlay) + 1);
+      z-index: calc(var(--vc-z-modal) + 1);
       top: 12vh;
       left: 50%;
       transform: translateX(-50%);

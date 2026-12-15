@@ -98,7 +98,7 @@ const MAX_TARGETS = 5;
     .fwd-backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 40%, transparent);
+      background: var(--vc-scrim);
       z-index: var(--vc-z-modal);
     }
     .fwd {
@@ -112,11 +112,11 @@ const MAX_TARGETS = 5;
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
-      padding: 1rem var(--vc-space-4);
+      padding: var(--vc-space-4);
       border-radius: var(--vc-radius-md);
-      background: var(--vc-surface);
+      background: var(--vc-surface-elevated);
       border: 1px solid var(--vc-border);
-      box-shadow: var(--vc-shadow-md, 0 12px 40px color-mix(in srgb, var(--vc-ink) 25%, transparent));
+      box-shadow: var(--vc-shadow-overlay);
     }
     .fwd__header {
       display: flex;

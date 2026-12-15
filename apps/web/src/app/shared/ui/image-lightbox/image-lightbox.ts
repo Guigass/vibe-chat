@@ -67,12 +67,12 @@ export interface LightboxImage {
     .lb-backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 55%, transparent);
-      z-index: var(--vc-z-toast);
+      background: var(--vc-scrim-strong);
+      z-index: var(--vc-z-modal);
     }
     .lb {
       position: fixed;
-      z-index: calc(var(--vc-z-toast) + 1);
+      z-index: calc(var(--vc-z-modal) + 1);
       inset: var(--vc-space-4);
       display: flex;
       flex-direction: column;
@@ -84,7 +84,7 @@ export interface LightboxImage {
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
       border: 1px solid var(--vc-border);
-      box-shadow: var(--vc-shadow-md, 0 12px 40px color-mix(in srgb, var(--vc-ink) 25%, transparent));
+      box-shadow: var(--vc-shadow-overlay);
     }
     .lb__header {
       display: flex;

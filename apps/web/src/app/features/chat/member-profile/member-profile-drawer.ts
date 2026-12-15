@@ -84,7 +84,7 @@ import { Avatar } from '../../../shared/ui/avatar/avatar';
     .profile-drawer__backdrop {
       position: fixed; inset: 0; border: 0;
       z-index: var(--vc-z-modal);
-      background: color-mix(in srgb, var(--vc-ink) 35%, transparent);
+      background: var(--vc-scrim);
     }
     .profile-drawer {
       position: fixed; top: 0; right: 0; bottom: 0; width: min(24rem, 100%);
