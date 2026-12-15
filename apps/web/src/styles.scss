@@ -326,3 +326,46 @@ html[data-theme='dark'] {
 .admin-shell__content textarea {
   max-width: 40rem;
 }
+
+/* O menu que ate agora cada tela reinventava: o composer tinha o seu, o item de
+   canal o seu, a mensagem o seu. Um so, aqui, e todo cdkMenu do app o usa. */
+.vc-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vc-space-1);
+  min-width: 11rem;
+  padding: var(--vc-space-1);
+  border: 1px solid var(--vc-border-subtle);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-color-surface);
+  box-shadow: var(--vc-shadow-overlay);
+}
+
+.vc-menu a,
+.vc-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  min-height: var(--vc-space-8);
+  padding: var(--vc-space-1) var(--vc-space-2);
+  border: 0;
+  border-radius: var(--vc-radius-sm);
+  background: transparent;
+  color: var(--vc-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.vc-menu a:hover,
+.vc-menu button:hover,
+.vc-menu a.is-active {
+  background: var(--vc-surface-sunken);
+  color: var(--vc-brand);
+}
+
+.vc-menu hr {
+  margin: var(--vc-space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--vc-border-subtle);
+}

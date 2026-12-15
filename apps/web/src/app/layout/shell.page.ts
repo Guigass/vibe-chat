@@ -1,5 +1,6 @@
 import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, ActivatedRoute } from '@angular/router';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { A11yModule } from '@angular/cdk/a11y';
 import { AuthService } from '../core/auth/auth.service';
 import { ApiService } from '../core/api/api.service';
@@ -87,6 +88,9 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
   standalone: true,
   imports: [
     A11yModule,
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
     RouterLink,
     RouterLinkActive,
     ChannelList,

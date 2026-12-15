@@ -143,3 +143,40 @@ describe('a acao primaria da rail', () => {
     expect(regra![0]).toContain('var(--vc-brand)');
   });
 });
+
+describe('o rodape da barra lateral', () => {
+  it('guarda a navegacao secundaria num menu, nao empilhada', () => {
+    // Eram 216px de 900 — um quarto da coluna, permanente, para cinco links
+    // que quase nunca se usam, e que no modo compacto viravam cinco letras
+    // soltas. Apps com rail poem o avatar no fim e o resto num menu que abre
+    // dali. Ficou em 64px.
+    const html = leia('apps/web/src/app/layout/shell.page.html');
+    expect(html).toContain('[cdkMenuTriggerFor]="menuDaConta"');
+    expect(html, 'os links sairam da coluna').not.toContain('shell__sidebar-links');
+    expect(html, 'e as iniciais soltas do modo compacto com eles').not.toContain(
+      'shell__link-mark',
+    );
+
+    const scss = leia('apps/web/src/app/layout/shell.page.scss');
+    expect(scss).not.toContain('shell__sidebar-links');
+    expect(scss).not.toContain('shell__link-mark');
+  });
+
+  it('abre so o menu, nao o menu e o editor de status juntos', () => {
+    // O gatilho tinha herdado o (click) que abre o editor de status, entao um
+    // clique no avatar abria as duas coisas sobrepostas.
+    const html = leia('apps/web/src/app/layout/shell.page.html');
+    const gatilho = html.slice(html.indexOf('class="shell__status"') - 240, html.indexOf('class="shell__status"') + 240);
+    expect(gatilho).not.toContain('(click)="openStatusEditor()"');
+    // o editor continua alcancavel, como item do menu
+    expect(html).toContain('cdkMenuItem data-testid="user-status-open"');
+  });
+});
+
+describe('o menu do app', () => {
+  it('e um so, compartilhado, e nao um por tela', () => {
+    const global = leia('apps/web/src/styles.scss');
+    expect(global).toContain('.vc-menu {');
+    expect(global).toContain('.vc-menu a,');
+  });
+});

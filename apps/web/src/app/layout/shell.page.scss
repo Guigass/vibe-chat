@@ -97,19 +97,6 @@
   font-size: var(--vc-text-xs);
 }
 
-.shell__link-mark {
-  display: none;
-}
-
-.shell--nav-compact .shell__sidebar-links {
-  flex-direction: column;
-  align-items: center;
-}
-
-.shell--nav-compact .shell__link-mark {
-  display: inline;
-}
-
 .shell--nav-compact .shell__link-label {
   position: absolute;
   width: 1px;
@@ -120,16 +107,6 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-.shell--nav-compact .shell__sidebar-links a,
-.shell--nav-compact .shell__sidebar-links button {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: var(--vc-touch);
-  height: var(--vc-touch);
-  padding: 0;
 }
 
 // The top of the rail says which workspace you are in, not which product.
@@ -302,30 +279,6 @@
   padding: 0;
 }
 
-.shell__sidebar-links {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--vc-space-1);
-  min-width: 0;
-}
-
-.shell__sidebar-links a,
-.shell__sidebar-links button {
-  display: flex;
-  align-items: center;
-  min-height: 2rem;
-  min-width: 0;
-  border: 0;
-  border-radius: var(--vc-radius-sm);
-  background: transparent;
-  color: var(--vc-ink-muted);
-  cursor: pointer;
-  font-weight: 500;
-  padding: var(--vc-space-1) var(--vc-space-2);
-  text-align: start;
-}
-
 .shell__link-label {
   min-width: 0;
   overflow: hidden;
@@ -334,15 +287,8 @@
 }
 
 @media (max-width: 960px) {
-  .shell__sidebar-links a,
-  .shell__sidebar-links button {
-    min-height: var(--vc-touch);
-  }
 }
 
-.shell__sidebar-links a.is-active,
-.shell__sidebar-links a:hover,
-.shell__sidebar-links button:hover,
 .shell__status:hover,
 .shell__peer-actions button:hover {
   color: var(--vc-brand);
