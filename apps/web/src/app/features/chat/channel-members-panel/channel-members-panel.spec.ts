@@ -39,6 +39,7 @@ describe('ChannelMembersPanel', () => {
           useValue: {
             activeWorkspace: () => ({ id: 'ws-1' }),
             activeChannel: () => ({ id: 'ch-1', isPrivate: true, type: 'private' }),
+            activeChannelId: () => 'ch-1',
             isDemo: () => false,
             members: () => [],
             openDirectMessage,
@@ -114,6 +115,7 @@ describe('ChannelMembersPanel', () => {
           useValue: {
             activeWorkspace: () => ({ id: 'ws-1' }),
             activeChannel: () => ({ id: 'ch-1', isPrivate: false, type: 'public' }),
+            activeChannelId: () => 'ch-1',
             isDemo: () => false,
             members: () => [],
             openDirectMessage: vi.fn(),

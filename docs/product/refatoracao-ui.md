@@ -14,6 +14,7 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | --- | --- | --- |
 | B1 | O perfil abria **atrás** das mensagens, com o fundo escuro sem escurecer nada: `display: contents` no host anulava o `z-index` de modal que ele mesmo declarava. | corrigido |
 | B2 | O composer abria o seletor de emoji e o menu de mais ações **empilhados no mesmo canto**, um por cima do outro, e nenhum cancelava o outro. | corrigido |
+| B4 | Ao abrir uma conversa a rolagem não fica na mensagem mais recente. | **não reproduzido** — ver abaixo |
 | B3 | Cada elemento focado mostrava **dois anéis ao mesmo tempo**: o `outline` global, com `!important` e por isso impossível de desligar, e um halo `--vc-focus-ring` por cima, de outra cor. | corrigido |
 
 ## Layout
@@ -22,6 +23,10 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | --- | --- | --- |
 | L1 | O rodapé do menu lateral ocupa **216px de 900 — 24% da coluna** com cinco itens empilhados (status, Recuperar o dia, Compliance, Meu perfil, Sair). Slack e Discord põem tudo isso atrás de um clique no avatar, em ~40px. Pergunta em aberto: precisa ficar ali? | aberto |
 | L2 | As asides. | aberto, falta detalhar |
+| L4 | **Declarar incidente** era uma faixa de 1128×34 atravessando o topo de todas as telas, acima do cabeçalho do canal, para todo admin, o tempo todo — um botão da largura da tela para uma ação que se usa quase nunca. | corrigido: o topo só avisa de incidente ativo; declarar mora nos detalhes do canal |
+| L5 | **Nova conversa** usava um ícone de lápis — que ao lado de um campo de texto se lê "editar a busca" — e tinha a mesma borda e o mesmo fundo do campo, então parecia um botão *do* campo, não a ação primária da barra. | corrigido: lápis sobre folha, e o peso de ação primária |
+| L6 | A barra da **conversa privada** media 127px: `@Bob`, "Mensagem direta", "Ver perfil" e "Offline" empilhados um sob o outro, enquanto a busca ao lado media 38. | corrigido: em linha, 76px, como a de um canal |
+| L7 | **Recuperar o dia** está invertido: a tela promete "o que mudou nas conversas" e abre mostrando um formulário de preferências — agendamento, horário, entrega, salvar. O resumo, que é a razão da tela, só aparece depois de clicar em "Gerar agora", lá no fim. Também não tem seção nenhuma, e ocupa uma coluna estreita com três quartos da tela vazios. | aberto — é redesenho, não ajuste |
 | L3 | O conjunto não se compara bem a outros apps de chat. | aberto |
 
 ## Admin
@@ -46,6 +51,28 @@ Não refazer sem motivo — há teste guardando cada um:
 - Nenhum host que não desenha (`display: contents`) declara `position`/`z-index`.
 - O anel de foco é um só.
 - As gavetas flutuantes do composer abrem uma de cada vez.
+
+## B4: a rolagem que não abre no mais recente
+
+Não consegui reproduzir, e isso é informação, não desistência. O que medi:
+
+| cenário | resultado |
+| --- | --- |
+| canal com 3 mensagens, ao carregar a página | chega ao fim em ~1s |
+| o mesmo com a janela a 400px de altura | chega ao fim |
+| canal com 28 mensagens, ao carregar | chega ao fim em 1,2s |
+| trocando de canal e voltando | chega ao fim |
+
+A âncora existe e funciona: `applyTimelineScrollAnchor` com `kind: 'bottom'`
+põe `scrollTop = scrollHeight`, e um `ResizeObserver` reaplica enquanto o
+layout assenta. Há um caminho legítimo em que ela **não** vai ao fim: quando há
+divisor de não lidas, ancora nele — como o Slack faz. Nos meus testes não havia
+divisor.
+
+Duas pistas para quem continuar: conteúdo que **cresce depois** de carregar
+(áudio, imagem, embed) pode empurrar o fim para além da âncora; e
+redimensionar a janela durante a abertura cancela o controlador. Falta saber de
+quem vem o relato: qual conversa, e se tinha mídia ou não lidas.
 
 ## Débito que atrapalha o resto
 

@@ -10,11 +10,12 @@ import { idsEqual } from '../../../core/services/message-sync';
 import { ChannelRosterMember, PinnedMessageItem } from '../../../shared/models/chat.models';
 import { Avatar, Button, IconButton, Input } from '../../../shared/ui';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { IncidentBanner } from '../incident-banner/incident-banner';
 
 @Component({
   selector: 'vc-channel-members-panel',
   standalone: true,
-  imports: [Avatar, Button, IconButton, Input, EmptyState],
+  imports: [Avatar, Button, IconButton, Input, EmptyState, IncidentBanner],
   template: `
     <section class="members-panel" data-testid="channel-members-panel" [attr.aria-label]="ui.channelDetails">
       <header class="members-panel__header">
@@ -27,6 +28,9 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       @if (!loading() && !privateChannel() && !canManage()) {
         <p class="members-panel__hint">{{ ui.channelMembersPublicHint }}</p>
       }
+
+      <!-- Declarar um incidente e uma acao do canal, e mora com as outras. -->
+      <vc-incident-banner [permiteDeclarar]="true" />
 
       @if (pins().length) {
         <section class="members-panel__group" data-testid="channel-details-pins">

@@ -102,3 +102,44 @@ describe('um formulario do admin', () => {
     expect(global).toMatch(/\.admin-shell__content input[^{]*\{[^}]*max-width:\s*40rem/s);
   });
 });
+
+describe('o que ocupa o topo de todas as telas', () => {
+  it('avisa de um incidente, mas nao oferece declarar um', () => {
+    // Declarar um incidente acontece quase nunca, e mesmo assim o botao vinha
+    // numa faixa de 1128x34 atravessando o topo, acima do cabecalho do canal,
+    // para todo admin, o tempo todo. A acao mora com as outras do canal.
+    const banner = leia('apps/web/src/app/features/chat/incident-banner/incident-banner.ts');
+    expect(banner).toContain('permiteDeclarar');
+    expect(banner).toMatch(/@else if \(canManage\(\) && permiteDeclarar\(\)\)/);
+
+    const topo = leia('apps/web/src/app/shared/ui/update-banner/update-banner.ts');
+    expect(topo).toContain('<vc-incident-banner />');
+    expect(topo, 'o topo nao pede a declaracao').not.toContain('permiteDeclarar');
+
+    const detalhes = leia(
+      'apps/web/src/app/features/chat/channel-members-panel/channel-members-panel.ts',
+    );
+    expect(detalhes).toContain('[permiteDeclarar]="true"');
+  });
+});
+
+describe('a barra de uma conversa', () => {
+  it('poe nome, tipo e estado na mesma linha', () => {
+    // Em coluna, a barra de uma conversa privada chegava a 127px: "@Bob",
+    // "Mensagem direta", "Ver perfil" e "Offline" um debaixo do outro.
+    const shell = leia('apps/web/src/app/layout/shell.page.scss');
+    const regra = shell.match(/\.shell__title \{[^}]*\}/s);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).not.toContain('flex-direction: column');
+    expect(regra![0]).toContain('flex-wrap: wrap');
+  });
+});
+
+describe('a acao primaria da rail', () => {
+  it('nao se parece com um botao do campo ao lado', () => {
+    const rail = leia('apps/web/src/app/shared/ui/sidebar-nav/sidebar-nav.ts');
+    const regra = rail.match(/\.vc-sidebar-nav__compose \{[^}]*\}/s);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).toContain('var(--vc-brand)');
+  });
+});

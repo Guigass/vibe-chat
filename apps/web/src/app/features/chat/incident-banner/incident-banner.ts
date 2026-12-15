@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, input} from '@angular/core';
 import { IncidentApiService, IncidentDetail, IncidentSeverity } from '../../../core/api/incident-api.service';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { ChannelStore } from '../../../core/services/channel.store';
@@ -83,7 +83,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
           </div>
         }
       </section>
-    } @else if (canManage()) {
+    } @else if (canManage() && permiteDeclarar()) {
       <section class="incident incident--declare" [attr.aria-label]="ui.incidentDeclare">
         <button type="button" data-testid="incident-declare" (click)="declaring.set(!declaring())">{{ ui.incidentDeclare }}</button>
         @if (declaring()) {
@@ -169,6 +169,17 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   `,
 })
 export class IncidentBanner {
+  /**
+   * Oferecer o botao de declarar, ou so avisar de um incidente ativo.
+   *
+   * No topo da tela esta faixa so avisa. Declarar um incidente acontece quase
+   * nunca, e mesmo assim o botao ocupava uma faixa de 1128x34 atravessando o
+   * topo de todas as telas, para todo admin, o tempo todo — do lado do aviso
+   * urgente que a faixa existe para dar. A acao mora onde moram as outras
+   * acoes do canal, nos detalhes.
+   */
+  readonly permiteDeclarar = input(false);
+
   readonly ui = ui;
   private readonly api = inject(IncidentApiService);
   private readonly channels = inject(ChannelStore);

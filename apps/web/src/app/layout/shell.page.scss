@@ -453,11 +453,16 @@ html[data-wallpaper] .shell__conversation::after {
   min-width: 0;
 }
 
+// Nome, tipo e estado sao a mesma informacao: quem e esta conversa. Em coluna,
+// a barra de uma conversa privada chegava a 127px — "@Bob", "Mensagem direta",
+// "Ver perfil" e "Offline" um debaixo do outro, cada um numa linha, enquanto a
+// busca e as acoes ao lado mediam 38. Em linha cabem nos mesmos 56px de um
+// canal, e so quebram quando a descricao e longa demais para caber.
 .shell__title {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--vc-space-1);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--vc-space-1) var(--vc-space-3);
   // OPS-E2E-B098: never collapse to 0 — Playwright treats a 0×n h1 as hidden.
   min-width: 6.5rem;
   flex: 1 1 12rem;

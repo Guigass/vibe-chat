@@ -48,9 +48,12 @@ function matchesFilter(text: string, query: string): boolean {
               position="right"
               (click)="startConversation()"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
-                <path d="m14 6 4 4" />
+              <!-- Lapis SOBRE a folha: o lapis sozinho, ao lado de um campo de
+                   texto, le-se "editar a busca". E a folha que diz que aqui
+                   comeca algo novo. -->
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.4 2.6a2 2 0 0 1 2.8 2.8L12 14.6 8 15.6l1-4z" />
               </svg>
             </button>
           }
@@ -426,15 +429,17 @@ function matchesFilter(text: string, query: string): boolean {
       display: grid;
       place-items: center;
       width: 2.375rem;
-      border: 1px solid var(--vc-border-control);
+      border: 1px solid transparent;
       border-radius: var(--vc-radius-sm);
-      background: var(--vc-color-surface);
-      color: var(--vc-ink);
+      /* Vinha com a mesma borda e o mesmo fundo do campo ao lado, entao lia-se
+         como um botao DO campo — limpar, buscar — e nao como a acao que abre
+         uma conversa. A acao primaria da rail se parece com uma. */
+      background: var(--vc-brand);
+      color: var(--vc-on-brand);
       cursor: pointer;
     }
     .vc-sidebar-nav__compose:hover {
-      border-color: var(--vc-accent);
-      color: var(--vc-accent);
+      background: color-mix(in srgb, var(--vc-brand) 86%, var(--vc-ink));
     }
     .vc-sidebar-nav__compose:focus-visible {
       outline: 2px solid var(--vc-accent);
