@@ -1,11 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { ui } from '../../../core/i18n/strings';
 import { MessageStore } from '../../../core/services/message.store';
+import { Input } from '../../../shared/ui';
 import { ComposerSchedule } from './composer-schedule';
 
 @Component({
   selector: 'vc-composer-schedule-fields',
   standalone: true,
+  imports: [Input],
   templateUrl: './composer-schedule-fields.html',
   styleUrl: './composer-schedule-fields.scss',
 })

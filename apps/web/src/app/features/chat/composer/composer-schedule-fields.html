@@ -1,25 +1,22 @@
           @if (scheduleMode() && !messages.editingMessage()) {
             <div class="composer__poll-deadline">
-              <label>
-                {{ ui.composerScheduleAt }}
-                <input
-                  type="datetime-local"
-                  data-testid="schedule-at"
-                  [value]="scheduleAt()"
-                  (input)="scheduleAt.set(inputValue($event))"
-                  [attr.aria-label]="ui.composerScheduleAt"
-                />
-              </label>
-              <label>
-                {{ ui.composerTimeZone }}
-                <input
-                  data-testid="schedule-zone"
-                  [value]="scheduleZone()"
-                  (input)="scheduleZone.set(inputValue($event))"
-                  [attr.aria-label]="ui.composerTimeZone"
-                />
-              </label>
-              <p>{{ scheduleHint() }}</p>
+              <!-- A dica dizia quando a mensagem sai e vivia num <p> solto:
+                   escrita ao lado do campo, mas ligada a nada, e por isso
+                   invisivel para quem usa leitor de tela. -->
+              <vc-input
+                type="datetime-local"
+                [label]="ui.composerScheduleAt"
+                [hint]="scheduleHint()"
+                testId="schedule-at"
+                [value]="scheduleAt()"
+                (valueChange)="scheduleAt.set($event)"
+              />
+              <vc-input
+                [label]="ui.composerTimeZone"
+                testId="schedule-zone"
+                [value]="scheduleZone()"
+                (valueChange)="scheduleZone.set($event)"
+              />
               <p>{{ ui.composerScheduleKept }}</p>
             </div>
           }

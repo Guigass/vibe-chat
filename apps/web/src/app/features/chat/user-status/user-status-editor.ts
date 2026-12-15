@@ -3,14 +3,14 @@ import { Component, effect, inject, output, signal } from '@angular/core';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { UserStatusStore } from '../../../core/services/user-status.store';
 import { UserStatusStateName } from '../../../shared/status/user-status';
-import { IconButton } from '../../../shared/ui';
+import { IconButton, Input } from '../../../shared/ui';
 
 const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom'];
 
 @Component({
   selector: 'vc-user-status-editor',
   standalone: true,
-  imports: [A11yModule, IconButton],
+  imports: [A11yModule, IconButton, Input],
   template: `
     <div class="status-editor__backdrop" (click)="closed.emit()"></div>
     <section
@@ -48,27 +48,23 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
         }
       </div>
 
-      <label class="status-editor__field">
-        <span>{{ ui.statusEmoji }}</span>
-        <input
-          [value]="emoji()"
-          maxlength="16"
-          autocomplete="off"
-          data-testid="user-status-emoji"
-          (input)="emoji.set(readValue($event))"
-        />
-      </label>
+      <vc-input
+        [label]="ui.statusEmoji"
+        [maxlength]="16"
+        autocomplete="off"
+        testId="user-status-emoji"
+        [value]="emoji()"
+        (valueChange)="emoji.set($event)"
+      />
 
-      <label class="status-editor__field">
-        <span>{{ ui.statusText }}</span>
-        <input
-          [value]="text()"
-          maxlength="80"
-          autocomplete="off"
-          data-testid="user-status-text"
-          (input)="text.set(readValue($event))"
-        />
-      </label>
+      <vc-input
+        [label]="ui.statusText"
+        [maxlength]="80"
+        autocomplete="off"
+        testId="user-status-text"
+        [value]="text()"
+        (valueChange)="text.set($event)"
+      />
 
       <label class="status-editor__check">
         <input

@@ -40,6 +40,11 @@ let proximoId = 0;
         [attr.aria-invalid]="error() ? 'true' : null"
         [attr.aria-errormessage]="error() ? id() + '-erro' : null"
         [attr.required]="required() ? '' : null"
+        [attr.name]="name() || null"
+        [attr.autocomplete]="autocomplete() || null"
+        [attr.maxlength]="maxlength() || null"
+        [attr.min]="min() || null"
+        [attr.data-testid]="testId() || null"
         [disabled]="disabled()"
         [value]="value()"
         (input)="value.set($any($event.target).value)"
@@ -121,6 +126,15 @@ export class Input {
   /** A mensagem de erro. Estando presente, o campo se anuncia invalido. */
   readonly error = input('');
   readonly required = input(false);
+  /* O que os campos deste app de fato usam, contados um a um: name em 48,
+     data-testid em 23, autocomplete em 17, maxlength em 8 e min em 4. Sem
+     eles aqui, migrar um formulario significa perder um teste ou o
+     preenchimento automatico do navegador, e ninguem migra. */
+  readonly name = input('');
+  readonly autocomplete = input('');
+  readonly maxlength = input<number | null>(null);
+  readonly min = input('');
+  readonly testId = input('');
   readonly focused = output<void>();
   readonly blurred = output<void>();
 

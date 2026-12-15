@@ -241,9 +241,39 @@ Os oito testes olham o DOM montado, não o texto do arquivo.
 tela é `.vc-sr-only`, mas dois lugares usavam `sr-only`, sem prefixo — que não
 existe. Esses dois textos, escritos para ninguém ver, estavam visíveis na tela.
 
+### A primeira leva de migrações
+
+Antes de migrar, contei o que os campos deste app de fato usam: `name` em 48,
+`data-testid` em 23, `autocomplete` em 17, `maxlength` em 8 e `min` em 4. Sem
+isso no componente, migrar um formulário significa perder um teste ou o
+preenchimento automático do navegador — e aí ninguém migra. Estender uma vez
+sai mais barato que contornar a cada migração.
+
+Migrados: editor de status (2 campos), diálogo de tarefa, diálogo de
+compromisso e os campos de agendamento do composer.
+
+**Cada migração encontrou algo que a escrita à mão escondia.**
+
+No agendamento, a dica dizia quando a mensagem sai e vivia num `<p>` solto. Ao
+ligá-la ao campo, "Fuso horário" passou a aparecer **duas vezes seguidas** —
+como ajuda do campo de data e como rótulo do campo de baixo. A causa é
+anterior: o fallback de `hint`, quando não há data escolhida, era
+`ui.composerTimeZone` — o nome de um campo, não uma frase de ajuda. O mesmo
+`computed` existe no `thread-panel`, e lá o fallback sempre foi outro. Código
+duplicado, e um dos dois com o fallback errado. Solto num `<p>`, ninguém
+reparava.
+
+Nos diálogos de tarefa e compromisso, o `required` **já estava no HTML** — sem
+marca nenhuma na tela. Agora tem.
+
+E os três diálogos (tarefa, compromisso, perfil) fechavam com a palavra
+"Fechar painel" escrita no cabeçalho: nome errado e padrão diferente dos
+painéis de verdade, que fecham no "×". Dois deles ainda chamavam de "Fechar
+painel" o botão que, ao lado de "Criar", é **Cancelar**.
+
 ### O que ainda fica
 
-**29 classes distintas** de ajuda/erro/descrição, uma por componente, e os 53
-arquivos que ainda escrevem o próprio `<label>`. O componente agora dá conta
-deles; migrá-los é trabalho de volume, um formulário por vez, e cada migração
-muda larguras e espaçamentos que precisam ser olhados.
+**29 classes distintas** de ajuda/erro/descrição e os formulários restantes —
+entre eles `admin-settings.page.html`, com 44 campos, que é um passo próprio
+pelo tamanho. Os `textarea` e `select` continuam escritos à mão: o componente
+cobre `input`, e dar-lhes o mesmo tratamento é a continuação natural.

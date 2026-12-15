@@ -127,3 +127,44 @@ describe('a barra de rolagem', () => {
     expect(global).toContain('scrollbar-color:');
   });
 });
+
+describe('um dialogo nao e um painel', () => {
+  it('nao se chama de painel ao fechar', () => {
+    // Tres deles fechavam com a palavra "Fechar painel" escrita no
+    // cabecalho — nome errado e padrao diferente dos paineis de verdade, que
+    // fecham no x. A string ui.closePanel segue certa nos paineis.
+    const dialogos = [
+      'features/chat/task-dialog/task-dialog.ts',
+      'features/chat/commitment-dialog/commitment-dialog.ts',
+      'features/chat/member-profile/member-profile-drawer.ts',
+      'features/chat/user-status/user-status-editor.ts',
+    ];
+    const errados = dialogos.filter((d) => ler(d).includes('ui.closePanel'));
+    expect(errados).toEqual([]);
+  });
+
+  it('chama de Cancelar o botao que cancela', () => {
+    // No rodape de um formulario, ao lado de Criar, o botao e Cancelar.
+    for (const d of [
+      'features/chat/task-dialog/task-dialog.ts',
+      'features/chat/commitment-dialog/commitment-dialog.ts',
+    ]) {
+      expect(ler(d), d).toContain('ui.cancel');
+    }
+  });
+});
+
+describe('o campo obrigatorio', () => {
+  it('se diz obrigatorio onde o HTML ja exigia', () => {
+    // required no input existia nestes dois, sem marca nenhuma na tela: um
+    // campo que precisa ser preenchido era igual a um que pode ser pulado.
+    for (const d of [
+      'features/chat/task-dialog/task-dialog.ts',
+      'features/chat/commitment-dialog/commitment-dialog.ts',
+    ]) {
+      const fonte = ler(d);
+      expect(fonte, d).toContain('[required]="true"');
+      expect(fonte, d).toContain('<vc-input');
+    }
+  });
+});

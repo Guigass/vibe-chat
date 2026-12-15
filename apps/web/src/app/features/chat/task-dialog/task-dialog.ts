@@ -5,11 +5,12 @@ import { TaskStore } from '../../../core/services/task.store';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { MessageStore } from '../../../core/services/message.store';
 import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service';
+import { IconButton, Input } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-task-dialog',
   standalone: true,
-  imports: [A11yModule],
+  imports: [A11yModule, IconButton, Input],
   template: `
     @if (tasks.draft(); as draft) {
       <div class="task-dialog__backdrop" (click)="tasks.cancelDraft()"></div>
@@ -26,7 +27,11 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
       >
         <header>
           <h2 [id]="titleId">{{ ui.taskDialogTitle }}</h2>
-          <button type="button" (click)="tasks.cancelDraft()">{{ ui.closePanel }}</button>
+          <!-- Chamava a si mesmo de "painel" e fechava escrito, enquanto os
+               paineis de verdade fecham no x. -->
+          <vc-icon-button [label]="ui.close" (click)="tasks.cancelDraft()">
+            <span aria-hidden="true">&times;</span>
+          </vc-icon-button>
         </header>
         @if (!draft.messageId) {
           <label>
@@ -43,16 +48,13 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
             </select>
           </label>
         }
-        <label>
-          {{ ui.taskTitleLabel }}
-          <input
-            data-testid="task-title"
-            [attr.aria-label]="ui.taskTitleLabel"
-            [value]="title()"
-            (input)="title.set(inputValue($event))"
-            required
-          />
-        </label>
+        <vc-input
+          [label]="ui.taskTitleLabel"
+          [required]="true"
+          testId="task-title"
+          [value]="title()"
+          (valueChange)="title.set($event)"
+        />
         <label>
           {{ ui.taskDescriptionLabel }}
           <textarea
@@ -113,7 +115,8 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
           <p role="alert">{{ tasks.saveError() }}</p>
         }
         <div class="task-dialog__actions">
-          <button type="button" (click)="tasks.cancelDraft()">{{ ui.closePanel }}</button>
+          <!-- No rodape de um formulario este botao e Cancelar, nao Fechar. -->
+          <button type="button" (click)="tasks.cancelDraft()">{{ ui.cancel }}</button>
           <button type="submit" [disabled]="tasks.saving()">{{ ui.taskCreate }}</button>
         </div>
       </form>

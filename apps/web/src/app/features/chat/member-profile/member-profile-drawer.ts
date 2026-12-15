@@ -3,11 +3,12 @@ import { Component, effect, inject, signal } from '@angular/core';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { MemberProfileStore } from '../../../core/services/member-profile.store';
 import { Avatar } from '../../../shared/ui/avatar/avatar';
+import { IconButton } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-member-profile-drawer',
   standalone: true,
-  imports: [A11yModule, Avatar],
+  imports: [A11yModule, Avatar, IconButton],
   host: { '(document:keydown.escape)': 'onEscape($event)' },
   template: `
     @if (store.openUserId()) {
@@ -23,7 +24,11 @@ import { Avatar } from '../../../shared/ui/avatar/avatar';
       >
         <header class="profile-drawer__head">
           <h2 [id]="titleId">{{ store.isMine() ? ui.profileMine : ui.profileTitle }}</h2>
-          <button type="button" (click)="store.close()">{{ ui.closePanel }}</button>
+          <!-- Chamava a si mesmo de "painel" e fechava escrito, enquanto os
+               paineis de verdade fecham no x. -->
+          <vc-icon-button [label]="ui.close" (click)="store.close()">
+            <span aria-hidden="true">&times;</span>
+          </vc-icon-button>
         </header>
 
         @if (store.target(); as card) {

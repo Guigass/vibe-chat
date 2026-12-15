@@ -4,11 +4,12 @@ import { ui } from '../../../core/i18n/strings';
 import { CommitmentStore } from '../../../core/services/commitment.store';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
+import { IconButton, Input } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-commitment-dialog',
   standalone: true,
-  imports: [A11yModule],
+  imports: [A11yModule, IconButton, Input],
   template: `
     @if (commitments.draft(); as draft) {
       <div class="commitment-dialog__backdrop" (click)="commitments.cancelDraft()"></div>
@@ -26,21 +27,21 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
           <h2 [id]="titleId">
             {{ draft.kind === 'decision' ? ui.commitmentDialogDecision : ui.commitmentDialogAction }}
           </h2>
-          <button type="button" (click)="commitments.cancelDraft()">{{ ui.closePanel }}</button>
+          <!-- Chamava a si mesmo de "painel" e fechava escrito, enquanto os
+               paineis de verdade fecham no x. -->
+          <vc-icon-button [label]="ui.close" (click)="commitments.cancelDraft()">
+            <span aria-hidden="true">&times;</span>
+          </vc-icon-button>
         </header>
         <form (submit)="onSubmit($event)">
-          <label>
-            {{ ui.commitmentTitleLabel }}
-            <input
-              type="text"
-              required
-              maxlength="120"
-              data-testid="commitment-title"
-              [attr.aria-label]="ui.commitmentTitleLabel"
-              [value]="title()"
-              (input)="title.set(inputValue($event))"
-            />
-          </label>
+          <vc-input
+            [label]="ui.commitmentTitleLabel"
+            [required]="true"
+            [maxlength]="120"
+            testId="commitment-title"
+            [value]="title()"
+            (valueChange)="title.set($event)"
+          />
           <label>
             {{ ui.commitmentDescriptionLabel }}
             <textarea
@@ -88,7 +89,8 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
             <p role="alert">{{ commitments.saveError() }}</p>
           }
           <div class="commitment-dialog__actions">
-            <button type="button" (click)="commitments.cancelDraft()">{{ ui.closePanel }}</button>
+            <!-- No rodape de um formulario este botao e Cancelar, nao Fechar. -->
+            <button type="button" (click)="commitments.cancelDraft()">{{ ui.cancel }}</button>
             <button type="submit" [disabled]="commitments.saving()">{{ ui.commitmentCreate }}</button>
           </div>
         </form>
