@@ -196,6 +196,7 @@
     "composer.summary": "Summary",
     "composer.command": "Command",
     "composer.formatting": "Text formatting",
+    "composer.more": "More actions",
     "composer.bold": "Bold",
     "composer.italic": "Italic",
     "composer.strike": "Strikethrough",

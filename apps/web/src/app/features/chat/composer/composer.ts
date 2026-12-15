@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Button, IconButton, Textarea } from '../../../shared/ui';
 import { isConfidentialChannel } from '../../../core/e2ee/e2ee-crypto';
 import { ui } from '../../../core/i18n/strings';
@@ -27,6 +28,7 @@ import { isAnnouncementReadOnly, isCanPublishAnnouncement } from './composer-ann
 import { ComposerAnnouncementAck } from './composer-announcement-ack';
 import { ComposerAttachmentList } from './composer-attachment-list';
 import { ComposerAudioControls } from './composer-audio-controls';
+import { ComposerEmojiButton } from './composer-emoji-button';
 import { ComposerContextBar } from './composer-context-bar';
 import { ComposerDrafts } from './composer-drafts';
 import { ComposerFormatKind, applyComposerFormat, insertComposerEmoji } from './composer-format';
@@ -41,6 +43,19 @@ import { ComposerSlashNotice } from './composer-slash-notice';
 import { ComposerSlashSession } from './composer-slash-session';
 import { ComposerState } from './composer-state';
 import { ComposerSubmit } from './composer-submit';
+
+/** Lembra se a regua de formatacao estava aberta, como o painel de contexto. */
+const FORMAT_BAR_KEY = 'vc.composerFormatBar';
+
+function readFormatBarOpen(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  return localStorage.getItem(FORMAT_BAR_KEY) === 'true';
+}
+
+function writeFormatBarOpen(open: boolean): void {
+  if (typeof localStorage === 'undefined') return;
+  localStorage.setItem(FORMAT_BAR_KEY, open ? 'true' : 'false');
+}
 
 @Component({
   selector: 'vc-composer',
@@ -60,6 +75,10 @@ import { ComposerSubmit } from './composer-submit';
     ComposerFormatToolbar,
     ComposerScheduleFields,
     ComposerAudioControls,
+    ComposerEmojiButton,
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
   ],
   templateUrl: './composer.html',
   styleUrl: './composer.scss',
@@ -106,6 +125,47 @@ export class Composer {
   readonly pollComposerOpen = this.polls.open;
   readonly announcementReadOnly = computed(() => isAnnouncementReadOnly(this.channels));
   readonly confidential = computed(() => isConfidentialChannel(this.channels.activeChannel()));
+
+  /* A regua de formatacao fica onde a pessoa a deixou: quem formata, formata
+   * sempre; quem nunca formata nao paga por quatro icones permanentes. */
+  readonly formatBarOpen = signal(readFormatBarOpen());
+  readonly moreOpen = signal(false);
+
+  /** Enquete e agendamento: o que nao se usa a cada mensagem. */
+  readonly moreActions = computed(() => {
+    if (this.messages.editingMessage()) return [];
+    const actions: { key: string; label: string; pressed: boolean; run: () => void }[] = [];
+    if (!this.channels.activeChannel()?.isDirect && !this.confidential()) {
+      actions.push({
+        key: 'poll',
+        label: ui.composerPoll,
+        pressed: false,
+        run: () => this.openPollComposer(),
+      });
+    }
+    if (!this.confidential()) {
+      actions.push({
+        key: 'schedule',
+        label: this.scheduler.mode() ? ui.composerSendNow : ui.composerSchedule,
+        pressed: this.scheduler.mode(),
+        run: () => this.scheduler.toggle(),
+      });
+      actions.push({
+        key: 'schedule-list',
+        label: this.schedule.panelOpen() ? ui.scheduleCloseList : ui.scheduleOpenList,
+        pressed: this.schedule.panelOpen(),
+        run: () => this.schedule.togglePanel(),
+      });
+    }
+    return actions;
+  });
+
+  toggleFormatBar(): void {
+    this.formatBarOpen.update((open) => {
+      writeFormatBarOpen(!open);
+      return !open;
+    });
+  }
   readonly canPublishAnnouncement = computed(() => isCanPublishAnnouncement(this.channels, this.messages));
   readonly maxLength = MESSAGE_BODY_MAX_LENGTH;
   readonly bodyLength = computed(() => measureMessageBodyLength(this.draft()));

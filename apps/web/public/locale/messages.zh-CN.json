@@ -196,6 +196,7 @@
     "composer.summary": "摘要",
     "composer.command": "命令",
     "composer.formatting": "文本格式",
+    "composer.more": "更多操作",
     "composer.bold": "粗体",
     "composer.italic": "斜体",
     "composer.strike": "删除线",

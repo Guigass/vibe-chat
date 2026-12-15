@@ -196,6 +196,7 @@
     "composer.summary": "요약",
     "composer.command": "명령",
     "composer.formatting": "텍스트 서식",
+    "composer.more": "추가 작업",
     "composer.bold": "굵게",
     "composer.italic": "기울임",
     "composer.strike": "취소선",

@@ -196,6 +196,7 @@
     "composer.summary": "Riepilogo",
     "composer.command": "Comando",
     "composer.formatting": "Formattazione del testo",
+    "composer.more": "Altre azioni",
     "composer.bold": "Grassetto",
     "composer.italic": "Corsivo",
     "composer.strike": "Barrato",

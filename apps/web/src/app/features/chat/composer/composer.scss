@@ -23,7 +23,6 @@
     .composer__shell {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto;
       gap: var(--vc-space-1);
       padding: 0.3rem 0.4rem 0.35rem;
       border: 1px solid var(--vc-border);
@@ -43,7 +42,6 @@
       display: grid;
       gap: 0.25rem;
       grid-column: 1 / -1;
-      grid-row: 1;
     }
     .composer__input-wrap ::ng-deep .vc-field__control {
       border: 0;
@@ -77,6 +75,60 @@
   height: 1.7rem;
 }
 
+/* Separa escrever de juntar a mensagem: sem isso os icones voltam a ser uma
+   fila so, que era o problema. */
+.composer__divider {
+  width: 1px;
+  height: 1.1rem;
+  margin: 0 0.15rem;
+  background: var(--vc-border);
+}
+
+/* As acoes raras ganham nome aqui, que o icone solto na fila nao dava. */
+.composer__menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 13rem;
+  padding: var(--vc-space-1);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+  box-shadow: var(--vc-shadow-md);
+}
+
+.composer__menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: var(--vc-radius-row);
+  background: transparent;
+  color: var(--vc-ink);
+  font: inherit;
+  font-size: var(--vc-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.composer__menu button:hover,
+.composer__menu button:focus-visible {
+  background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
+}
+
+.composer__menu button[aria-pressed='true'] {
+  color: var(--vc-accent);
+}
+
+.composer__menu-icon {
+  flex: none;
+  color: var(--vc-ink-muted);
+}
+
+.composer__menu button[aria-pressed='true'] .composer__menu-icon {
+  color: inherit;
+}
+
     .composer__validation {
       margin: 0;
       font-size: 0.75rem;
@@ -97,7 +149,6 @@
       align-items: center;
       flex-wrap: wrap;
       grid-column: 1;
-      grid-row: 3;
       justify-self: stretch;
       justify-content: flex-end;
       min-width: 0;

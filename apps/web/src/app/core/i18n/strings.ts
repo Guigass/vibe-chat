@@ -251,6 +251,7 @@ export const ui = {
   composerSummary: $localize`:@@composer.summary:Resumo`,
   composerCommand: $localize`:@@composer.command:Comando`,
   composerFormatting: $localize`:@@composer.formatting:Formatação de texto`,
+  composerMore: $localize`:@@composer.more:Mais ações`,
   composerBold: $localize`:@@composer.bold:Negrito`,
   composerItalic: $localize`:@@composer.italic:Itálico`,
   composerStrike: $localize`:@@composer.strike:Riscado`,

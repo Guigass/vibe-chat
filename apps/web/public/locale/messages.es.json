@@ -196,6 +196,7 @@
     "composer.summary": "Resumen",
     "composer.command": "Comando",
     "composer.formatting": "Formato de texto",
+    "composer.more": "Más acciones",
     "composer.bold": "Negrita",
     "composer.italic": "Cursiva",
     "composer.strike": "Tachado",

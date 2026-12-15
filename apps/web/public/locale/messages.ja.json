@@ -196,6 +196,7 @@
     "composer.summary": "要約",
     "composer.command": "コマンド",
     "composer.formatting": "テキストの書式",
+    "composer.more": "その他の操作",
     "composer.bold": "太字",
     "composer.italic": "斜体",
     "composer.strike": "取り消し線",

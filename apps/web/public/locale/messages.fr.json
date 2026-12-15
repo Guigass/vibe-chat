@@ -196,6 +196,7 @@
     "composer.summary": "Résumé",
     "composer.command": "Commande",
     "composer.formatting": "Mise en forme du texte",
+    "composer.more": "Plus d’actions",
     "composer.bold": "Gras",
     "composer.italic": "Italique",
     "composer.strike": "Barré",

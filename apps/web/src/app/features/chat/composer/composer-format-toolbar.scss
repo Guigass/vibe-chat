@@ -8,7 +8,6 @@
       align-items: center;
       position: relative;
       grid-column: 1;
-      grid-row: 2;
       max-width: 100%;
       min-width: 0;
     }
@@ -46,7 +45,6 @@
 @media (max-width: 720px) {
   .composer__format {
     grid-column: 1;
-    grid-row: 2;
   }
   .composer__format ::ng-deep .vc-icon-btn,
   .composer__icon-btn {

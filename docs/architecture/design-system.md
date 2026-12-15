@@ -257,8 +257,25 @@ Abre com a mensagem, não com uma barra de ferramentas: formatação, emoji e
 anexo ficam na linha de baixo, junto, como desenhado.
 
 A barra abaixo do campo é **só de ícones** — nenhum rótulo em texto, como no
-desenho. Agendar e Agendados e lembretes eram os dois que sobravam: escritos,
-pesavam mais que o próprio campo de mensagem.
+desenho — e tem **três grupos**, não uma fila. Dez ícones de mesmo peso não
+diziam o que se usa a toda mensagem e o que quase nunca se usa:
+
+| grupo | o que entra | onde fica |
+| --- | --- | --- |
+| escrever | negrito, itálico, riscado, código | atrás de `Aa`, numa régua acima do campo |
+| juntar à mensagem | anexo, emoji, áudio | sempre visível |
+| o resto | enquete, agendar, agendados e lembretes | menu `⋯`, com nome |
+
+Entre o primeiro grupo e o segundo há um divisor (`.composer__divider`).
+
+A régua de formatação abre **acima do campo**, que é onde ela age, e só quando
+pedida — em repouso o composer continua abrindo com a mensagem. Ela fica onde a
+pessoa a deixou (`vc.composerFormatBar`): quem formata, formata sempre; quem
+nunca formata não paga por quatro ícones permanentes. As linhas do grid do
+`.composer__shell` seguem a ordem do DOM, sem `grid-row` fixo — com a régua
+opcional, um valor fixo a jogava para debaixo do campo.
+
+No menu as ações voltam a ter nome, que um ícone solto na fila não dava.
 
 Sem texto na tela, o nome da ação passa a viver no `label` do `vc-icon-button`
 (que vira `aria-label` e tooltip) e o liga/desliga é contado por `aria-pressed`
