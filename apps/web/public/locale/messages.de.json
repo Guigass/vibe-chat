@@ -695,6 +695,7 @@
     "admin.saveHint": "Sendet keine Secrets — nutze „Ersetzen“ bei jeder Integration.",
     "admin.contentAuditTitle": "Inhaltsprüfung",
     "admin.contentAuditDesc": "Wählen Sie, ob der Tenant im Compliance- oder im vertraulichen Modus arbeitet.",
+    "admin.contentAuditSave": "Audit speichern",
     "admin.contentAuditCompliance": "Compliance — Prüfer, Export und der Lösch-Snapshot enthalten den Text",
     "admin.contentAuditConfidential": "Vertraulich — kein privilegiertes Lesen des Textes",
     "admin.contentAuditWarning": "Ausschalten löscht weder bereits gespeicherten Text noch vorhandene Lösch-Snapshots. Suche, KI, Legal Hold und Prüfer sehen den Inhalt nicht mehr. Der Wechsel ist blockiert, solange ein Legal Hold aktiv ist.",

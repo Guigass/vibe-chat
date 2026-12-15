@@ -695,6 +695,7 @@
     "admin.saveHint": "Does not send secrets — use “Replace” on each integration.",
     "admin.contentAuditTitle": "Content audit",
     "admin.contentAuditDesc": "Choose whether the tenant runs in compliance mode or confidential mode.",
+    "admin.contentAuditSave": "Save audit",
     "admin.contentAuditCompliance": "Compliance — auditors, export, and the delete snapshot include the text",
     "admin.contentAuditConfidential": "Confidential — no privileged reading of message text",
     "admin.contentAuditWarning": "Turning this off does not erase text already stored or delete snapshots already written. Search, AI, legal hold, and auditors stop seeing content. The switch is blocked while a legal hold is active.",

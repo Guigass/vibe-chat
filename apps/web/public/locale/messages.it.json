@@ -695,6 +695,7 @@
     "admin.saveHint": "Non invia secret — usa “Sostituisci” su ogni integrazione.",
     "admin.contentAuditTitle": "Audit dei contenuti",
     "admin.contentAuditDesc": "Scegli se il tenant opera in modalità compliance o riservata.",
+    "admin.contentAuditSave": "Salva audit",
     "admin.contentAuditCompliance": "Compliance — auditor, export e snapshot di eliminazione includono il testo",
     "admin.contentAuditConfidential": "Riservato — nessuna lettura privilegiata del testo",
     "admin.contentAuditWarning": "Disattivare non cancella il testo già salvato né gli snapshot di eliminazione già emessi. Ricerca, IA, legal hold e auditor non vedono più il contenuto. Il cambio è bloccato finché un legal hold è attivo.",

@@ -1565,6 +1565,7 @@ export const ui = {
   adminSaveHint: $localize`:@@admin.saveHint:Não envia secrets — use “Substituir” em cada integração.`,
   adminContentAuditTitle: $localize`:@@admin.contentAuditTitle:Auditoria de conteúdo`,
   adminContentAuditDesc: $localize`:@@admin.contentAuditDesc:Escolha se o tenant opera em compliance ou em modo confidencial.`,
+  adminContentAuditSave: $localize`:@@admin.contentAuditSave:Salvar auditoria`,
   adminContentAuditCompliance: $localize`:@@admin.contentAuditCompliance:Compliance — auditores, export e o snapshot de exclusão incluem o texto`,
   adminContentAuditConfidential: $localize`:@@admin.contentAuditConfidential:Confidencial — sem leitura privilegiada do texto`,
   adminContentAuditWarning: $localize`:@@admin.contentAuditWarning:Desligar não apaga o texto já gravado nem snapshots de exclusão já emitidos. Busca, IA, legal hold e auditores deixam de ver o conteúdo. A troca é bloqueada enquanto houver legal hold ativo.`,

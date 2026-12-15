@@ -180,3 +180,36 @@ describe('o menu do app', () => {
     expect(global).toContain('.vc-menu a,');
   });
 });
+
+describe('a hierarquia das Configuracoes', () => {
+  it('vem do estilo compartilhado, sem copia que o vença na cascata', () => {
+    // As classes estavam escritas no HTML mas o estilo delas morava em tres
+    // lugares: content-audit-panel.scss, um <style> no proprio template, e
+    // nenhum em admin-shared.scss. O <style> vinha por ultimo e vencia, e com
+    // ele secao e bloco ficavam a dois pixels um do outro (16,8 e 14,72).
+    const compartilhado = leia('apps/web/src/app/features/admin/admin-shared.scss');
+    expect(compartilhado).toContain('.settings__section-title {');
+    expect(compartilhado).toContain('.settings__block-title {');
+
+    const template = leia('apps/web/src/app/features/admin/admin-settings.page.html');
+    const estilo = template.slice(template.indexOf('<style>'));
+    for (const copia of [
+      '.settings__section {',
+      '.settings__section-title {',
+      '.settings__block-title {',
+    ]) {
+      expect(estilo, `${copia} nao volta para o <style>`).not.toContain(copia);
+    }
+
+    const painel = leia('apps/web/src/app/features/admin/content-audit-panel.scss');
+    expect(painel).not.toContain('.settings__section-title {');
+  });
+
+  it('nao tem dois botoes Salvar com o mesmo nome na mesma tela', () => {
+    // O painel de auditoria dizia "Salvar configuracoes", igual ao botao fixo
+    // no rodape, que fica sempre na tela e salva outra coisa.
+    const painel = leia('apps/web/src/app/features/admin/content-audit-panel.html');
+    expect(painel).toContain('ui.adminContentAuditSave');
+    expect(painel).not.toContain('ui.adminSaveSettings');
+  });
+});

@@ -695,6 +695,7 @@
     "admin.saveHint": "No envía secretos — usa “Reemplazar” en cada integración.",
     "admin.contentAuditTitle": "Auditoría de contenido",
     "admin.contentAuditDesc": "Elija si el tenant opera en modo compliance o confidencial.",
+    "admin.contentAuditSave": "Guardar auditoría",
     "admin.contentAuditCompliance": "Compliance — auditores, exportación y la instantánea de borrado incluyen el texto",
     "admin.contentAuditConfidential": "Confidencial — sin lectura privilegiada del texto",
     "admin.contentAuditWarning": "Desactivar no borra el texto ya guardado ni las instantáneas de borrado ya emitidas. La búsqueda, la IA, el legal hold y los auditores dejan de ver el contenido. El cambio se bloquea mientras haya un legal hold activo.",

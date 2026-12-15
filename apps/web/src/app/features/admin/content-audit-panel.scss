@@ -2,25 +2,6 @@
   display: block;
 }
 
-.settings__section {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: var(--vc-space-4);
-}
-
-.settings__section-head {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.settings__section-title {
-  margin: 0;
-  font-family: var(--vc-font-display);
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-
-.settings__section-desc,
 .settings__meta {
   margin: 0;
   max-width: 62ch;

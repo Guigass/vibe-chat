@@ -35,7 +35,7 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | --- | --- | --- |
 | A1 | A regra de alvo WCAG forçava **toda** caixa de checkbox a 24×24 — 1,7× a altura do próprio rótulo — sem ganhar área clicável, porque o alvo é o rótulo. | corrigido |
 | A2 | Metade dos campos das Configurações passava de 700px, o maior com **1137px** — uma linha que ninguém lê. | corrigido |
-| A3 | Falta hierarquia visual: as seções são títulos soltos no meio de uma parede de formulário. | aberto |
+| A3 | As Configurações não tinham hierarquia: 4.600px, 15 seções, títulos de seção e de bloco separados por **2 pixels** (16,8 e 14,72), mesmo peso e mesma cor. O estilo das classes morava em três lugares e o `<style>` do próprio template vencia os outros. | corrigido: estilo só no compartilhado; seção 20px, bloco 12px caixa-alta muted — salto de 1,14x para **1,67x** |
 
 ## O que já foi medido e está de pé
 

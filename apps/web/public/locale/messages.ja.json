@@ -695,6 +695,7 @@
     "admin.saveHint": "シークレットは送りません — 各連携で「差し替え」を使ってください。",
     "admin.contentAuditTitle": "コンテンツ監査",
     "admin.contentAuditDesc": "テナントをコンプライアンスモードか機密モードか選びます。",
+    "admin.contentAuditSave": "監査を保存",
     "admin.contentAuditCompliance": "コンプライアンス — 監査者、エクスポート、削除スナップショットに本文が含まれます",
     "admin.contentAuditConfidential": "機密 — 特権的な本文の閲覧はありません",
     "admin.contentAuditWarning": "オフにしても、保存済みの本文や発行済みの削除スナップショットは消えません。検索、AI、リーガルホールド、監査者は内容を見られなくなります。リーガルホールドが有効な間は切り替えできません。",

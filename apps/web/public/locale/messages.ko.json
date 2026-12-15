@@ -695,6 +695,7 @@
     "admin.saveHint": "비밀은 보내지 않습니다 — 각 통합에서 “교체”를 사용하세요.",
     "admin.contentAuditTitle": "콘텐츠 감사",
     "admin.contentAuditDesc": "테넌트를 컴플라이언스 모드로 둘지 기밀 모드로 둘지 선택합니다.",
+    "admin.contentAuditSave": "감사 저장",
     "admin.contentAuditCompliance": "컴플라이언스 — 감사자, 내보내기, 삭제 스냅샷에 본문이 포함됩니다",
     "admin.contentAuditConfidential": "기밀 — 본문에 대한 특권 열람 없음",
     "admin.contentAuditWarning": "끄더라도 이미 저장된 본문과 이미 기록된 삭제 스냅샷은 지워지지 않습니다. 검색, AI, 법적 보존, 감사자는 내용을 보지 못합니다. 법적 보존이 활성인 동안에는 전환할 수 없습니다.",

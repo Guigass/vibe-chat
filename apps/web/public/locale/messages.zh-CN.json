@@ -695,6 +695,7 @@
     "admin.saveHint": "不会发送密钥 — 请在各集成上使用“替换”。",
     "admin.contentAuditTitle": "内容审计",
     "admin.contentAuditDesc": "选择租户以合规模式还是保密模式运行。",
+    "admin.contentAuditSave": "保存审计",
     "admin.contentAuditCompliance": "合规 — 审计员、导出和删除快照包含正文",
     "admin.contentAuditConfidential": "保密 — 不能以特权读取正文",
     "admin.contentAuditWarning": "关闭不会删除已保存的正文，也不会删除已经写入的删除快照。搜索、AI、法律保全和审计员将看不到内容。存在有效法律保全时不能切换。",

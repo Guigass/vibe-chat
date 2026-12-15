@@ -695,6 +695,7 @@
     "admin.saveHint": "N’envoie pas les secrets — utilisez « Remplacer » sur chaque intégration.",
     "admin.contentAuditTitle": "Audit de contenu",
     "admin.contentAuditDesc": "Choisissez si le tenant fonctionne en mode conformité ou confidentiel.",
+    "admin.contentAuditSave": "Enregistrer l'audit",
     "admin.contentAuditCompliance": "Conformité — les auditeurs, l’export et l’instantané de suppression incluent le texte",
     "admin.contentAuditConfidential": "Confidentiel — pas de lecture privilégiée du texte",
     "admin.contentAuditWarning": "Désactiver n’efface ni le texte déjà enregistré ni les instantanés de suppression déjà émis. La recherche, l’IA, le gel juridique et les auditeurs ne voient plus le contenu. Le basculement est bloqué tant qu’un gel juridique est actif.",

@@ -221,3 +221,72 @@
     max-width: none;
   }
 }
+
+/* Configuracoes tem 4.600px de altura e 15 secoes, e nenhuma delas tinha
+   estilo: .settings__section, .settings__section-title e .settings__block-title
+   estavam escritas no HTML mas so definidas em content-audit-panel.scss, que o
+   Angular encapsula noutro componente. Os titulos cairam no padrao do
+   navegador — H2 com 16,8px e H3 com 14,72px, mesmo peso, mesma cor — entao um
+   grupo e um subgrupo dele diferiam por dois pixels, e as secoes nao tinham
+   separacao alguma. Daqui sai a hierarquia que a pagina sempre descreveu. */
+.settings__section {
+  display: grid;
+  gap: var(--vc-space-3);
+  margin-top: var(--vc-space-8);
+  padding-top: var(--vc-space-6);
+  border-top: 1px solid var(--vc-border-subtle);
+}
+
+.settings__section:first-of-type {
+  margin-top: var(--vc-space-4);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.settings__section-head {
+  display: grid;
+  gap: var(--vc-space-1);
+}
+
+.settings__section-title {
+  margin: 0;
+  font-family: var(--vc-font-display);
+  font-size: var(--vc-text-xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Um bloco e parte de uma secao, e tem de parecer: menor que o titulo dela,
+   discreto, e nao do tamanho do texto corrido ao lado. */
+.settings__block-title {
+  margin: var(--vc-space-4) 0 0;
+  color: var(--vc-ink-muted);
+  font-family: var(--vc-font-body);
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.settings__block-head {
+  display: grid;
+  gap: var(--vc-space-1);
+}
+
+.settings__section-desc {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  line-height: 1.5;
+}
+
+.settings__fields {
+  display: grid;
+  gap: var(--vc-space-3);
+}
+
+.settings__field {
+  display: grid;
+  gap: var(--vc-space-1);
+}
