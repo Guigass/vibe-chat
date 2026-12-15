@@ -449,7 +449,7 @@ function matchesFilter(text: string, query: string): boolean {
     }
     .vc-sidebar-nav__block {
       display: grid;
-      gap: 0.15rem;
+      gap: var(--vc-space-1);
       padding-bottom: var(--vc-space-2);
       border-bottom: 1px solid color-mix(in srgb, var(--vc-border) 70%, transparent);
     }
@@ -459,7 +459,7 @@ function matchesFilter(text: string, query: string): boolean {
     }
     .vc-sidebar-nav__space {
       display: grid;
-      gap: 0.15rem;
+      gap: var(--vc-space-1);
     }
     /* Without its own label the DM list is a continuation of the channels
        above, not a new block: it should not open a gap. */
@@ -468,7 +468,7 @@ function matchesFilter(text: string, query: string): boolean {
     }
     .vc-sidebar-nav__label {
       margin: 0;
-      padding: 0.15rem var(--vc-space-2) 0;
+      padding: var(--vc-space-1) var(--vc-space-2) 0;
       font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
@@ -481,7 +481,7 @@ function matchesFilter(text: string, query: string): boolean {
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.15rem;
+      gap: var(--vc-space-1);
     }
     .vc-sidebar-nav__create {
       margin-top: var(--vc-space-1);
@@ -492,7 +492,7 @@ function matchesFilter(text: string, query: string): boolean {
       background: transparent;
       color: var(--vc-ink-muted);
       text-align: left;
-      padding: 0.35rem 0.7rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       cursor: pointer;
       font: inherit;
@@ -526,10 +526,10 @@ function matchesFilter(text: string, query: string): boolean {
     .vc-sidebar-nav__member {
       width: 100%;
       display: flex;
-      gap: 0.55rem;
+      gap: var(--vc-space-2);
       align-items: center;
       min-height: var(--vc-density-row);
-      padding: 0 0.625rem;
+      padding: 0 var(--vc-space-2);
       border: 0;
       border-radius: var(--vc-radius-row);
       font-size: var(--vc-text-sm);
@@ -585,7 +585,7 @@ function matchesFilter(text: string, query: string): boolean {
     .vc-sidebar-nav__chips {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .vc-sidebar-nav__chip {
       border: 1px solid var(--vc-border);
@@ -594,7 +594,7 @@ function matchesFilter(text: string, query: string): boolean {
       color: var(--vc-ink);
       font: inherit;
       font-size: 0.78rem;
-      padding: 0.15rem 0.55rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       cursor: pointer;
     }
     .vc-sidebar-nav__picker-hint {
@@ -608,8 +608,8 @@ function matchesFilter(text: string, query: string): boolean {
       justify-content: space-between;
       gap: var(--vc-space-2);
       width: 100%;
-      margin: 0.45rem 0 0.15rem;
-      padding: 0.15rem 0.35rem;
+      margin: var(--vc-space-2) 0 var(--vc-space-1);
+      padding: var(--vc-space-1) var(--vc-space-1);
       border: 0;
       background: transparent;
       color: var(--vc-ink-muted);
@@ -630,13 +630,13 @@ function matchesFilter(text: string, query: string): boolean {
     .vc-sidebar-nav__people {
       display: grid;
       gap: 0.25rem;
-      padding: 0.25rem 0.35rem 0.45rem;
+      padding: 0.25rem var(--vc-space-1) var(--vc-space-2);
       font-size: 0.78rem;
     }
     .vc-sidebar-nav__check {
       display: flex;
       align-items: center;
-      gap: 0.4rem;
+      gap: var(--vc-space-2);
     }
   `,
 })

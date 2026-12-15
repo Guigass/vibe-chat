@@ -69,7 +69,7 @@ import { pollIsClosed, pollIsTie, pollLeaderIndexes } from '../../polls/poll-sum
     }
     .poll__head {
       display: grid;
-      gap: 0.15rem;
+      gap: var(--vc-space-1);
     }
     .poll__meta,
     .poll__foot,
@@ -82,7 +82,7 @@ import { pollIsClosed, pollIsTie, pollLeaderIndexes } from '../../polls/poll-sum
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .poll__option {
       position: relative;
@@ -96,7 +96,7 @@ import { pollIsClosed, pollIsTie, pollLeaderIndexes } from '../../polls/poll-sum
       border-radius: var(--vc-radius-sm);
       background: color-mix(in srgb, var(--vc-surface) 55%, transparent);
       color: inherit;
-      padding: 0.45rem 0.65rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       overflow: hidden;
       cursor: pointer;
     }

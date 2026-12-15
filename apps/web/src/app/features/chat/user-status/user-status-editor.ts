@@ -160,7 +160,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       color: var(--vc-ink);
       border-radius: var(--vc-radius-sm);
       min-height: 2.25rem;
-      padding: 0.35rem 0.7rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
       font: inherit;
       cursor: pointer;
     }
@@ -172,7 +172,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
     .status-editor__states {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.4rem;
+      gap: var(--vc-space-2);
     }
     .status-editor__states button.is-active {
       border-color: var(--vc-brand);
@@ -189,21 +189,21 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       border-radius: var(--vc-radius-sm);
       background: var(--vc-surface);
       color: var(--vc-ink);
-      padding: 0 0.6rem;
+      padding: 0 var(--vc-space-2);
       font: inherit;
     }
     .status-editor__check,
     .status-editor__expires label {
       display: flex;
       align-items: center;
-      gap: 0.45rem;
+      gap: var(--vc-space-2);
     }
     .status-editor__expires {
       border: 0;
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .status-editor__preview-line {
       display: block;
@@ -220,7 +220,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
     .status-editor__actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.4rem;
+      gap: var(--vc-space-2);
     }
   `,
 })

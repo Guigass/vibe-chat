@@ -111,7 +111,7 @@ import { ChannelStore } from '../../../core/services/channel.store';
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
-      padding: 0.55rem 0.9rem;
+      padding: var(--vc-space-2) var(--vc-space-4);
       border-bottom: 1px solid var(--vc-border);
       background: color-mix(in srgb, var(--vc-warning) 12%, var(--vc-surface-elevated));
       color: var(--vc-ink);
@@ -143,7 +143,7 @@ import { ChannelStore } from '../../../core/services/channel.store';
 
     button {
       min-height: 2rem;
-      padding: 0.2rem 0.7rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm, 0.4rem);
       background: var(--vc-surface-elevated);
@@ -152,7 +152,7 @@ import { ChannelStore } from '../../../core/services/channel.store';
     .incident__panel {
       display: flex;
       flex-direction: column;
-      gap: 0.4rem;
+      gap: var(--vc-space-2);
     }
 
     h2 {
@@ -162,7 +162,7 @@ import { ChannelStore } from '../../../core/services/channel.store';
 
     ul {
       margin: 0;
-      padding-left: 1.1rem;
+      padding-left: var(--vc-space-4);
     }
   `,
 })

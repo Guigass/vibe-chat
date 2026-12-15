@@ -41,8 +41,8 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 0.55rem;
-      padding: 0.45rem 0.75rem;
+      gap: var(--vc-space-2);
+      padding: var(--vc-space-2) 0.75rem;
       background: color-mix(in srgb, var(--vc-warning) 16%, var(--vc-surface-elevated));
       color: var(--vc-ink);
       font-size: 0.85rem;
@@ -50,7 +50,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
     }
     .offline-queue__count {
       margin: 0;
-      padding: 0.45rem 0.75rem 0;
+      padding: var(--vc-space-2) 0.75rem 0;
       color: var(--vc-ink-muted);
       font-size: 0.8rem;
       background: var(--vc-surface-elevated);
@@ -68,7 +68,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
       align-items: center;
       gap: 0.75rem;
       min-height: 2.5rem;
-      padding: 0.35rem 0.75rem;
+      padding: var(--vc-space-1) 0.75rem;
       color: var(--vc-ink);
       font-size: 0.85rem;
     }
@@ -87,7 +87,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
       background: transparent;
       color: var(--vc-ink);
       border-radius: var(--vc-radius-sm, 6px);
-      padding: 0.2rem 0.55rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       font: inherit;
     }
   `,

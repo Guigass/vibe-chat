@@ -55,9 +55,9 @@
   --vc-space-row: 0.5rem;
   --vc-timeline-pad: var(--vc-space-4);
   --vc-timeline-gap: var(--vc-space-3);
-  --vc-msg-pad-block: 0.65rem;
-  --vc-msg-pad-inline: 0.85rem;
-  --vc-msg-gap: 0.7rem;
+  --vc-msg-pad-block: var(--vc-space-2);
+  --vc-msg-pad-inline: var(--vc-space-3);
+  --vc-msg-gap: var(--vc-space-3);
   --vc-msg-avatar: 2.125rem;
   --vc-composer-pad: var(--vc-space-3);
 
@@ -231,12 +231,12 @@ html[data-theme='dark'],
 
 html[data-density='compact'] {
   --vc-density-row: 1.75rem;
-  --vc-space-row: 0.35rem;
+  --vc-space-row: var(--vc-space-1);
   --vc-timeline-pad: var(--vc-space-2);
-  --vc-timeline-gap: 0.4rem;
-  --vc-msg-pad-block: 0.4rem;
-  --vc-msg-pad-inline: 0.6rem;
-  --vc-msg-gap: 0.45rem;
+  --vc-timeline-gap: var(--vc-space-2);
+  --vc-msg-pad-block: var(--vc-space-1);
+  --vc-msg-pad-inline: var(--vc-space-2);
+  --vc-msg-gap: var(--vc-space-2);
   --vc-msg-avatar: 1.75rem;
   --vc-composer-pad: var(--vc-space-2);
 }
@@ -246,9 +246,9 @@ html[data-density='comfortable'] {
   --vc-space-row: 0.5rem;
   --vc-timeline-pad: var(--vc-space-4);
   --vc-timeline-gap: var(--vc-space-3);
-  --vc-msg-pad-block: 0.65rem;
-  --vc-msg-pad-inline: 0.85rem;
-  --vc-msg-gap: 0.7rem;
+  --vc-msg-pad-block: var(--vc-space-2);
+  --vc-msg-pad-inline: var(--vc-space-3);
+  --vc-msg-gap: var(--vc-space-3);
   --vc-msg-avatar: 2.125rem;
   --vc-composer-pad: var(--vc-space-3);
 }

@@ -145,7 +145,7 @@ import { IconButton } from '../../../shared/ui';
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 0.15rem;
+      gap: var(--vc-space-1);
       width: 100%;
       text-align: start;
       font: inherit;

@@ -71,7 +71,7 @@ import { MarkdownInline } from './restricted-markdown';
       display: inline-flex;
       align-items: center;
       margin: 0;
-      padding: 0 0.35rem;
+      padding: 0 var(--vc-space-1);
       border: 0;
       border-radius: var(--vc-radius-sm);
       background: color-mix(in srgb, var(--vc-brand) 18%, transparent);

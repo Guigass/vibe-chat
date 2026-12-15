@@ -43,13 +43,13 @@ import { SlashCommandDef } from '../../../shared/markdown/slash-tokens';
     .slash-menu button {
       width: 100%;
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
       text-align: left;
       border: 0;
       background: transparent;
       color: var(--vc-ink);
       border-radius: var(--vc-radius-sm);
-      padding: 0.4rem 0.55rem;
+      padding: var(--vc-space-2) var(--vc-space-2);
       cursor: pointer;
       font: inherit;
     }

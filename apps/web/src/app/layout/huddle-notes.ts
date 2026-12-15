@@ -124,7 +124,7 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
       font: inherit;
       font-size: var(--vc-text-sm);
       line-height: 1.2;
-      padding: 0.25rem 0.6rem;
+      padding: 0.25rem var(--vc-space-2);
       cursor: pointer;
     }
     .notes__banner button:focus-visible, .notes button:focus-visible, :host > button:focus-visible {

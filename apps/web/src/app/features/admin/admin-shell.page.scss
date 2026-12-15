@@ -136,7 +136,7 @@
 
 .admin-shell__audit {
   margin: 0;
-  padding: 0.65rem 1.25rem;
+  padding: var(--vc-space-3) var(--vc-space-4);
   background: var(--vc-warning-soft);
   color: var(--vc-ink);
   border-bottom: 1px solid var(--vc-border);

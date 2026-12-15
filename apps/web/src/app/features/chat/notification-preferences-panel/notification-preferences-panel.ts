@@ -342,7 +342,7 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
     }
     .notif-panel__field {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       width: 100%;
     }
     .notif-panel__field > span {
@@ -353,7 +353,7 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
     .notif-panel__field select {
       width: 100%;
       min-height: 2.5rem;
-      padding: 0.55rem 0.8rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       border: 1px solid var(--vc-border);
       background: var(--vc-surface-elevated);
@@ -377,9 +377,9 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
     .notif-panel__chips li {
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       max-width: 100%;
-      padding: 0.2rem 0.35rem 0.2rem 0.55rem;
+      padding: var(--vc-space-1) var(--vc-space-1) var(--vc-space-1) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: var(--vc-brand-soft);
@@ -421,7 +421,7 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
     }
     .notif-panel__suggest {
       width: 100%;
-      padding: 0.45rem 0.7rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border: 0;
       background: transparent;
       color: var(--vc-ink);

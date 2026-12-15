@@ -188,10 +188,10 @@ import { AudioMessage } from '../audio-message/audio-message';
     .vc-att__card {
       display: flex;
       align-items: center;
-      gap: 0.55rem;
+      gap: var(--vc-space-2);
       width: 100%;
       margin: 0;
-      padding: 0.45rem 0.55rem;
+      padding: var(--vc-space-2) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: color-mix(in srgb, var(--vc-surface) 70%, transparent);
@@ -210,7 +210,7 @@ import { AudioMessage } from '../audio-message/audio-message';
     }
     .vc-att__meta {
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
       min-width: 0;
     }
     .vc-att__name {
@@ -282,7 +282,7 @@ import { AudioMessage } from '../audio-message/audio-message';
     }
     .vc-att__video {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .vc-att__video video {
       width: 100%;

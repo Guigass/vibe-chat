@@ -122,10 +122,10 @@ import { ui } from '../../../core/i18n/strings';
     .channel-list__inbox-item {
       width: 100%;
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
       text-align: start;
       min-height: 2.75rem;
-      padding: 0.35rem 0.55rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: transparent;

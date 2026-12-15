@@ -26,7 +26,7 @@ import { MarkdownBlocks } from './markdown-blocks';
       word-break: break-word;
     }
     .vc-md :where(p + p, p + .vc-md__code-block, .vc-md__code-block + p, blockquote, ul, ol) {
-      margin-top: 0.45rem;
+      margin-top: var(--vc-space-2);
     }
     .vc-md :where(strong) {
       font-weight: 700;
@@ -43,7 +43,7 @@ import { MarkdownBlocks } from './markdown-blocks';
       font-size: 0.88em;
       background: var(--vc-surface-elevated);
       border-radius: var(--vc-radius-sm);
-      padding: 0.05rem 0.3rem;
+      padding: var(--vc-space-1) var(--vc-space-1);
     }
     .vc-md :where(a) {
       color: var(--vc-brand);
@@ -53,13 +53,13 @@ import { MarkdownBlocks } from './markdown-blocks';
     }
     .vc-md :where(blockquote) {
       margin: 0;
-      padding-left: 0.65rem;
+      padding-left: var(--vc-space-3);
       border-left: 3px solid var(--vc-border);
       color: var(--vc-ink-muted);
     }
     .vc-md :where(ul, ol) {
       margin: 0;
-      padding-left: 1.25rem;
+      padding-left: var(--vc-space-4);
     }
     .vc-md__code-block {
       border: 1px solid var(--vc-border);
@@ -72,7 +72,7 @@ import { MarkdownBlocks } from './markdown-blocks';
       justify-content: space-between;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.25rem 0.55rem;
+      padding: 0.25rem var(--vc-space-2);
       border-bottom: 1px solid var(--vc-border);
       font-size: 0.72rem;
       color: var(--vc-ink-subtle);
@@ -87,7 +87,7 @@ import { MarkdownBlocks } from './markdown-blocks';
     }
     .vc-md__code-block pre {
       margin: 0;
-      padding: 0.55rem 0.65rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       overflow-x: auto;
     }
     .vc-md__code-block code {

@@ -155,7 +155,7 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
       background: var(--vc-surface);
       border: 1px solid var(--vc-line);
       border-radius: var(--vc-radius-sm);
-      padding: 0.35rem 0.5rem;
+      padding: var(--vc-space-1) 0.5rem;
     }
     .task-dialog button {
       font: inherit;
@@ -163,7 +163,7 @@ import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service
       background: transparent;
       border: 1px solid var(--vc-line);
       border-radius: var(--vc-radius-sm);
-      padding: 0.35rem 0.7rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
     }
     .task-dialog button[type='submit'] {
       background: var(--vc-brand);

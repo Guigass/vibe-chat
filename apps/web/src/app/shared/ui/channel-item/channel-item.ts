@@ -112,7 +112,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       align-items: center;
       gap: var(--vc-space-row);
       min-height: var(--vc-density-row);
-      padding: 0 0.625rem;
+      padding: 0 var(--vc-space-2);
       border: 0;
       border-radius: var(--vc-radius-row);
       /* The rail reads at 14px, not at the page's 16px: a channel name is a
@@ -178,7 +178,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
     }
     .vc-channel__main {
       display: grid;
-      gap: 0.05rem;
+      gap: var(--vc-space-1);
       min-width: 0;
     }
     .vc-channel__name {
@@ -250,7 +250,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       display: flex;
       flex-direction: column;
       min-width: 13rem;
-      padding: 0.3rem;
+      padding: var(--vc-space-1);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
@@ -263,7 +263,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       font: inherit;
       font-size: 0.84rem;
       text-align: left;
-      padding: 0.45rem 0.65rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-sm);
       cursor: pointer;
     }

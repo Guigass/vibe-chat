@@ -182,7 +182,7 @@ html[data-theme='dark'] {
   display: flex;
   flex-direction: column;
   min-width: 10.5rem;
-  padding: 0.3rem;
+  padding: var(--vc-space-1);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
   background: var(--vc-surface);
@@ -196,7 +196,7 @@ html[data-theme='dark'] {
   font: inherit;
   font-size: 0.84rem;
   text-align: left;
-  padding: 0.45rem 0.65rem;
+  padding: var(--vc-space-2) var(--vc-space-3);
   border-radius: var(--vc-radius-sm);
   cursor: pointer;
 }
@@ -216,7 +216,7 @@ html[data-theme='dark'] {
   position: relative;
   z-index: 50;
   max-width: 16rem;
-  padding: 0.4rem 0.65rem;
+  padding: var(--vc-space-2) var(--vc-space-3);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
   background: var(--vc-surface-elevated);

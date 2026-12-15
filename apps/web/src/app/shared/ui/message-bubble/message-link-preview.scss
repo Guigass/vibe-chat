@@ -5,14 +5,14 @@
       display: flex;
       flex-direction: row;
       align-items: flex-start;
-      gap: 0.55rem;
+      gap: var(--vc-space-2);
       /* fit-content: width 100% forced the stack bubble to --vc-msg-max
          and left a huge empty field when there is no thumbnail. */
       width: fit-content;
       max-width: min(22rem, 100%);
       box-sizing: border-box;
-      margin-top: 0.35rem;
-      padding: 0.45rem 0.55rem;
+      margin-top: var(--vc-space-1);
+      padding: var(--vc-space-2) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: color-mix(in srgb, var(--vc-surface-elevated) 88%, var(--vc-surface));
@@ -42,7 +42,7 @@
     .vc-msg__link-preview-body {
       flex: 1 1 auto;
       display: grid;
-      gap: 0.15rem;
+      gap: var(--vc-space-1);
       min-width: 0;
       max-width: 16rem;
     }

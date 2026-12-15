@@ -25,10 +25,10 @@ import { TypingState } from '../../models/chat.models';
     .vc-typing {
       display: inline-flex;
       align-items: center;
-      gap: 0.55rem;
+      gap: var(--vc-space-2);
       min-height: 1.5rem;
       width: fit-content;
-      padding: 0.15rem 0.5rem;
+      padding: var(--vc-space-1) 0.5rem;
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
       color: var(--vc-ink-muted);
@@ -36,7 +36,7 @@ import { TypingState } from '../../models/chat.models';
     }
     .vc-typing__dots {
       display: inline-flex;
-      gap: 0.2rem;
+      gap: var(--vc-space-1);
     }
     .vc-typing__dots i {
       width: 0.35rem;

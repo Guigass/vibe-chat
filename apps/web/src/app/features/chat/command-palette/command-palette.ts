@@ -132,8 +132,8 @@ import { pluralCount } from '../../../core/i18n/format';
       max-height: min(32rem, 72vh);
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
-      padding: 0.9rem 1rem 0.75rem;
+      gap: var(--vc-space-3);
+      padding: var(--vc-space-4) 1rem 0.75rem;
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
       border: 1px solid var(--vc-border);
@@ -177,7 +177,7 @@ import { pluralCount } from '../../../core/i18n/format';
       width: 100%;
       box-sizing: border-box;
       min-height: 2.5rem;
-      padding: 0.55rem 0.8rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       border: 1px solid var(--vc-border);
       background: var(--vc-surface);
@@ -190,7 +190,7 @@ import { pluralCount } from '../../../core/i18n/format';
       max-height: 20rem;
     }
     .cp__group {
-      margin: 0.55rem 0 0.25rem;
+      margin: var(--vc-space-2) 0 0.25rem;
       font-size: 0.75rem;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -202,7 +202,7 @@ import { pluralCount } from '../../../core/i18n/format';
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.5rem 0.6rem;
+      padding: 0.5rem var(--vc-space-2);
       border: 0;
       border-radius: var(--vc-radius-sm);
       background: transparent;
@@ -217,7 +217,7 @@ import { pluralCount } from '../../../core/i18n/format';
     }
     .cp__item-main {
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
     }
     .cp__item-hint {
       font-size: 0.8rem;
@@ -226,7 +226,7 @@ import { pluralCount } from '../../../core/i18n/format';
     .cp__kbd {
       font-family: var(--vc-font-mono);
       font-size: 0.72rem;
-      padding: 0.1rem 0.35rem;
+      padding: var(--vc-space-1) var(--vc-space-1);
       border: 1px solid var(--vc-border);
       border-radius: 4px;
       color: var(--vc-ink-muted);
@@ -243,7 +243,7 @@ import { pluralCount } from '../../../core/i18n/format';
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.55rem;
+      gap: var(--vc-space-2);
       overflow: auto;
     }
     .cp__sheet-list li {

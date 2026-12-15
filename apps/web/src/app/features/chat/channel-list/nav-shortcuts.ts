@@ -205,7 +205,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
   styles: `
     .channel-list__shortcuts {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       padding: 0 var(--vc-space-3) var(--vc-space-2);
     }
     .channel-list__shortcuts--compact { padding-inline: var(--vc-space-2); }
@@ -213,7 +213,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
        buttons need to read as a section, not as more channels. */
     .channel-list__shortcuts-label {
       margin: 0;
-      padding: 0.15rem var(--vc-space-2) 0;
+      padding: var(--vc-space-1) var(--vc-space-2) 0;
       font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
@@ -229,7 +229,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
       align-items: center;
       gap: var(--vc-space-2);
       min-height: var(--vc-density-row);
-      padding: 0 0.625rem;
+      padding: 0 var(--vc-space-2);
       border: 0;
       border-radius: var(--vc-radius-row);
       background: transparent;

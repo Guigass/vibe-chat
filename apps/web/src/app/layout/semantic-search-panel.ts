@@ -82,7 +82,7 @@ import { Button, Input } from '../shared/ui';
       background: transparent;
       color: var(--vc-ink);
       text-align: left;
-      padding: 0.35rem 0.2rem;
+      padding: var(--vc-space-1) var(--vc-space-1);
       cursor: pointer;
     }
     .semantic__cite:hover, .semantic__cite:focus-visible {

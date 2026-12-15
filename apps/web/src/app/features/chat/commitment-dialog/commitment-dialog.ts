@@ -134,7 +134,7 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
       background: var(--vc-surface);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
-      padding: 0.4rem 0.55rem;
+      padding: var(--vc-space-2) var(--vc-space-2);
     }
     .commitment-dialog button {
       font: inherit;
@@ -143,7 +143,7 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
       border-radius: var(--vc-radius-sm);
       background: transparent;
       color: var(--vc-ink);
-      padding: 0.35rem 0.7rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
     }
     .commitment-dialog button[type='submit'] {
       background: var(--vc-brand);

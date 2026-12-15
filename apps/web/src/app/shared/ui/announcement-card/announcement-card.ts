@@ -66,7 +66,7 @@ import { AnnouncementSummary } from '../../models/chat.models';
     }
     .announcement {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       min-width: 0;
     }
     .announcement__by {
@@ -84,14 +84,14 @@ import { AnnouncementSummary } from '../../models/chat.models';
     .announcement__meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem 0.75rem;
+      gap: var(--vc-space-1) 0.75rem;
     }
     .announcement__confirm,
     .announcement__report,
     .announcement__close {
       justify-self: start;
       min-height: 2.75rem;
-      padding: 0.4rem 0.75rem;
+      padding: var(--vc-space-2) 0.75rem;
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: transparent;
@@ -114,7 +114,7 @@ import { AnnouncementSummary } from '../../models/chat.models';
     }
     .announcement__people {
       margin: 0;
-      padding-inline-start: 1.1rem;
+      padding-inline-start: var(--vc-space-4);
       font-size: 0.8rem;
     }
     .announcement__error {

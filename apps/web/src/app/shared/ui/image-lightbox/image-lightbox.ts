@@ -73,14 +73,14 @@ export interface LightboxImage {
     .lb {
       position: fixed;
       z-index: 51;
-      inset: 1.25rem;
+      inset: var(--vc-space-4);
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
       max-width: min(960px, calc(100vw - 2.5rem));
       max-height: calc(100vh - 2.5rem);
       margin: auto;
-      padding: 0.85rem 1rem 1rem;
+      padding: var(--vc-space-3) 1rem 1rem;
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
       border: 1px solid var(--vc-border);
@@ -102,7 +102,7 @@ export interface LightboxImage {
     .lb__actions {
       display: inline-flex;
       align-items: center;
-      gap: 0.65rem;
+      gap: var(--vc-space-3);
       flex-shrink: 0;
     }
     .lb__actions a,

@@ -126,6 +126,32 @@ describe('design system', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('espaca pela escala, e nao por um decimal escolhido a mao', () => {
+    // A escala e de 4px (ver o caso acima). Um padding de 0.35rem nao pertence
+    // a ela: cada um desses valores era um lugar decidindo sozinho, e juntos
+    // faziam as bordas nao baterem de um componente para o vizinho.
+    const DEGRAUS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3];
+    const PROPS =
+      /^\s*(padding|margin|gap|row-gap|column-gap|inset)(-(top|bottom|left|right|block|inline))?\s*:\s*([^;{}]+);/gm;
+    const soltos: string[] = [];
+
+    for (const { rel, text } of SOURCES) {
+      if (!rel.endsWith('.scss') && !rel.endsWith('.ts')) continue;
+      for (const [, prop, , , valores] of text.matchAll(PROPS)) {
+        for (const valor of valores.split(/\s+/)) {
+          const rem = /^(\d*\.?\d+)rem$/.exec(valor);
+          if (!rem) continue;
+          const n = Number(rem[1]);
+          if (!DEGRAUS.some((d) => Math.abs(d - n) < 1e-9)) {
+            soltos.push(`${rel}: ${prop}: ${valor}`);
+          }
+        }
+      }
+    }
+
+    expect(soltos).toEqual([]);
+  });
+
   it('lets a surface be dark without restating the palette', () => {
     const tokens = readFileSync(TOKENS, 'utf8');
     // The login hero is dark under a light data-theme. It opts in by attribute;

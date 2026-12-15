@@ -23,14 +23,14 @@ import { ui } from '../../../core/i18n/strings';
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.4rem 0.75rem;
+      padding: var(--vc-space-2) 0.75rem;
       border-bottom: 1px solid var(--vc-border);
       background: var(--vc-surface-elevated);
     }
     .vc-notice__body {
       flex: 1;
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
       border: 0;
       background: transparent;
       color: inherit;

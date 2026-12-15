@@ -7,7 +7,7 @@
       padding: 0;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .vc-msg__reactions button {
       border: 1px solid var(--vc-border);
@@ -16,10 +16,10 @@
       border-radius: var(--vc-radius-sm);
       font: inherit;
       font-size: 0.78rem;
-      padding: 0.12rem 0.4rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       cursor: pointer;
       display: inline-flex;
-      gap: 0.28rem;
+      gap: var(--vc-space-1);
       align-items: center;
     }
     .vc-msg__reactions button.active {

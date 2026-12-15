@@ -143,7 +143,7 @@ import { CanvasSession } from './canvas-session';
       background: transparent;
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-md);
-      padding: 0.35rem 0.5rem;
+      padding: var(--vc-space-1) 0.5rem;
     }
     .knowledge-panel button { cursor: pointer; text-align: left; }
     .knowledge-panel button:focus-visible, .knowledge-panel input:focus-visible, .knowledge-panel textarea:focus-visible {

@@ -38,7 +38,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
       border-radius: var(--vc-radius-md);
     }
     .offline-control legend {
-      padding: 0 0.35rem;
+      padding: 0 var(--vc-space-1);
       font-size: var(--vc-text-sm);
       font-weight: 600;
     }
@@ -50,7 +50,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
     }
     .offline-control__action {
       min-height: 2.25rem;
-      padding: 0.35rem 0.75rem;
+      padding: var(--vc-space-1) 0.75rem;
       border: 1px solid var(--vc-border-control);
       border-radius: var(--vc-radius-sm);
       background: transparent;

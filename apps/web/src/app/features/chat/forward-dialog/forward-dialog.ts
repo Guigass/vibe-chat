@@ -112,7 +112,7 @@ const MAX_TARGETS = 5;
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
-      padding: 1rem 1.1rem;
+      padding: 1rem var(--vc-space-4);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
       border: 1px solid var(--vc-border);
@@ -133,7 +133,7 @@ const MAX_TARGETS = 5;
     .fwd__comment textarea {
       width: 100%;
       box-sizing: border-box;
-      padding: 0.5rem 0.65rem;
+      padding: 0.5rem var(--vc-space-3);
       border-radius: var(--vc-radius-sm);
       border: 1px solid var(--vc-border);
       background: var(--vc-bg);
@@ -146,13 +146,13 @@ const MAX_TARGETS = 5;
       padding: 0;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .fwd__chips button {
       border: 1px solid var(--vc-border);
       background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
       border-radius: var(--vc-radius-sm);
-      padding: 0.2rem 0.45rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       font-size: 0.85rem;
       cursor: pointer;
       color: inherit;
@@ -173,7 +173,7 @@ const MAX_TARGETS = 5;
       display: flex;
       justify-content: space-between;
       gap: 0.5rem;
-      padding: 0.55rem 0.7rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border: 0;
       background: transparent;
       color: inherit;
@@ -192,7 +192,7 @@ const MAX_TARGETS = 5;
       font-size: 0.78rem;
     }
     .fwd__empty {
-      padding: 0.85rem;
+      padding: var(--vc-space-3);
       color: var(--vc-text-muted);
     }
     .fwd__warn {
@@ -202,7 +202,7 @@ const MAX_TARGETS = 5;
     }
     .fwd__comment {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       font-size: 0.9rem;
     }
     .fwd__footer {
@@ -216,7 +216,7 @@ const MAX_TARGETS = 5;
       background: var(--vc-brand);
       color: var(--vc-on-brand);
       border-radius: var(--vc-radius-sm);
-      padding: 0.45rem 0.85rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       cursor: pointer;
       font: inherit;
     }

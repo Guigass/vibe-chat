@@ -232,7 +232,7 @@ const NEAR_TOP_PX = 120;
     .timeline__start,
     .timeline__retry {
       flex-shrink: 0;
-      margin: 0.35rem 0 0.5rem;
+      margin: var(--vc-space-1) 0 0.5rem;
     }
     .timeline__start {
       text-align: center;
@@ -257,7 +257,7 @@ const NEAR_TOP_PX = 120;
       color: var(--vc-brand);
       font: inherit;
       font-size: 0.82rem;
-      padding: 0.45rem 0.75rem;
+      padding: var(--vc-space-2) 0.75rem;
       cursor: pointer;
     }
     .timeline__stack {
@@ -279,7 +279,7 @@ const NEAR_TOP_PX = 120;
     .timeline__stack-avatar {
       width: var(--vc-msg-avatar);
       flex-shrink: 0;
-      padding-top: 0.15rem;
+      padding-top: var(--vc-space-1);
     }
     .timeline__stack-body {
       display: flex;
@@ -310,7 +310,7 @@ const NEAR_TOP_PX = 120;
       gap: 0.75rem;
       width: auto;
       margin-inline: calc(-1 * var(--vc-timeline-pad));
-      padding: 0.45rem var(--vc-timeline-pad);
+      padding: var(--vc-space-2) var(--vc-timeline-pad);
       background: var(--vc-surface);
       color: var(--vc-ink-muted);
       font-size: 0.78rem;
@@ -325,7 +325,7 @@ const NEAR_TOP_PX = 120;
     .timeline__day span {
       text-align: center;
       white-space: nowrap;
-      padding: 0.12rem 0.65rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
     }
@@ -345,7 +345,7 @@ const NEAR_TOP_PX = 120;
     }
     .timeline__unread span {
       white-space: nowrap;
-      padding: 0.12rem 0.65rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
     }
@@ -362,7 +362,7 @@ const NEAR_TOP_PX = 120;
       font: inherit;
       font-size: 0.82rem;
       font-weight: 600;
-      padding: 0.4rem 0.85rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       cursor: pointer;
       box-shadow: var(--vc-shadow-soft, 0 8px 24px rgba(15, 23, 42, 0.12));
     }
@@ -379,7 +379,7 @@ const NEAR_TOP_PX = 120;
     }
 
     .timeline__system span {
-      padding: 0.15rem 0.65rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
       border-radius: var(--vc-radius-pill);
       background: color-mix(in srgb, var(--vc-text-muted) 12%, transparent);
     }

@@ -152,9 +152,9 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
       box-shadow: var(--vc-shadow-md, 0 8px 24px rgba(0, 0, 0, 0.12));
-      padding: 0.45rem;
+      padding: var(--vc-space-2);
       display: grid;
-      gap: 0.45rem;
+      gap: var(--vc-space-2);
     }
     .emoji-picker__search input {
       width: 100%;
@@ -164,7 +164,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       color: var(--vc-ink);
       font: inherit;
       font-size: 0.82rem;
-      padding: 0.4rem 0.55rem;
+      padding: var(--vc-space-2) var(--vc-space-2);
     }
     .emoji-picker__tabs {
       display: flex;
@@ -177,7 +177,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       color: var(--vc-ink-muted);
       font: inherit;
       font-size: 0.72rem;
-      padding: 0.25rem 0.45rem;
+      padding: 0.25rem var(--vc-space-2);
       border-radius: var(--vc-radius-sm);
       cursor: pointer;
     }
@@ -199,7 +199,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
     .emoji-picker__grid {
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 1fr));
-      gap: 0.15rem;
+      gap: var(--vc-space-1);
       padding-bottom: 0.25rem;
     }
     .emoji-picker__emoji {

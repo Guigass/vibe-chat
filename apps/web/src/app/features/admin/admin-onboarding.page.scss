@@ -30,7 +30,7 @@
 
 .admin-choice label {
   display: grid;
-  gap: 0.15rem;
+  gap: var(--vc-space-1);
   min-height: 3rem;
   padding: 0.75rem;
   border: 1px solid var(--vc-border);
@@ -53,7 +53,7 @@
   display: block;
   width: 100%;
   min-height: 8rem;
-  margin: 0.35rem 0 0.75rem;
+  margin: var(--vc-space-1) 0 0.75rem;
   padding: 0.75rem;
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-sm);
@@ -79,5 +79,5 @@
 
 .admin-onboarding ul {
   margin: 0.5rem 0 1rem;
-  padding-inline-start: 1.2rem;
+  padding-inline-start: var(--vc-space-4);
 }

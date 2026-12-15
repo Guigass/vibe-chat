@@ -147,7 +147,7 @@ function defaultLocalInput(): string {
     }
     .schedule-panel__item {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       padding-bottom: var(--vc-space-2);
       border-bottom: 1px solid var(--vc-border);
     }
@@ -158,13 +158,13 @@ function defaultLocalInput(): string {
     }
     label {
       display: grid;
-      gap: 0.2rem;
+      gap: var(--vc-space-1);
       font-size: 0.8rem;
       color: var(--vc-ink-muted);
     }
     input {
       min-height: 2.25rem;
-      padding: 0.4rem 0.6rem;
+      padding: var(--vc-space-2) var(--vc-space-2);
       border-radius: var(--vc-radius-md);
       border: 1px solid var(--vc-border);
       background: var(--vc-surface);

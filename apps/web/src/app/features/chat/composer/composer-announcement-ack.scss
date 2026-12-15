@@ -9,7 +9,7 @@
     }
     .composer__ack {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .composer__ack-flag,
     .composer__ack-by {

@@ -52,7 +52,7 @@
 
 .admin-filters__field {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--vc-space-1);
   min-width: 10rem;
 }
 
@@ -82,7 +82,7 @@
 
 .admin-form label {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--vc-space-1);
   min-width: 0;
   color: var(--vc-ink-muted);
   font-size: 0.78rem;
@@ -126,7 +126,7 @@
 }
 
 .admin-panel__lead {
-  margin: 0.35rem 0 0.9rem;
+  margin: var(--vc-space-1) 0 var(--vc-space-4);
   color: var(--vc-ink-muted);
   font-size: 0.9rem;
   max-width: 62ch;
@@ -175,8 +175,8 @@
 
 .admin-chip {
   display: inline-block;
-  margin: 0 0.35rem 0.2rem 0;
-  padding: 0.1rem 0.45rem;
+  margin: 0 var(--vc-space-1) var(--vc-space-1) 0;
+  padding: var(--vc-space-1) var(--vc-space-2);
   border-radius: var(--vc-radius-md);
   background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
   color: var(--vc-ink);

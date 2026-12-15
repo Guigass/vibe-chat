@@ -34,7 +34,7 @@ const TEXTAREA_MAX_HEIGHT_PX = 192; // ~12rem
   styles: `
     .vc-field {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       width: 100%;
     }
     .vc-field__label {
@@ -48,7 +48,7 @@ const TEXTAREA_MAX_HEIGHT_PX = 192; // ~12rem
       max-height: 12rem;
       resize: none;
       overflow-y: auto;
-      padding: 0.7rem 0.85rem;
+      padding: var(--vc-space-3) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       border: 1px solid var(--vc-border);
       background: var(--vc-composer-bg);

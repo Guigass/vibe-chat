@@ -282,7 +282,24 @@ Sem texto na tela, o nome da ação passa a viver no `label` do `vc-icon-button`
 mais o fundo em `--vc-accent` (`.vc-icon-btn--on`), já que não há mais troca de
 texto para anunciá-lo. Todo botão da barra que alterna um estado usa esse par.
 
-### O repouso do shell
+### A escala de espaço
+
+Espaçamento vem da escala de 4px — `--vc-space-1` a `--vc-space-12`, onde o
+número é a contagem de passos: `--vc-space-6` é 6 × 4px. **Não há meio degrau.**
+Um valor de 2px tem de escolher 0 ou 4px; não existe `--vc-space-05`, porque um
+token cujo nome e valor discordam faz de cada uso um palpite.
+
+Quem não cabe num degrau não é exceção: é sinal de que a medida foi escolhida a
+olho. Havia 335 desses pelo app — 0.35rem aqui, 0.55rem ali, 0.05rem numa badge
+— e juntos faziam as bordas não baterem de um componente para o vizinho. Hoje
+são zero, e `design-system.spec.ts` recusa o próximo: ele varre todo `.scss` e
+`.ts` e falha em qualquer `padding`, `margin`, `gap` ou `inset` em rem fora dos
+degraus.
+
+As densidades (`compact`, `comfortable`, `cozy`) também são feitas da escala: o
+degrau entre elas é o degrau da escala, não um décimo de rem escolhido à mão.
+
+## O repouso do shell
 
 O que o app mostra sem ninguém pedir é o que ele cobra de quem só quer
 conversar. Duas regras saíram daí:

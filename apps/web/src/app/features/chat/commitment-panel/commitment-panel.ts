@@ -113,7 +113,7 @@ import { CommitmentKind } from '../../../core/api/commitment-api.service';
       background: transparent;
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
-      padding: 0.3rem 0.5rem;
+      padding: var(--vc-space-1) 0.5rem;
       cursor: pointer;
     }
     .commitment-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-2); }

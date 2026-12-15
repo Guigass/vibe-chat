@@ -251,7 +251,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
   width: 100%;
   min-height: 2.5rem;
   padding: 0.25rem;
@@ -492,7 +492,7 @@ html[data-wallpaper] .shell__conversation::after {
 .shell__dm-menu {
   display: flex;
   align-items: center;
-  gap: 0.1rem;
+  gap: 0.25rem;
 }
 
 .shell__dm-slot {
@@ -506,7 +506,7 @@ html[data-wallpaper] .shell__conversation::after {
   z-index: var(--vc-z-dropdown);
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.5rem;
   width: min(20rem, 82vw);
   max-height: min(22rem, 56vh);
   overflow: hidden;
@@ -514,19 +514,19 @@ html[data-wallpaper] .shell__conversation::after {
   border-radius: var(--vc-radius-md);
   background: var(--vc-surface-elevated);
   box-shadow: var(--vc-shadow-soft);
-  padding: 0.55rem;
+  padding: 0.5rem;
   animation: shell-search-in 160ms ease-out;
 }
 
 .shell__dm-popover-title {
-  margin: 0.1rem 0.15rem 0;
+  margin: 0.25rem 0.25rem 0;
   color: var(--vc-ink);
   font-size: 0.92rem;
   font-weight: 600;
 }
 
 .shell__dm-popover-warn {
-  margin: 0 0.15rem;
+  margin: 0 0.25rem;
   color: var(--vc-ink-muted);
   font-size: 0.78rem;
   line-height: 1.4;
@@ -539,7 +539,7 @@ html[data-wallpaper] .shell__conversation::after {
 
 .shell__dm-popover-empty {
   margin: 0;
-  padding: 0.5rem 0.7rem;
+  padding: 0.5rem 0.75rem;
   color: var(--vc-ink-muted);
   font-size: 0.82rem;
 }
@@ -552,7 +552,7 @@ html[data-wallpaper] .shell__conversation::after {
   background: transparent;
   color: var(--vc-ink);
   text-align: left;
-  padding: 0.5rem 0.7rem;
+  padding: 0.5rem 0.75rem;
   cursor: pointer;
   font: inherit;
 }
@@ -565,14 +565,14 @@ html[data-wallpaper] .shell__conversation::after {
 
 .shell__dm-popover--form {
   width: min(16.5rem, 82vw);
-  padding: 0.7rem 0.75rem;
-  gap: 0.55rem;
+  padding: 0.75rem 0.75rem;
+  gap: 0.5rem;
 }
 
 .shell__dm-popover form {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.5rem;
   margin: 0;
 }
 
@@ -582,14 +582,14 @@ html[data-wallpaper] .shell__conversation::after {
 
 .shell__dm-popover form ::ng-deep .vc-field__control {
   min-height: 2.1rem;
-  padding: 0.4rem 0.7rem;
+  padding: 0.5rem 0.75rem;
   background: var(--vc-surface);
 }
 
 .shell__dm-popover-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 0.35rem;
+  gap: 0.25rem;
 }
 
 .shell__dm-popover-footer ::ng-deep .vc-btn {
@@ -639,20 +639,20 @@ html[data-wallpaper] .shell__conversation::after {
 .shell__search-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.35rem;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
 }
 
 .shell__search-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   border: 1px solid var(--vc-border);
   border-radius: 999px;
   background: color-mix(in srgb, var(--vc-brand) 10%, var(--vc-surface));
   color: var(--vc-ink);
   font-size: 0.75rem;
-  padding: 0.15rem 0.5rem;
+  padding: 0.25rem 0.5rem;
   cursor: pointer;
 }
 
@@ -668,20 +668,20 @@ html[data-wallpaper] .shell__conversation::after {
   border-radius: var(--vc-radius-md);
   background: var(--vc-surface-elevated);
   box-shadow: var(--vc-shadow-soft);
-  padding: 0.35rem;
+  padding: 0.25rem;
 }
 
 .shell__search-toolbar {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.35rem;
-  padding: 0.25rem 0.35rem 0.45rem;
+  gap: 0.25rem;
+  padding: 0.25rem 0.25rem 0.5rem;
 }
 
 .shell__search-toggles {
   display: flex;
-  gap: 0.2rem;
+  gap: 0.25rem;
 }
 
 .shell__search-toggle {
@@ -690,7 +690,7 @@ html[data-wallpaper] .shell__conversation::after {
   background: transparent;
   color: var(--vc-ink-muted);
   font-size: 0.72rem;
-  padding: 0.15rem 0.5rem;
+  padding: 0.25rem 0.5rem;
   cursor: pointer;
 }
 
@@ -701,7 +701,7 @@ html[data-wallpaper] .shell__conversation::after {
 
 .shell__search-hint,
 .shell__search-group {
-  margin: 0.15rem 0.4rem;
+  margin: 0.25rem 0.5rem;
   color: var(--vc-ink-muted);
   font-size: 0.72rem;
   font-weight: 700;
@@ -712,12 +712,12 @@ html[data-wallpaper] .shell__conversation::after {
 .shell__search-more {
   display: block;
   width: calc(100% - 0.7rem);
-  margin: 0.35rem;
+  margin: 0.25rem;
   border: 0;
   border-radius: var(--vc-radius-sm);
   background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
   color: var(--vc-ink);
-  padding: 0.45rem 0.7rem;
+  padding: 0.5rem 0.75rem;
   cursor: pointer;
 }
 
@@ -729,21 +729,21 @@ html[data-wallpaper] .shell__conversation::after {
 
 .shell__search-status {
   margin: 0;
-  padding: 0.65rem 0.75rem;
+  padding: 0.75rem 0.75rem;
   color: var(--vc-ink-muted);
   font-size: 0.86rem;
 }
 
 .shell__search-hit {
   display: grid;
-  gap: 0.2rem;
+  gap: 0.25rem;
   width: 100%;
   border: 0;
   border-radius: var(--vc-radius-sm);
   background: transparent;
   color: var(--vc-ink);
   text-align: left;
-  padding: 0.55rem 0.7rem;
+  padding: 0.5rem 0.75rem;
   cursor: pointer;
 }
 
@@ -794,14 +794,14 @@ html[data-wallpaper] .shell__conversation::after {
 .shell__dnd-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
   background: color-mix(in srgb, var(--vc-ink) 8%, var(--vc-surface));
   color: var(--vc-ink-muted);
   font: inherit;
   font-size: 0.76rem;
-  padding: 0.25rem 0.6rem;
+  padding: 0.25rem 0.5rem;
   cursor: pointer;
 }
 
@@ -821,7 +821,7 @@ html[data-wallpaper] .shell__conversation::after {
 
 .shell__hint {
   margin: 0;
-  padding: 0.45rem var(--vc-space-4);
+  padding: 0.5rem var(--vc-space-4);
   font-size: 0.82rem;
   color: var(--vc-warning);
   border-bottom: 1px solid var(--vc-border);
@@ -837,7 +837,7 @@ html[data-wallpaper] .shell__conversation::after {
   font: inherit;
   font-size: 0.82rem;
   text-align: left;
-  padding: 0.45rem var(--vc-space-4);
+  padding: 0.5rem var(--vc-space-4);
   cursor: pointer;
 }
 

@@ -114,9 +114,9 @@ interface ChoiceOption {
     .appearance__choice {
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       min-height: var(--vc-touch);
-      padding: 0.2rem 0.55rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: var(--vc-surface-elevated);
@@ -158,7 +158,7 @@ interface ChoiceOption {
     }
     .appearance__bubble {
       max-width: 70%;
-      padding: 0.45rem 0.7rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       background: var(--vc-msg-mine);
       color: var(--vc-ink);

@@ -72,7 +72,7 @@ import { ChannelStore } from '../core/services/channel.store';
     }
     .e2ee__actions button {
       margin: 0;
-      padding: 0.15rem 0.55rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: transparent;

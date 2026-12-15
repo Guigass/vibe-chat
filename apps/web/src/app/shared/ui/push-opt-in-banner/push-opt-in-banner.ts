@@ -40,7 +40,7 @@ import { ui } from '../../../core/i18n/strings';
       justify-content: center;
       flex-wrap: wrap;
       gap: 0.75rem;
-      padding: 0.45rem 0.75rem;
+      padding: var(--vc-space-2) 0.75rem;
       background: color-mix(in srgb, var(--vc-brand) 14%, var(--vc-surface-elevated));
       color: var(--vc-ink);
       font-size: 0.85rem;
@@ -50,12 +50,12 @@ import { ui } from '../../../core/i18n/strings';
 
     .vc-push__actions {
       display: flex;
-      gap: 0.4rem;
+      gap: var(--vc-space-2);
     }
 
     .vc-push ::ng-deep .vc-btn {
       min-height: 2rem;
-      padding: 0.35rem 0.85rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
       font-size: 0.82rem;
     }
   `,

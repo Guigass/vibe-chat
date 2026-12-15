@@ -209,7 +209,7 @@ import { MessageAnnouncer } from '../../../shared/ui/message-announcer';
       font-size: 1.05rem;
     }
     .thread__header p {
-      margin: 0.2rem 0 0;
+      margin: var(--vc-space-1) 0 0;
       color: var(--vc-ink-muted);
       font-size: 0.8rem;
     }
@@ -282,14 +282,14 @@ import { MessageAnnouncer } from '../../../shared/ui/message-announcer';
       gap: var(--vc-space-2);
       align-items: start;
       min-width: 0;
-      padding: 0.45rem 0.6rem;
+      padding: var(--vc-space-2) var(--vc-space-2);
       border-left: 3px solid var(--vc-brand);
       border-radius: 0 var(--vc-radius-sm) var(--vc-radius-sm) 0;
       background: color-mix(in srgb, var(--vc-brand) 8%, transparent);
     }
     .thread__reply-meta {
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
       min-width: 0;
     }
     .thread__reply-meta strong {

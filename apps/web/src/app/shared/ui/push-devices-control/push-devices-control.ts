@@ -27,7 +27,7 @@ import { ui } from '../../../core/i18n/strings';
   styles: `
     .vc-push-devices {
       display: grid;
-      gap: 0.55rem;
+      gap: var(--vc-space-2);
     }
     .vc-push-devices__title {
       margin: 0;
@@ -44,7 +44,7 @@ import { ui } from '../../../core/i18n/strings';
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     li {
       display: flex;
@@ -63,7 +63,7 @@ import { ui } from '../../../core/i18n/strings';
     .vc-push-devices__remove {
       flex-shrink: 0;
       margin: 0;
-      padding: 0.15rem 0;
+      padding: var(--vc-space-1) 0;
       border: 0;
       background: transparent;
       color: var(--vc-ink-muted);

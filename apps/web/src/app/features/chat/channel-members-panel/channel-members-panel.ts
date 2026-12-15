@@ -260,9 +260,9 @@ import { Avatar, Button, IconButton, Input } from '../../../shared/ui';
     .members-panel__pin {
       display: flex;
       flex-direction: column;
-      gap: 0.2rem;
+      gap: var(--vc-space-1);
       width: 100%;
-      padding: 0.625rem 0.75rem;
+      padding: var(--vc-space-2) 0.75rem;
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-row);
       background: var(--vc-surface-raised);
@@ -295,7 +295,7 @@ import { Avatar, Button, IconButton, Input } from '../../../shared/ui';
       display: flex;
       align-items: center;
       gap: var(--vc-space-2);
-      padding: 0.3rem 0;
+      padding: var(--vc-space-1) 0;
     }
 
     .members-panel__name {
@@ -315,7 +315,7 @@ import { Avatar, Button, IconButton, Input } from '../../../shared/ui';
     .members-panel__state {
       display: inline-flex;
       align-items: center;
-      gap: 0.3rem;
+      gap: var(--vc-space-1);
       margin-left: auto;
       font-size: 0.75rem;
       color: var(--vc-success);

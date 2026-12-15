@@ -5,12 +5,12 @@
       color: var(--vc-ink-subtle);
       cursor: help;
       font-size: 0.68rem;
-      padding: 0.2rem 0.35rem;
+      padding: var(--vc-space-1) var(--vc-space-1);
     }
     .composer__audio-panel {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       align-items: center;
       font-size: 0.72rem;
       color: var(--vc-ink-muted);
@@ -33,7 +33,7 @@
       font: inherit;
       font-size: 0.75rem;
       font-weight: 600;
-      padding: 0.15rem 0.3rem;
+      padding: var(--vc-space-1) var(--vc-space-1);
       border-radius: var(--vc-radius-sm);
     }
     .composer__audio-btn:hover,
