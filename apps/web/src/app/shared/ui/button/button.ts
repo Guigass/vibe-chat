@@ -25,8 +25,10 @@ import { Component, input } from '@angular/core';
       align-items: center;
       justify-content: center;
       gap: var(--vc-space-2);
+      /* Mesma altura do campo, para os dois casarem lado a lado. */
       min-height: var(--vc-control-height);
-      padding: var(--vc-space-2) var(--vc-space-4);
+      height: var(--vc-control-height);
+      padding: 0 var(--vc-space-4);
       border-radius: var(--vc-radius-md);
       border: 1px solid transparent;
       color: var(--vc-ink);

@@ -497,6 +497,11 @@ function matchesFilter(text: string, query: string): boolean {
       background: transparent;
       color: var(--vc-ink-muted);
       text-align: left;
+      /* E uma linha da mesma lista que esta acima dele, e o token dessa altura
+         ja existe: sem ele fechava em 29px entre linhas de 34. */
+      display: flex;
+      align-items: center;
+      min-height: var(--vc-density-row);
       padding: var(--vc-space-1) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       cursor: pointer;

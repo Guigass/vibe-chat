@@ -99,7 +99,14 @@
   --vc-bp-xl: 1280px;
   --vc-bp-2xl: 1440px;
 
+  /* A altura de um controle de uma linha: campo, select, botao. Veio sendo
+     usada como min-height, e por isso nunca mandava — o padding e a entrelinha
+     de cada lugar ja passavam dela, e a caixa fechava onde dava. Onze alturas
+     diferentes so na tela do app. Agora e height, e quem precisa de outra pede
+     a densa pelo nome. */
   --vc-control-height: 2.5rem;
+  /* Barras densas: a fileira de icones do composer, onde 40px e demais. */
+  --vc-control-height-sm: 2.25rem;
   --vc-touch: 2.5rem;
   --vc-page-max: 72rem;
   --vc-sidebar-rail: 4.5rem;

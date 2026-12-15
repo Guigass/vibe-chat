@@ -277,3 +277,48 @@ describe('a barra do composer', () => {
     expect(regra![0]).toContain('min-height: 2.25rem');
   });
 });
+
+describe('a altura de um controle', () => {
+  it('manda, em vez de so observar', () => {
+    // --vc-control-height existia e estava aplicado em quase todo lugar — como
+    // min-height. So que a conta de cada lugar ja passava dele: entrelinha 24
+    // + padding 16 + bordas 2 davam 42, e o minimo de 40 nunca entrava em
+    // acao. O token era decorativo, e quem decidia a altura era o padding.
+    const botao = leia('apps/web/src/app/shared/ui/button/button.ts');
+    expect(botao).toContain('height: var(--vc-control-height);');
+
+    const campo = leia('apps/web/src/app/shared/ui/input/input.ts');
+    expect(campo).toContain('height: var(--vc-control-height);');
+
+    const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
+    const regra = admin.match(/\.admin-btn \{[^}]*\}/s);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).toContain('height: var(--vc-control-height)');
+  });
+
+  it('tem nome tambem na versao densa', () => {
+    const tokens = leia('apps/web/src/styles/_tokens.scss');
+    expect(tokens).toContain('--vc-control-height-sm');
+  });
+
+  it('nao e redefinida solta no template do admin', () => {
+    // Os campos de .settings__field so tinham padding, sem altura, e vinham
+    // de um <style> dentro do proprio template.
+    const template = leia('apps/web/src/app/features/admin/admin-settings.page.html');
+    const estilo = template.slice(template.indexOf('<style>'));
+    expect(estilo).not.toContain('.settings__field input,');
+
+    const compartilhado = leia('apps/web/src/app/features/admin/admin-shared.scss');
+    expect(compartilhado).toContain('.settings__field input,');
+    expect(compartilhado).toContain('height: var(--vc-control-height);');
+  });
+
+  it('nao e a mesma coisa que a altura de uma linha de lista', () => {
+    // O "Novo channel" e uma linha da lista acima dele, e o token dessa altura
+    // ja existia: sem ele fechava em 29px entre linhas de 34.
+    const rail = leia('apps/web/src/app/shared/ui/sidebar-nav/sidebar-nav.ts');
+    const regra = rail.match(/\.vc-sidebar-nav__create-toggle \{[^}]*\}/s);
+    expect(regra).toBeTruthy();
+    expect(regra![0]).toContain('var(--vc-density-row)');
+  });
+});

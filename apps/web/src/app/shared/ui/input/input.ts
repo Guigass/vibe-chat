@@ -35,10 +35,11 @@ import { Component, input, model, output } from '@angular/core';
     }
     .vc-field__control {
       width: 100%;
-      min-height: var(--vc-control-height);
-      /* O campo herdava a entrelinha do corpo (24px), e 24 + 8 + 8 + as duas
-         bordas passavam dos 40px do controle: ao lado de um select, que fecha
-         em 40, ele ficava 2px mais alto. Aqui a entrelinha cabe na altura. */
+      /* height, nao min-height: com min-height a conta de cada lugar vencia o
+         token — entrelinha 24 + padding 16 + bordas 2 davam 42, e baixar so a
+         entrelinha dava 38. A caixa fecha na altura pedida, e o que estiver
+         dentro se acomoda nela. */
+      height: var(--vc-control-height);
       line-height: 1.25;
       padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);

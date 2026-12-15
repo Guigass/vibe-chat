@@ -97,13 +97,37 @@ Daí as duas regras que valem para o resto da refatoração:
    depois de abrir a tela e olhar — e três sondas minhas por `querySelector`
    deram falso positivo onde o screenshot mostrou a verdade.
 
-## O `.vc-btn` não segue a altura de controle
+## A altura de um controle (resolvido)
 
-Ao alinhar o composer apareceu uma inconsistência maior que ele: `.vc-btn`
-fecha em 30px, `vc-icon-btn` em 36 e `--vc-control-height` vale 40. **Três
-alturas de controle no mesmo sistema.** No composer isso foi resolvido na
-regra local, porque era o que estava na tela; a inconsistência de fundo segue
-aberta e mexer nela toca o app inteiro, então merece um passo só dela.
+Eram **onze alturas na tela do app** e três no admin, não as "três" que eu
+tinha reportado antes de medir direito.
+
+A causa era uma só, e não era falta de token: `--vc-control-height` existia, e
+estava aplicado em quase todo lugar — **como `min-height`**. Só que a conta de
+cada lugar já passava dele: entrelinha 24 + padding 16 + bordas 2 = 42. O
+mínimo de 40 nunca entrava em ação. O token era decorativo, e quem decidia a
+altura era o padding de cada arquivo.
+
+Com `height` no lugar de `min-height`, a caixa fecha na altura pedida. Agora
+há três alturas, cada uma com nome e motivo:
+
+| token | valor | para |
+| --- | --- | --- |
+| `--vc-control-height` | 40px | campo, select, botão de ação |
+| `--vc-control-height-sm` | 36px | barras densas, como a fileira do composer |
+| `--vc-density-row` | 34px | linha de lista (canais, salvos) |
+
+O admin fechou em **33 controles numa altura só**. No app sobram quatro
+alturas fora dessas três, e todas têm razão própria: o player de áudio (28px,
+densidade interna), o botão do avatar (51px, duas linhas), a caixa de mensagem
+(30px, cresce com o texto) e a contagem de membros (24px, que não é controle).
+
+Dois enganos meus nessa medição, que valem como aviso: um `transform:
+scale(0.88)` fazia os botões da barra de mensagem medirem 21px, e cheguei a
+tomar isso por furo de alvo mínimo — é o estado **oculto** da barra, com
+`pointer-events: none`, e no hover ela vai a `scale(1)`. E medir com
+`getBoundingClientRect` sem filtrar o que está invisível conta controles que
+ninguém pode clicar.
 
 ## Débito que atrapalha o resto
 
