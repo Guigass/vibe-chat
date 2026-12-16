@@ -31,7 +31,6 @@ export class LoginPage implements OnInit {
   enableDevAuth = environment.enableDevAuth;
   loading = false;
   readonly providers = signal<SsoProviderView[]>([]);
-  readonly domain = signal('');
   readonly ssoUnavailable = signal(false);
   readonly matchedAlias = signal<string | null>(null);
 
@@ -47,7 +46,6 @@ export class LoginPage implements OnInit {
 
   onDomain(value: string): void {
     const domain = domainOf(value);
-    this.domain.set(domain);
     const hits = this.providers().filter((item) => item.domains.includes(domain));
     this.matchedAlias.set(hits.length === 1 ? hits[0].alias : null);
   }

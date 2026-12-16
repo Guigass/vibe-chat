@@ -596,6 +596,13 @@
       @if (fileDragActive()) {
         <div class="shell__drop-overlay" aria-hidden="true">{{ ui.dropToAttach }}</div>
       }
+      <!-- Este aviso era calculado em tres ramos de jumpToSearchMessage,
+           traduzido nas nove linguas, e nao tinha onde aparecer: quem clicava
+           num resultado de uma mensagem apagada mudava de canal e ficava a
+           olhar para a conversa errada, sem uma palavra. -->
+      @if (searchJumpNotice(); as aviso) {
+        <p class="shell__hint" role="status" data-testid="search-jump-notice">{{ aviso }}</p>
+      }
       @if (channels.activeChannel()?.layout === 'Topics') {
         <vc-topic-board />
       } @else {

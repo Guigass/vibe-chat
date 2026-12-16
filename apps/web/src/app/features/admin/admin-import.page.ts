@@ -27,7 +27,6 @@ export class AdminImportPage implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly adapter = signal('vibechat');
-  readonly fileName = signal('');
   readonly job = signal<ImportJob | null>(null);
   readonly confirm = signal(false);
   private document: unknown = null;
@@ -52,7 +51,6 @@ export class AdminImportPage implements OnInit {
     const file = input.files?.[0];
     this.error.set('');
     this.document = null;
-    this.fileName.set(file?.name ?? '');
     if (!file) {
       return;
     }

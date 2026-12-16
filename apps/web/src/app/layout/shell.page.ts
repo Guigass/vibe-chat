@@ -518,6 +518,9 @@ export class ShellPage implements OnInit, OnDestroy {
     if (this.searchTimer) {
       clearTimeout(this.searchTimer);
     }
+    if (this.jumpNoticeTimer) {
+      clearTimeout(this.jumpNoticeTimer);
+    }
     this.unsubPresence?.();
   }
 
@@ -842,6 +845,21 @@ export class ShellPage implements OnInit, OnDestroy {
   }
 
   readonly searchJumpNotice = signal<string | null>(null);
+  private jumpNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /* O aviso e sobre o salto que a pessoa acabou de pedir, e some sozinho:
+     preso na tela, passaria a falar da conversa errada assim que ela
+     mudasse de canal pela lista, que nao passa por aqui. */
+  private avisarSalto(texto: string | null): void {
+    if (this.jumpNoticeTimer) {
+      clearTimeout(this.jumpNoticeTimer);
+      this.jumpNoticeTimer = null;
+    }
+    this.searchJumpNotice.set(texto);
+    if (texto) {
+      this.jumpNoticeTimer = setTimeout(() => this.searchJumpNotice.set(null), 6000);
+    }
+  }
 
   async openPushNotice(): Promise<void> {
     const notice = this.push.notice();
@@ -947,11 +965,11 @@ export class ShellPage implements OnInit, OnDestroy {
     await this.channels.selectChannel(channelId);
     const result = await this.messages.jumpToSequence(channelId, sequence, messageId);
     if (result === 'deleted') {
-      this.searchJumpNotice.set(ui.searchJumpRemoved);
+      this.avisarSalto(ui.searchJumpRemoved);
     } else if (result === 'missing') {
-      this.searchJumpNotice.set(ui.searchJumpMissing);
+      this.avisarSalto(ui.searchJumpMissing);
     } else {
-      this.searchJumpNotice.set(null);
+      this.avisarSalto(null);
     }
     this.closeSearch();
   }

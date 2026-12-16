@@ -1641,3 +1641,70 @@ que a peça não cobre marca-o no próprio código com `nao-peca:` e diz porquê
 Medido depois: três páginas varridas campo a campo e nove por rota, todas a
 **40px e raio 10px**, com o fundo de controlo; zero elementos crus fora dos
 `<input type="file">`, que vivem dentro do `vc-file`.
+
+## Estado que o app guarda e não conta a ninguém
+
+Fui abrir o `shell.page.scss` — 15,07 kB, o aviso de orçamento que vive
+connosco há rodadas — para ver o que dali tem dono próprio. A busca é
+3,1 kB de CSS, 180 linhas de template e 42 membros da classe; a de DM,
+outros tantos. Vinte e oito por cento de um componente de 1114 linhas.
+
+A extração é viável: a busca só depende de stores injetáveis, e o shell só
+lhe pede uma coisa, `focusMessageSearch()`. Mas ao listar os 42 membros
+encontrei um que não batia certo.
+
+### O aviso que ninguém mostrava
+
+`searchJumpNotice` é escrito em três ramos de `jumpToSearchMessage`, e lido
+em lado nenhum. Nem no template do shell, nem noutro componente. As duas
+strings — `search.jumpRemoved` e `search.jumpMissing` — estão traduzidas
+nas nove línguas.
+
+Quer dizer: quem clicava num resultado de busca cuja mensagem tinha sido
+apagada mudava de canal, não via a mensagem, e não recebia uma palavra a
+explicar porquê. O app sabia exatamente o que tinha acontecido, em nove
+línguas, e guardava a resposta para si.
+
+Agora aparece, acima da conversa, com `role="status"`. E some sozinho ao
+fim de seis segundos: preso na tela, passaria a falar da conversa errada
+assim que a pessoa mudasse de canal pela lista, que não passa por aqui.
+
+Visto: mandei uma mensagem no `#geral`, procurei-a, apaguei-a pela API com
+o resultado ainda na tela, e cliquei nele. "Esta mensagem foi removida."
+apareceu a 38px de altura, na cor de aviso, e sumiu 7,0 s depois.
+
+### Dois outros, mudos
+
+A mesma varredura — sinais escritos e nunca lidos — achou mais dois:
+
+- `admin-import.fileName`: o nome do ficheiro escolhido, guardado e nunca
+  mostrado. Redundante, porque o `vc-file` já mostra o nome que escolheram.
+- `login.domain`: o domínio extraído, guardado, e a linha seguinte usa a
+  variável local, não o sinal.
+
+Nenhum dos dois é um bug visível. Mas são o mesmo gesto: calcular alguma
+coisa e não a ligar a nada.
+
+### O teste
+
+Em vez de guardar só este aviso, guarda-se a classe inteira: um sinal que a
+classe escreve (`set`/`update`), não lê (`sig()` em lado nenhum, nem no
+template nem na classe) e não expõe (`asReadonly`) faz o teste falhar,
+nomeando ficheiro e sinal. As peças de `shared/ui/` ficam de fora, porque
+expõem sinais a quem as usa.
+
+Confirmei que morde: repus o `fileName` de propósito e o teste falhou com
+`admin-import.page.ts: fileName`.
+
+**Não havia como ver isto correndo o app.** O aviso só aparecia no caminho
+em que a mensagem procurada já não existe, e mesmo aí não aparecia. Só
+contando leitores.
+
+### A extração fica por fazer
+
+Continua a valer: 1114 linhas e 279 membros num componente é muito, e o
+aviso de orçamento diz isso de outra maneira. O contrato está mapeado — a
+busca injeta `channels`, `messages`, `auth`, `push`, `route` e `api`, e o
+shell só lhe pede o foco. É a próxima rodada, não um atalho para calar o
+orçamento dividindo o SCSS em ficheiros: isso contornaria a medição sem
+mudar o facto.
