@@ -2,7 +2,7 @@
   <p class="admin-panel__lead">{{ ui.aiBotLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty" role="status">{{ ui.aiBotLoading }}</p>
+    <p class="admin-loading" role="status">{{ ui.aiBotLoading }}</p>
   } @else if (disabled()) {
     <vc-empty-state data-testid="ai-bots-disabled" role="status" [title]="ui.aiBotDisabled" />
   } @else if (denied()) {
@@ -15,7 +15,7 @@
     </p>
 
     @if (bots().length === 0 && !selected() && draft().name === '') {
-      <p class="admin-empty">{{ ui.aiBotEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.aiBotEmpty" />
     } @else if (bots().length > 0) {
       <div class="admin-table-wrap">
         <table class="admin-table">
@@ -87,14 +87,14 @@
       </section>
     } @else if (step() === 'capabilities') {
       <section data-testid="ai-bot-step-capabilities">
-        <p class="admin-empty">{{ ui.aiBotChannels }}</p>
+        <h3 class="admin-section">{{ ui.aiBotChannels }}</h3>
         @for (channel of channels(); track channel.id) {
           <label class="admin-filters__field">
             <input type="checkbox" [checked]="draft().channelIds.includes(channel.id)" (change)="toggleChannel(channel.id, checked($event))" />
             <span>{{ channel.name }}</span>
           </label>
         }
-        <p class="admin-empty">{{ ui.aiBotReferenceHint }}</p>
+        <p class="admin-note">{{ ui.aiBotReferenceHint }}</p>
         <label class="admin-filters__field"><span>{{ ui.aiBotSkills }}</span>
           <input [value]="references(draft().skillVersionIds)" (input)="setReferences('skillVersionIds', inputValue($event))" />
         </label>
@@ -123,7 +123,7 @@
     } @else {
       <section data-testid="ai-bot-step-review">
         <p>{{ draft().name }} · {{ statusLabel(selected()?.status ?? 'Draft') }}</p>
-        <p class="admin-empty">{{ draft().systemPrompt }}</p>
+        <p class="admin-note">{{ draft().systemPrompt }}</p>
         <p>
           <button type="button" class="admin-btn" (click)="save()">{{ ui.aiBotSave }}</button>
           <button type="button" class="admin-btn" (click)="publish()" [disabled]="!selected()">{{ ui.aiBotPublish }}</button>
@@ -133,7 +133,7 @@
         @if (diff(); as changeSet) {
           <div data-testid="ai-bot-diff">
             @if (changeSet.changes.length === 0) {
-              <p class="admin-empty">{{ ui.aiBotDiffEmpty }}</p>
+              <vc-empty-state [inline]="true" [title]="ui.aiBotDiffEmpty" />
             } @else {
               <div class="admin-table-wrap">
                 <table class="admin-table">
@@ -164,7 +164,7 @@
                 <button type="button" class="admin-btn admin-btn--ghost" (click)="rollback(version.versionNumber)">
                   {{ ui.aiBotRollback }}
                 </button>
-                <span class="admin-empty">{{ rollbackNote(version.versionNumber) }}</span>
+                <span class="admin-note">{{ rollbackNote(version.versionNumber) }}</span>
               }
             </li>
           }

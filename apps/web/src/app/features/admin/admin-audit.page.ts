@@ -5,11 +5,12 @@ import { ui } from '../../core/i18n/strings';
 import { AuditEventItem } from '../../shared/models/chat.models';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-audit',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, EmptyState],
   templateUrl: './admin-audit.page.html',
   styleUrl: './admin-shared.scss',
 })

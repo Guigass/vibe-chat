@@ -3,9 +3,9 @@
 </p>
 
 @if (loading()) {
-  <p class="admin-empty">{{ ui.adminLoadingConversations }}</p>
+  <p class="admin-loading" role="status">{{ ui.adminLoadingConversations }}</p>
 } @else if (loadError()) {
-  <p class="admin-empty">{{ ui.adminConversationsLoadError }}</p>
+  <p class="admin-error" role="alert">{{ ui.adminConversationsLoadError }}</p>
 } @else {
   <div class="admin-filters" [attr.aria-label]="ui.adminConversationsFilters">
     <label class="admin-filters__field">
@@ -49,13 +49,13 @@
   </label>
 
   @if (conversationOptions().length === 0) {
-    <p class="admin-empty">{{ ui.adminConversationsEmpty }}</p>
+    <vc-empty-state [inline]="true" [title]="ui.adminConversationsEmpty" />
   } @else if (conversationMessagesBusy()) {
-    <p class="admin-empty">{{ ui.adminLoadingMessages }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingMessages }}</p>
   } @else if (conversationMessagesError()) {
-    <p class="admin-empty">{{ ui.adminHistoryLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminHistoryLoadError }}</p>
   } @else if (selectedConversationId() && conversationMessages().length === 0) {
-    <p class="admin-empty">{{ ui.adminNoMessages }}</p>
+    <vc-empty-state [inline]="true" [title]="ui.adminNoMessages" />
   } @else if (conversationMessages().length > 0) {
     <div class="admin-table-wrap">
       <table class="admin-table" style="min-width: 48rem">
@@ -106,9 +106,9 @@
         <button type="button" class="admin-btn admin-btn--ghost" (click)="closeThread()">{{ ui.close }}</button>
       </div>
       @if (threadBusy()) {
-        <p class="admin-empty">{{ ui.adminLoadingThread }}</p>
+        <p class="admin-loading" role="status">{{ ui.adminLoadingThread }}</p>
       } @else if (threadMessages().length === 0) {
-        <p class="admin-empty">{{ ui.adminNoThreadReplies }}</p>
+        <vc-empty-state [inline]="true" [title]="ui.adminNoThreadReplies" />
       } @else {
         <div class="admin-table-wrap">
           <table class="admin-table" style="min-width: 40rem">

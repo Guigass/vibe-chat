@@ -5,9 +5,9 @@
   </p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminPluginLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminPluginLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); installBuiltin()">
       <label class="admin-filters__field">
@@ -53,7 +53,7 @@
     </form>
 
     @if (saveError()) {
-      <p class="admin-empty">{{ ui.adminPluginSaveError }}</p>
+      <p class="admin-error" role="alert">{{ ui.adminPluginSaveError }}</p>
     }
     @if (revealedToken(); as token) {
       <p class="admin-feedback">{{ ui.adminBotTokenOnce }}</p>
@@ -65,7 +65,7 @@
     }
 
     @if (plugins().length === 0) {
-      <p class="admin-empty">{{ ui.adminPluginsEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminPluginsEmpty" />
     } @else {
       <label class="admin-filters__field">
         <span>{{ ui.adminPluginFilter }}</span>
@@ -75,7 +75,7 @@
         />
       </label>
       @if (filtered().length === 0) {
-        <p class="admin-empty">{{ ui.adminPluginNoMatch }}</p>
+        <vc-empty-state [inline]="true" [title]="ui.adminPluginNoMatch" />
       } @else {
         <div class="admin-table-wrap">
           <table class="admin-table">

@@ -7,7 +7,7 @@ import {
   AdminConversationItem,
   AdminConversationMessageItem,
 } from '../../shared/models/chat.models';
-import { Badge, BadgeTone } from '../../shared/ui';
+import { Badge, BadgeTone, EmptyState } from '../../shared/ui';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 
@@ -20,7 +20,7 @@ interface ConversationOption {
 @Component({
   selector: 'vc-admin-conversations',
   standalone: true,
-  imports: [DatePipe, Badge, ...HlmSelectImports],
+  imports: [DatePipe, Badge, ...HlmSelectImports, EmptyState],
   templateUrl: './admin-conversations.page.html',
   styleUrl: './admin-shared.scss',
 })

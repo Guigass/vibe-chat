@@ -2,9 +2,9 @@
   <p class="admin-panel__lead">{{ ui.adminAutomationsLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminAutomationsLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminAutomationsLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); create()">
       <label class="admin-filters__field">
@@ -32,11 +32,11 @@
     </form>
 
     @if (saveError()) {
-      <p class="admin-empty">{{ ui.adminAutomationsSaveError }}</p>
+      <p class="admin-error" role="alert">{{ ui.adminAutomationsSaveError }}</p>
     }
 
     @if (items().length === 0) {
-      <p class="admin-empty">{{ ui.adminAutomationsEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminAutomationsEmpty" />
     } @else {
       <ul>
         @for (item of items(); track item.id) {

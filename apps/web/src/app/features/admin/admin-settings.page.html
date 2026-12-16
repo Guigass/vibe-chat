@@ -3,9 +3,9 @@
 </p>
 
 @if (loading()) {
-  <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+  <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
 } @else if (loadError()) {
-  <p class="admin-empty">{{ ui.adminSettingsLoadError }}</p>
+  <p class="admin-error" role="alert">{{ ui.adminSettingsLoadError }}</p>
 } @else if (settings(); as s) {
   <!-- Form âncora: campos usam form="admin-settings-form" para permitir credenciais entre blocos. -->
   <form

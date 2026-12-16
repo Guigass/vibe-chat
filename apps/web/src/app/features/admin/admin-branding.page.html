@@ -5,11 +5,11 @@
   </header>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (denied()) {
     <vc-empty-state [title]="ui.adminNoAccessBody" />
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminBrandLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminBrandLoadError }}</p>
   } @else {
     <p class="admin-meta">{{ fillTemplate(ui.adminBrandProduct, { version: view()?.productVersion || '' }) }}</p>
     @if (view()?.fallback) {

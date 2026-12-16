@@ -60,7 +60,7 @@
       <p class="admin-error" role="alert">{{ err }}</p>
     }
     @if (departments().length === 0) {
-      <p class="admin-empty">{{ ui.adminDepartmentEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminDepartmentEmpty" />
     } @else {
       @for (group of departments(); track group.id) {
         <article class="dept">
@@ -109,9 +109,9 @@
 }
 
 @if (loading()) {
-  <p class="admin-empty">{{ ui.adminLoadingMembers }}</p>
+  <p class="admin-loading" role="status">{{ ui.adminLoadingMembers }}</p>
 } @else if (loadError()) {
-  <p class="admin-empty">{{ ui.adminMembersLoadError }}</p>
+  <p class="admin-error" role="alert">{{ ui.adminMembersLoadError }}</p>
 } @else {
   <div class="admin-filters" [attr.aria-label]="ui.adminMembersFilters">
     <label class="admin-filters__field">
@@ -142,7 +142,7 @@
   </div>
 
   @if (filteredMembers().length === 0) {
-    <p class="admin-empty">{{ ui.adminMembersEmpty }}</p>
+    <vc-empty-state [inline]="true" [title]="ui.adminMembersEmpty" />
   } @else {
     <div class="admin-table-wrap">
       <table class="admin-table" style="min-width: 36rem">

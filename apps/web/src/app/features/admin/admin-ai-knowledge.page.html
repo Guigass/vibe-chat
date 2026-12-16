@@ -2,7 +2,7 @@
   <p class="admin-panel__lead">{{ ui.aiKnowledgeLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty" role="status">{{ ui.aiKnowledgeLoading }}</p>
+    <p class="admin-loading" role="status">{{ ui.aiKnowledgeLoading }}</p>
   } @else if (disabled()) {
     <vc-empty-state data-testid="ai-knowledge-disabled" role="status" [title]="ui.aiKnowledgeDisabled" />
   } @else if (denied()) {
@@ -15,7 +15,7 @@
     </p>
 
     @if (sources().length === 0 && !selected()) {
-      <p class="admin-empty" data-testid="ai-knowledge-empty">{{ ui.aiKnowledgeEmpty }}</p>
+      <vc-empty-state [inline]="true" data-testid="ai-knowledge-empty" [title]="ui.aiKnowledgeEmpty" />
     } @else if (sources().length > 0) {
       <div class="admin-table-wrap">
         <table class="admin-table">
@@ -81,7 +81,7 @@
           <button type="button" class="admin-btn admin-btn--ghost" (click)="reindex()">{{ ui.aiKnowledgeReindex }}</button>
           <button type="button" class="admin-btn" (click)="remove()">{{ ui.aiKnowledgeRemove }}</button>
         </p>
-        <p class="admin-empty">{{ ui.aiKnowledgeConfirmRemove }}</p>
+        <p class="admin-note">{{ ui.aiKnowledgeConfirmRemove }}</p>
         <form class="admin-form" (submit)="$event.preventDefault(); grant()">
           <label>{{ ui.aiKnowledgeBotId }}<input [value]="botId()" (input)="botId.set(inputValue($event))" /></label>
           <button type="submit" class="admin-btn">{{ ui.aiKnowledgeGrant }}</button>

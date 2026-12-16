@@ -2,7 +2,7 @@
   <p class="admin-panel__lead">{{ ui.mcpLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty" role="status">{{ ui.mcpLoading }}</p>
+    <p class="admin-loading" role="status">{{ ui.mcpLoading }}</p>
   } @else if (disabled()) {
     <vc-empty-state data-testid="mcp-disabled" role="status" [title]="ui.mcpDisabled" />
   } @else if (denied()) {
@@ -15,7 +15,7 @@
     </p>
 
     @if (servers().length === 0 && !selected()) {
-      <p class="admin-empty" data-testid="mcp-empty">{{ ui.mcpEmpty }}</p>
+      <vc-empty-state [inline]="true" data-testid="mcp-empty" [title]="ui.mcpEmpty" />
     } @else if (servers().length > 0) {
       <div class="admin-table-wrap">
         <table class="admin-table">
@@ -49,7 +49,7 @@
         <label>{{ ui.mcpToken }}<input type="password" autocomplete="off" [value]="draft().token" (input)="patch({ token: inputValue($event) })" /></label>
         <label>{{ ui.mcpAudience }}<input [value]="draft().audience" (input)="patch({ audience: inputValue($event) })" /></label>
         <label>{{ ui.mcpResource }}<input [value]="draft().resource" (input)="patch({ resource: inputValue($event) })" /></label>
-        <p class="admin-empty">{{ ui.mcpNoSecret }}</p>
+        <p class="admin-note">{{ ui.mcpNoSecret }}</p>
         <button type="submit" class="admin-btn">{{ ui.aiBotSave }}</button>
       </form>
     } @else {
@@ -62,7 +62,7 @@
         @if (selected()!.lastError) {
           <p class="admin-error" role="alert">{{ selected()!.lastError }}</p>
         }
-        <p class="admin-empty">{{ ui.mcpHighImpactHold }}</p>
+        <p class="admin-note">{{ ui.mcpHighImpactHold }}</p>
         <p>
           <button type="button" class="admin-btn admin-btn--ghost" (click)="discover()">{{ ui.mcpDiscover }}</button>
           <button type="button" class="admin-btn admin-btn--ghost" (click)="setEnabled(true)">{{ ui.mcpEnable }}</button>

@@ -2,7 +2,7 @@
   <p class="admin-panel__lead">{{ ui.adminDiagnosticsLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingConsole }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingConsole }}</p>
   } @else if (report(); as current) {
     <p role="status">{{ verdictLabel(current.verdict) }}</p>
     <div class="admin-onboarding__actions">

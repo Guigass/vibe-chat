@@ -168,10 +168,42 @@
    valores sao os do modo discreto de vc-empty-state, que e a referencia. O
    admin diz isso em 25 paginas por esta classe, e troca-las por componente
    nao mudaria um pixel do resultado. */
-.admin-empty {
+/* A classe .admin-empty marcava cinco coisas diferentes nas 24 paginas do
+   admin: o vazio de uma lista, o "carregando", o erro de carga, uma dica de
+   formulario e — em tres lugares — o titulo de uma secao. Quem lia com leitor
+   de tela nao tinha cabecalho naquelas secoes, e o erro de carga chegava com o
+   mesmo peso de "ainda nao ha nada". Cada uma tem agora o seu lugar: o vazio
+   usa o vc-empty-state, o erro usa .admin-error, o sucesso .admin-feedback, o
+   titulo .admin-section, e o que sobra — dica, aviso, conteudo — mora aqui. */
+.admin-note {
   margin: 0;
   color: var(--vc-ink-muted);
   font-size: var(--vc-text-sm);
+}
+
+/* Carregar nao e estar vazio: o texto se anuncia a quem usa leitor de tela, e
+   pisca de leve para dizer que a tela ainda esta trabalhando. */
+.admin-loading {
+  margin: 0;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  animation: admin-loading-pulse 1.4s var(--vc-ease-out) infinite;
+}
+
+@keyframes admin-loading-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-loading {
+    animation: none;
+  }
 }
 
 .admin-feedback {

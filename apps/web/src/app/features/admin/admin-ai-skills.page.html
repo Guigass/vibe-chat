@@ -1,9 +1,9 @@
 <article class="admin-panel" data-testid="ai-skills-page">
   <p class="admin-panel__lead">{{ ui.aiSkillLead }}</p>
-  <p class="admin-empty" role="note" data-testid="ai-skill-warning">{{ ui.aiSkillWarning }}</p>
+  <p class="admin-note" data-testid="ai-skill-warning">{{ ui.aiSkillWarning }}</p>
 
   @if (loading()) {
-    <p class="admin-empty" role="status">{{ ui.aiSkillLoading }}</p>
+    <p class="admin-loading" role="status">{{ ui.aiSkillLoading }}</p>
   } @else if (disabled()) {
     <vc-empty-state data-testid="ai-skills-disabled" role="status" [title]="ui.aiSkillDisabled" />
   } @else if (denied()) {
@@ -16,7 +16,7 @@
     </p>
 
     @if (skills().length === 0 && !selected()) {
-      <p class="admin-empty" data-testid="ai-skills-empty">{{ ui.aiSkillEmpty }}</p>
+      <vc-empty-state [inline]="true" data-testid="ai-skills-empty" [title]="ui.aiSkillEmpty" />
     } @else if (skills().length > 0) {
       <div class="admin-table-wrap">
         <table class="admin-table">
@@ -84,13 +84,13 @@
         <p class="admin-error" role="alert">{{ actionError() }}</p>
       }
       @if (saved()) {
-        <p class="admin-empty" role="status">{{ ui.aiBotSaved }}</p>
+        <p class="admin-feedback" role="status">{{ ui.aiBotSaved }}</p>
       }
     </section>
 
     @if (selected(); as current) {
       <section data-testid="ai-skill-history">
-        <p class="admin-empty">{{ ui.aiBotHistory }}</p>
+        <h3 class="admin-section">{{ ui.aiBotHistory }}</h3>
         @if (current.activeVersion !== null) {
           <p class="mono">{{ ui.aiSkillVersionId }} {{ current.versions[current.versions.length - 1]?.id }}</p>
         }
@@ -109,7 +109,7 @@
     @if (diff(); as changeSet) {
       <div class="admin-table-wrap" data-testid="ai-skill-diff">
         @if (changeSet.changes.length === 0) {
-          <p class="admin-empty">{{ ui.aiBotDiffEmpty }}</p>
+          <vc-empty-state [inline]="true" [title]="ui.aiBotDiffEmpty" />
         } @else {
           <table class="admin-table">
             <thead>
@@ -138,7 +138,7 @@
     }
 
     <section data-testid="ai-skill-order">
-      <p class="admin-empty">{{ ui.aiSkillOrder }}</p>
+      <h3 class="admin-section">{{ ui.aiSkillOrder }}</h3>
       @for (skill of skills(); track skill.id) {
         @if (skill.activeVersionId) {
           <p class="admin-filters__field">

@@ -2,7 +2,7 @@
   <p class="admin-panel__lead">{{ ui.adminPluginRegistryLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (disabled()) {
     <vc-empty-state [title]="ui.pluginRegistryDisabled" />
   } @else {
@@ -35,7 +35,7 @@
     }
 
     @if (entries().length === 0) {
-      <p class="admin-empty">{{ ui.adminPluginRegistryEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminPluginRegistryEmpty" />
     } @else {
       <div class="admin-table-wrap">
         <table class="admin-table">
@@ -78,7 +78,7 @@
 
     <p class="admin-panel__lead">{{ ui.adminPluginRegistryInstalled }}</p>
     @if (installs().length === 0) {
-      <p class="admin-empty">{{ ui.adminPluginRegistryInstalledEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminPluginRegistryInstalledEmpty" />
     } @else {
       <div class="admin-table-wrap">
         <table class="admin-table">

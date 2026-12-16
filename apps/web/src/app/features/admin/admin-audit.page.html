@@ -1,9 +1,9 @@
 <p class="admin-panel__lead">{{ ui.adminAuditLead }}</p>
 
 @if (loading()) {
-  <p class="admin-empty">{{ ui.adminLoadingAudit }}</p>
+  <p class="admin-loading" role="status">{{ ui.adminLoadingAudit }}</p>
 } @else if (loadError()) {
-  <p class="admin-empty">{{ ui.adminAuditLoadError }}</p>
+  <p class="admin-error" role="alert">{{ ui.adminAuditLoadError }}</p>
 } @else {
   <div class="admin-filters" [attr.aria-label]="ui.adminAuditFilters">
     <label class="admin-filters__field">
@@ -25,7 +25,7 @@
   </div>
 
   @if (filteredEvents().length === 0) {
-    <p class="admin-empty">{{ ui.adminAuditEmpty }}</p>
+    <vc-empty-state [inline]="true" [title]="ui.adminAuditEmpty" />
   } @else {
     <div class="admin-table-wrap">
       <table class="admin-table" style="min-width: 40rem">

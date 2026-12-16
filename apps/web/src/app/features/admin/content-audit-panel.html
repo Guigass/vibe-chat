@@ -5,9 +5,9 @@
   </header>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminSettingsLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminSettingsLoadError }}</p>
   } @else {
     @if (!savedEnabled()) {
       <p class="admin-error" role="status">{{ ui.adminContentAuditIndicator }}</p>

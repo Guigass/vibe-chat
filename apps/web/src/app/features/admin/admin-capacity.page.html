@@ -1,9 +1,9 @@
 <article class="admin-panel" data-testid="capacity-page">
   <p class="admin-panel__lead">{{ ui.capacityLead }}</p>
-  <p class="admin-empty" role="note">{{ ui.capacityNotSla }}</p>
+  <p class="admin-note">{{ ui.capacityNotSla }}</p>
 
   @if (loading()) {
-    <p class="admin-empty" role="status">{{ ui.capacityLoading }}</p>
+    <p class="admin-loading" role="status">{{ ui.capacityLoading }}</p>
   } @else if (disabled()) {
     <vc-empty-state data-testid="capacity-disabled" role="status" [title]="ui.capacityDisabled" />
   } @else if (denied()) {
@@ -123,8 +123,8 @@
       </div>
 
       <h2>{{ ui.capacityHardware }}</h2>
-      <p class="admin-empty">{{ hardwareLine(model) }}</p>
-      <p class="admin-empty">{{ ui.capacityHardwareCompose }}</p>
+      <p class="admin-note">{{ hardwareLine(model) }}</p>
+      <p class="admin-note">{{ ui.capacityHardwareCompose }}</p>
     }
   }
 </article>

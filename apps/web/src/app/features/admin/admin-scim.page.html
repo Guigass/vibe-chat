@@ -2,11 +2,11 @@
   <p class="admin-panel__lead">{{ ui.adminScimLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (disabled()) {
     <vc-empty-state [title]="ui.adminScimDisabled" />
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminScimLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminScimLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); createToken()">
       <label class="admin-filters__field">
@@ -22,10 +22,10 @@
     </form>
 
     @if (forbidden()) {
-      <p class="admin-empty">{{ ui.adminScimForbiddenRole }}</p>
+      <p class="admin-error" role="alert">{{ ui.adminScimForbiddenRole }}</p>
     }
     @if (saveError()) {
-      <p class="admin-empty">{{ ui.adminScimSaveError }}</p>
+      <p class="admin-error" role="alert">{{ ui.adminScimSaveError }}</p>
     }
     @if (secret(); as value) {
       <p class="admin-feedback">{{ ui.adminBotTokenOnce }}</p>
@@ -36,7 +36,7 @@
     }
 
     @if (tokens().length === 0) {
-      <p class="admin-empty">{{ ui.adminScimEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminScimEmpty" />
     } @else {
       <div class="admin-table-wrap">
         <table class="admin-table">
@@ -75,7 +75,7 @@
 
     <h2 class="admin-panel__lead">{{ ui.adminScimMappings }}</h2>
     @if (groups().length === 0) {
-      <p class="admin-empty">{{ ui.adminScimNoGroups }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminScimNoGroups" />
     } @else {
       <form class="admin-filters" (submit)="$event.preventDefault(); dryRun()">
         <label class="admin-filters__field">

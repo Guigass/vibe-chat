@@ -481,3 +481,39 @@ arquivos do chat e nenhum do admin. Os catorze que ocupam a página inteira
 respiro, parece decisão em vez de abandono. Os outros 94, que são notas ao lado
 de uma lista, ficam para uma passada própria — o componente tem o modo `inline`
 exatamente para eles.
+
+## Uma classe para cinco coisas
+
+Os 94 vazios restantes do admin não eram 94 vazios. A classe `.admin-empty`
+marcava cinco coisas diferentes nas 24 páginas:
+
+| o que era | quantos | foi para |
+|---|---|---|
+| vazio de lista | 25 | `vc-empty-state` inline |
+| **carregando** | 26 | `.admin-loading` com `role="status"` |
+| **erro de carga ou de gravação** | 18 | `.admin-error` com `role="alert"` |
+| dica, aviso ou conteúdo | 21 | `.admin-note` |
+| **título de seção** | 3 | `<h3 class="admin-section">` |
+| sucesso | 1 | `.admin-feedback` |
+
+Os três títulos são o pior caso: "Canais de invocação", "Histórico de
+publicação" e "Ordem efetiva" eram o cabeçalho das suas seções, escritos com a
+classe de "não há nada aqui". Para quem usa leitor de tela aquelas seções não
+tinham cabeçalho nenhum; na tela, eram cinza miúdo onde deveria haver um título.
+
+O erro vinha logo atrás: "Não foi possível carregar o audit log" chegava com o
+mesmo peso visual de "ainda não há nada", e sem `role="alert"` não interrompia
+ninguém. E "Carregando…" dizia, para quem ouve, a mesma coisa que "vazio".
+
+Seis usos não eram texto fixo e sim interpolação: o **system prompt do bot** na
+tela de revisão, o plano de backup, o maior arquivo do armazenamento. Conteúdo
+que a pessoa precisa ler, pintado como ausência. Foram para `.admin-note`, que
+ao menos não mente — mas o system prompt, que o administrador revisa antes de
+publicar, ainda merece tratamento próprio.
+
+`.admin-empty` deixou de existir, e um teste garante que não volta.
+
+### O que fica
+
+- `ai-skills` salta de `h1` para `h3`: falta o nível do meio.
+- Os 94 inline do chat seguem como estavam; só o admin foi separado.

@@ -2,7 +2,7 @@
   <p class="admin-panel__lead">{{ ui.adminImportLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingConsole }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingConsole }}</p>
   } @else {
     <form (submit)="$event.preventDefault()">
       <!-- Sem classe nenhuma, nenhuma regra do admin alcancava este select: ele

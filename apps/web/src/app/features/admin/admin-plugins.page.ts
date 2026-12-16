@@ -8,11 +8,12 @@ import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 import { AdminPluginRegistry } from './admin-plugin-registry';
 import { filterInstalledPlugins } from './plugin-list';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-plugins',
   standalone: true,
-  imports: [RouterLink, DatePipe, AdminPluginRegistry],
+  imports: [RouterLink, DatePipe, AdminPluginRegistry, EmptyState],
   templateUrl: './admin-plugins.page.html',
   styleUrl: './admin-shared.scss',
 })

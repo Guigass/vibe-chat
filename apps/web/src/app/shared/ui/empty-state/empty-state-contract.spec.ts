@@ -66,10 +66,22 @@ describe('o vazio de um painel', () => {
     expect(fonte).toMatch(/\[attr\.role\]="role\(\)"/);
   });
 
-  it('diz o vazio do admin com o mesmo peso do app', () => {
+  it('diz o vazio do admin com o componente, e nao com uma classe para tudo', () => {
+    // .admin-empty marcava cinco coisas: o vazio de uma lista, o
+    // "carregando", o erro de carga, uma dica de formulario e o titulo de tres
+    // secoes. Cada uma foi para o seu lugar, e a classe deixou de existir.
     const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
-    const bloco = admin.slice(admin.indexOf('.admin-empty {'));
-    expect(bloco).toMatch(/font-size:\s*var\(--vc-text-sm\)/);
-    expect(bloco).toMatch(/color:\s*var\(--vc-ink-muted\)/);
+    // Sem os comentarios: um deles conta esta historia e cita o nome antigo.
+    expect(admin.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('.admin-empty');
+
+    const nota = admin.slice(admin.indexOf('.admin-note {'));
+    expect(nota).toMatch(/font-size:\s*var\(--vc-text-sm\)/);
+    expect(nota).toMatch(/color:\s*var\(--vc-ink-muted\)/);
+
+    const pasta = 'apps/web/src/app/features/admin';
+    for (const nome of readdirSync(join(RAIZ, pasta))) {
+      if (!nome.endsWith('.html')) continue;
+      expect(leia(`${pasta}/${nome}`), nome).not.toContain('admin-empty');
+    }
   });
 });

@@ -3,7 +3,7 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { ApiService } from '../../core/api/api.service';
 import { fillTemplate, ui } from '../../core/i18n/strings';
 import { ContactGroup, WorkspaceMember } from '../../shared/models/chat.models';
-import { Badge } from '../../shared/ui';
+import { Badge, EmptyState } from '../../shared/ui';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 
@@ -20,7 +20,7 @@ function isPendingMember(member: WorkspaceMember): boolean {
 @Component({
   selector: 'vc-admin-members',
   standalone: true,
-  imports: [Badge, ...HlmSelectImports],
+  imports: [Badge, ...HlmSelectImports, EmptyState],
   templateUrl: './admin-members.page.html',
   styleUrl: './admin-shared.scss',
 })
