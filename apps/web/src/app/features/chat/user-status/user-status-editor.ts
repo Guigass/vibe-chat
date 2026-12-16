@@ -6,11 +6,12 @@ import { UserStatusStateName } from '../../../shared/status/user-status';
 import { IconButton, Input } from '../../../shared/ui';
 
 const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom'];
+import { Button } from '../../../shared/ui/button/button';
 
 @Component({
   selector: 'vc-user-status-editor',
   standalone: true,
-  imports: [A11yModule, IconButton, Input],
+  imports: [A11yModule, Button, IconButton, Input],
   template: `
     <div class="status-editor__backdrop" (click)="closed.emit()"></div>
     <section
@@ -105,13 +106,13 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       }
 
       <div class="status-editor__actions">
-        <button type="button" data-testid="user-status-save" [disabled]="store.loading()" (click)="save()">
+        <vc-button size="sm" testId="user-status-save" [disabled]="store.loading()" (click)="save()">
           {{ ui.statusSave }}
-        </button>
-        <button type="button" data-testid="user-status-clear" [disabled]="store.loading()" (click)="askClear()">
+        </vc-button>
+        <vc-button variant="ghost" size="sm" testId="user-status-clear" [disabled]="store.loading()" (click)="askClear()">
           {{ confirmingClear() ? ui.statusConfirmClear : ui.statusClear }}
-        </button>
-        <button type="button" (click)="closed.emit()">{{ ui.statusCancel }}</button>
+        </vc-button>
+        <vc-button variant="ghost" size="sm" (click)="closed.emit()">{{ ui.statusCancel }}</vc-button>
       </div>
     </section>
   `,
@@ -155,7 +156,14 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       font-size: 1.15rem;
     }
     .status-editor__close,
-    .status-editor__actions button,
+    /* Os tres botoes de acao sairam daqui: sao vc-button, e um deles e o
+       primario -- Guardar --, coisa que esta regra nao sabia dizer. Fica o
+       seletor de estado, que e um radiogroup desenhado como segmentos e nao
+       uma fila de botoes de acao. */
+    /* nao-peca: isto e um radiogroup desenhado como segmentos -- quatro
+       estados colados, um deles activo -- e nao uma fila de botoes de acao.
+       O vc-button nao cobre segmento, e fingir que cobre daria quatro botoes
+       soltos onde a pessoa espera um so controlo. */
     .status-editor__states button {
       border: 1px solid var(--vc-border);
       background: transparent;
@@ -181,19 +189,8 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       color: var(--vc-brand-ink);
       background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
     }
-    .status-editor__field {
-      display: grid;
-      gap: 0.25rem;
-    }
-    .status-editor__field input {
-      min-height: var(--vc-control-height);
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      background: var(--vc-surface);
-      color: var(--vc-ink);
-      padding: 0 var(--vc-space-2);
-      font: inherit;
-    }
+    /* .status-editor__field saiu: a classe nao existe no template desde que
+       o campo virou vc-input, e as duas regras ficaram a vestir ninguem. */
     .status-editor__check,
     .status-editor__expires label {
       display: flex;

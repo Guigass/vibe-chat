@@ -1,4 +1,4 @@
-import { Component, computed, input, model, output } from '@angular/core';
+import { Component, ElementRef, computed, input, model, output, viewChild } from '@angular/core';
 import { ui } from '../../../core/i18n/strings';
 
 /**
@@ -31,6 +31,7 @@ let proximoId = 0;
         </label>
       }
       <input
+        #control
         class="vc-field__control"
         [class.vc-field__control--sm]="size() === 'sm'"
         [attr.id]="id()"
@@ -51,6 +52,7 @@ let proximoId = 0;
         [disabled]="disabled()"
         [value]="value()"
         (input)="value.set($any($event.target).value)"
+        (keydown)="keydown.emit($event)"
         (focus)="focused.emit()"
         (blur)="blurred.emit()"
       />
@@ -73,6 +75,8 @@ let proximoId = 0;
   `,
 })
 export class Input {
+  private readonly controlRef = viewChild<ElementRef<HTMLInputElement>>('control');
+
   readonly ui = ui;
 
   /* Texto nos dois sentidos: o que um <input> devolve e sempre string, e
@@ -114,6 +118,13 @@ export class Input {
      numero e so o servidor recusa, depois de a pessoa gravar. */
   readonly max = input<string | number>('');
   readonly testId = input('');
+  /* A peca irma, o vc-textarea, entrega as teclas e o seu elemento desde
+     sempre; esta nao entregava nenhum dos dois, e isso bastava para deixar
+     a paleta de comandos de fora -- um campo cujo trabalho e navegar nos
+     resultados com as setas e que precisa de receber o foco ao abrir. Duas
+     pecas irmas com contratos diferentes sao um defeito da familia, nao uma
+     escolha de quem as usa. */
+  readonly keydown = output<KeyboardEvent>();
   readonly focused = output<void>();
   readonly blurred = output<void>();
 
@@ -136,4 +147,8 @@ export class Input {
     if (this.error()) partes.push(`${this.id()}-erro`);
     return partes.length ? partes.join(' ') : null;
   });
+
+  nativeElement(): HTMLInputElement | null {
+    return this.controlRef()?.nativeElement ?? null;
+  }
 }

@@ -144,6 +144,9 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
       flex-wrap: wrap;
       gap: var(--vc-space-1);
     }
+    /* nao-peca: cada chip e um destino ja escolhido, que se tira clicando
+       no proprio chip. E uma pilula removivel, nao um botao de acao: o
+       vc-button daria-lhe altura de controlo e desfazia a fila. */
     .fwd__chips button {
       border: 1px solid var(--vc-border);
       background: color-mix(in srgb, var(--vc-brand) 12%, transparent);

@@ -125,16 +125,12 @@ import { FileInput } from '../../../shared/ui/file-input/file-input';
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .profile-drawer label { display: grid; gap: var(--vc-space-1); min-width: 0; }
-    .profile-drawer input, .profile-drawer textarea {
-      width: 100%; max-width: 100%; min-height: var(--vc-control-height);
-      border: 1px solid var(--vc-border); border-radius: var(--vc-radius-sm);
-      background: var(--vc-surface); color: var(--vc-ink); padding: var(--vc-space-2) var(--vc-space-3); font: inherit;
-    }
-    .profile-drawer button {
-      border: 1px solid var(--vc-border); background: transparent; color: var(--vc-ink);
-      border-radius: var(--vc-radius-sm); min-height: var(--vc-touch); min-width: var(--vc-touch);
-      padding: var(--vc-space-2) var(--vc-space-3); font: inherit; cursor: pointer;
-    }
+    /* Aqui viviam duas regras a vestir ninguem. O drawer ja usa as pecas,
+       e o estilo de um componente Angular e encapsulado: ".profile-drawer
+       input" vira ".profile-drawer input[_ngcontent-drawer]", mas o <input>
+       dentro de um vc-input leva o _ngcontent do vc-input. A regra nunca o
+       alcancou -- so parecia que sim, porque o campo tinha mesmo borda e
+       fundo: os da peca. */
     .profile-drawer__name { margin: 0; font-weight: 600; }
     .profile-drawer p { margin: 0; }
     .profile-drawer__error { color: var(--vc-danger); }

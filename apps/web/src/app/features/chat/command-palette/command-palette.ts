@@ -19,11 +19,13 @@ import {
 import { SlashCommandsService } from '../composer/slash-commands.service';
 import { ui } from '../../../core/i18n/strings';
 import { pluralCount } from '../../../core/i18n/format';
+import { Button } from '../../../shared/ui/button/button';
+import { Input as VcInput } from '../../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-command-palette',
   standalone: true,
-  imports: [CdkTrapFocus],
+  imports: [Button, CdkTrapFocus, VcInput],
   template: `
     @if (palette.paletteOpen()) {
       <div class="cp-backdrop" (click)="closePalette()"></div>
@@ -37,21 +39,19 @@ import { pluralCount } from '../../../core/i18n/format';
         [cdkTrapFocusAutoCapture]="true"
       >
         <h2 id="cp-title" class="cp__title">{{ ui.paletteTitle }}</h2>
-        <label class="cp__search">
-          <span class="vc-sr-only">{{ ui.paletteFilter }}</span>
-          <input
-            #queryInput
-            type="search"
-            [value]="query()"
-            (input)="onQuery($event)"
-            (keydown)="onQueryKeydown($event)"
-            [placeholder]="ui.palettePlaceholder"
-            autocomplete="off"
-            autofocus
-            cdkFocusInitial
-            data-testid="command-palette-query"
-          />
-        </label>
+        <vc-input
+          #queryInput
+          class="cp__search"
+          type="search"
+          [ariaLabel]="ui.paletteFilter"
+          [value]="query()"
+          (valueChange)="query.set($event)"
+          (keydown)="onQueryKeydown($event)"
+          [placeholder]="ui.palettePlaceholder"
+          autocomplete="off"
+          cdkFocusInitial
+          testId="command-palette-query"
+        />
         <p class="cp__live vc-sr-only" aria-live="polite">{{ liveMessage() }}</p>
         <div class="cp__results" role="listbox" [attr.aria-label]="ui.paletteResults">
           @for (group of groups(); track group.kind) {
@@ -102,7 +102,7 @@ import { pluralCount } from '../../../core/i18n/format';
       >
         <header class="cp__sheet-head">
           <h2 id="cp-sheet-title">{{ ui.paletteShortcutsTitle }}</h2>
-          <button type="button" class="cp__ghost" (click)="closeSheet()" [attr.aria-label]="ui.close">×</button>
+          <vc-button variant="ghost" size="sm" (click)="closeSheet()" [ariaLabel]="ui.close">×</vc-button>
         </header>
         <ul class="cp__sheet-list">
           @for (row of shortcuts; track row.combo) {
@@ -173,16 +173,11 @@ import { pluralCount } from '../../../core/i18n/format';
       justify-content: space-between;
       gap: 0.5rem;
     }
-    .cp__search input {
-      width: 100%;
-      box-sizing: border-box;
-      min-height: var(--vc-control-height);
-      padding: var(--vc-space-2) var(--vc-space-3);
-      border-radius: var(--vc-radius-md);
-      border: 1px solid var(--vc-border);
-      background: var(--vc-surface);
-      color: var(--vc-ink);
-      font: inherit;
+    /* O campo da paleta era refeito a mao. E a peca: a borda, o fundo e a
+       altura vem de la, e a paleta so diz que ele ocupa a linha. */
+    .cp__search {
+      display: block;
+      inline-size: 100%;
     }
     .cp__results {
       overflow: auto;
@@ -252,13 +247,6 @@ import { pluralCount } from '../../../core/i18n/format';
       gap: 1rem;
       align-items: baseline;
     }
-    .cp__ghost {
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font-size: 1.25rem;
-      cursor: pointer;
-    }
   `,
 })
 export class CommandPalette {
@@ -276,7 +264,7 @@ export class CommandPalette {
   readonly query = signal('');
   readonly activeId = signal<string | null>(null);
   readonly shortcuts = SHORTCUT_SHEET;
-  private readonly queryInput = viewChild<ElementRef<HTMLInputElement>>('queryInput');
+  private readonly queryInput = viewChild<VcInput>('queryInput');
   private slashItems = signal<PaletteItem[]>([]);
 
   readonly sourceItems = computed(() => this.buildItems());
@@ -296,7 +284,7 @@ export class CommandPalette {
 
     effect(() => {
       if (!this.palette.paletteOpen()) return;
-      const input = this.queryInput()?.nativeElement;
+      const input = this.queryInput()?.nativeElement();
       if (!input) return;
       queueMicrotask(() => input.focus());
     });
@@ -308,10 +296,6 @@ export class CommandPalette {
         this.activeId.set(first?.id ?? null);
       }
     });
-  }
-
-  onQuery(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
   }
 
   setActive(id: string): void {

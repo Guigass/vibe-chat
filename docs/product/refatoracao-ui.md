@@ -1430,3 +1430,64 @@ Alice entrou na lista de participantes. Mas o microfone é bloqueado no painel
 do navegador, a ligação não completa, e os botões de dentro da sessão não
 chegam a renderizar. **Não os vi na tela.** Compilam e a suíte passa; isso é
 tudo o que posso afirmar deles.
+
+## A assimetria entre duas peças irmãs
+
+A paleta de comandos não podia usar `vc-input`. O campo dela tem trabalho a
+fazer: navegar nos resultados com as setas, e receber o foco quando a paleta
+abre. A peça não entregava nem as teclas nem o seu elemento.
+
+Mas o `vc-textarea` — a peça irmã, do mesmo autor, no mesmo diretório —
+entrega as duas coisas desde sempre: `keydown` e `nativeElement()`.
+
+Duas peças irmãs com contratos diferentes são um defeito da família, não
+uma escolha de quem as usa. O `vc-input` ganhou os dois, e a paleta
+migrou. Visto depois: abre com Ctrl+K, o campo recebe o foco (40px, raio
+10px), as setas navegam nos dois sentidos, escrever "tema" filtra de 18
+para 3, Escape fecha.
+
+## Regras que não vestiam ninguém
+
+`member-profile-drawer` já usava as peças em tudo — e ainda tinha:
+
+```
+.profile-drawer input, .profile-drawer textarea { border; background; … }
+.profile-drawer button { border; background; min-height: var(--vc-touch); … }
+```
+
+Pareciam estar a funcionar, porque os campos **tinham mesmo** borda e fundo.
+Os da peça. O estilo de um componente Angular é encapsulado: `.profile-drawer
+input` vira `.profile-drawer input[_ngcontent-drawer]`, e o `<input>` dentro
+de um `vc-input` leva o `_ngcontent` do `vc-input`. A regra nunca o alcançou.
+
+O mesmo em `user-status-editor`, onde `.status-editor__field` e
+`.status-editor__field input` ficaram para trás quando o campo migrou — a
+classe já não existe no template.
+
+## Hierarquia por seletor de atributo
+
+No diálogo de tarefa:
+
+```
+.task-dialog button              { background: transparent; border: 1px … }
+.task-dialog button[type=submit] { background: var(--vc-brand); … }
+```
+
+A diferença entre "criar" e "cancelar" vinha do atributo `type`. Funciona —
+até alguém pôr um segundo `type="submit"` que não é o primário, ou um
+primário que não submete. A peça já sabe a diferença, e diz-se com uma
+palavra: `variant="ghost"`.
+
+## Nem tudo é a peça
+
+Dois casos que a varredura apanhava e não deviam sair da lista nunca:
+
+- `.status-editor__states button` — quatro estados colados, um activo. É um
+  radiogroup desenhado como segmentos, não uma fila de botões de ação.
+- `.fwd__chips button` — cada chip é um destino já escolhido, que se tira
+  clicando nele. É uma pílula removível.
+
+Em vez de os deixar numa lista de trabalho que nunca encolhe, estão marcados
+no próprio código com um comentário que começa por `nao-peca:` e diz porquê.
+O teste lê o marcador e passa adiante. A lista de ficheiros por migrar fica
+só com trabalho real: **14**.

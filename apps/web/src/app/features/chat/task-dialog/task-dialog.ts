@@ -6,11 +6,12 @@ import { ChannelStore } from '../../../core/services/channel.store';
 import { MessageStore } from '../../../core/services/message.store';
 import { TaskPriority, TaskVisibility } from '../../../core/api/task-api.service';
 import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
+import { Button } from '../../../shared/ui/button/button';
 
 @Component({
   selector: 'vc-task-dialog',
   standalone: true,
-  imports: [A11yModule, IconButton, Input, Select, Textarea],
+  imports: [A11yModule, Button, IconButton, Input, Select, Textarea],
   template: `
     @if (tasks.draft(); as draft) {
       <div class="task-dialog__backdrop" (click)="tasks.cancelDraft()"></div>
@@ -112,8 +113,8 @@ import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
         }
         <div class="task-dialog__actions">
           <!-- No rodape de um formulario este botao e Cancelar, nao Fechar. -->
-          <button type="button" (click)="tasks.cancelDraft()">{{ ui.cancel }}</button>
-          <button type="submit" [disabled]="tasks.saving()">{{ ui.taskCreate }}</button>
+          <vc-button variant="ghost" (click)="tasks.cancelDraft()">{{ ui.cancel }}</vc-button>
+          <vc-button type="submit" [disabled]="tasks.saving()">{{ ui.taskCreate }}</vc-button>
         </div>
       </form>
     }
@@ -155,19 +156,9 @@ import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
        componente nao alcanca — entao ela so pegava o ultimo campo a mao e o
        deixava com outro fundo e outro raio, o unico diferente entre os sete.
        Como o campo se veste esta em .vc-field, no styles.scss. */
-    .task-dialog button {
-      font: inherit;
-      color: var(--vc-ink);
-      background: transparent;
-      border: 1px solid var(--vc-line);
-      border-radius: var(--vc-radius-sm);
-      padding: var(--vc-space-1) var(--vc-space-3);
-    }
-    .task-dialog button[type='submit'] {
-      background: var(--vc-brand);
-      color: var(--vc-on-brand);
-      border-color: transparent;
-    }
+    /* Os dois botoes do rodape eram pintados aqui, e a hierarquia vinha de
+       um seletor por atributo: button[type='submit'] ganhava a cor de marca.
+       A peca ja sabe a diferenca entre primario e discreto. */
   `,
 })
 export class TaskDialog {

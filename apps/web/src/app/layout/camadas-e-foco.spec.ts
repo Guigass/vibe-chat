@@ -21,6 +21,16 @@ const leia = (rel: string) => {
    quatro vezes nesta refatoracao. */
 const semComentarios = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+/* Como semComentarios, mas deixa um rasto onde estava um comentario que
+   comeca por "nao-peca:". Esse rasto fica colado ao seletor da regra
+   seguinte, e e assim que os testes abaixo sabem que ela e deliberada: um
+   segmento de radiogroup, um chip removivel — desenhos que a peca nao cobre
+   e que fingir cobrir pioraria. O comentario diz porque; o teste so o le. */
+const semComentariosMarcando = (css: string) =>
+  css.replace(/\/\*([\s\S]*?)\*\//g, (_, dentro: string) =>
+    /nao-peca:/.test(dentro) ? ' NAOPECA ' : '',
+  );
+
 /* Os ficheiros que trazem template: .html, e os .ts que escrevem um. */
 let varreduraTemplates: { rel: string; texto: string }[] | null = null;
 function todosOsTemplates() {
@@ -1294,21 +1304,16 @@ describe('o controle refeito a mao', () => {
     'admin-onboarding.page.scss',
     'admin-plugin-registry.scss',
     'admin-shared.scss',
-    'command-palette.ts',
     'commitment-dialog.ts',
     'commitment-panel.ts',
     'composer-announcement-ack.scss',
     'composer-poll-form.scss',
     'composer-schedule-fields.scss',
     'composer.scss',
-    'forward-dialog.ts',
     'login.page.scss',
-    'member-profile-drawer.ts',
     'mention-autocomplete.ts',
     'notification-preferences-panel.ts',
     'slash-autocomplete.ts',
-    'task-dialog.ts',
-    'user-status-editor.ts',
   ];
 
   it('nao aparece num ficheiro fora da lista por migrar', () => {
@@ -1318,9 +1323,10 @@ describe('o controle refeito a mao', () => {
     const achados = new Set<string>();
     for (const { rel, texto } of todosOsEstilos()) {
       if (rel.endsWith('src/styles.scss') || rel.includes('/shared/ui/')) continue;
-      const limpo = semComentarios(texto);
+      const limpo = semComentariosMarcando(texto);
       for (const m of limpo.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
         const corpo = m[2];
+        if (m[1].includes('NAOPECA')) continue;
         if (!(tem(corpo, 'border') && tem(corpo, 'background'))) continue;
         if (!(tem(corpo, 'border-radius') || tem(corpo, 'min-height') || tem(corpo, 'height'))) continue;
         if (m[1].split(',').some((parte) => ALVO.test(parte.trim()))) {
@@ -1341,9 +1347,10 @@ describe('o controle refeito a mao', () => {
     const achados = new Set<string>();
     for (const { rel, texto } of todosOsEstilos()) {
       if (rel.endsWith('src/styles.scss') || rel.includes('/shared/ui/')) continue;
-      const limpo = semComentarios(texto);
+      const limpo = semComentariosMarcando(texto);
       for (const m of limpo.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
         const corpo = m[2];
+        if (m[1].includes('NAOPECA')) continue;
         if (!(tem(corpo, 'border') && tem(corpo, 'background'))) continue;
         if (!(tem(corpo, 'border-radius') || tem(corpo, 'min-height') || tem(corpo, 'height'))) continue;
         if (m[1].split(',').some((parte) => ALVO.test(parte.trim()))) {
