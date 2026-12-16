@@ -10,8 +10,10 @@ import { Component, input } from '@angular/core';
       [class.vc-btn--ghost]="variant() === 'ghost'"
       [class.vc-btn--subtle]="variant() === 'subtle'"
       [class.vc-btn--block]="block()"
+      [class.vc-btn--sm]="size() === 'sm'"
       [disabled]="disabled() || loading()"
       [attr.type]="type()"
+      [attr.data-testid]="testId() || null"
     >
       @if (loading()) {
         <span class="vc-btn__spinner" aria-hidden="true"></span>
@@ -40,6 +42,15 @@ import { Component, input } from '@angular/core';
         border-color var(--vc-dur-fast) var(--vc-ease-out),
         color var(--vc-dur-fast) var(--vc-ease-out),
         transform var(--vc-dur-fast) var(--vc-ease-out);
+    }
+
+    /* Depois do bloco acima, nao antes: as duas regras tem a mesma
+       especificidade, e quem vence e a ultima. */
+    .vc-btn--sm {
+      min-height: var(--vc-control-height-sm);
+      height: var(--vc-control-height-sm);
+      padding: 0 var(--vc-space-3);
+      font-size: var(--vc-text-sm);
     }
     .vc-btn:hover:not(:disabled) {
       transform: translateY(-1px);
@@ -84,6 +95,12 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Button {
+  /* As outras quatro pecas ja tinham: sem ele, um data-testid escrito no
+     <vc-button> fica no host, e o <button> que o teste procura nao o tem. */
+  readonly testId = input('');
+  /* 'sm' para a barra compacta, onde o botao fica ao lado de campos e selects
+     que tambem sao 'sm'; 'md', o padrao, para um formulario. */
+  readonly size = input<'md' | 'sm'>('md');
   readonly variant = input<'primary' | 'ghost' | 'subtle'>('primary');
   readonly type = input<'button' | 'submit'>('button');
   readonly disabled = input(false);

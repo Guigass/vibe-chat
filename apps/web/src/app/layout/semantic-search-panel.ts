@@ -14,7 +14,7 @@ import { Button, Input } from '../shared/ui';
   template: `
     @if (!channels.isGuest() && available()) {
       <div class="semantic">
-        <vc-button variant="subtle" data-testid="search-semantic" (click)="toggle()">
+        <vc-button variant="subtle" testId="search-semantic" (click)="toggle()">
           {{ ui.searchSemanticLabel }}
         </vc-button>
         @if (open()) {

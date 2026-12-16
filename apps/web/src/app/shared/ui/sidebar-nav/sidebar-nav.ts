@@ -228,7 +228,7 @@ function matchesFilter(text: string, query: string): boolean {
               </p>
               <vc-button
                 type="button"
-                data-testid="group-dm-open"
+                testId="group-dm-open"
                 [disabled]="selectedIds().length === 0"
                 (click)="confirmPicker()"
               >
@@ -355,7 +355,7 @@ function matchesFilter(text: string, query: string): boolean {
                 </p>
                 <vc-button
                   type="button"
-                  data-testid="group-dm-open"
+                  testId="group-dm-open"
                   [disabled]="selectedIds().length === 0"
                   (click)="confirmPicker()"
                 >

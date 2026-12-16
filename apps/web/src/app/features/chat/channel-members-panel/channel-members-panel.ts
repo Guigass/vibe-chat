@@ -137,7 +137,7 @@ import { IncidentBanner } from '../incident-banner/incident-banner';
       }
 
       @if (privateChannel() && selfIsMember()) {
-        <vc-button variant="ghost" type="button" data-testid="channel-member-leave" (click)="leave()">
+        <vc-button variant="ghost" type="button" testId="channel-member-leave" (click)="leave()">
           {{ ui.channelMembersLeave }}
         </vc-button>
       }

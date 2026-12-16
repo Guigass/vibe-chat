@@ -51,7 +51,7 @@ import { Select } from '../../../shared/ui/select/select';
             <p class="catch__loading" data-testid="catch-up-loading">{{ ui.catchUpLoading }}</p>
           } @else if (error()) {
             <vc-empty-state [level]="2" [title]="ui.catchUpError">
-              <vc-button type="button" data-testid="catch-up-generate" (click)="generate()">
+              <vc-button type="button" testId="catch-up-generate" (click)="generate()">
                 {{ ui.catchUpGenerate }}
               </vc-button>
             </vc-empty-state>
@@ -66,7 +66,7 @@ import { Select } from '../../../shared/ui/select/select';
                 <vc-button
                   variant="ghost"
                   type="button"
-                  data-testid="catch-up-generate"
+                  testId="catch-up-generate"
                   [disabled]="!workspaceId()"
                   (click)="generate()"
                 >{{ ui.catchUpGenerate }}</vc-button>
@@ -105,7 +105,7 @@ import { Select } from '../../../shared/ui/select/select';
                 variant="ghost"
                 type="button"
                 class="catch__again"
-                data-testid="catch-up-generate"
+                testId="catch-up-generate"
                 [disabled]="!workspaceId()"
                 (click)="generate()"
               >{{ ui.catchUpGenerate }}</vc-button>
@@ -113,7 +113,7 @@ import { Select } from '../../../shared/ui/select/select';
           } @else {
             <vc-button
               type="button"
-              data-testid="catch-up-generate"
+              testId="catch-up-generate"
               [disabled]="!workspaceId()"
               (click)="generate()"
             >{{ ui.catchUpGenerate }}</vc-button>
@@ -169,7 +169,7 @@ import { Select } from '../../../shared/ui/select/select';
               {{ ui.catchUpIncludeAi }}
             </label>
             <div class="catch__save">
-              <vc-button type="submit" data-testid="catch-up-save" [disabled]="saving()">
+              <vc-button type="submit" testId="catch-up-save" [disabled]="saving()">
                 {{ ui.catchUpSave }}
               </vc-button>
               @if (saved()) {

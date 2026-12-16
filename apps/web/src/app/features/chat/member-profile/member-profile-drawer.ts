@@ -74,10 +74,10 @@ import { FileInput } from '../../../shared/ui/file-input/file-input';
               (changed)="onFile($event)"
             />
             @if (card.avatarUrl) {
-              <vc-button variant="ghost" type="button" data-testid="profile-avatar-remove" (click)="store.removeAvatar()">{{ ui.profileAvatarRemove }}</vc-button>
+              <vc-button variant="ghost" type="button" testId="profile-avatar-remove" (click)="store.removeAvatar()">{{ ui.profileAvatarRemove }}</vc-button>
             }
             <div class="profile-drawer__actions">
-              <vc-button type="button" data-testid="profile-save" [disabled]="store.loading()" (click)="save()">
+              <vc-button type="button" testId="profile-save" [disabled]="store.loading()" (click)="save()">
                 {{ store.loading() ? ui.profileSaving : ui.profileSave }}
               </vc-button>
             </div>
@@ -89,7 +89,7 @@ import { FileInput } from '../../../shared/ui/file-input/file-input';
             <p>{{ card.jobTitle || ui.profileEmpty }}</p>
             <p>{{ card.about || ui.profileEmpty }}</p>
             <p>{{ card.highlightMessage || ui.profileEmpty }}</p>
-            <vc-button type="button" data-testid="profile-message" (click)="store.message()">{{ ui.profileMessage }}</vc-button>
+            <vc-button type="button" testId="profile-message" (click)="store.message()">{{ ui.profileMessage }}</vc-button>
           }
         }
 

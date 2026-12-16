@@ -25,15 +25,15 @@ import { Select } from '../../../shared/ui/select/select';
           </p>
           <div class="incident__actions">
             @if (room.status === 'declared') {
-              <vc-button type="button" data-testid="incident-mitigate" (click)="transition('mitigating')">{{ ui.incidentMitigate }}</vc-button>
+              <vc-button type="button" testId="incident-mitigate" (click)="transition('mitigating')">{{ ui.incidentMitigate }}</vc-button>
             }
             @if (room.status === 'mitigating' && !confirming()) {
-              <vc-button type="button" data-testid="incident-resolve" (click)="confirming.set(true)">{{ ui.incidentResolve }}</vc-button>
+              <vc-button type="button" testId="incident-resolve" (click)="confirming.set(true)">{{ ui.incidentResolve }}</vc-button>
             }
             @if (confirming()) {
-              <vc-button type="button" data-testid="incident-resolve-confirm" (click)="transition('resolved')">{{ ui.incidentResolveConfirm }}</vc-button>
+              <vc-button type="button" testId="incident-resolve-confirm" (click)="transition('resolved')">{{ ui.incidentResolveConfirm }}</vc-button>
             }
-            <vc-button variant="ghost" type="button" data-testid="incident-command" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ ui.incidentCommand }}</vc-button>
+            <vc-button variant="ghost" type="button" testId="incident-command" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ ui.incidentCommand }}</vc-button>
           </div>
         </div>
         @if (error()) {
@@ -82,11 +82,11 @@ import { Select } from '../../../shared/ui/select/select';
                   [value]="note()"
                   (valueChange)="note.set($event)"
                 />
-                <vc-button type="submit" data-testid="incident-update">{{ ui.incidentUpdate }}</vc-button>
+                <vc-button type="submit" testId="incident-update">{{ ui.incidentUpdate }}</vc-button>
               </form>
             }
             @if (room.canExport) {
-              <vc-button variant="ghost" type="button" data-testid="incident-export" (click)="exportPostmortem()">{{ ui.incidentExport }}</vc-button>
+              <vc-button variant="ghost" type="button" testId="incident-export" (click)="exportPostmortem()">{{ ui.incidentExport }}</vc-button>
               @if (exported()) {
                 <p role="status" data-testid="incident-exported">{{ ui.incidentExport }}</p>
               }
@@ -96,7 +96,7 @@ import { Select } from '../../../shared/ui/select/select';
       </section>
     } @else if (canManage() && permiteDeclarar()) {
       <section class="incident incident--declare" [attr.aria-label]="ui.incidentDeclare">
-        <vc-button type="button" data-testid="incident-declare" (click)="declaring.set(!declaring())">{{ ui.incidentDeclare }}</vc-button>
+        <vc-button type="button" testId="incident-declare" (click)="declaring.set(!declaring())">{{ ui.incidentDeclare }}</vc-button>
         @if (declaring()) {
           <form (submit)="create($event)">
             <vc-input
@@ -117,7 +117,7 @@ import { Select } from '../../../shared/ui/select/select';
               <option value="sev3">{{ ui.incidentSev3 }}</option>
               <option value="sev4">{{ ui.incidentSev4 }}</option>
             </vc-select>
-            <vc-button type="submit" data-testid="incident-create">{{ ui.incidentCreate }}</vc-button>
+            <vc-button type="submit" testId="incident-create">{{ ui.incidentCreate }}</vc-button>
           </form>
         }
         @if (error()) {
