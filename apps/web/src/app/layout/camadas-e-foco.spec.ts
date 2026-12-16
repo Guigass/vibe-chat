@@ -481,3 +481,53 @@ describe('o campo, um so para os tres', () => {
     }
   });
 });
+
+describe('o campo do admin e o campo do app', () => {
+  it('usam o fundo que o design system reserva a controles', () => {
+    // O documento ja dizia: --vc-surface-elevated e "paineis e cartoes",
+    // --vc-surface-sunken e "fundo de controle". Os componentes usavam
+    // elevated e o admin usava --vc-surface: o campo levantava no app e
+    // afundava no admin, e nenhum dos dois seguia o documento.
+    const global = leia('apps/web/src/styles.scss');
+    const controle = global.match(/^\.vc-field__control \{[^}]*\}/ms);
+    expect(controle).toBeTruthy();
+    expect(controle![0]).toContain('background: var(--vc-surface-sunken)');
+
+    const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
+    const filtro = admin.match(/\.admin-filters__field input,\s*\.admin-filters__field select \{[^}]*\}/s);
+    expect(filtro).toBeTruthy();
+    expect(filtro![0]).toContain('background: var(--vc-surface-sunken)');
+    expect(filtro![0]).toContain('border-radius: var(--vc-radius-md)');
+  });
+
+  it('falam com a mesma voz no rotulo', () => {
+    // 0.78rem e peso 600 no admin, 0.875rem e peso 500 no app: menor e mais
+    // pesado de um lado, no mesmo produto.
+    const arquivos = [
+      'apps/web/src/app/features/admin/admin-shared.scss',
+      'apps/web/src/app/features/admin/admin-plugin-registry.scss',
+      'apps/web/src/app/features/admin/admin-settings.page.html',
+      'apps/web/src/app/features/admin/admin-members.page.html',
+    ];
+    for (const arquivo of arquivos) {
+      const fonte = leia(arquivo);
+      for (const regra of fonte.matchAll(/[^{}]*(?:__field|invite__field|registry__field)[^{}]*span[^{}]*\{([^}]*)\}/g)) {
+        expect(regra[1], arquivo).not.toContain('0.78rem');
+        expect(regra[1], arquivo).not.toContain('font-weight: 600');
+      }
+    }
+  });
+
+  it('repassa o form, para o campo migrado continuar sendo enviado', () => {
+    // Os formularios do admin sao nao-controlados: o campo fica fora do
+    // <form> e se liga a ele por este atributo. Sem repassa-lo, migrar um
+    // campo de la o tira silenciosamente do envio.
+    for (const arquivo of [
+      'apps/web/src/app/shared/ui/input/input.ts',
+      'apps/web/src/app/shared/ui/textarea/textarea.ts',
+      'apps/web/src/app/shared/ui/select/select.ts',
+    ]) {
+      expect(leia(arquivo), arquivo).toContain('[attr.form]="formId() || null"');
+    }
+  });
+});

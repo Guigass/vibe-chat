@@ -26,8 +26,8 @@
 
 .registry__field span,
 .registry__grant span {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
   color: var(--vc-ink-muted);
 }
 
@@ -36,8 +36,8 @@
   min-height: 6.5rem;
   padding: var(--vc-space-2) var(--vc-space-3);
   border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-sm);
-  background: var(--vc-surface);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-sunken);
   color: var(--vc-ink);
   font: inherit;
   resize: vertical;

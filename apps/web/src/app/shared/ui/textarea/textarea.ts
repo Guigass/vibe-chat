@@ -41,6 +41,7 @@ let proximoId = 0;
         [attr.aria-errormessage]="error() ? id() + '-erro' : null"
         [attr.required]="required() ? '' : null"
         [attr.name]="name() || null"
+        [attr.form]="formId() || null"
         [attr.maxlength]="maxlength() || null"
         [attr.data-testid]="testId() || null"
         [disabled]="disabled()"
@@ -88,6 +89,10 @@ export class Textarea {
   readonly error = input('');
   readonly required = input(false);
   readonly name = input('');
+  /* Os formularios do admin sao nao-controlados: o campo fica fora do <form>
+     e se liga a ele por este atributo, e o submit le tudo com FormData. Sem
+     repassa-lo, migrar um campo de la significa perde-lo no envio. */
+  readonly formId = input('');
   readonly maxlength = input<number | null>(null);
   readonly testId = input('');
   readonly keydown = output<KeyboardEvent>();

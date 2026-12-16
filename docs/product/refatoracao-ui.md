@@ -369,3 +369,51 @@ O `vc-select` não cobre escolha múltipla. Faltam os formulários do
 entre eles `admin-settings.page.html`, com 44 campos, que é um passo próprio
 pelo tamanho. Os `textarea` e `select` continuam escritos à mão: o componente
 cobre `input`, e dar-lhes o mesmo tratamento é a continuação natural.
+
+## O campo do admin e o campo do app
+
+Os selects do admin não divergiam entre si: as sete páginas com formulário
+mostravam a mesma coisa. Divergiam do resto do produto, e medindo o que havia
+atrás deles o motivo apareceu.
+
+| | fundo atrás | fundo do campo | raio | rótulo |
+|---|---|---|---|---|
+| admin, antes | `--vc-surface-elevated` | `--vc-surface` (mais escuro) | 6px | 12,5px / 600 |
+| app, antes | `--vc-surface` | `--vc-surface-elevated` (mais claro) | 10px | 14px / 500 |
+
+**No admin o campo afundava; no app o campo levantava.** Duas metáforas opostas
+para a mesma coisa, no mesmo produto, e o usuário passa de uma à outra pelo menu.
+
+O design system já tinha resolvido isso antes de qualquer um dos dois existir:
+
+> `--vc-surface-elevated` — Painéis e cartões
+> `--vc-surface-sunken` — **Fundo de controle**, barra inferior
+
+Nenhum dos dois seguia o documento. A peça `.vc-field`, escrita há dois commits,
+herdou `elevated` do primeiro componente em vez de consultar a tabela. Os dois
+passaram a `--vc-surface-sunken`: o campo afunda no painel, como estava escrito.
+
+Alinhados junto: o raio (`--vc-radius-md` nos dois, e no botão que fica ao lado
+dos campos na barra de filtros) e a voz do rótulo (14px / peso 500). Eram sete
+cópias da mesma aparência, uma por página — `admin-shared`, `admin-members`,
+`admin-settings`, `admin-onboarding`, `admin-plugin-registry`.
+
+### O que destravou a migração
+
+Os formulários do admin são **não-controlados**: o campo fica fora do `<form>` e
+se liga a ele pelo atributo `form="admin-settings-form"`, e o submit lê tudo com
+`FormData`. Os componentes não repassavam esse atributo, então migrar um campo
+de lá o tiraria do envio em silêncio — nada quebra, o valor só não chega.
+
+Com `formId` nos três, o primeiro campo do admin virou `<vc-select>`, e a prova
+é o `FormData` continuar com `aiProvider` entre as 32 chaves.
+
+### O que fica
+
+- Os outros 22 selects e os inputs do admin ainda são tags cruas. A aparência já
+  é a mesma; o que falta é o rótulo ligado por `for` e as chaves de ajuda/erro.
+- `--narrow` nas Configurações não tem efeito: o pai é um grid de uma coluna, e
+  `flex` ali não vale. Está no HTML de treze campos sem fazer nada.
+- O `vc-cluster` e o `vc-select` são usados **só na vitrine** fora do que
+  migramos. Um grupo de campos agora alinha pelo topo, não pelo centro: num
+  grupo de quatro, o único sem linha de ajuda descia oito pixels.

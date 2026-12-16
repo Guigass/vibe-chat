@@ -451,7 +451,12 @@ html[data-theme='dark'] {
   padding: var(--vc-space-2) var(--vc-space-3);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-elevated);
+  /* O design system ja dizia: --vc-surface-elevated e "paineis e cartoes",
+     --vc-surface-sunken e "fundo de controle". Os tres componentes usavam
+     elevated, o fundo de painel, e o admin usava --vc-surface: o campo
+     levantava no app e afundava no admin, duas metaforas opostas para a mesma
+     coisa, e nenhuma das duas era a do documento. */
+  background: var(--vc-surface-sunken);
   color: var(--vc-ink);
   font: inherit;
   line-height: 1.25;

@@ -41,6 +41,7 @@ let proximoId = 0;
         [attr.aria-errormessage]="error() ? id() + '-erro' : null"
         [attr.required]="required() ? '' : null"
         [attr.name]="name() || null"
+        [attr.form]="formId() || null"
         [attr.autocomplete]="autocomplete() || null"
         [attr.maxlength]="maxlength() || null"
         [attr.min]="min() || null"
@@ -90,6 +91,10 @@ export class Input {
      eles aqui, migrar um formulario significa perder um teste ou o
      preenchimento automatico do navegador, e ninguem migra. */
   readonly name = input('');
+  /* Os formularios do admin sao nao-controlados: o campo fica fora do <form>
+     e se liga a ele por este atributo, e o submit le tudo com FormData. Sem
+     repassa-lo, migrar um campo de la significa perde-lo no envio. */
+  readonly formId = input('');
   readonly autocomplete = input('');
   readonly maxlength = input<number | null>(null);
   readonly min = input('');

@@ -5,12 +5,13 @@ import { Channel, SensitiveSettings, WebhookEndpointSettings } from '../../share
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 import { ContentAuditPanel } from './content-audit-panel';
+import { Select } from '../../shared/ui';
 
 type CredentialKind = 'openrouter' | 'smtp' | 'webhook' | 'vapid';
 @Component({
   selector: 'vc-admin-settings',
   standalone: true,
-  imports: [ContentAuditPanel],
+  imports: [ContentAuditPanel, Select],
   templateUrl: './admin-settings.page.html',
   styleUrl: './admin-shared.scss',
 })

@@ -23,6 +23,14 @@
   min-width: 0;
 }
 
+/* Centrar e o certo para botoes e selos, de alturas parecidas. Para campos
+   nao: um campo com ajuda ou erro e mais alto que um sem, e centrados os
+   rotulos saem em linhas diferentes — numa fileira de quatro, o unico sem
+   ajuda descia oito pixels. Num grupo de campos o que alinha e o topo. */
+.vc-cluster:has(.vc-field) {
+  align-items: start;
+}
+
 .vc-cluster[data-gap='1'] { gap: var(--vc-space-1); }
 .vc-cluster[data-gap='3'] { gap: var(--vc-space-3); }
 .vc-cluster[data-gap='4'] { gap: var(--vc-space-4); }

@@ -101,13 +101,18 @@
           />
           <span>{{ ui.adminAiWorkspace }}</span>
         </label>
-        <label class="settings__field settings__field--narrow">
-          <span>{{ ui.adminProvider }}</span>
-          <select form="admin-settings-form" name="aiProvider" [value]="s.ai.provider">
-            <option value="Mock" [selected]="s.ai.provider === 'Mock'">Mock</option>
-            <option value="OpenRouter" [selected]="s.ai.provider === 'OpenRouter'">OpenRouter</option>
-          </select>
-        </label>
+        <!-- O primeiro campo do admin a usar o componente: o atributo form o
+             mantem ligado ao <form> la de cima, que e quem o envia. -->
+        <vc-select
+          class="settings__field settings__field--narrow"
+          [label]="ui.adminProvider"
+          formId="admin-settings-form"
+          name="aiProvider"
+          [value]="s.ai.provider"
+        >
+          <option value="Mock" [selected]="s.ai.provider === 'Mock'">Mock</option>
+          <option value="OpenRouter" [selected]="s.ai.provider === 'OpenRouter'">OpenRouter</option>
+        </vc-select>
         <label class="settings__field">
           <span>{{ ui.adminOpenRouterBaseUrl }}</span>
           <input
@@ -915,8 +920,8 @@
   }
 
   .settings__field span {
-    font-size: 0.78rem;
-    font-weight: 600;
+    font-size: var(--vc-text-sm);
+    font-weight: 500;
     color: var(--vc-ink-muted);
   }
 
