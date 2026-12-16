@@ -51,6 +51,22 @@ export function deriveAvailability(
   return 'offline';
 }
 
+/* O ponto de presenca transmitia o seu estado so pela cor: verde, amarelo,
+ * cinzento, com aria-hidden por cima. Quem le a tela por voz, ou quem nao
+ * separa um verde de um amarelo, nao sabia quem estava la. As duas palavras
+ * que faltavam ja estavam escritas e traduzidas nas nove linguas; faltava
+ * liga-las ao ponto. */
+export function presenceLabel(presence: PresenceStatus): string {
+  switch (presence) {
+    case 'online':
+      return ui.presenceOnline;
+    case 'away':
+      return ui.presenceAway;
+    default:
+      return ui.statusOffline;
+  }
+}
+
 export function availabilityLabel(kind: AvailabilityKind): string {
   switch (kind) {
     case 'available':

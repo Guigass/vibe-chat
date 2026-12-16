@@ -4,6 +4,7 @@ import { Channel, ChannelMuteAction, PresenceStatus } from '../../models/chat.mo
 import { Badge } from '../badge/badge';
 import { VcTooltip } from '../tooltip/tooltip';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
+import { presenceLabel } from '../../status/user-status';
 
 @Component({
   selector: 'vc-channel-item',
@@ -35,6 +36,13 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       }
       <span class="vc-channel__main">
         <span class="vc-channel__name">{{ channel().name }}</span>
+        <!-- O ponto a esquerda diz isto em cor. Aqui diz-se em palavra, e
+             depois do nome: dentro do ponto seria lido antes dele, e ouvia-se
+             "offline, Demo". Na barra estreita o botao ganha aria-label, que
+             vence o interior, e por isso a presenca entra tambem la. -->
+        @if (presence()) {
+          <span class="vc-sr-only">{{ presenceText() }}</span>
+        }
         @if (hasDraft()) {
           <span class="vc-channel__draft">{{ ui.channelDraft }}</span>
         }
@@ -293,6 +301,10 @@ export class ChannelItem {
   readonly ariaLabel = computed(() => {
     const ch = this.channel();
     const parts = [ch.isDirect ? `@${ch.name}` : `#${ch.name}`];
+    const presenca = this.presence();
+    if (presenca) {
+      parts.push(presenceLabel(presenca));
+    }
     if (this.hasDraft()) {
       parts.push(ui.channelDraftHint);
     }
@@ -308,6 +320,11 @@ export class ChannelItem {
     }
     return parts.join(', ');
   });
+
+  presenceText(): string {
+    const presenca = this.presence();
+    return presenca ? presenceLabel(presenca) : '';
+  }
 
   prefix(): string {
     if (this.channel().isGroupDm) return '··';

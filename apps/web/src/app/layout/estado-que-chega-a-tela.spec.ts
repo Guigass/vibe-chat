@@ -35,6 +35,18 @@ function template(rel: string, fonte: string): string {
   return texto;
 }
 
+/** O .scss ao lado, quando o componente o tem. */
+function estilo(rel: string): string {
+  const fonte = readFileSync(join(RAIZ, rel), 'utf8');
+  const url = /styleUrls?:\s*\[?\s*['"]\.\/([\w.-]+)['"]/.exec(fonte);
+  if (!url) return '';
+  try {
+    return readFileSync(join(RAIZ, dirname(rel), url[1]), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
 describe('o estado que o app guarda', () => {
   it('nao tem sinal que so se escreve', () => {
     const mudos: string[] = [];
@@ -53,6 +65,43 @@ describe('o estado que o app guarda', () => {
       }
     }
     expect(mudos).toEqual([]);
+  });
+
+  /* Um estado que so se ve pela cor nao chega a quem le a tela por voz, nem
+   * a quem nao separa um verde de um amarelo. O ponto de presenca era isso
+   * em tres sitios, com aria-hidden por cima -- e as palavras que lhe
+   * faltavam ja estavam escritas e traduzidas nas nove linguas. */
+  it('nao tem ponto de presenca mudo', () => {
+    const mudos: string[] = [];
+    for (const rel of arquivos('apps/web/src/app')) {
+      const fonte = readFileSync(join(RAIZ, rel), 'utf8');
+      const tudo = template(rel, fonte) + fonte + estilo(rel);
+      // Um ponto de presenca e o elemento cujo estilo o pinta por
+      // data-status='online' / 'away'; data-status sozinho e generico demais,
+      // e tambem veste diagnosticos, pontes e federacao.
+      if (!/data-status=['"](?:online|away)['"]/.test(tudo)) continue;
+      const pontos = [...tudo.matchAll(/<(\w[\w-]*)\b([^>]*\[attr\.data-status\][^>]*)>/g)];
+      if (!pontos.length) continue;
+      // A pergunta nao e se o ponto tem aria-hidden -- onde o botao em volta
+      // ja tem aria-label, o leitor ignora o interior de qualquer modo, e o
+      // unico caminho e o proprio rotulo. A pergunta e se a palavra chega.
+      if (/presenceLabel\(/.test(fonte)) continue;
+      mudos.push(`${rel.split('/').pop()}: ${pontos.length} ponto(s) sem palavra`);
+    }
+    expect(mudos).toEqual([]);
+    // E chega pelos dois caminhos: texto no ponto onde nao ha rotulo em
+    // volta, rotulo do botao onde ha.
+    const item = readFileSync(
+      join(RAIZ, 'apps/web/src/app/shared/ui/channel-item/channel-item.ts'),
+      'utf8',
+    );
+    expect(item).toContain('vc-sr-only');
+    expect(item).toContain('presenceLabel(presenca)');
+    const nav = readFileSync(
+      join(RAIZ, 'apps/web/src/app/shared/ui/sidebar-nav/sidebar-nav.ts'),
+      'utf8',
+    );
+    expect(nav).toContain('presenceLabel(this.presenceOf(member.userId))');
   });
 
   it('mostra o aviso de quando o salto da busca nao chega a mensagem', () => {

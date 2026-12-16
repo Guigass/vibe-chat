@@ -16,6 +16,7 @@ import { Input } from '../input/input';
 import { VcTooltip } from '../tooltip/tooltip';
 import { displaySpaceName } from '../../../core/i18n/display';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
+import { presenceLabel } from '../../status/user-status';
 function matchesFilter(text: string, query: string): boolean {
   if (!query) return true;
   return text.toLowerCase().includes(query);
@@ -844,8 +845,13 @@ export class SidebarNav {
     return trimmed ? trimmed.charAt(0) : '?';
   }
 
+  /* O botao tem aria-label, e um elemento com aria-label faz o leitor de
+     tela ignorar o que esta dentro dele: o ponto de presenca aqui nao tem
+     como se anunciar por si. Entra no rotulo, que serve tambem de dica na
+     barra estreita -- ali a cor era a unica pista de quem estava la. */
   memberLabel(member: WorkspaceMember): string {
-    return fillTemplate(ui.navMessageTo, { name: member.displayName });
+    const nome = fillTemplate(ui.navMessageTo, { name: member.displayName });
+    return `${nome}, ${presenceLabel(this.presenceOf(member.userId))}`;
   }
 
   sectionKey(section: ContactSection): string {

@@ -1708,3 +1708,60 @@ busca injeta `channels`, `messages`, `auth`, `push`, `route` e `api`, e o
 shell só lhe pede o foco. É a próxima rodada, não um atalho para calar o
 orçamento dividindo o SCSS em ficheiros: isso contornaria a medição sem
 mudar o facto.
+
+## A presença era só cor
+
+Continuando a contar leitores, fui às strings: 2158 chaves em `strings.ts`,
+das quais 27 definidas e nunca usadas — nem pelo `switch` que traduz os
+códigos de erro da API. A maioria são duplicações inofensivas:
+`taskAssigneeError` e `commitmentAssigneeError` dizem a mesma frase, e só a
+segunda é que o `switch` usa.
+
+Duas não eram. `presenceOnline` e `presenceAway` — "Online", "Ausente",
+traduzidas nas nove línguas — existiam porque alguém quis nomear o ponto de
+presença. Fui ver o ponto:
+
+```html
+<span class="vc-channel__presence" [attr.data-status]="presence()" aria-hidden="true"></span>
+```
+
+Um círculo de 0,55rem, pintado de verde, amarelo ou cinzento conforme o
+`data-status`, e `aria-hidden` por cima. **A presença era só cor.** Quem lê
+a tela por voz não sabia quem estava lá; quem não separa um verde de um
+amarelo, também não. Em três sítios: a conversa privada na lista, e os
+membros da barra lateral, duas vezes.
+
+### Dois caminhos, porque o DOM manda
+
+Não há uma correção só, porque o contexto de cada ponto é diferente:
+
+- Na lista de canais em modo largo o botão não tem `aria-label`, e o leitor
+  lê o conteúdo: basta um texto só-para-leitor. Mas **dentro do ponto** ele
+  seria lido antes do nome — ouvia-se "offline, Demo". Está depois do nome,
+  dentro do bloco que o acompanha.
+- Em modo compacto esse mesmo botão ganha `aria-label`, e **um elemento com
+  `aria-label` faz o leitor ignorar tudo o que tem dentro**. Ali o único
+  caminho é o próprio rótulo, onde a presença entra a seguir ao nome.
+- Na barra lateral o botão tem sempre `aria-label` (que serve também de
+  dica no modo estreito, onde a cor era a única pista): a presença entra lá,
+  e aparece de lambuja a quem passa o rato.
+
+Medido nos três: `@Demo, Offline` e `@Bob, Offline` no `aria-label`
+compacto; "Demo, Offline" e "Bob, Offline" lidos na lista larga, com o
+texto a 1×1 px e recortado, invisível; `Mensagem para Bob, Offline` nos
+membros.
+
+### O teste pergunta a coisa certa
+
+A primeira versão falhava a cobrar `aria-hidden` nos pontos da barra — e
+ali o `aria-hidden` está **certo**, porque o botão em volta tem
+`aria-label` e o leitor ignoraria o interior de qualquer modo. A pergunta
+não é como o ponto está marcado: é se a palavra chega.
+
+A segunda versão foi larga demais ao contrário: `[attr.data-status]` é um
+atributo genérico, e apanhou diagnósticos, pontes e federação. Um ponto de
+presença é o elemento cujo **estilo o pinta** por `data-status='online'` ou
+`'away'` — só esses dois valores existem no projeto nesse sentido.
+
+Confirmei que morde: tirei a presença do `memberLabel` e o teste falhou com
+`sidebar-nav.ts: 2 ponto(s) sem palavra`.
