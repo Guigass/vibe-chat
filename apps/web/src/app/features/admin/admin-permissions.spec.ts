@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+
+/* A ordem desta lista e a das secoes da nav: workspace, seguranca, IA,
+   integracoes, sistema. Era a de chegada, com os cinco destinos de IA no fim
+   e Marca entre Desenvolvedores e Armazenamento. */
 import {
   canAccessArea,
   firstAllowedPath,
@@ -14,33 +18,33 @@ describe('admin-permissions (B-106)', () => {
       'overview',
       'members',
       'conversations',
-      'audit',
-      'settings',
       'onboarding',
-      'plugins',
-      'automations',
-      'connectors',
-      'import',
-      'diagnostics',
+      'branding',
+      'audit',
       'scim',
       'quarantine',
-      'capacity',
-      'developer',
-      'branding',
-      'storage',
       'chatBackup',
       'aiBots',
       'aiSkills',
       'aiKnowledge',
       'mcp',
       'botAudit',
+      'plugins',
+      'automations',
+      'connectors',
+      'import',
+      'developer',
+      'settings',
+      'diagnostics',
+      'capacity',
+      'storage',
     ]);
     expect(hasWorkspaceAdmin('Admin')).toBe(true);
   });
 
   it('Auditor sees dashboard areas but not settings or plugins', () => {
     const items = visibleNavItems('Auditor');
-    expect(items.map((i) => i.id)).toEqual(['overview', 'members', 'conversations', 'audit', 'diagnostics', 'botAudit']);
+    expect(items.map((i) => i.id)).toEqual(['overview', 'members', 'conversations', 'audit', 'botAudit', 'diagnostics']);
     expect(canAccessArea('Auditor', 'diagnostics')).toBe(true);
     expect(canAccessArea('Auditor', 'capacity')).toBe(false);
     expect(canAccessArea('Auditor', 'developer')).toBe(false);

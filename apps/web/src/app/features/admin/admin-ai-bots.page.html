@@ -123,7 +123,20 @@
     } @else {
       <section data-testid="ai-bot-step-review">
         <p>{{ draft().name }} · {{ statusLabel(selected()?.status ?? 'Draft') }}</p>
-        <p class="admin-note">{{ draft().systemPrompt }}</p>
+
+        <!-- O prompt diz o que o bot vai fazer, e esta e a tela onde se
+             confere isso antes de publicar. Vinha sem rotulo, em cinza miudo,
+             com a cor que o resto do admin usa para "nao ha nada aqui", e com
+             as quebras de linha achatadas: um prompt de dez linhas chegava
+             como um paragrafo so. -->
+        <p class="admin-review__label">{{ ui.aiBotPrompt }}</p>
+        <pre class="admin-review__prompt">{{ draft().systemPrompt }}</pre>
+
+        <dl class="admin-review__specs">
+          <div><dt>{{ ui.aiBotProvider }}</dt><dd>{{ draft().provider }}</dd></div>
+          <div><dt>{{ ui.aiBotModel }}</dt><dd>{{ draft().modelId }}</dd></div>
+        </dl>
+
         <p>
           <button type="button" class="admin-btn" (click)="save()">{{ ui.aiBotSave }}</button>
           <button type="button" class="admin-btn" (click)="publish()" [disabled]="!selected()">{{ ui.aiBotPublish }}</button>

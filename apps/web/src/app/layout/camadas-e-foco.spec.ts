@@ -536,6 +536,63 @@ describe('o campo do admin e o campo do app', () => {
   });
 });
 
+describe('a navegacao do admin', () => {
+  const PASTA = 'apps/web/src/app/features/admin';
+
+  it('cada destino mora numa secao', () => {
+    // Vinte e tres destinos numa lista corrida: ninguem varre vinte e tres
+    // rotulos, le-se do primeiro ao que se procura. E a ordem era de chegada —
+    // os cinco de IA no fim, Marca entre Desenvolvedores e Armazenamento.
+    const perms = leia(`${PASTA}/admin-permissions.ts`);
+    // So a lista de destinos: a dos grupos tem a mesma forma, e e logo acima.
+    const lista = perms.slice(
+      perms.indexOf('export const ADMIN_NAV:'),
+      perms.indexOf('export function hasAdminDashboard'),
+    );
+    const itens = lista.match(/\{ id: '[^']+', label: [^}]*\}/g) ?? [];
+    expect(itens.length).toBe(23);
+    for (const item of itens) {
+      expect(item).toMatch(/group: '(workspace|security|ai|integrations|system)'/);
+    }
+
+    const html = leia(`${PASTA}/admin-shell.page.html`);
+    expect(html).toContain('admin-shell__nav-group-label');
+    expect(html).toContain('role="group"');
+    expect(html).toContain('[attr.aria-labelledby]="\'admin-nav-\' + grupo.id"');
+  });
+
+  it('a marca e o caminho de volta nao rolam com a lista', () => {
+    // Com a lista passando da tela, rolar ate o fim levava embora o unico
+    // caminho de volta ao chat.
+    const scss = leia(`${PASTA}/admin-shell.page.scss`);
+    const barra = scss.slice(scss.indexOf('.admin-shell__sidebar {'), scss.indexOf('.admin-shell__masthead'));
+    expect(barra).toMatch(/overflow:\s*hidden/);
+
+    const nav = scss.slice(scss.indexOf('.admin-shell__nav {'), scss.indexOf('.admin-shell__nav-group {'));
+    expect(nav).toMatch(/overflow-y:\s*auto/);
+
+    const html = leia(`${PASTA}/admin-shell.page.html`);
+    const antesDaNav = html.slice(0, html.indexOf('<nav'));
+    expect(antesDaNav).toContain('admin-shell__masthead');
+    expect(antesDaNav).toContain('admin-shell__back');
+  });
+
+  it('o prompt do bot se le na tela em que ele e aprovado', () => {
+    // O texto que diz o que o bot vai fazer vinha sem rotulo, em .admin-note —
+    // a cor que o admin usa para "nao ha nada aqui" — e com as quebras de
+    // linha achatadas num paragrafo so.
+    const html = leia(`${PASTA}/admin-ai-bots.page.html`);
+    const revisao = html.slice(html.indexOf('ai-bot-step-review'));
+    expect(revisao).toContain('<pre class="admin-review__prompt">{{ draft().systemPrompt }}</pre>');
+    expect(revisao).not.toMatch(/admin-note[^>]*>\{\{ draft\(\)\.systemPrompt/);
+
+    const admin = leia(`${PASTA}/admin-shared.scss`);
+    const bloco = admin.slice(admin.indexOf('.admin-review__prompt {'));
+    expect(bloco).toMatch(/white-space:\s*pre-wrap/);
+    expect(bloco).toMatch(/color:\s*var\(--vc-ink\)/);
+  });
+});
+
 describe('o admin nao cresce sem limite', () => {
   const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
   const PASTA = 'apps/web/src/app/features/admin';

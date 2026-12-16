@@ -551,3 +551,34 @@ acesso ao admin", que procura o texto do corpo.
 admin é a mais completa: tem zebra, hover e `thead` grudado; a do design system
 não tem nenhum dos três e **não é usada em lugar nenhum**. Unificar é peça
 própria, e quem herda de quem já está claro.
+
+## Vinte e três destinos numa lista corrida
+
+A navegação do admin aparece em toda tela e era uma lista de 23 itens sem
+nenhuma divisão: 1008px numa viewport de 900. A barra rolava — então nada
+estava inalcançável —, mas rolar até o fim **levava embora a marca e o
+"← Voltar ao chat"**, o único caminho de saída do admin.
+
+A ordem era a de chegada: os cinco destinos de IA no fim porque foram os
+últimos a existir, "Marca" entre "Desenvolvedores" e "Armazenamento".
+
+Agora são cinco seções — Workspace (5), Segurança (4), Inteligência artificial
+(5), Integrações (5), Sistema (4) —, e quem rola é a `<nav>`, não a barra: a
+marca e o caminho de volta ficam parados onde a pessoa espera encontrá-los.
+
+## O prompt que ninguém conseguia ler
+
+Na última tela antes de publicar um bot, o system prompt — o texto que diz o
+que o bot vai fazer, e a razão daquela tela existir — aparecia sem rótulo, em
+`.admin-note`, a cor que o admin usa para "não há nada aqui", com as quebras de
+linha achatadas: um prompt de dez linhas chegava como um parágrafo só.
+
+Agora tem rótulo, cor de texto normal, fundo de controle, e as quebras onde
+quem escreveu as pôs. Ao lado dele, o provedor e o modelo, que a revisão não
+mostrava.
+
+### O que fica
+
+- Na revisão, provedor e modelo aparecem como `none` — o id, não um rótulo
+  traduzido. Os selects do formulário mostram o mesmo.
+- Um bot sem nome mostra " · Rascunho", com o ponto órfão à frente.

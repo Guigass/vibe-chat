@@ -12,6 +12,53 @@
 
    O thead ja se declarava sticky desde sempre, e nunca grudou: sem um
    contentor que role na vertical nao ha do que grudar. Agora ha. */
+/* A tela em que se confere um bot antes de publica-lo. */
+.admin-review__label {
+  margin: var(--vc-space-4) 0 var(--vc-space-1);
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+}
+
+.admin-review__prompt {
+  margin: 0;
+  padding: var(--vc-space-3);
+  max-block-size: 18rem;
+  overflow: auto;
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-sunken);
+  color: var(--vc-ink);
+  font: inherit;
+  /* As quebras que a pessoa escreveu continuam onde ela as pos; as linhas
+     longas dobram, em vez de fugirem para a direita. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-review__specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-1) var(--vc-space-6);
+  margin: var(--vc-space-3) 0 0;
+}
+
+.admin-review__specs div {
+  display: flex;
+  gap: var(--vc-space-2);
+}
+
+.admin-review__specs dt {
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+}
+
+.admin-review__specs dd {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+}
+
 .developer__tabs {
   margin-block: var(--vc-space-3) var(--vc-space-2);
 }

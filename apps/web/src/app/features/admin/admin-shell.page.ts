@@ -4,7 +4,7 @@ import { ApiService } from '../../core/api/api.service';
 import { ui } from '../../core/i18n/strings';
 import { EmptyState, ThemeToggle } from '../../shared/ui';
 import { AdminContextService } from './admin-context.service';
-import { areaTitle, AdminAreaId } from './admin-permissions';
+import { AdminAreaId, areaTitle, groupAdminNav } from './admin-permissions';
 
 @Component({
   selector: 'vc-admin-shell',
@@ -24,6 +24,8 @@ export class AdminShellPage implements OnInit {
   readonly confidentialMode = signal(false);
 
   readonly navItems = computed(() => this.ctx.navItems());
+  /* A nav desenha por secao; navItems segue cru para quem so quer a lista. */
+  readonly navGroups = computed(() => groupAdminNav(this.ctx.navItems()));
   readonly workspaceName = computed(() => this.ctx.workspace()?.name ?? '');
 
   async ngOnInit(): Promise<void> {

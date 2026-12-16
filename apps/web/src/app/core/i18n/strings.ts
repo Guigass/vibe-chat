@@ -963,6 +963,12 @@ export const ui = {
   pushDirectMessage: $localize`:@@push.directMessage:Mensagem direta`,
   pushChannelTitle: $localize`:@@push.channelTitle:%author% · #%channel%`,
 
+  /* Vinte e tres destinos numa lista corrida: cinco secoes. */
+  adminNavGroupWorkspace: $localize`:@@admin.navGroupWorkspace:Workspace`,
+  adminNavGroupSecurity: $localize`:@@admin.navGroupSecurity:Segurança`,
+  adminNavGroupAi: $localize`:@@admin.navGroupAi:Inteligência artificial`,
+  adminNavGroupIntegrations: $localize`:@@admin.navGroupIntegrations:Integrações`,
+  adminNavGroupSystem: $localize`:@@admin.navGroupSystem:Sistema`,
   adminNavOverview: $localize`:@@admin.navOverview:Visão geral`,
   adminNavMembers: $localize`:@@admin.navMembers:Membros`,
   adminNavConversations: $localize`:@@admin.navConversations:Conversas`,

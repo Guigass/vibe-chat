@@ -30,36 +30,64 @@ export type AdminAreaId =
 const WORKSPACE_ADMIN_ROLES = new Set(['PlatformOwner', 'WorkspaceOwner', 'Admin']);
 const ADMIN_DASHBOARD_ROLES = new Set([...WORKSPACE_ADMIN_ROLES, 'Auditor']);
 
+/* Os destinos do admin sao vinte e tres. Numa lista corrida ninguem varre
+   vinte e tres rotulos: le-se do primeiro ao que se procura. Agrupados, a
+   pessoa escolhe a secao e so entao o item. */
+export type AdminNavGroupId = 'workspace' | 'security' | 'ai' | 'integrations' | 'system';
+
 export interface AdminNavItem {
   id: AdminAreaId;
   label: string;
   path: string;
+  group: AdminNavGroupId;
+}
+
+export interface AdminNavGroup {
+  id: AdminNavGroupId;
+  label: string;
+  items: AdminNavItem[];
+}
+
+export const ADMIN_NAV_GROUPS: readonly { id: AdminNavGroupId; label: string }[] = [
+  { id: 'workspace', label: ui.adminNavGroupWorkspace },
+  { id: 'security', label: ui.adminNavGroupSecurity },
+  { id: 'ai', label: ui.adminNavGroupAi },
+  { id: 'integrations', label: ui.adminNavGroupIntegrations },
+  { id: 'system', label: ui.adminNavGroupSystem },
+] as const;
+
+/** Agrupa, na ordem das secoes, o que a pessoa pode ver. */
+export function groupAdminNav(itens: readonly AdminNavItem[]): AdminNavGroup[] {
+  return ADMIN_NAV_GROUPS.map((g) => ({
+    ...g,
+    items: itens.filter((i) => i.group === g.id),
+  })).filter((g) => g.items.length > 0);
 }
 
 export const ADMIN_NAV: readonly AdminNavItem[] = [
-  { id: 'overview', label: ui.adminNavOverview, path: 'overview' },
-  { id: 'members', label: ui.adminNavMembers, path: 'members' },
-  { id: 'conversations', label: ui.adminNavConversations, path: 'conversations' },
-  { id: 'audit', label: ui.adminNavAudit, path: 'audit' },
-  { id: 'settings', label: ui.adminNavSettings, path: 'settings' },
-  { id: 'onboarding', label: ui.adminNavOnboarding, path: 'onboarding' },
-  { id: 'plugins', label: ui.adminNavPlugins, path: 'plugins' },
-  { id: 'automations', label: ui.adminNavAutomations, path: 'automations' },
-  { id: 'connectors', label: ui.adminNavConnectors, path: 'connectors' },
-  { id: 'import', label: ui.adminNavImport, path: 'import' },
-  { id: 'diagnostics', label: ui.adminNavDiagnostics, path: 'diagnostics' },
-  { id: 'scim', label: ui.adminNavScim, path: 'scim' },
-  { id: 'quarantine', label: ui.adminNavQuarantine, path: 'quarantine' },
-  { id: 'capacity', label: ui.adminNavCapacity, path: 'capacity' },
-  { id: 'developer', label: ui.adminNavDeveloper, path: 'developer' },
-  { id: 'branding', label: ui.adminNavBranding, path: 'branding' },
-  { id: 'storage', label: ui.adminNavStorage, path: 'storage' },
-  { id: 'chatBackup', label: ui.adminNavChatBackup, path: 'chat-backup' },
-  { id: 'aiBots', label: ui.adminNavAiBots, path: 'ai-bots' },
-  { id: 'aiSkills', label: ui.adminNavAiSkills, path: 'ai-skills' },
-  { id: 'aiKnowledge', label: ui.adminNavAiKnowledge, path: 'ai-knowledge' },
-  { id: 'mcp', label: ui.adminNavMcp, path: 'mcp' },
-  { id: 'botAudit', label: ui.adminNavBotAudit, path: 'bot-audit' },
+  { id: 'overview', label: ui.adminNavOverview, path: 'overview', group: 'workspace' },
+  { id: 'members', label: ui.adminNavMembers, path: 'members', group: 'workspace' },
+  { id: 'conversations', label: ui.adminNavConversations, path: 'conversations', group: 'workspace' },
+  { id: 'onboarding', label: ui.adminNavOnboarding, path: 'onboarding', group: 'workspace' },
+  { id: 'branding', label: ui.adminNavBranding, path: 'branding', group: 'workspace' },
+  { id: 'audit', label: ui.adminNavAudit, path: 'audit', group: 'security' },
+  { id: 'scim', label: ui.adminNavScim, path: 'scim', group: 'security' },
+  { id: 'quarantine', label: ui.adminNavQuarantine, path: 'quarantine', group: 'security' },
+  { id: 'chatBackup', label: ui.adminNavChatBackup, path: 'chat-backup', group: 'security' },
+  { id: 'aiBots', label: ui.adminNavAiBots, path: 'ai-bots', group: 'ai' },
+  { id: 'aiSkills', label: ui.adminNavAiSkills, path: 'ai-skills', group: 'ai' },
+  { id: 'aiKnowledge', label: ui.adminNavAiKnowledge, path: 'ai-knowledge', group: 'ai' },
+  { id: 'mcp', label: ui.adminNavMcp, path: 'mcp', group: 'ai' },
+  { id: 'botAudit', label: ui.adminNavBotAudit, path: 'bot-audit', group: 'ai' },
+  { id: 'plugins', label: ui.adminNavPlugins, path: 'plugins', group: 'integrations' },
+  { id: 'automations', label: ui.adminNavAutomations, path: 'automations', group: 'integrations' },
+  { id: 'connectors', label: ui.adminNavConnectors, path: 'connectors', group: 'integrations' },
+  { id: 'import', label: ui.adminNavImport, path: 'import', group: 'integrations' },
+  { id: 'developer', label: ui.adminNavDeveloper, path: 'developer', group: 'integrations' },
+  { id: 'settings', label: ui.adminNavSettings, path: 'settings', group: 'system' },
+  { id: 'diagnostics', label: ui.adminNavDiagnostics, path: 'diagnostics', group: 'system' },
+  { id: 'capacity', label: ui.adminNavCapacity, path: 'capacity', group: 'system' },
+  { id: 'storage', label: ui.adminNavStorage, path: 'storage', group: 'system' },
 ] as const;
 
 export function hasAdminDashboard(role?: string | null): boolean {

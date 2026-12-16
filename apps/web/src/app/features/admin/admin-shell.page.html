@@ -1,19 +1,28 @@
 <div class="admin-shell">
   <aside class="admin-shell__sidebar" [attr.aria-label]="ui.adminNavAria">
-    <p class="admin-shell__brand">VibeChat</p>
-    <a routerLink="/app" class="admin-shell__back">{{ ui.adminBackToChat }}</a>
+    <!-- Fora da area que rola: com vinte e tres destinos a lista passa da
+         tela, e o unico caminho de volta ao chat subia junto com ela. -->
+    <div class="admin-shell__masthead">
+      <p class="admin-shell__brand">VibeChat</p>
+      <a routerLink="/app" class="admin-shell__back">{{ ui.adminBackToChat }}</a>
+    </div>
 
     @if (!loading() && ctx.canAccessAdmin()) {
       <nav class="admin-shell__nav">
-        @for (item of navItems(); track item.id) {
-          <a
-            [routerLink]="['/admin', item.path]"
-            routerLinkActive="admin-shell__nav-link--active"
-            class="admin-shell__nav-link"
-            [attr.aria-current]="null"
-          >
-            {{ item.label }}
-          </a>
+        @for (grupo of navGroups(); track grupo.id) {
+          <div class="admin-shell__nav-group" role="group" [attr.aria-labelledby]="'admin-nav-' + grupo.id">
+            <p class="admin-shell__nav-group-label" [id]="'admin-nav-' + grupo.id">{{ grupo.label }}</p>
+            @for (item of grupo.items; track item.id) {
+              <a
+                [routerLink]="['/admin', item.path]"
+                routerLinkActive="admin-shell__nav-link--active"
+                class="admin-shell__nav-link"
+                [attr.aria-current]="null"
+              >
+                {{ item.label }}
+              </a>
+            }
+          </div>
         }
       </nav>
     }

@@ -12,10 +12,16 @@
   flex-direction: column;
   gap: var(--vc-space-2);
   min-height: 0;
-  overflow: auto;
+  /* Quem rola agora e a nav, nao a barra inteira: a marca e o caminho de
+     volta ficam parados onde a pessoa espera encontra-los. */
+  overflow: hidden;
   padding: var(--vc-space-4) var(--vc-space-3);
   border-right: 1px solid var(--vc-border);
   background: var(--vc-surface-elevated);
+}
+
+.admin-shell__masthead {
+  flex: none;
 }
 
 .admin-shell__brand {
@@ -41,8 +47,33 @@
 
 .admin-shell__nav {
   display: grid;
+  align-content: start;
+  gap: var(--vc-space-3);
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* O respiro que a barra dava embaixo, agora que ela nao rola mais. */
+  padding-block-end: var(--vc-space-2);
+}
+
+.admin-shell__nav-group {
+  display: grid;
   gap: var(--vc-space-1);
   min-width: 0;
+}
+
+/* Um rotulo de secao, nao um destino: menor, em maiusculas espacadas, no tom
+   que o resto do produto usa para cabecalho de tabela. */
+.admin-shell__nav-group-label {
+  margin: 0;
+  padding: 0 var(--vc-space-3);
+  color: var(--vc-ink-subtle);
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .admin-shell__nav-link {
