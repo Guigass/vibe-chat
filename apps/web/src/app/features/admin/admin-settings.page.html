@@ -115,22 +115,21 @@
           <option value="Mock" [selected]="s.ai.provider === 'Mock'">Mock</option>
           <option value="OpenRouter" [selected]="s.ai.provider === 'OpenRouter'">OpenRouter</option>
         </vc-select>
-        <label class="settings__field">
-          <span>{{ ui.adminOpenRouterBaseUrl }}</span>
-          <input
-            form="admin-settings-form"
-            name="openRouterBaseUrl"
-            type="url"
-            [value]="s.ai.openRouterBaseUrl ?? ''"
-            autocomplete="off"
-          />
-        </label>
+        <vc-input class="settings__field" [label]="ui.adminOpenRouterBaseUrl"
+          formId="admin-settings-form"
+          name="openRouterBaseUrl"
+          type="url"
+          [value]="s.ai.openRouterBaseUrl ?? ''"
+          autocomplete="off"
+        />
       </fieldset>
       <form class="settings__cred" (submit)="rotateCredential('openrouter', $event)">
-        <label class="settings__field">
-          <span>{{ ui.adminNewOpenRouterKey }}</span>
-          <input name="secret" type="password" value="" autocomplete="new-password" />
-        </label>
+        <vc-input class="settings__field" [label]="ui.adminNewOpenRouterKey"
+          name="secret"
+          type="password"
+          value=""
+          autocomplete="new-password"
+        />
         <button
           type="submit"
           class="admin-btn admin-btn--ghost"
@@ -177,47 +176,35 @@
           <span>{{ ui.adminEmailEnabled }}</span>
         </label>
         <div class="settings__row">
-          <label class="settings__field">
-            <span>{{ ui.adminSmtpHostLabel }}</span>
-            <input
-              form="admin-settings-form"
-              name="smtpHost"
-              type="text"
-              [value]="s.email.smtpHost"
-              autocomplete="off"
-            />
-          </label>
-          <label class="settings__field">
-            <span>{{ ui.adminPort }}</span>
-            <input
-              form="admin-settings-form"
-              name="smtpPort"
-              type="number"
-              min="1"
-              max="65535"
-              [value]="s.email.smtpPort"
-            />
-          </label>
-          <label class="settings__field">
-            <span>{{ ui.adminUser }}</span>
-            <input
-              form="admin-settings-form"
-              name="smtpUsername"
-              type="text"
-              [value]="s.email.smtpUsername"
-              autocomplete="off"
-            />
-          </label>
-          <label class="settings__field">
-            <span>{{ ui.adminSmtpFromLabel }}</span>
-            <input
-              form="admin-settings-form"
-              name="smtpFrom"
-              type="email"
-              [value]="s.email.smtpFrom"
-              autocomplete="off"
-            />
-          </label>
+          <vc-input class="settings__field" [label]="ui.adminSmtpHostLabel"
+            formId="admin-settings-form"
+            name="smtpHost"
+            type="text"
+            [value]="s.email.smtpHost"
+            autocomplete="off"
+          />
+          <vc-input class="settings__field" [label]="ui.adminPort"
+            formId="admin-settings-form"
+            name="smtpPort"
+            type="number"
+            min="1"
+            max="65535"
+            [value]="s.email.smtpPort + ''"
+          />
+          <vc-input class="settings__field" [label]="ui.adminUser"
+            formId="admin-settings-form"
+            name="smtpUsername"
+            type="text"
+            [value]="s.email.smtpUsername"
+            autocomplete="off"
+          />
+          <vc-input class="settings__field" [label]="ui.adminSmtpFromLabel"
+            formId="admin-settings-form"
+            name="smtpFrom"
+            type="email"
+            [value]="s.email.smtpFrom"
+            autocomplete="off"
+          />
         </div>
         <label class="settings__check">
           <input
@@ -230,10 +217,12 @@
         </label>
       </fieldset>
       <form class="settings__cred" (submit)="rotateCredential('smtp', $event)">
-        <label class="settings__field">
-          <span>{{ ui.adminNewSmtpPassword }}</span>
-          <input name="secret" type="password" value="" autocomplete="new-password" />
-        </label>
+        <vc-input class="settings__field" [label]="ui.adminNewSmtpPassword"
+          name="secret"
+          type="password"
+          value=""
+          autocomplete="new-password"
+        />
         <button
           type="submit"
           class="admin-btn admin-btn--ghost"
@@ -262,14 +251,18 @@
       }
       @for (endpoint of s.webhooks.endpoints ?? []; track endpoint.id) {
         <form class="settings__fields" (submit)="saveWebhook(endpoint, $event)">
-          <label class="settings__field">
-            <span>{{ ui.adminWebhookName }}</span>
-            <input name="name" type="text" [value]="endpoint.name" autocomplete="off" />
-          </label>
-          <label class="settings__field">
-            <span>{{ ui.adminWebhookUrlLabel }}</span>
-            <input name="url" type="url" [value]="endpoint.url" autocomplete="off" />
-          </label>
+          <vc-input class="settings__field" [label]="ui.adminWebhookName"
+            name="name"
+            type="text"
+            [value]="endpoint.name"
+            autocomplete="off"
+          />
+          <vc-input class="settings__field" [label]="ui.adminWebhookUrlLabel"
+            name="url"
+            type="url"
+            [value]="endpoint.url"
+            autocomplete="off"
+          />
           <label class="settings__check">
             <input type="checkbox" name="enabled" [checked]="endpoint.enabled" />
             <span>{{ ui.adminWebhookActive }}</span>
@@ -333,10 +326,12 @@
           </button>
         </form>
         <form class="settings__cred" (submit)="rotateWebhook(endpoint.id, $event)">
-          <label class="settings__field">
-            <span>{{ ui.adminNewSigningSecret }}</span>
-            <input name="secret" type="password" value="" autocomplete="new-password" />
-          </label>
+          <vc-input class="settings__field" [label]="ui.adminNewSigningSecret"
+            name="secret"
+            type="password"
+            value=""
+            autocomplete="new-password"
+          />
           <button
             type="submit"
             class="admin-btn admin-btn--ghost"
@@ -347,18 +342,23 @@
         </form>
       }
       <form id="webhook-add-form" class="settings__fields" (submit)="addWebhook($event)">
-        <label class="settings__field">
-          <span>{{ ui.adminWebhookName }}</span>
-          <input name="name" type="text" autocomplete="off" />
-        </label>
-        <label class="settings__field">
-          <span>{{ ui.adminWebhookUrlLabel }}</span>
-          <input name="url" type="url" autocomplete="off" placeholder="https://example.com/hooks/vibechat" />
-        </label>
-        <label class="settings__field">
-          <span>{{ ui.adminNewSigningSecret }}</span>
-          <input name="secret" type="password" value="" autocomplete="new-password" />
-        </label>
+        <vc-input class="settings__field" [label]="ui.adminWebhookName"
+          name="name"
+          type="text"
+          autocomplete="off"
+        />
+        <vc-input class="settings__field" [label]="ui.adminWebhookUrlLabel"
+          name="url"
+          type="url"
+          autocomplete="off"
+          placeholder="https://example.com/hooks/vibechat"
+        />
+        <vc-input class="settings__field" [label]="ui.adminNewSigningSecret"
+          name="secret"
+          type="password"
+          value=""
+          autocomplete="new-password"
+        />
         <label class="settings__check">
           <input type="checkbox" name="enabled" />
           <span>{{ ui.adminWebhookActive }}</span>
@@ -402,28 +402,22 @@
       </div>
       <fieldset class="settings__fields" [disabled]="settingsBusy()">
         <div class="settings__row">
-          <label class="settings__field">
-            <span>{{ ui.adminMaxSizeBytes }}</span>
-            <input
-              form="admin-settings-form"
-              name="maxSizeBytes"
-              type="number"
-              min="1"
-              [max]="s.files.ceilingMaxSizeBytes"
-              [value]="s.files.maxSizeBytes"
-            />
-          </label>
-          <label class="settings__field">
-            <span>{{ ui.adminAttachmentsPerMessage }}</span>
-            <input
-              form="admin-settings-form"
-              name="maxAttachmentsPerMessage"
-              type="number"
-              min="1"
-              [max]="s.files.ceilingMaxAttachmentsPerMessage"
-              [value]="s.files.maxAttachmentsPerMessage"
-            />
-          </label>
+          <vc-input class="settings__field" [label]="ui.adminMaxSizeBytes"
+            formId="admin-settings-form"
+            name="maxSizeBytes"
+            type="number"
+            min="1"
+            [max]="s.files.ceilingMaxSizeBytes"
+            [value]="s.files.maxSizeBytes + ''"
+          />
+          <vc-input class="settings__field" [label]="ui.adminAttachmentsPerMessage"
+            formId="admin-settings-form"
+            name="maxAttachmentsPerMessage"
+            type="number"
+            min="1"
+            [max]="s.files.ceilingMaxAttachmentsPerMessage"
+            [value]="s.files.maxAttachmentsPerMessage + ''"
+          />
         </div>
       </fieldset>
     </div>
@@ -438,28 +432,22 @@
       </div>
       <fieldset class="settings__fields" [disabled]="settingsBusy()">
         <div class="settings__row">
-          <label class="settings__field">
-            <span>{{ ui.adminSendPerMinute }}</span>
-            <input
-              form="admin-settings-form"
-              name="sendPerMinute"
-              type="number"
-              min="1"
-              [max]="s.rateLimit.ceilingSendPerMinute"
-              [value]="s.rateLimit.sendPerMinute"
-            />
-          </label>
-          <label class="settings__field">
-            <span>{{ ui.adminHubPerMinute }}</span>
-            <input
-              form="admin-settings-form"
-              name="hubPerMinute"
-              type="number"
-              min="1"
-              [max]="s.rateLimit.ceilingHubPerMinute"
-              [value]="s.rateLimit.hubPerMinute"
-            />
-          </label>
+          <vc-input class="settings__field" [label]="ui.adminSendPerMinute"
+            formId="admin-settings-form"
+            name="sendPerMinute"
+            type="number"
+            min="1"
+            [max]="s.rateLimit.ceilingSendPerMinute"
+            [value]="s.rateLimit.sendPerMinute + ''"
+          />
+          <vc-input class="settings__field" [label]="ui.adminHubPerMinute"
+            formId="admin-settings-form"
+            name="hubPerMinute"
+            type="number"
+            min="1"
+            [max]="s.rateLimit.ceilingHubPerMinute"
+            [value]="s.rateLimit.hubPerMinute + ''"
+          />
         </div>
       </fieldset>
     </div>
@@ -481,17 +469,14 @@
           />
           <span>{{ ui.adminMessagingEditEnabled }}</span>
         </label>
-        <label class="settings__field">
-          <span>{{ ui.adminMessagingEditWindow }}</span>
-          <input
-            form="admin-settings-form"
-            name="editWindowMinutes"
-            type="number"
-            min="1"
-            max="525600"
-            [value]="s.messaging.editWindowMinutes ?? ''"
-          />
-        </label>
+        <vc-input class="settings__field" [label]="ui.adminMessagingEditWindow"
+          formId="admin-settings-form"
+          name="editWindowMinutes"
+          type="number"
+          min="1"
+          max="525600"
+          [value]="(s.messaging.editWindowMinutes ?? '') + ''"
+        />
         <p class="settings__meta">{{ ui.adminMessagingWindowHint }}</p>
         <span class="settings__field">{{ ui.adminMessagingRoles }}</span>
         @for (role of messagingRoles; track role.id) {
@@ -523,17 +508,14 @@
           />
           <span>{{ ui.adminMessagingDeleteEnabled }}</span>
         </label>
-        <label class="settings__field">
-          <span>{{ ui.adminMessagingDeleteWindow }}</span>
-          <input
-            form="admin-settings-form"
-            name="deleteWindowMinutes"
-            type="number"
-            min="1"
-            max="525600"
-            [value]="s.messaging.deleteWindowMinutes ?? ''"
-          />
-        </label>
+        <vc-input class="settings__field" [label]="ui.adminMessagingDeleteWindow"
+          formId="admin-settings-form"
+          name="deleteWindowMinutes"
+          type="number"
+          min="1"
+          max="525600"
+          [value]="(s.messaging.deleteWindowMinutes ?? '') + ''"
+        />
         <span class="settings__field">{{ ui.adminMessagingRoles }}</span>
         @for (role of messagingRoles; track role.id) {
           <label class="settings__check">
@@ -594,50 +576,38 @@
           />
           <span>{{ ui.adminPurgeEnabled }}</span>
         </label>
-        <label class="settings__field">
-          <span>{{ ui.adminRetentionDays }}</span>
-          <input
-            form="admin-settings-form"
-            name="retentionDays"
-            type="number"
-            min="1"
-            max="3650"
-            [value]="s.retention.retentionDays"
-          />
-        </label>
-        <label class="settings__field">
-          <span>{{ ui.adminDefaultDays }}</span>
-          <input
-            form="admin-settings-form"
-            name="retentionDefaultDays"
-            type="number"
-            min="1"
-            max="3650"
-            [value]="s.retention.defaultRetentionDays"
-          />
-        </label>
-        <label class="settings__field">
-          <span>{{ ui.adminAuditBatch }}</span>
-          <input
-            form="admin-settings-form"
-            name="retentionBatchSize"
-            type="number"
-            min="1"
-            max="2000"
-            [value]="s.retention.batchSize ?? 500"
-          />
-        </label>
-        <label class="settings__field">
-          <span>{{ ui.adminIntervalMin }}</span>
-          <input
-            form="admin-settings-form"
-            name="retentionIntervalMinutes"
-            type="number"
-            min="1"
-            max="1440"
-            [value]="s.retention.intervalMinutes ?? 60"
-          />
-        </label>
+        <vc-input class="settings__field" [label]="ui.adminRetentionDays"
+          formId="admin-settings-form"
+          name="retentionDays"
+          type="number"
+          min="1"
+          max="3650"
+          [value]="s.retention.retentionDays + ''"
+        />
+        <vc-input class="settings__field" [label]="ui.adminDefaultDays"
+          formId="admin-settings-form"
+          name="retentionDefaultDays"
+          type="number"
+          min="1"
+          max="3650"
+          [value]="s.retention.defaultRetentionDays + ''"
+        />
+        <vc-input class="settings__field" [label]="ui.adminAuditBatch"
+          formId="admin-settings-form"
+          name="retentionBatchSize"
+          type="number"
+          min="1"
+          max="2000"
+          [value]="(s.retention.batchSize ?? 500) + ''"
+        />
+        <vc-input class="settings__field" [label]="ui.adminIntervalMin"
+          formId="admin-settings-form"
+          name="retentionIntervalMinutes"
+          type="number"
+          min="1"
+          max="1440"
+          [value]="(s.retention.intervalMinutes ?? 60) + ''"
+        />
       </fieldset>
     </div>
 
@@ -665,17 +635,14 @@
           />
           <span>{{ ui.adminPreviewEnabled }}</span>
         </label>
-        <label class="settings__field">
-          <span>{{ ui.adminAuditTimeoutMs }}</span>
-          <input
-            form="admin-settings-form"
-            name="linkPreviewTimeoutMs"
-            type="number"
-            min="500"
-            max="15000"
-            [value]="s.linkPreview.timeoutMs"
-          />
-        </label>
+        <vc-input class="settings__field" [label]="ui.adminAuditTimeoutMs"
+          formId="admin-settings-form"
+          name="linkPreviewTimeoutMs"
+          type="number"
+          min="500"
+          max="15000"
+          [value]="s.linkPreview.timeoutMs + ''"
+        />
       </fieldset>
     </div>
 
@@ -702,19 +669,25 @@
           </label>
         </fieldset>
         <form id="admin-vapid-form" class="settings__cred" (submit)="rotateVapid($event)">
-          <label class="settings__field">
-            <span>{{ ui.adminPublicKey }}</span>
-            <!-- Base64 de ~87 caracteres: e o unico type=text longo da pagina. -->
-            <input class="settings__field-long" name="publicKey" type="text" value="" autocomplete="off" />
-          </label>
-          <label class="settings__field">
-            <span>{{ ui.adminPrivateKey }}</span>
-            <input name="privateKey" type="password" value="" autocomplete="new-password" />
-          </label>
-          <label class="settings__field">
-            <span>{{ ui.adminVapidSubject }}</span>
-            <input name="subject" type="text" [value]="push.vapidSubject ?? 'mailto:ops@localhost'" autocomplete="off" />
-          </label>
+          <!-- Base64 de ~87 caracteres: e o unico type=text longo da pagina. -->
+          <vc-input class="settings__field settings__field--longo" [label]="ui.adminPublicKey"
+            name="publicKey"
+            type="text"
+            value=""
+            autocomplete="off"
+          />
+          <vc-input class="settings__field" [label]="ui.adminPrivateKey"
+            name="privateKey"
+            type="password"
+            value=""
+            autocomplete="new-password"
+          />
+          <vc-input class="settings__field" [label]="ui.adminVapidSubject"
+            name="subject"
+            type="text"
+            [value]="push.vapidSubject ?? 'mailto:ops@localhost'"
+            autocomplete="off"
+          />
           <button
             type="submit"
             class="admin-btn admin-btn--ghost"
@@ -797,175 +770,3 @@
     <p class="admin-error" role="alert">{{ err }}</p>
   }
 }
-
-<style>
-  .settings__form-anchor {
-    display: none;
-  }
-
-  .settings__tabs {
-    margin-block: var(--vc-space-4) var(--vc-space-3);
-  }
-
-  .settings__status {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem var(--vc-space-4);
-    margin: 0 0 1.5rem;
-    padding: 0.75rem 0;
-    border-bottom: 1px solid var(--vc-border);
-  }
-
-  .settings__status-item {
-    display: grid;
-    gap: var(--vc-space-1);
-    min-width: 9rem;
-  }
-
-  .settings__status-label {
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--vc-ink-subtle);
-  }
-
-  .settings__status-item strong {
-    font-size: 0.92rem;
-    font-weight: 600;
-  }
-
-  .settings__status-on {
-    color: var(--vc-success);
-  }
-
-  .settings__status-off {
-    color: var(--vc-ink-muted);
-  }
-
-  .settings__status-src {
-    font-size: 0.78rem;
-    color: var(--vc-ink-muted);
-    font-family: var(--vc-font-mono);
-  }
-
-  .settings__section-desc {
-    margin: 0;
-    max-width: 58ch;
-    font-size: 0.85rem;
-    color: var(--vc-ink-muted);
-  }
-
-  .settings__block {
-    display: grid;
-    gap: 0.75rem;
-    padding: var(--vc-space-3) 0 0.25rem;
-    border-top: 1px dashed color-mix(in srgb, var(--vc-border) 85%, transparent);
-  }
-
-  .settings__block:first-of-type {
-    border-top: 0;
-    padding-top: var(--vc-space-1);
-  }
-
-  .settings__block-head {
-    display: grid;
-    gap: var(--vc-space-1);
-  }
-
-  .settings__meta {
-    margin: 0;
-    color: var(--vc-ink-muted);
-    font-size: 0.82rem;
-    line-height: 1.4;
-  }
-
-  .settings__meta code {
-    font-family: var(--vc-font-mono);
-    font-size: 0.78rem;
-  }
-
-  .settings__fields {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    display: grid;
-    gap: var(--vc-space-3);
-    min-inline-size: 0;
-  }
-
-  .settings__check {
-    /* Como a opcao se monta — a caixa, o alinhamento, o espaco ate o texto —
-       esta em .vc-choice, no styles.scss, e vale para todo label com checkbox
-       dentro. Aqui ficava uma segunda definicao da mesma coisa; sobrou o que e
-       so desta pagina.
-
-       E o label se esticava pelos 977px da coluna: um clique no vazio, a
-       centenas de pixels do texto, alternava a opcao, e o cursor dizia que ali
-       nao havia nada para clicar. O alvo passa a ser do tamanho do que se ve. */
-    inline-size: fit-content;
-    max-inline-size: 100%;
-    cursor: pointer;
-    font-size: 0.9rem;
-  }
-
-  .settings__row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--vc-space-3);
-  }
-
-  .settings__field {
-    display: grid;
-    gap: var(--vc-space-1);
-    min-width: 11rem;
-    flex: 1 1 11rem;
-  }
-
-  /* A regra --narrow saiu com a classe: a largura de um campo vem do que ele
-     guarda — admin-shared.scss decide pelo type do input — e nao de quem se
-     lembrou de escrever a classe. Eram treze campos com um atributo que nao
-     fazia nada. */
-
-  .settings__field span {
-    font-size: var(--vc-text-sm);
-    font-weight: 500;
-    color: var(--vc-ink-muted);
-  }
-
-  .settings__cred {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--vc-space-3);
-    align-items: end;
-    padding: var(--vc-space-3) 0.75rem;
-    border-left: 3px solid var(--vc-brand);
-    background: color-mix(in srgb, var(--vc-brand) 6%, transparent);
-    border-radius: 0 var(--vc-radius-sm) var(--vc-radius-sm) 0;
-  }
-
-  .settings__block--actions {
-    align-items: start;
-  }
-
-  .settings__footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--vc-space-3);
-    margin-top: 0.25rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--vc-border);
-    position: sticky;
-    bottom: 0;
-    background: color-mix(in srgb, var(--vc-surface-elevated) 92%, transparent);
-    backdrop-filter: blur(6px);
-    z-index: 1;
-  }
-
-  .settings__footer-hint {
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--vc-ink-muted);
-  }
-</style>

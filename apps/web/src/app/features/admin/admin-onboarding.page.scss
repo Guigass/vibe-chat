@@ -15,10 +15,10 @@
   outline: none;
 }
 
-.admin-onboarding h2:focus-visible {
-  outline: 2px solid var(--vc-brand);
-  outline-offset: 2px;
-}
+/* O :focus-visible global em styles.scss traz !important e vence qualquer
+   regra local. As duas que viviam aqui — uma para o h2, outra para botoes,
+   campos e textareas — repetiam-no letra por letra e nunca chegavam a
+   aplicar-se. */
 
 .admin-choice {
   display: grid;
@@ -56,13 +56,6 @@
   color: var(--vc-ink);
   font: inherit;
   font-size: 1rem;
-}
-
-.admin-onboarding button:focus-visible,
-.admin-onboarding input:focus-visible,
-.admin-onboarding textarea:focus-visible {
-  outline: 2px solid var(--vc-brand);
-  outline-offset: 2px;
 }
 
 .admin-onboarding progress {

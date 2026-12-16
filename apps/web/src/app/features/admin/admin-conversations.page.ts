@@ -22,7 +22,7 @@ interface ConversationOption {
   standalone: true,
   imports: [DatePipe, Badge, ...HlmSelectImports, EmptyState],
   templateUrl: './admin-conversations.page.html',
-  styleUrl: './admin-shared.scss',
+  styleUrls: ['./admin-shared.scss', './admin-conversations.page.scss'],
 })
 export class AdminConversationsPage implements OnInit {
   readonly areaId: AdminAreaId = 'conversations';

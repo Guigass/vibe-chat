@@ -7,11 +7,14 @@ import { EmptyState } from '../../shared/ui';
 /* Caminhos diretos: o barril shared/ui fecha ciclo com o incident-banner. */
 import { Button } from '../../shared/ui/button/button';
 import { Modal } from '../../shared/ui/modal/modal';
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
+import { Textarea } from '../../shared/ui/textarea/textarea';
 
 @Component({
   selector: 'vc-admin-mcp',
   standalone: true,
-  imports: [Button, EmptyState, Modal],
+  imports: [Button, EmptyState, Modal, Select, Textarea, VcInput],
   templateUrl: './admin-mcp.page.html',
   styleUrl: './admin-shared.scss',
 })
@@ -20,6 +23,20 @@ export class AdminMcpPage implements OnInit {
   readonly ui = ui;
   readonly impacts = ['read', 'write-reversible', 'write-high-impact', 'external-communication'] as const;
   readonly classifications = ['public', 'internal', 'confidential', 'restricted'];
+  /* "write-high-impact" num menu nao e uma escolha: e o identificador que o
+     servidor guarda. O valor fica, o rotulo e que se le. */
+  readonly opcoesImpacto = [
+    { value: 'read', label: ui.mcpImpactRead },
+    { value: 'write-reversible', label: ui.mcpImpactWriteReversible },
+    { value: 'write-high-impact', label: ui.mcpImpactWriteHigh },
+    { value: 'external-communication', label: ui.mcpImpactExternal },
+  ];
+  readonly opcoesClassificacao = [
+    { value: 'public', label: ui.dlpPublic },
+    { value: 'internal', label: ui.dlpInternal },
+    { value: 'confidential', label: ui.dlpConfidential },
+    { value: 'restricted', label: ui.dlpRestricted },
+  ];
 
   private readonly api = inject(McpApiService);
   readonly ctx = inject(AdminContextService);
@@ -196,10 +213,6 @@ export class AdminMcpPage implements OnInit {
       case 'revoked': return ui.mcpRevoke;
       default: return status;
     }
-  }
-
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
   }
 
   private async touch(action: (workspaceId: string, serverId: string, key: string) => Promise<McpServerDetail>): Promise<void> {

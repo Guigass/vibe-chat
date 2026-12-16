@@ -1066,3 +1066,292 @@ um capricho dele:
 - A data de cada versão saía em cru: `2026-12-16T17:01:04.88821+00:00`. As
   outras onze datas do app já passam por `date:'short'`. Um teste novo
   recusa qualquer `createdAt` e companhia impressos sem formatação.
+
+## A tela que ninguém tinha olhado
+
+`/compliance` — legal hold, eDiscovery, DLP, exportação para SIEM, policy
+packs e administração delegada. Mil e setenta e três linhas em cinco
+ficheiros, e **zero peças do sistema** em qualquer um deles.
+
+Na tela: tudo numa coluna só, seis assuntos empilhados que nada têm a ver uns
+com os outros. Selects de **24px ao lado de outros de 40**, na mesma tela.
+`h2` e `h3` com o mesmo tamanho e o mesmo peso — nenhuma hierarquia. Dados
+tabulares escritos como texto corrido com pontos médios: `users · 0 ·
+Estável · Nenhuma ação`, `requested · workspace · motivo`. E um botão de
+criar caso cujo rótulo era o título da própria secção.
+
+### Por que 24 e 40 na mesma tela
+
+A página vestia os seus campos com duas regras de elemento:
+
+```
+button, input, select, textarea { font: inherit; max-width: 100%; }
+input, select, textarea, button { min-height: var(--vc-control-height); }
+```
+
+A doença que já tirei de sete painéis e do editor de canvas — mas aqui com
+um agravante: estilos de componente são **encapsulados**. A regra alcançava
+os campos da própria página e deixava **nus** os dos quatro painéis filhos.
+Daí 40px de um lado e 24 do outro, a dois centímetros de distância.
+
+### O que ficou
+
+- **Seis abas** em vez de uma coluna: quem vem pedir um hold já não rola por
+  DLP, SIEM e policy packs para lá chegar. A aba que abre é a primeira que a
+  pessoa pode ver — um responsável de DLP não aterra numa negação.
+- Campos e botões pelas peças, nos cinco ficheiros. Medido na Delegação:
+  **4 campos, 2 botões, 6 blocos**, todos do sistema. Os únicos elementos
+  sem classe são os checkbox e rádios dentro de `.vc-choice`, que é como o
+  sistema os quer.
+- `.compliance__bloco` e companhia mudaram-se para `styles.scss`: é o único
+  ficheiro sem encapsulamento, e por isso o único que alcança os filhos.
+- As listas de pontos médios viraram linhas com lugares: nome, valor, estado.
+- Estados vazios onde havia títulos sobre o nada — "Alertas" sem nada por
+  baixo lia-se como falha de carregamento.
+- `Administração delegada` aparecia duas vezes seguidas como título: o bloco
+  do formulário passou a chamar-se pela ação.
+
+### O teste que não apanhou isto
+
+Eu já tinha um teste contra esta doença — mas olhava só para os sete painéis
+da barra lateral, os únicos lugares onde eu a tinha visto. E procurava
+`border`/`background`/`padding`; o compliance usava `min-height` e `font`.
+
+Agora varre o app inteiro, e aceita só os resets de `styles.scss` — onde um
+reset de elemento deve mesmo morar, por ser o único ficheiro que alcança os
+componentes filhos. Pelo caminho apanhou duas regras de `:focus-visible` no
+admin-onboarding que repetiam, letra por letra, uma regra global com
+`!important` — nunca chegavam a aplicar-se.
+
+## A oitava cópia, e o que ela escondia
+
+O teste novo — o que varre o app inteiro em vez dos sete painéis — apanhou
+uma que eu nunca tinha aberto: `topic-board.css`.
+
+```
+.topic-board__list button,
+.topic-board__composer textarea,
+.topic-board__create input,
+.topic-board__bar select { border; border-radius; padding; }
+```
+
+A mesma doença, pela oitava vez. Na tela: a linha de um tópico com cara de
+campo vazio, e o campo de escrever com cara de botão.
+
+E logo abaixo, companhia pior:
+
+```
+.topic-board__list button:focus-visible,
+.topic-board__create input:focus-visible,
+.topic-board__composer textarea:focus-visible,
+.topic-board button:focus-visible { outline: none; }
+```
+
+Quatro seletores a apagar o anel de foco. O `:focus-visible` global tem
+`!important` e já os vencia, então ninguém perdeu o foco de facto — mas a
+intenção estava escrita no ficheiro, à espera do dia em que o global
+mudasse.
+
+Tudo passou às peças: dois `vc-input`, um `vc-textarea`, um `vc-select`,
+quatro `vc-button`, um `vc-empty-state`. A linha do tópico ganhou classe
+própria, com aparência de linha de lista e não de campo. Medido depois:
+select 36px (compacto, como deve), campos e botões 40px.
+
+E as mensagens dentro de um tópico eram `display: flex` com `align-items:
+center` — autor e corpo lado a lado numa linha de 24px: "Alice Medimos pelo
+p95 do envio até o ack do hub" tudo corrido. Agora são bolhas de 70% da
+largura, com quem escreveu por cima e, se forem minhas, à direita.
+
+### A peça que engolia a dica
+
+Ao migrar, passei `title` + `description` + `inline` ao `vc-empty-state`. Só
+apareceu o título. A descrição vivia **dentro do ramo de baixo** do template,
+e no modo inline era descartada sem erro e sem aviso.
+
+Nenhum consumidor do app passava as três — mas o próximo que passasse ia
+perder a dica a caminho da tela, sem perceber porquê. A peça passou a
+mostrá-la nos dois modos, e um teste de contrato fixa isso.
+
+## Dados crus a vazar para a tela
+
+Na lista de holds, a pílula de estado dizia `requested`. É o valor que o
+backend guarda, não uma palavra: `LegalHoldStatus.Requested`. Os quatro
+estados ganharam tradução nos dez idiomas. A capacidade de um responsável
+(`hold`, `audit.export`) já tinha rótulo nos rádios do formulário ao lado —
+agora a lista usa o mesmo.
+
+## Quarenta e sete campos escritos à mão
+
+`admin-settings.page.html` era o pior ficheiro do app: 47 elementos de
+formulário sem uma peça. Vinte e seis campos de verdade (texto, e-mail, URL,
+senha, número) mais 21 caixas de seleção.
+
+A aparência deles estava escrita no `admin-shared.scss`, por seletor de
+elemento:
+
+```
+.settings__field input,
+.settings__field select { height; padding; border; border-radius; background; }
+```
+
+E porquê? Porque **a peça não dava conta**. O `vc-input` tinha `min` e não
+tinha `max`. A porta de SMTP vai até 65535; o tamanho de ficheiro, até um
+tecto que o próprio servidor devolve (`ceilingMaxSizeBytes`). Sem `max`, o
+navegador aceita qualquer número e só o servidor recusa — depois de a pessoa
+gravar. Treze campos ficaram crus por falta de um atributo.
+
+A peça ganhou `max`. Os 26 campos passaram a `vc-input`, e as regras de
+elemento saíram do SCSS. O que ficou é só o que é decisão desta página: a
+largura por tipo — número em 9rem, texto e e-mail em 24rem, URL e senha na
+linha inteira. Essas regras já estavam lá, bem pensadas e bem comentadas;
+mudaram de `.settings__field:has(…)` para `vc-input.settings__field:has(…)`.
+
+Medido depois, na aba Limites: **zero campos crus**, altura 40px, largura
+144px nos numéricos, e o `max` no DOM de todos — 65535 na porta, 10485760
+no tamanho, 3650 na retenção, 2000 no batch, 15000 no timeout. O
+formulário continua a recolher os 32 campos pelo `form=`, e gravar um valor
+e lê-lo de volta funciona.
+
+### Onde o tipo parou
+
+`model('')` tem o mesmo tipo nos dois sentidos. Alargá-lo para
+`string | number` obrigaria todo consumidor que escuta `valueChange` a
+aceitar números que nunca chegam — um `<input>` devolve sempre texto. Então
+`value` ficou texto, `min` e `max` (que são só atributo) aceitam os dois, e
+quem guarda número converte na passagem.
+
+## Os três painéis de IA
+
+`admin-mcp`, `admin-ai-bots` e `admin-ai-skills` — 37 elementos crus entre
+os três, todos com o mesmo gesto: `<label>{{ ui.X }}<input [value]="…"
+(input)="patch({ y: inputValue($event) })" /></label>`. Cada página tinha a
+sua cópia de `inputValue(event)`, três funções idênticas a tirar `.value` de
+um evento porque nada mais o fazia. As três sumiram com a migração: a peça
+entrega o texto.
+
+### Identificadores a passar por rótulos
+
+Três menus mostravam o que o servidor guarda:
+
+- Classe de impacto de uma ferramenta MCP: `read`, `write-reversible`,
+  `write-high-impact`, `external-communication`. "write-high-impact" num
+  menu não é uma escolha; é um identificador. Ganharam rótulo nos dez
+  idiomas.
+- Classificação de uma ferramenta MCP e de uma skill, e classe de dados de
+  um bot: `public`, `internal`, `confidential`, `restricted` — as mesmas
+  quatro etiquetas que o painel de DLP já traduzia. Agora as quatro telas
+  usam o mesmo vocabulário, em vez de três listas em inglês ao lado de uma
+  em português.
+
+O valor guardado não mudou: só o que se lê.
+
+### Onde o número encontra o campo
+
+Três campos do bot guardam número — orçamento diário, turnos, tokens de
+saída. `numberValue(event)` tirava o valor do evento e convertia; com a
+peça, o que chega já é texto, e a conversão passou a `numeroDe(texto)`. Em
+branco dá 0, não `NaN`: `NaN` atravessa o JSON como `null` e o servidor
+devolve erro de validação sem dizer qual campo.
+
+## Paredes de campos
+
+Migrar os campos resolveu a aparência deles e deixou um problema maior à
+vista: nas três páginas, os campos ficavam numa coluna só, cada um esticado
+na largura inteira do formulário.
+
+- MCP: seis campos seguidos. Onde a identificação do servidor acaba e a
+  autenticação começa? Não dizia.
+- Skills: oito, três deles textareas. Uma parede.
+- Bots: as abas já agrupavam, mas dentro de cada uma era a mesma coluna; e a
+  caixa "Pode ser chamado em conversa direta" vinha **abaixo** do rótulo,
+  como se fosse um campo de texto. Numa escolha, o rótulo é o que está ao
+  lado da caixa.
+
+Entrou `.admin-bloco` — um `fieldset` com moldura e um `h3` que diz de que
+trata o grupo — e `.admin-bloco--par`, que põe dois ou três campos por linha
+quando há espaço (`auto-fit, minmax(14rem, 1fr)`). Um campo de 36rem para
+guardar "Audience" promete uma resposta que nunca vem.
+
+Título, escolha, parágrafo e textarea tomam a linha inteira: uma caixa de
+marcar a disputar coluna com dois campos quebra o rótulo em duas linhas e
+fica alinhada pelo topo, longe do texto a que pertence.
+
+Medido depois: MCP em dois blocos (Servidor, Autenticação) de três campos
+cada; Skills em três (Identidade, Comportamento, Alcance); Bots com três
+campos de 262px em linha na Identidade e três de 353px nos Limites.
+
+### Dois testes que já não descreviam o produto
+
+A migração do admin-settings fez cair dois testes meus de passadas
+anteriores. Ambos exigiam o que eu acabara de remover: a regra
+`.settings__field input,` com a altura, e o seletor
+`.settings__field:has(input.settings__field-long)`. Não eram falsos
+positivos — descreviam fielmente um produto que deixou de existir. Foram
+reescritos para o que é verdade agora: a altura vem da peça, a página só
+decide a largura, e o campo longo marca-se no host em vez de depender de uma
+classe no `<input>`.
+
+## Trezentas e setenta e cinco linhas de CSS global disfarçado
+
+No fim do `admin-settings.page.html` havia um `<style>`. Dentro dele, 169
+linhas: `.settings__status`, `.settings__block`, `.settings__row`,
+`.settings__footer` e companhia.
+
+Um `<style>` dentro de um template HTML **não é encapsulado**. O Angular
+deixa-o ir para o documento, e essas regras valiam para o app inteiro — não
+para a página que as escreveu. Era o oposto exato do problema do
+compliance: lá, regras encapsuladas não alcançavam quem precisava; aqui,
+regras que deviam ser de uma página alcançavam todas.
+
+Mudaram-se para o `admin-shared.scss`, onde o encapsulamento as prende ao
+admin. Pelo caminho, doze medidas à mão viraram token: `0.72rem`,
+`0.78rem`, `0.8rem`, `0.82rem`, `0.85rem`, `0.9rem` e `0.92rem` — **sete
+tamanhos de letra** para dizer "pequeno" e "normal". Mais `0.75rem`,
+`1.5rem`, `1rem` e `0.25rem` de espaçamento.
+
+Visto depois: a faixa de estado com os seus quatro itens, os blocos e o
+rodapé intactos, e o rótulo de estado agora em 12px — o `--vc-text-xs` do
+sistema, não um decimal escolhido à mão.
+
+### E mais três
+
+Procurando o padrão, apareceram outros três: `admin-overview` (86 linhas),
+`admin-members` (74) e `admin-conversations` (52). Com nomes de classe que
+pedem colisão: `.stat`, `.meta`, `.health`, `.invite`, `.dept`. `.meta` é
+usado em seis ficheiros do app, incluindo três do chat — e a regra
+`.meta h2 { … }` do admin, sendo global, valia em todos eles.
+
+Os três foram para o `admin-shared.scss` com as mesmas trocas de token. As
+páginas ficaram intactas: a visão geral com os seus oito cartões de 221×100
+e a saúde dos três serviços; membros com o convite, os departamentos e a
+tabela de três linhas; conversas com a busca e os dois filtros.
+
+Um teste varre agora todos os templates do app: **zero** `<style>`.
+
+## As fontes de conhecimento dos bots
+
+`admin-ai-knowledge`: nome, classificação, tipo e o campo da fonte, numa
+coluna. O campo da fonte muda com o tipo — texto colado, endereço, ou página
+do workspace — e isso não se via: três campos alternativos no mesmo nível
+dos outros. Agora são dois blocos: o que a fonte é, e de onde ela vem. A
+classificação usa as mesmas quatro etiquetas do DLP.
+
+`setKind(event: Event)` recebia um evento para lhe tirar o `.value`; passou
+a `setKind(value: string)`, que é o que a peça entrega. Era a quarta cópia
+de `inputValue` a sair.
+
+### E depois, cada página com o seu
+
+Mover as 375 linhas para um ficheiro só fez `admin-shared.scss` passar dos
+8 kB que o orçamento do Angular avisa. Baixar o orçamento não é resposta —
+o CSS seria o mesmo, só sem o aviso.
+
+A resposta é que o estilo da visão geral não pertence à página de membros.
+Cada uma ficou com o seu `admin-settings.page.scss` (179 linhas),
+`admin-overview.page.scss` (90), `admin-members.page.scss` (78) e
+`admin-conversations.page.scss` (56), ligadas por `styleUrls` ao lado do
+partilhado, que voltou a 525 linhas. O aviso desapareceu; o que sobra é o
+do `shell.page.scss`, que já lá estava.
+
+O total inicial do bundle caiu de **61,94 kB para 60,52 kB**: o CSS que
+viajava inline dentro de quatro templates agora comprime como os outros.

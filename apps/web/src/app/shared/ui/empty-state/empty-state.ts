@@ -20,6 +20,11 @@ import { Component, computed, input } from '@angular/core';
     <div class="vc-empty" [class.vc-empty--inline]="inline()" [attr.role]="role()">
       @if (inline()) {
         <p class="vc-empty__line">{{ title() }}</p>
+        <!-- A descricao vivia so no ramo de baixo: quem passava as duas com
+             inline perdia a dica, sem erro nenhum a dizer-lho. -->
+        @if (description()) {
+          <p class="vc-empty__dica">{{ description() }}</p>
+        }
       } @else {
         <!-- O nivel escolhe a etiqueta do titulo, e so ela: a descricao e a
              mesma nos dois, e ficar dentro de um dos ramos a fazia sumir. -->
@@ -57,6 +62,11 @@ import { Component, computed, input } from '@angular/core';
     }
     /* Um filtro sem resultado e uma nota ao lado do que se filtrou, nao um
        convite: fica onde a lista estaria, discreto, sem ocupar a coluna. */
+    .vc-empty__dica {
+      margin: var(--vc-space-1) 0 0;
+      font-size: var(--vc-text-xs);
+    }
+
     .vc-empty--inline {
       text-align: start;
       padding: var(--vc-space-3) 0;

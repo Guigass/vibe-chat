@@ -166,8 +166,8 @@
 
 .admin-form {
   display: grid;
-  gap: var(--vc-space-3);
-  max-width: 36rem;
+  gap: var(--vc-space-4);
+  max-width: 48rem;
   margin: 0;
 }
 
@@ -209,6 +209,49 @@
 .admin-form textarea {
   min-height: 6rem;
   resize: vertical;
+}
+
+/* Um bloco dentro de um formulario: diz de que trata o grupo de campos que
+   se segue. Seis a oito campos empilhados numa coluna so sao uma parede, e
+   quem a le nao sabe onde um assunto acaba e outro comeca. */
+.admin-bloco {
+  /* E um fieldset: o h3 dentro dele nomeia o grupo, e o navegador nao lhe
+     da moldura nenhuma por conta propria. Zerar e preciso porque o default
+     de um fieldset traz borda e margem laterais que ninguem pediu. */
+  margin: 0;
+  display: grid;
+  gap: var(--vc-space-3);
+  min-width: 0;
+  padding: var(--vc-space-4);
+  border: 1px solid var(--vc-border-subtle);
+  border-radius: var(--vc-radius-lg);
+  background: var(--vc-surface);
+}
+
+.admin-bloco > h3 {
+  margin: 0;
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vc-ink-muted);
+}
+
+/* Dois campos por linha quando ha espaco: um campo de 36rem para guardar
+   "Audience" promete uma resposta que nunca vem. */
+.admin-bloco--par {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  align-items: start;
+}
+
+/* O titulo, uma escolha e um textarea ocupam a linha toda: uma caixa de
+   marcar a disputar coluna com dois campos quebra o rotulo em duas linhas e
+   fica alinhada pelo topo, longe do texto a que pertence. */
+.admin-bloco--par > h3,
+.admin-bloco--par > .vc-choice,
+.admin-bloco--par > p,
+.admin-bloco--par > vc-textarea {
+  grid-column: 1 / -1;
 }
 
 .admin-panel {
@@ -437,24 +480,14 @@
 .settings__field {
   display: grid;
   gap: var(--vc-space-1);
+  min-inline-size: 0;
 }
 
-/* Vinham do <style> do template, so com padding: sem altura, fechavam em 42px
-   — entrelinha 24, padding 16, bordas 2 — ao lado de selects e botoes de 40. */
-.settings__field input,
-.settings__field select {
-  /* Sem largura propria o input ficava no tamanho padrao do navegador (~20
-     caracteres) e estourava o campo estreito, em vez de acompanha-lo. */
-  inline-size: 100%;
-  min-inline-size: 0;
-  height: var(--vc-control-height);
-  padding: 0 var(--vc-space-2);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-sunken);
-  color: var(--vc-ink);
-  font: inherit;
-}
+/* Aqui estava a aparencia dos campos desta pagina, escrita a mao por seletor
+   de elemento: altura, padding, borda, raio, fundo. Vinte e seis campos
+   passaram a vc-input, que ja traz tudo isso e mais o que faltava — hint,
+   erro, required, o id que liga o rotulo ao controle. A pagina fica so com
+   a largura, que e decisao sua. */
 
 /* A largura de um campo vinha do container em que o autor o pos, nao do que o
    campo guarda. .settings__fields e um grid de uma coluna, entao tudo que cai
@@ -464,7 +497,7 @@
    longa, e oito campos numericos atravessavam a tela para caber quatro
    digitos. Agora a largura vem do tipo: o maior numero da pagina (10485760)
    cabe folgado em 9rem. */
-.settings__field:has(input[type='number']) {
+vc-input.settings__field:has(input[type='number']) {
   flex: 0 1 9rem;
   /* O min-width de 11rem da regra base vence qualquer max-width — e por CSS,
      nao por especificidade — entao sem zera-lo o campo nunca encolhe. Era o
@@ -474,25 +507,18 @@
   max-inline-size: 9rem;
 }
 
-.settings__field:has(input[type='text']),
-.settings__field:has(input[type='email']) {
+vc-input.settings__field:has(input[type='text']):not(.settings__field--longo),
+vc-input.settings__field:has(input[type='email']) {
   max-inline-size: 24rem;
 }
 
 /* Enderecos, chaves e segredos sao longos de verdade e ficam com a linha. */
-.settings__field:has(input[type='url']),
-.settings__field:has(input[type='password']),
-.settings__field:has(input.settings__field-long) {
+vc-input.settings__field:has(input[type='url']),
+vc-input.settings__field:has(input[type='password']),
+vc-input.settings__field--longo {
   flex: 1 1 100%;
   max-inline-size: none;
 }
 
-.settings__field textarea {
-  min-height: var(--vc-control-height);
-  padding: var(--vc-space-2);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-sunken);
-  color: var(--vc-ink);
-  font: inherit;
-}
+/* O textarea desta pagina tinha a mesma aparencia a mao. Nao ha nenhum
+   aqui agora; quando voltar, e vc-textarea. */

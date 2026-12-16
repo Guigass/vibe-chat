@@ -43,14 +43,43 @@
 
     @if (!selected()) {
       <form class="admin-form" (submit)="$event.preventDefault(); save()">
-        <label>{{ ui.aiBotName }}<input [value]="draft().name" (input)="patch({ name: inputValue($event) })" /></label>
-        <label>{{ ui.mcpEndpoint }}<input [value]="draft().endpoint" (input)="patch({ endpoint: inputValue($event) })" /></label>
-        <label>{{ ui.mcpAllowlist }}<input [value]="draft().allowlist" (input)="patch({ allowlist: inputValue($event) })" /></label>
-        <label>{{ ui.mcpToken }}<input type="password" autocomplete="off" [value]="draft().token" (input)="patch({ token: inputValue($event) })" /></label>
-        <label>{{ ui.mcpAudience }}<input [value]="draft().audience" (input)="patch({ audience: inputValue($event) })" /></label>
-        <label>{{ ui.mcpResource }}<input [value]="draft().resource" (input)="patch({ resource: inputValue($event) })" /></label>
+        <!-- Seis campos numa coluna so nao diziam onde a identificacao do
+             servidor acabava e a autenticacao comecava. -->
+        <fieldset class="admin-bloco admin-bloco--par">
+          <h3>{{ ui.mcpBlockServer }}</h3>
+        <vc-input [label]="ui.aiBotName"
+          [value]="draft().name"
+          (valueChange)="patch({ name: $event })"
+        />
+        <vc-input [label]="ui.mcpEndpoint"
+          [value]="draft().endpoint"
+          (valueChange)="patch({ endpoint: $event })"
+        />
+        <vc-input [label]="ui.mcpAllowlist"
+          [value]="draft().allowlist"
+          (valueChange)="patch({ allowlist: $event })"
+        />
+        </fieldset>
+
+        <fieldset class="admin-bloco admin-bloco--par">
+          <h3>{{ ui.mcpBlockAuth }}</h3>
+        <vc-input [label]="ui.mcpToken"
+          type="password"
+          autocomplete="off"
+          [value]="draft().token"
+          (valueChange)="patch({ token: $event })"
+        />
+        <vc-input [label]="ui.mcpAudience"
+          [value]="draft().audience"
+          (valueChange)="patch({ audience: $event })"
+        />
+        <vc-input [label]="ui.mcpResource"
+          [value]="draft().resource"
+          (valueChange)="patch({ resource: $event })"
+        />
+        </fieldset>
         <p class="admin-note">{{ ui.mcpNoSecret }}</p>
-        <button type="submit" class="admin-btn">{{ ui.aiBotSave }}</button>
+        <vc-button type="submit">{{ ui.aiBotSave }}</vc-button>
       </form>
     } @else {
       <section data-testid="mcp-detail">
@@ -83,29 +112,36 @@
             @if (tool.inputSchema) {
               <pre class="mono">{{ tool.inputSchema }}</pre>
             }
-            <label>{{ ui.mcpImpact }}
-              <select [value]="impact()" (change)="impact.set(inputValue($event))">
-                @for (item of impacts; track item) {
-                  <option [value]="item">{{ item }}</option>
-                }
-              </select>
-            </label>
+            <vc-select
+              [label]="ui.mcpImpact"
+              [value]="impact()"
+              (valueChange)="impact.set($event)"
+              [options]="opcoesImpacto"
+            />
             <p>
               <button type="button" class="admin-btn" (click)="approve(tool)">{{ ui.mcpApprove }}</button>
             </p>
-            <label>{{ ui.aiKnowledgeBotId }}<input [value]="botId()" (input)="botId.set(inputValue($event))" /></label>
-            <label>{{ ui.aiSkillClassification }}
-              <select [value]="classification()" (change)="classification.set(inputValue($event))">
-                @for (item of classifications; track item) {
-                  <option [value]="item">{{ item }}</option>
-                }
-              </select>
-            </label>
-            <label>{{ ui.mcpChannel }}<input [value]="channelId()" (input)="channelId.set(inputValue($event))" /></label>
+            <vc-input [label]="ui.aiKnowledgeBotId"
+              [value]="botId()"
+              (valueChange)="botId.set($event)"
+            />
+            <vc-select
+              [label]="ui.aiSkillClassification"
+              [value]="classification()"
+              (valueChange)="classification.set($event)"
+              [options]="opcoesClassificacao"
+            />
+            <vc-input [label]="ui.mcpChannel"
+              [value]="channelId()"
+              (valueChange)="channelId.set($event)"
+            />
             <p>
               <button type="button" class="admin-btn admin-btn--ghost" (click)="grant(tool)">{{ ui.mcpGrant }}</button>
             </p>
-            <label>{{ ui.mcpArguments }}<textarea [value]="argumentsText()" (input)="argumentsText.set(inputValue($event))"></textarea></label>
+            <vc-textarea [label]="ui.mcpArguments"
+              [value]="argumentsText()"
+              (valueChange)="argumentsText.set($event)"
+            />
             <p>
               <button type="button" class="admin-btn" (click)="call(tool)">{{ ui.mcpCall }}</button>
             </p>

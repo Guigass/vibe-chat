@@ -348,15 +348,24 @@ describe('a altura de um controle', () => {
   });
 
   it('nao e redefinida solta no template do admin', () => {
-    // Os campos de .settings__field so tinham padding, sem altura, e vinham
-    // de um <style> dentro do proprio template.
+    /* Tres passadas sobre o mesmo sitio. Primeiro os campos de
+       .settings__field so tinham padding, sem altura, num <style> dentro do
+       template: fechavam em 42px ao lado de botoes de 40. Depois a regra
+       mudou-se para o SCSS compartilhado, com a altura. Agora os 26 campos
+       desta pagina sao vc-input, e a altura vem da peca — o SCSS fica so com
+       a largura por tipo, que e decisao desta pagina e de mais nenhuma. */
     const template = leia('apps/web/src/app/features/admin/admin-settings.page.html');
-    const estilo = template.slice(template.indexOf('<style>'));
-    expect(estilo).not.toContain('.settings__field input,');
+    /* Os unicos <input> que restam sao as 21 caixas de marcar, que o
+       .vc-choice e o .settings__check vestem — a peca vc-input e para campos
+       que guardam um valor escrito, nao para uma escolha. */
+    const crus = [...template.matchAll(/<input\b[\s\S]{0,200}?>/g)].map((m) => m[0]);
+    expect(crus.filter((tag) => !tag.includes("type=\"checkbox\""))).toEqual([]);
+    expect((template.match(/<vc-input\b/g) ?? []).length).toBeGreaterThan(20);
 
     const compartilhado = leia('apps/web/src/app/features/admin/admin-shared.scss');
-    expect(compartilhado).toContain('.settings__field input,');
-    expect(compartilhado).toContain('height: var(--vc-control-height);');
+    const semComentario = semComentarios(compartilhado);
+    expect(semComentario).not.toContain('.settings__field input,');
+    expect(semComentario).toContain('max-inline-size: 9rem');
   });
 
   it('nao e a mesma coisa que a altura de uma linha de lista', () => {
@@ -447,21 +456,29 @@ describe('a pagina de Configuracoes do admin', () => {
     const scss = leia('apps/web/src/app/features/admin/admin-shared.scss');
     // Sem zerar o min-width da regra base, nenhum max-width encolhe o campo:
     // em CSS o minimo vence o maximo.
-    const numero = scss.match(/\.settings__field:has\(input\[type='number'\]\) \{[^}]*\}/s);
+    /* O seletor ganhou o vc-input a frente quando os campos passaram a peca:
+       sem ele, a regra casaria qualquer .settings__field, inclusive uma que
+       nao seja campo. O :has continua a olhar o <input> la dentro, que leva
+       o type como atributo. */
+    const numero = scss.match(/vc-input\.settings__field:has\(input\[type='number'\]\) \{[^}]*\}/s);
     expect(numero).toBeTruthy();
     expect(numero![0]).toContain('min-inline-size: 0');
     expect(numero![0]).toContain('max-inline-size: 9rem');
-    // :has(input.x) e :has(input[type='text']) empatam em especificidade, e ai
-    // a ordem decide; :has(.x) sozinho perde e o campo longo nao estica.
-    expect(scss).toContain(".settings__field:has(input.settings__field-long)");
+    /* O campo longo deixou de depender de uma classe no <input>, que ja nao
+       escrevemos: e uma classe no host, e por isso nao empata mais com
+       :has(input[type='text']) — por isso o :not() ao lado. */
+    expect(scss).toContain('vc-input.settings__field--longo');
+    expect(scss).toContain(":has(input[type='text']):not(.settings__field--longo)");
   });
 
   it('tem uma definicao so para a opcao', () => {
     // Eram tres copias de .settings__check, e a do painel de auditoria usava
     // align-items: flex-start: as duas opcoes dele saiam com a caixa colada no
     // topo, 2,8px acima do texto, entre 29 opcoes centradas.
+    /* A regra desta pagina mudou-se do <style> do template para o SCSS
+       proprio da pagina, com as outras 169 linhas que viviam ali. */
     for (const arquivo of [
-      'apps/web/src/app/features/admin/admin-settings.page.html',
+      'apps/web/src/app/features/admin/admin-settings.page.scss',
       'apps/web/src/app/features/admin/content-audit-panel.scss',
     ]) {
       const regra = leia(arquivo).match(/\.settings__check \{[^}]*\}/s);
@@ -1197,5 +1214,62 @@ describe('as confirmacoes que o produto pede', () => {
       }
     }
     expect(usos).toEqual([]);
+  });
+});
+
+describe('a doenca comum, no app inteiro', () => {
+  /* O teste de cima cobria os sete paineis da barra lateral — os unicos
+     lugares onde eu ja tinha visto isto. A pagina de compliance tinha a
+     mesma coisa, com outras propriedades, e passou meses ali:
+
+       button, input, select, textarea { font: inherit; max-width: 100%; }
+       input, select, textarea, button { min-height: var(--vc-control-height); }
+
+     Agora a varredura e do app todo. */
+
+  /* O que caracteriza a doenca: vestir os dois com a mesma aparencia ou a
+     mesma altura fixa. font: inherit, min-width de alvo e o estado disabled
+     sao resets legitimos, e vivem no global de proposito. */
+  const APARENCIA = /(^|;)\s*(border|border-radius|background|padding|height|min-height|block-size)\s*:/;
+  const CAMPO = /(^|[\s,>])(input|textarea|select)([\s,:[]|$)/;
+  const BOTAO = /(^|[\s,>])button([\s,:[]|$)/;
+
+  it('nao existe fora dos resets globais', () => {
+    const doentes: string[] = [];
+    for (const { rel, texto } of todosOsEstilos()) {
+      /* styles.scss e onde um reset de elemento deve morar: e o unico
+         ficheiro sem encapsulamento, e por isso o unico que alcanca os
+         componentes filhos em vez de os deixar nus. */
+      if (rel.endsWith('src/styles.scss')) continue;
+      const limpo = semComentarios(texto);
+      for (const m of limpo.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+        const sel = m[1].replace(/\s+/g, ' ').trim();
+        const corpo = m[2];
+        if (sel.startsWith('@') || sel.length > 240 || !corpo.trim()) continue;
+        if (CAMPO.test(sel) && BOTAO.test(sel) && APARENCIA.test(corpo)) {
+          doentes.push(`${rel.split('/').pop()}: ${sel.slice(0, 70)}`);
+        }
+      }
+    }
+    expect(doentes).toEqual([]);
+  });
+});
+
+describe('o estilo que mora num template', () => {
+  it('nao existe: um <style> ali vale para o app inteiro', () => {
+    /* Quatro templates do admin traziam um bloco <style> no fim — 375 linhas
+       ao todo. Um <style> dentro de um template HTML nao e encapsulado: o
+       Angular deixa-o ir para o documento, e .stat, .meta, .health e
+       .settings__block passavam a valer em todo o lado, nao na pagina que as
+       escreveu. E o oposto exato do problema do compliance, onde regras
+       encapsuladas nao alcancavam quem precisava delas.
+
+       O estilo de um componente vive no seu styles:/styleUrl, onde o
+       encapsulamento o prende a quem o escreveu. */
+    const culpados = todosOsTemplates()
+      .filter(({ rel }) => rel.endsWith('.html'))
+      .filter(({ texto }) => /<style[\s>]/.test(texto))
+      .map(({ rel }) => rel.split('/').pop());
+    expect(culpados).toEqual([]);
   });
 });

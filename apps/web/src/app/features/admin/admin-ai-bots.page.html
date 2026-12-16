@@ -48,77 +48,97 @@
     </nav>
 
     @if (step() === 'identity') {
-      <section data-testid="ai-bot-step-identity">
-        <label class="admin-filters__field"><span>{{ ui.aiBotName }}</span>
-          <input [value]="draft().name" (input)="patch({ name: inputValue($event) })" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotDescription }}</span>
-          <input [value]="draft().description" (input)="patch({ description: inputValue($event) })" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotAvatar }}</span>
-          <input [value]="draft().avatarKey" (input)="patch({ avatarKey: inputValue($event) })" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotAllowDms }}</span>
+      <section class="admin-bloco admin-bloco--par" data-testid="ai-bot-step-identity">
+        <vc-input [label]="ui.aiBotName"
+          [value]="draft().name"
+          (valueChange)="patch({ name: $event })"
+        />
+        <vc-input [label]="ui.aiBotDescription"
+          [value]="draft().description"
+          (valueChange)="patch({ description: $event })"
+        />
+        <vc-input [label]="ui.aiBotAvatar"
+          [value]="draft().avatarKey"
+          (valueChange)="patch({ avatarKey: $event })"
+        />
+        <!-- A caixa vinha abaixo do rotulo, como se fosse um campo de
+             texto. Numa escolha, o rotulo e o que esta ao lado da caixa. -->
+        <label class="vc-choice">
           <input type="checkbox" [checked]="draft().allowDms" (change)="patch({ allowDms: checked($event) })" />
+          <span>{{ ui.aiBotAllowDms }}</span>
         </label>
       </section>
     } @else if (step() === 'personality') {
-      <section data-testid="ai-bot-step-personality">
-        <label class="admin-filters__field"><span>{{ ui.aiBotPrompt }}</span>
-          <textarea rows="5" [value]="draft().systemPrompt" (input)="patch({ systemPrompt: inputValue($event) })"></textarea>
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotProvider }}</span>
-          <select [value]="draft().provider" (change)="patch({ provider: inputValue($event) })">
-            @for (provider of providers; track provider) {
-              <option [value]="provider">{{ providerLabel(provider) }}</option>
-            }
-          </select>
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotModel }}</span>
-          <input [value]="draft().modelId" (input)="patch({ modelId: inputValue($event) })" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotDataClass }}</span>
-          <select [value]="draft().dataClass" (change)="patch({ dataClass: inputValue($event) })">
-            @for (item of dataClasses; track item) {
-              <option [value]="item">{{ item }}</option>
-            }
-          </select>
-        </label>
+      <section class="admin-bloco admin-bloco--par" data-testid="ai-bot-step-personality">
+        <vc-textarea [label]="ui.aiBotPrompt"
+          [rows]="5"
+          [value]="draft().systemPrompt"
+          (valueChange)="patch({ systemPrompt: $event })"
+        />
+        <vc-select
+          [label]="ui.aiBotProvider"
+          [value]="draft().provider"
+          (valueChange)="patch({ provider: $event })"
+          [options]="opcoesProvider"
+        />
+        <vc-input [label]="ui.aiBotModel"
+          [value]="draft().modelId"
+          (valueChange)="patch({ modelId: $event })"
+        />
+        <vc-select
+          [label]="ui.aiBotDataClass"
+          [value]="draft().dataClass"
+          (valueChange)="patch({ dataClass: $event })"
+          [options]="opcoesDataClass"
+        />
       </section>
     } @else if (step() === 'capabilities') {
-      <section data-testid="ai-bot-step-capabilities">
+      <section class="admin-bloco admin-bloco--par" data-testid="ai-bot-step-capabilities">
         <h2 class="admin-section">{{ ui.aiBotChannels }}</h2>
         @for (channel of channels(); track channel.id) {
-          <label class="admin-filters__field">
+          <label class="vc-choice">
             <input type="checkbox" [checked]="draft().channelIds.includes(channel.id)" (change)="toggleChannel(channel.id, checked($event))" />
             <span>{{ channel.name }}</span>
           </label>
         }
         <p class="admin-note">{{ ui.aiBotReferenceHint }}</p>
-        <label class="admin-filters__field"><span>{{ ui.aiBotSkills }}</span>
-          <input [value]="references(draft().skillVersionIds)" (input)="setReferences('skillVersionIds', inputValue($event))" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotKnowledge }}</span>
-          <input [value]="references(draft().knowledgeGrantIds)" (input)="setReferences('knowledgeGrantIds', inputValue($event))" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotMcp }}</span>
-          <input [value]="references(draft().mcpToolGrantIds)" (input)="setReferences('mcpToolGrantIds', inputValue($event))" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotPolicy }}</span>
-          <input [value]="draft().guardrailPolicyVersion ?? ''" (input)="patch({ guardrailPolicyVersion: inputValue($event) || null })" />
-        </label>
+        <vc-input [label]="ui.aiBotSkills"
+          [value]="references(draft().skillVersionIds)"
+          (valueChange)="setReferences('skillVersionIds', $event)"
+        />
+        <vc-input [label]="ui.aiBotKnowledge"
+          [value]="references(draft().knowledgeGrantIds)"
+          (valueChange)="setReferences('knowledgeGrantIds', $event)"
+        />
+        <vc-input [label]="ui.aiBotMcp"
+          [value]="references(draft().mcpToolGrantIds)"
+          (valueChange)="setReferences('mcpToolGrantIds', $event)"
+        />
+        <vc-input [label]="ui.aiBotPolicy"
+          [value]="draft().guardrailPolicyVersion ?? ''"
+          (valueChange)="patch({ guardrailPolicyVersion: $event || null })"
+        />
       </section>
     } @else if (step() === 'limits') {
-      <section data-testid="ai-bot-step-limits">
-        <label class="admin-filters__field"><span>{{ ui.aiBotBudget }}</span>
-          <input type="number" min="0" [value]="draft().dailyBudgetUsd" (input)="patch({ dailyBudgetUsd: numberValue($event) })" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotTurns }}</span>
-          <input type="number" min="1" [value]="draft().maxTurns" (input)="patch({ maxTurns: numberValue($event) })" />
-        </label>
-        <label class="admin-filters__field"><span>{{ ui.aiBotTokens }}</span>
-          <input type="number" min="1" [value]="draft().maxOutputTokens" (input)="patch({ maxOutputTokens: numberValue($event) })" />
-        </label>
+      <section class="admin-bloco admin-bloco--par" data-testid="ai-bot-step-limits">
+        <vc-input [label]="ui.aiBotBudget"
+          type="number"
+          min="0"
+          [value]="draft().dailyBudgetUsd + ''"
+          (valueChange)="patch({ dailyBudgetUsd: numeroDe($event) })"
+        />
+        <vc-input [label]="ui.aiBotTurns"
+          type="number"
+          min="1"
+          [value]="draft().maxTurns + ''"
+          (valueChange)="patch({ maxTurns: numeroDe($event) })"
+        />
+        <vc-input [label]="ui.aiBotTokens"
+          type="number"
+          min="1"
+          [value]="draft().maxOutputTokens + ''"
+          (valueChange)="patch({ maxOutputTokens: numeroDe($event) })"
+        />
       </section>
     } @else {
       <section data-testid="ai-bot-step-review">

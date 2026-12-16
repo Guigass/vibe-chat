@@ -84,4 +84,13 @@ describe('o vazio de um painel', () => {
       expect(leia(`${pasta}/${nome}`), nome).not.toContain('admin-empty');
     }
   });
+  it('nao engole a descricao quando o vazio e inline', () => {
+    /* A descricao vivia dentro do ramo de baixo. Passar title + description
+       + inline dava uma linha so, sem erro e sem aviso: a dica desaparecia
+       a caminho da tela. Agora os dois ramos a mostram. */
+    const fonte = leia('apps/web/src/app/shared/ui/empty-state/empty-state.ts');
+    const i = fonte.indexOf('@if (inline()) {');
+    const j = fonte.indexOf('} @else {', i);
+    expect(fonte.slice(i, j)).toContain('description()');
+  });
 });

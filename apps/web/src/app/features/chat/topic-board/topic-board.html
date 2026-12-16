@@ -5,39 +5,38 @@
 
   @if (active(); as topic) {
     <header class="topic-board__destination">
-      <button type="button" (click)="back()">{{ ui.topicsBack }}</button>
-      <p data-testid="topic-destination">{{ destination(topic) }}</p>
-      <button type="button" (click)="toggleFollow(topic)">{{ topic.following ? ui.topicsUnfollow : ui.topicsFollow }}</button>
+      <vc-button variant="ghost" size="sm" (click)="back()">{{ ui.topicsBack }}</vc-button>
+      <p class="topic-board__quem" data-testid="topic-destination">{{ destination(topic) }}</p>
+      <vc-button variant="subtle" size="sm" (click)="toggleFollow(topic)">
+        {{ topic.following ? ui.topicsUnfollow : ui.topicsFollow }}
+      </vc-button>
       @if (canManage()) {
-        <button type="button" data-testid="topic-close" (click)="toggleClosed(topic)">
+        <vc-button variant="ghost" size="sm" testId="topic-close" (click)="toggleClosed(topic)">
           {{ topic.state === 'Closed' ? ui.topicsReopen : ui.topicsClose }}
-        </button>
+        </vc-button>
       }
     </header>
 
     <ol class="topic-board__messages">
       @for (message of messages(); track message.id) {
         <li [class.topic-board__mine]="mine(message)">
-          <span>{{ message.authorName }}</span>
-          <p>{{ message.body }}</p>
+          <span class="topic-board__autor">{{ message.authorName }}</span>
+          <p class="topic-board__corpo">{{ message.body }}</p>
         </li>
       }
     </ol>
 
     @if (topic.canPost) {
       <form class="topic-board__composer" (submit)="$event.preventDefault(); send()">
-        <label>
-          <span class="vc-sr-only">{{ destination(topic) }}</span>
-          <textarea
-            data-testid="topic-composer"
-            rows="2"
-            [ngModel]="draftBody()"
-            (ngModelChange)="draftBody.set($event)"
-            name="body"
-            [attr.placeholder]="ui.topicsMessagePh"
-          ></textarea>
-        </label>
-        <button type="submit" data-testid="topic-send">{{ ui.topicsSend }}</button>
+        <vc-textarea
+          testId="topic-composer"
+          [rows]="2"
+          [ariaLabel]="destination(topic)"
+          [placeholder]="ui.topicsMessagePh"
+          [value]="draftBody()"
+          (valueChange)="draftBody.set($event)"
+        />
+        <vc-button type="submit" testId="topic-send">{{ ui.topicsSend }}</vc-button>
       </form>
     } @else {
       <p class="topic-board__status" data-testid="topic-closed">{{ ui.topicsClosed }}</p>
@@ -45,41 +44,36 @@
   } @else {
     <header class="topic-board__bar">
       <h2>{{ ui.topicsTitle }}</h2>
-      <label>
-        <span class="vc-sr-only">{{ ui.topicsTitle }}</span>
-        <select [ngModel]="filter()" (ngModelChange)="setFilter($event)" name="filter">
-          <option value="recent">{{ ui.topicsFilterAll }}</option>
-          <option value="open">{{ ui.topicsFilterOpen }}</option>
-          <option value="closed">{{ ui.topicsFilterClosed }}</option>
-          <option value="unread">{{ ui.topicsFilterUnread }}</option>
-        </select>
-      </label>
+      <vc-select
+        size="sm"
+        [ariaLabel]="ui.topicsTitle"
+        [value]="filter()"
+        (valueChange)="setFilter($event)"
+        [options]="opcoesFiltro"
+      />
     </header>
 
     <form class="topic-board__create" (submit)="$event.preventDefault(); create()">
-      <input
-        data-testid="topic-title"
-        [ngModel]="draftTitle()"
-        (ngModelChange)="draftTitle.set($event)"
-        name="title"
-        [attr.placeholder]="ui.topicsTitlePh"
-        [attr.aria-label]="ui.topicsTitlePh"
+      <vc-input
+        testId="topic-title"
+        [placeholder]="ui.topicsTitlePh"
+        [ariaLabel]="ui.topicsTitlePh"
+        [value]="draftTitle()"
+        (valueChange)="draftTitle.set($event)"
       />
-      <input
-        [ngModel]="draftTags()"
-        (ngModelChange)="draftTags.set($event)"
-        name="tags"
-        [attr.placeholder]="ui.topicsTagsPh"
-        [attr.aria-label]="ui.topicsTagsPh"
+      <vc-input
+        [placeholder]="ui.topicsTagsPh"
+        [ariaLabel]="ui.topicsTagsPh"
+        [value]="draftTags()"
+        (valueChange)="draftTags.set($event)"
       />
-      <button type="submit" data-testid="topic-create">{{ ui.topicsCreate }}</button>
+      <vc-button type="submit" testId="topic-create">{{ ui.topicsCreate }}</vc-button>
     </form>
 
     @if (loading() && !items().length) {
       <p class="topic-board__status">{{ ui.loading }}</p>
     } @else if (!items().length) {
-      <p class="topic-board__status">{{ ui.topicsEmpty }}</p>
-      <p class="topic-board__hint">{{ ui.topicsEmptyHint }}</p>
+      <vc-empty-state [title]="ui.topicsEmpty" [description]="ui.topicsEmptyHint" [inline]="true" />
     } @else {
       <ul
         class="topic-board__list"
@@ -90,7 +84,7 @@
       >
         @for (topic of items(); track topic.id; let index = $index) {
           <li role="option" [attr.aria-selected]="index === activeIndex()">
-            <button type="button" [attr.data-testid]="'topic-row'" (click)="open(topic)">
+            <button type="button" class="topic-board__linha" [attr.data-testid]="'topic-row'" (click)="open(topic)">
               <strong>{{ topic.title }}</strong>
               <span>{{ topic.participantNames.join(', ') }}</span>
             </button>

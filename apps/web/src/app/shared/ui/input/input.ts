@@ -46,6 +46,7 @@ let proximoId = 0;
         [attr.autocomplete]="autocomplete() || null"
         [attr.maxlength]="maxlength() || null"
         [attr.min]="min() || null"
+        [attr.max]="max() || null"
         [attr.data-testid]="testId() || null"
         [disabled]="disabled()"
         [value]="value()"
@@ -74,6 +75,11 @@ let proximoId = 0;
 export class Input {
   readonly ui = ui;
 
+  /* Texto nos dois sentidos: o que um <input> devolve e sempre string, e
+     tipar a entrada como string | number obrigaria cada consumidor que
+     escuta valueChange a aceitar numeros que nunca chegam. Quem guarda um
+     numero converte na passagem — min e max, que sao so atributo, aceitam
+     os dois. */
   readonly value = model('');
   readonly label = input('');
   readonly placeholder = input('');
@@ -101,7 +107,12 @@ export class Input {
   readonly size = input<'md' | 'sm'>('md');
   readonly autocomplete = input('');
   readonly maxlength = input<number | null>(null);
-  readonly min = input('');
+  readonly min = input<string | number>('');
+  /* A peca tinha min e nao max, e treze campos do admin ficaram crus por
+     causa disso: a porta de SMTP vai ate 65535, o tamanho de ficheiro ate um
+     tecto que o proprio servidor da. Sem max, o navegador aceita qualquer
+     numero e so o servidor recusa, depois de a pessoa gravar. */
+  readonly max = input<string | number>('');
   readonly testId = input('');
   readonly focused = output<void>();
   readonly blurred = output<void>();

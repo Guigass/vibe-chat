@@ -43,29 +43,50 @@
 
     @if (!selected()) {
       <form class="admin-form" (submit)="$event.preventDefault(); save()">
-        <label>{{ ui.aiBotName }}<input [value]="draft().name" (input)="patch({ name: inputValue($event) })" /></label>
-        <label>{{ ui.aiSkillClassification }}
-          <select [value]="draft().classification" (change)="patch({ classification: inputValue($event) })">
-            @for (item of classifications; track item) {
-              <option [value]="item">{{ item }}</option>
-            }
-          </select>
-        </label>
-        <label>{{ ui.aiKnowledgeKind }}
-          <select [value]="draft().kind" (change)="setKind($event)">
-            @for (item of kinds; track item) {
-              <option [value]="item">{{ kindLabel(item) }}</option>
-            }
-          </select>
-        </label>
-        @if (draft().kind === 'file') {
-          <label>{{ ui.aiKnowledgeText }}<textarea [value]="draft().text" (input)="patch({ text: inputValue($event) })"></textarea></label>
-        } @else if (draft().kind === 'url') {
-          <label>{{ ui.aiKnowledgeUrl }}<input [value]="draft().url" (input)="patch({ url: inputValue($event) })" /></label>
-        } @else {
-          <label>{{ ui.aiKnowledgePageId }}<input [value]="draft().pageId" (input)="patch({ pageId: inputValue($event) })" /></label>
-        }
-        <button type="submit" class="admin-btn">{{ ui.aiBotSave }}</button>
+        <fieldset class="admin-bloco admin-bloco--par">
+          <h3>{{ ui.aiSkillBlockIdentity }}</h3>
+          <vc-input [label]="ui.aiBotName"
+            [value]="draft().name"
+            (valueChange)="patch({ name: $event })"
+          />
+          <vc-select
+            [label]="ui.aiSkillClassification"
+            [value]="draft().classification"
+            (valueChange)="patch({ classification: $event })"
+            [options]="opcoesClassificacao"
+          />
+          <vc-select
+            [label]="ui.aiKnowledgeKind"
+            [value]="draft().kind"
+            (valueChange)="setKind($event)"
+            [options]="opcoesTipo"
+          />
+        </fieldset>
+
+        <!-- O campo da fonte muda com o tipo: texto colado, endereco ou
+             pagina do workspace. Um bloco so, que troca de campo. -->
+        <fieldset class="admin-bloco">
+          <h3>{{ ui.aiKnowledgeKind }}</h3>
+          @if (draft().kind === 'file') {
+            <vc-textarea [label]="ui.aiKnowledgeText"
+              [rows]="6"
+              [value]="draft().text"
+              (valueChange)="patch({ text: $event })"
+            />
+          } @else if (draft().kind === 'url') {
+            <vc-input [label]="ui.aiKnowledgeUrl"
+              type="url"
+              [value]="draft().url"
+              (valueChange)="patch({ url: $event })"
+            />
+          } @else {
+            <vc-input [label]="ui.aiKnowledgePageId"
+              [value]="draft().pageId"
+              (valueChange)="patch({ pageId: $event })"
+            />
+          }
+        </fieldset>
+        <vc-button type="submit">{{ ui.aiBotSave }}</vc-button>
       </form>
     } @else {
       <section data-testid="ai-knowledge-detail">
@@ -83,7 +104,10 @@
         </p>
         <p class="admin-note">{{ ui.aiKnowledgeConfirmRemove }}</p>
         <form class="admin-form" (submit)="$event.preventDefault(); grant()">
-          <label>{{ ui.aiKnowledgeBotId }}<input [value]="botId()" (input)="botId.set(inputValue($event))" /></label>
+          <vc-input [label]="ui.aiKnowledgeBotId"
+            [value]="botId()"
+            (valueChange)="botId.set($event)"
+          />
           <button type="submit" class="admin-btn">{{ ui.aiKnowledgeGrant }}</button>
         </form>
         <ul>
@@ -97,7 +121,10 @@
           }
         </ul>
         <form class="admin-form" (submit)="$event.preventDefault(); ask()">
-          <label>{{ ui.aiKnowledgeQuestion }}<input [value]="question()" (input)="question.set(inputValue($event))" /></label>
+          <vc-input [label]="ui.aiKnowledgeQuestion"
+            [value]="question()"
+            (valueChange)="question.set($event)"
+          />
           <button type="submit" class="admin-btn">{{ ui.aiKnowledgeAsk }}</button>
         </form>
         @if (answer(); as result) {

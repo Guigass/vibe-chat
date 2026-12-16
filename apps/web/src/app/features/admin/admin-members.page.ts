@@ -22,7 +22,7 @@ function isPendingMember(member: WorkspaceMember): boolean {
   standalone: true,
   imports: [Badge, ...HlmSelectImports, EmptyState],
   templateUrl: './admin-members.page.html',
-  styleUrl: './admin-shared.scss',
+  styleUrls: ['./admin-shared.scss', './admin-members.page.scss'],
 })
 export class AdminMembersPage implements OnInit {
   readonly areaId: AdminAreaId = 'members';

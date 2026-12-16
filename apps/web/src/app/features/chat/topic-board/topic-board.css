@@ -10,8 +10,7 @@
 .topic-board__bar,
 .topic-board__destination,
 .topic-board__create,
-.topic-board__composer,
-.topic-board__messages li {
+.topic-board__composer {
   display: flex;
   gap: var(--vc-space-2);
   align-items: center;
@@ -37,29 +36,35 @@
   overflow: auto;
 }
 
-.topic-board__list button,
-.topic-board__composer textarea,
-.topic-board__create input,
-.topic-board__bar select {
-  width: 100%;
-  color: var(--vc-ink);
-  background: transparent;
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-sm);
-  padding: var(--vc-space-2);
-}
+/* Aqui estava a oitava copia da mesma doenca: uma regra que vestia a linha
+   da lista, o textarea, os dois campos e o select com a mesma borda, o mesmo
+   raio e o mesmo padding. Um topico da lista ficava com cara de campo vazio,
+   e o campo de escrever com cara de botao. Campos e botoes passaram as pecas;
+   a linha da lista, que e so dela, fica abaixo.
 
-.topic-board__list button {
+   E vinha com companhia: quatro seletores que apagavam o anel de foco com
+   outline: none. O :focus-visible global traz !important e ja os vencia, mas
+   a intencao estava escrita no ficheiro. */
+
+.topic-board__linha {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: var(--vc-space-2);
+  inline-size: 100%;
+  min-block-size: var(--vc-density-row);
+  padding: var(--vc-space-1) var(--vc-space-2);
+  border: 0;
+  border-radius: var(--vc-radius-row);
+  background: transparent;
+  color: var(--vc-ink);
+  font: inherit;
   text-align: start;
+  cursor: pointer;
 }
 
-.topic-board__list button:focus-visible,
-.topic-board__create input:focus-visible,
-.topic-board__composer textarea:focus-visible,
-.topic-board button:focus-visible {
-  outline: none;
+.topic-board__linha:hover {
+  background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
 }
 
 .topic-board__messages {
@@ -70,18 +75,54 @@
   flex: 1;
 }
 
+/* Autor e corpo estavam lado a lado numa linha de 24px: "Alice Medimos pelo
+   p95..." corria tudo junto. Uma mensagem le-se com quem a escreveu por
+   cima, como em qualquer conversa. */
 .topic-board__messages li {
-  justify-content: flex-start;
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  max-inline-size: 70%;
+  margin-block-end: var(--vc-space-2);
+  padding: var(--vc-space-2) var(--vc-space-3);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface);
 }
 
 .topic-board__mine {
-  justify-content: flex-end;
+  justify-self: end;
+  justify-items: end;
+  margin-inline-start: auto;
+  background: color-mix(in srgb, var(--vc-brand) 12%, var(--vc-surface));
 }
 
 .topic-board__composer {
   align-items: flex-end;
 }
 
-.topic-board__composer label {
+.topic-board__composer vc-textarea {
   flex: 1;
+  min-width: 0;
+}
+
+.topic-board__create vc-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.topic-board__quem {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topic-board__autor {
+  font-size: var(--vc-text-xs);
+  color: var(--vc-ink-muted);
+}
+
+.topic-board__corpo {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

@@ -81,3 +81,20 @@ describe('o nome do campo', () => {
     expect(a.id).not.toBe(b.id);
   });
 });
+
+describe('o campo numerico leva o seu tecto', () => {
+  /* A peca tinha min e nao tinha max, e treze campos do admin ficaram crus
+     por causa disso — porta de SMTP ate 65535, tamanho de ficheiro ate o
+     tecto que o servidor devolve. Sem max no DOM, o navegador aceita
+     qualquer numero e so o servidor recusa, ja depois de gravar. */
+  it('poe min e max no DOM, numero ou texto', () => {
+    const { campo } = monta({ label: 'Porta', type: 'number', min: 1, max: 65535 });
+    expect(campo.getAttribute('min')).toBe('1');
+    expect(campo.getAttribute('max')).toBe('65535');
+  });
+
+  it('nao inventa um tecto que ninguem pediu', () => {
+    const { campo } = monta({ label: 'Nome' });
+    expect(campo.hasAttribute('max')).toBe(false);
+  });
+});

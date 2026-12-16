@@ -653,3 +653,64 @@ label:has(> input[type='checkbox']) > :not(input),
 label:has(> input[type='radio']) > :not(input) {
   grid-column: 2;
 }
+
+/* ---- Compliance: a moldura partilhada pela pagina e pelos seus paineis ----
+   Estas classes estavam dentro do componente da pagina, encapsuladas. Os
+   quatro paineis filhos — DLP, SIEM, policy packs, delegacao — nao as
+   alcancavam, e por isso apareciam sem estilo nenhum: selects de 24px ao
+   lado de outros de 40, na mesma tela. */
+/* Um bloco por assunto, com o nome em cima — o mesmo registo do resto do
+   app, onde COLECOES e PAGINAS anunciam o que esta na moldura. */
+.compliance__bloco {
+  display: grid;
+  gap: var(--vc-space-3);
+  padding: var(--vc-space-4);
+  border: 1px solid var(--vc-border-subtle);
+  border-radius: var(--vc-radius-lg);
+  background: var(--vc-surface);
+  min-width: 0;
+}
+.compliance__bloco h2 {
+  margin: 0;
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vc-ink-muted);
+}
+
+.compliance__form { display: grid; gap: var(--vc-space-3); min-width: 0; }
+.compliance__par { display: grid; grid-template-columns: 1fr 1fr; gap: var(--vc-space-3); }
+.compliance__escolhas {
+  display: grid;
+  gap: var(--vc-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.compliance__escolhas legend {
+  padding: 0;
+  font-size: var(--vc-text-sm);
+  color: var(--vc-ink-muted);
+}
+
+.compliance__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-1); }
+.compliance__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vc-space-2);
+  min-height: var(--vc-density-row);
+  min-width: 0;
+  font-size: var(--vc-text-sm);
+}
+.compliance__nome { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.compliance__meta { color: var(--vc-ink-muted); font-size: var(--vc-text-xs); }
+.compliance__hash { font-family: var(--vc-font-mono); overflow-wrap: anywhere; }
+.compliance__estado {
+  padding: 0 var(--vc-space-2);
+  border-radius: var(--vc-radius-full);
+  background: color-mix(in srgb, var(--vc-brand) 14%, transparent);
+  color: var(--vc-brand);
+  font-size: var(--vc-text-xs);
+}
