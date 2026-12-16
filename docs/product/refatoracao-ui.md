@@ -1913,3 +1913,86 @@ emite `select`, o `channel-list` liga-se a ele, e tem três `vc-input` por
 dentro: selecionar texto no filtro de canais seria o caso. Escrevi no filtro,
 selecionei o texto (pelo evento e por `select()`), e o canal não mudou nem a
 rota se mexeu. Ficam como estão.
+
+## O Escape que largava o foco sem ter o que fechar
+
+Fui varrer os catorze diálogos à procura de foco mal devolvido. Todos prendem
+o foco e todos usam `[cdkTrapFocusAutoCapture]="true"`, que o CDK restaura ao
+destruir — está certo. Mas ao segui-los na tela, o foco caía no `<body>` ao
+fechar, e a pista levou a outro sítio.
+
+O `shell.page.ts` trata o Escape numa cadeia de nove `if`, um por painel que
+possa estar aberto. Chegar ao fim dela quer dizer que **nada estava aberto**.
+E no fim estava isto:
+
+```ts
+(document.activeElement as HTMLElement | null)?.blur?.();
+```
+
+Incondicional. Medido com a tela limpa — zero diálogos, zero menus, zero
+painéis:
+
+| foco antes do Escape | depois |
+|---|---|
+| botão "Iniciar huddle" | **`<body>`** |
+| campo "Filtrar canais" | **`<body>`** |
+| bolha de uma mensagem | **`<body>`** |
+| botão "Ações da mensagem" | **`<body>`** |
+
+Escape é o reflexo de "cancela isto". Carregá-lo sem nada aberto perdia o
+lugar na página, e a tabulação recomeçava do topo — sessenta e dois elementos
+atrás.
+
+### A distinção que faltava
+
+Largar o foco faz sentido num caso só: um campo de texto, de quem está a
+escrever e desiste. Num botão, não. O shell já tinha o helper, duas linhas
+abaixo, para outro fim:
+
+```ts
+if (isEditableTarget(event.target)) {
+  (document.activeElement as HTMLElement | null)?.blur?.();
+}
+```
+
+Depois, na tela: o botão fica, a bolha fica, o gatilho das ações fica, e o
+campo de texto larga — que era o que se queria. A busca e a paleta continuam
+a fechar com Escape.
+
+### O que eu tinha corrigido a mais
+
+Antes de isolar isto, tinha mudado o `message-bubble` para devolver o foco ao
+gatilho antes de a barra de ações baixar. A teoria era boa — a barra só é
+visível no `:hover` ou no `:focus-within`, e um elemento `visibility: hidden`
+não aceita foco. Mas medida depois da correção do shell, não era precisa: o
+foco já fica no gatilho sem ela. Revertida. Código que não se sabe se serve
+não fica.
+
+### O erro que a suíte avisava e ninguém lia
+
+Ao conferir esta rodada, reparei numa linha que estava lá há tempo:
+
+```
+Test Files  110 passed (110)
+     Tests  558 passed (558)
+    Errors  1 error
+```
+
+`TypeError: document.querySelector(...)?.scrollIntoView is not a function`,
+do `sidebar-nav.ts`. Está nas três últimas corridas que guardei; o meu próprio
+`grep` de verificação procurava `Tests`, `Test Files`, `×` e `FAIL`, e por
+isso eu vinha a dizer "nenhuma falha" sem mencionar isto. Nenhum teste
+falhava, e era verdade — mas o Vitest avisa, com estas palavras, que um erro
+não tratado "pode causar falso positivo".
+
+A causa é o jsdom, que não implementa `scrollIntoView`. A chamada corre dentro
+de um `queueMicrotask`, fora do teste, onde a exceção escapa.
+
+O `?.` estava no elemento e faltava no método:
+
+```ts
+?.scrollIntoView({ block: 'nearest' })     →     ?.scrollIntoView?.({ block: 'nearest' })
+```
+
+E o meu código novo da busca tinha a mesma chamada, no handler de tecla.
+Eram os dois únicos `scrollIntoView` do projeto; ambos corrigidos.

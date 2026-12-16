@@ -542,7 +542,15 @@ export class ShellPage implements OnInit, OnDestroy {
         return;
       }
       this.busca()?.close();
-      (document.activeElement as HTMLElement | null)?.blur?.();
+      /* Chegar aqui quer dizer que nenhum dos noves paineis acima estava
+         aberto: o Escape nao tinha nada para fechar. Largar o foco na mesma
+         mandava-o para o <body>, e quem navega pelo teclado perdia o lugar e
+         recomecava a tabulacao do topo -- sessenta e dois elementos atras.
+         Num campo de texto e outra coisa: ali o Escape larga o campo, que e
+         o que faz quem esta a escrever e desiste. */
+      if (isEditableTarget(event.target)) {
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      }
       return;
     }
 

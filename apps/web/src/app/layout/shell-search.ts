@@ -275,7 +275,9 @@ export class ShellSearch implements OnDestroy {
     }
     event.preventDefault();
     this.activeHit.set(linhas[alvo].id);
-    linhas[alvo].scrollIntoView({ block: 'nearest' });
+    // Ver a nota do sidebar-nav: o jsdom nao tem scrollIntoView, e aqui a
+    // chamada corre dentro de um handler de tecla.
+    linhas[alvo].scrollIntoView?.({ block: 'nearest' });
   }
 
   removeSearchChip(chip: SearchChip): void {

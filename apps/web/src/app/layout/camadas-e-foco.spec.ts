@@ -1368,3 +1368,24 @@ describe('o controle refeito a mao', () => {
     expect(POR_MIGRAR.filter((f) => !achados.has(f))).toEqual([]);
   });
 });
+
+describe('o Escape que nao tinha nada para fechar', () => {
+  it('deixa o foco onde esta, a nao ser que seja um campo de texto', () => {
+    const shell = leia('apps/web/src/app/layout/shell.page.ts');
+    const bloco = shell.slice(shell.indexOf("if (event.key === 'Escape'"));
+    const ateAoFim = bloco.slice(0, bloco.indexOf('const shortcut ='));
+
+    // O blur existe -- e o Escape que larga um campo de texto, que e o que
+    // faz quem esta a escrever e desiste.
+    expect(ateAoFim).toContain('blur?.()');
+
+    // Mas so la: chegar ao fim da cadeia quer dizer que nenhum painel estava
+    // aberto, e largar o foco de um botao manda-o para o <body>. Quem navega
+    // pelo teclado perde o lugar e recomeca a tabulacao do topo da pagina.
+    const antesDoBlur = ateAoFim.slice(0, ateAoFim.indexOf('blur?.()'));
+    const guarda = antesDoBlur.lastIndexOf('if (isEditableTarget(');
+    expect(guarda, 'o blur do Escape precisa da guarda de campo de texto').toBeGreaterThan(-1);
+    // E a guarda tem de ser a ultima chave aberta antes dele, nao uma de outro ramo.
+    expect(antesDoBlur.slice(guarda)).not.toContain('}');
+  });
+});

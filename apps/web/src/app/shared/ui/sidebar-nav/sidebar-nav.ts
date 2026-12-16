@@ -746,9 +746,13 @@ export class SidebarNav {
     this.filterQuery.set('');
     this.pickerOpen.set(true);
     queueMicrotask(() => {
+      // O ?. no metodo nao e paranoia: o jsdom nao implementa scrollIntoView,
+      // e a chamada corre fora do teste -- num microtask e num handler de
+      // tecla -- onde a excecao escapa e so aparece no fim da suite, como
+      // "unhandled error", com o aviso de que pode dar falso positivo.
       document
         .querySelector('[data-testid="group-dm-picker"]')
-        ?.scrollIntoView({ block: 'nearest' });
+        ?.scrollIntoView?.({ block: 'nearest' });
     });
   }
   readonly personalOpen = signal(false);
