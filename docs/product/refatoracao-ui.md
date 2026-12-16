@@ -582,3 +582,36 @@ mostrava.
 - Na revisão, provedor e modelo aparecem como `none` — o id, não um rótulo
   traduzido. Os selects do formulário mostram o mesmo.
 - Um bot sem nome mostra " · Rascunho", com o ponto órfão à frente.
+
+## O checkbox que eu mesmo estiquei
+
+"O admin tá tudo cagado checkbox" era a reclamação. Medidos os 25 do admin,
+eram **quatro formas diferentes**:
+
+| forma | quantos | onde |
+|---|---|---|
+| 16×16 | 14 | Configurações, Onboarding |
+| **16×40** | 10 | Plugins, Bots de IA, Conectores… |
+| 18×18 | 1 | Registro de plugins |
+
+A de 16×40 — caixa esticada ao dobro e meio da altura, com borda e fundo de
+campo em volta — **saiu do meu próprio commit de dois dias atrás**. Ao vestir
+os campos crus do admin escrevi `.admin-form input { height: 2.5rem }`, e isso
+alcança `input[type="checkbox"]` junto. O `styles.scss` já fazia essa exclusão
+na regra de largura máxima do admin; eu não a repeti.
+
+Pior: na verificação daquele commit eu medi "alturas: todos 40px, `fora: []`" e
+dei por bom. Os checkbox estavam na conta, e os 40px que celebrei eram, para
+dez deles, a deformação.
+
+As quatro formas são uma: 16×16, sem borda, nas 25 ocorrências.
+
+## `email.configuredIgnoradoDesligado por configuração`
+
+É o que o Diagnóstico mostrava — a tela que se abre quando alguma coisa está
+errada. Três `<span>` sem classe nenhuma dentro de um `<li>`, e `span` é
+inline: nome técnico, resultado e explicação saíam grudados numa palavra só.
+
+Agora cada linha tem o código à esquerda, o resultado à direita e a explicação
+embaixo, com borda separando. Um `Fail` lê em vermelho e um `Warn` em âmbar —
+antes os três resultados tinham a mesma cor de texto.

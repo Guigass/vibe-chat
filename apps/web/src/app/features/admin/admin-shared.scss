@@ -12,6 +12,58 @@
 
    O thead ja se declarava sticky desde sempre, e nunca grudou: sem um
    contentor que role na vertical nao ha do que grudar. Agora ha. */
+/* A saude do workspace, linha a linha: o nome a esquerda, o resultado a
+   direita, e a explicacao — quando ha — embaixo do nome. */
+.diag__checks {
+  display: grid;
+  gap: 0;
+  margin: var(--vc-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  overflow: hidden;
+}
+
+.diag__check {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 var(--vc-space-3);
+  padding: var(--vc-space-2) var(--vc-space-3);
+}
+
+.diag__check + .diag__check {
+  border-block-start: 1px solid var(--vc-border);
+}
+
+.diag__code {
+  font-family: var(--vc-font-mono);
+  font-size: var(--vc-text-sm);
+  color: var(--vc-ink);
+}
+
+.diag__status {
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+  color: var(--vc-ink-muted);
+}
+
+/* Um resultado que pede acao nao pode ler igual a um que nao pede. */
+.diag__check[data-status='Fail'] .diag__status {
+  color: var(--vc-danger);
+}
+
+.diag__check[data-status='Warn'] .diag__status {
+  color: var(--vc-warning);
+}
+
+.diag__note {
+  grid-column: 1 / -1;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-xs);
+}
+
 /* A tela em que se confere um bot antes de publica-lo. */
 .admin-review__label {
   margin: var(--vc-space-4) 0 var(--vc-space-1);
@@ -131,7 +183,7 @@
 
 /* Mesmo raio e mesmo fundo de .vc-field: eram --vc-radius-sm e --vc-surface
    contra --vc-radius-md e o fundo de controle do design system. */
-.admin-filters__field input,
+.admin-filters__field input:not([type='checkbox']):not([type='radio']),
 .admin-filters__field select,
 .admin-filters__field textarea {
   padding: 0 var(--vc-space-3);
@@ -142,10 +194,17 @@
   font: inherit;
 }
 
-.admin-filters__field input,
+.admin-filters__field input:not([type='checkbox']):not([type='radio']),
 .admin-filters__field select {
   height: var(--vc-control-height);
 }
+
+/* Um checkbox e um radio nao sao campos de texto: a caixa acompanha a altura
+   do texto ao lado, e quem veste a opcao e .vc-choice, no styles.scss. Sem a
+   exclusao estas regras lhes davam borda, fundo e 40px de altura — a caixa
+   saia com 16 de largura por 40 de altura, esticada, e com o fundo e a borda
+   de um campo em volta. O styles.scss ja fazia esta exclusao na regra de
+   largura maxima do admin; aqui faltava. */
 
 /* O seletor cobria input e select e esquecia o textarea: cinco deles, em
    Plugins e em Skills de bots, ficavam sem borda, sem raio e sem fundo ao lado
@@ -178,7 +237,7 @@
    "Servidores MCP" apareciam como caixas cruas do navegador no meio de campos
    vestidos, e ninguem reparava porque as duas paginas vivem atras de uma flag
    desligada. */
-.admin-form input,
+.admin-form input:not([type='checkbox']):not([type='radio']),
 .admin-form select,
 .admin-form textarea {
   width: 100%;
@@ -192,7 +251,7 @@
   font-weight: 400;
 }
 
-.admin-form input,
+.admin-form input:not([type='checkbox']):not([type='radio']),
 .admin-form select {
   height: var(--vc-control-height);
   padding-block: 0;

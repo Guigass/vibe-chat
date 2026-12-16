@@ -51,11 +51,11 @@
   min-height: var(--vc-control-height);
 }
 
+/* A caixa tinha 18px aqui e 16px nas outras 24 paginas: o mesmo controle, dois
+   tamanhos, conforme a pagina. O tamanho vem do styles.scss, como em todo o
+   resto; esta regra so repetia dois dos valores de la, com um errado. */
 .registry__grant input {
-  width: 1.125rem;
-  height: 1.125rem;
   margin: 0;
-  flex: 0 0 auto;
 }
 
 .registry__actions {

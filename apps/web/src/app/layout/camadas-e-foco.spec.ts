@@ -497,7 +497,7 @@ describe('o campo do admin e o campo do app', () => {
     // O bloco passou a cobrir tambem o textarea, que o seletor antigo deixava
     // de fora; a aparencia mora ali agora.
     const filtro = admin.match(
-      /\.admin-filters__field input,\s*\.admin-filters__field select,\s*\.admin-filters__field textarea \{[^}]*\}/s,
+      /\.admin-filters__field input[^,]*,\s*\.admin-filters__field select,\s*\.admin-filters__field textarea \{[^}]*\}/s,
     );
     expect(filtro).toBeTruthy();
     expect(filtro![0]).toContain('background: var(--vc-surface-sunken)');
@@ -533,6 +533,44 @@ describe('o campo do admin e o campo do app', () => {
     ]) {
       expect(leia(arquivo), arquivo).toContain('[attr.form]="formId() || null"');
     }
+  });
+});
+
+describe('uma caixa de marcar nao e um campo de texto', () => {
+  const PASTA = 'apps/web/src/app/features/admin';
+  const admin = leia(`${PASTA}/admin-shared.scss`);
+
+  it('as regras de campo do admin deixam o checkbox em paz', () => {
+    // Dar altura de controle a "input" pega o checkbox junto: a caixa saia com
+    // 16px de largura por 40 de altura, esticada, com borda e fundo de campo
+    // em volta. Eram quatro formas de caixa em 24 paginas — 16x16, 16x40,
+    // 18x18 — conforme a regra que alcancava cada uma.
+    for (const regra of ['.admin-filters__field input', '.admin-form input']) {
+      for (const linha of admin.split('\n')) {
+        if (!linha.trimStart().startsWith(regra)) continue;
+        expect(linha, regra).toContain(":not([type='checkbox'])");
+        expect(linha, regra).toContain(":not([type='radio'])");
+      }
+    }
+
+    // E o registro de plugins nao redefine o tamanho por conta.
+    const registro = leia(`${PASTA}/admin-plugin-registry.scss`);
+    const grant = registro.slice(registro.indexOf('.registry__grant input {'));
+    expect(grant.slice(0, grant.indexOf('}'))).not.toMatch(/width|height/);
+  });
+
+  it('a saude do workspace se le linha a linha', () => {
+    // Tres <span> sem classe num <li>, e span e inline: o nome, o resultado e
+    // a explicacao saiam colados — "email.configuredIgnoradoDesligado por
+    // configuracao" —, na tela que se abre quando algo esta errado.
+    const html = leia(`${PASTA}/admin-diagnostics.page.html`);
+    expect(html).toContain('<ul class="diag__checks">');
+    expect(html).toContain('[attr.data-status]="check.status"');
+    expect(html).not.toMatch(/<span>\{\{ check\.code \}\}<\/span>/);
+
+    // Um resultado que pede acao nao le igual a um que nao pede.
+    expect(admin).toMatch(/\.diag__check\[data-status='Fail'\] \.diag__status \{[^}]*--vc-danger/);
+    expect(admin).toMatch(/\.diag__check\[data-status='Warn'\] \.diag__status \{[^}]*--vc-warning/);
   });
 });
 
@@ -678,14 +716,14 @@ describe('o admin, por dentro', () => {
     // cruas do navegador no meio de campos vestidos.
     const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
     const forma = admin.match(
-      /\.admin-form input,\s*\.admin-form select,\s*\.admin-form textarea \{[^}]*\}/s,
+      /\.admin-form input[^,]*,\s*\.admin-form select,\s*\.admin-form textarea \{[^}]*\}/s,
     );
     expect(forma, '.admin-form precisa vestir os tres').toBeTruthy();
     expect(forma![0]).toContain('background: var(--vc-surface-sunken)');
     expect(forma![0]).toContain('border-radius: var(--vc-radius-md)');
 
     const filtro = admin.match(
-      /\.admin-filters__field input,\s*\.admin-filters__field select,\s*\.admin-filters__field textarea \{[^}]*\}/s,
+      /\.admin-filters__field input[^,]*,\s*\.admin-filters__field select,\s*\.admin-filters__field textarea \{[^}]*\}/s,
     );
     expect(filtro, 'os filtros tambem').toBeTruthy();
     expect(filtro![0]).toContain('background: var(--vc-surface-sunken)');

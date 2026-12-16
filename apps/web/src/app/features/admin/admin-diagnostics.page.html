@@ -31,13 +31,17 @@
       <p>{{ expires(currentBundle) }}</p>
     }
 
-    <ul>
+    <!-- Tres spans sem classe nenhuma, e span e inline: o nome, o resultado e
+         a explicacao saiam colados numa palavra so —
+         "email.configuredIgnoradoDesligado por configuracao". E esta e a tela
+         que se abre quando alguma coisa esta errada. -->
+    <ul class="diag__checks">
       @for (check of current.checks; track check.code) {
-        <li>
-          <span>{{ check.code }}</span>
-          <span>{{ statusLabel(check.status) }}</span>
+        <li class="diag__check" [attr.data-status]="check.status">
+          <code class="diag__code">{{ check.code }}</code>
+          <span class="diag__status">{{ statusLabel(check.status) }}</span>
           @if (check.summary === 'feature.off') {
-            <span>{{ ui.adminDiagnosticsFeatureOff }}</span>
+            <span class="diag__note">{{ ui.adminDiagnosticsFeatureOff }}</span>
           }
         </li>
       }
