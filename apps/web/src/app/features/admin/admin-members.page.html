@@ -122,31 +122,33 @@
   <p class="admin-error" role="alert">{{ ui.adminMembersLoadError }}</p>
 } @else {
   <div class="admin-filters" [attr.aria-label]="ui.adminMembersFilters">
-    <label class="admin-filters__field">
-      <span>{{ ui.adminSearch }}</span>
-      <input
-        type="search"
-        [placeholder]="ui.adminSearchMemberPh"
-        [value]="searchQuery()"
-        (input)="searchQuery.set($any($event.target).value)"
-      />
-    </label>
-    <label class="admin-filters__field">
-      <span>{{ ui.adminRole }}</span>
-      <select [value]="roleFilter()" (change)="roleFilter.set($any($event.target).value)">
+    <vc-input
+      class="admin-filters__field"
+      [label]="ui.adminSearch"
+      type="search"
+      [placeholder]="ui.adminSearchMemberPh"
+      [(value)]="searchQuery"
+    />
+    <vc-select
+      class="admin-filters__field"
+      [label]="ui.adminRole"
+      [(value)]="roleFilter"
+    >
         @for (role of roleOptions(); track role) {
           <option [value]="role">{{ role === 'all' ? ui.all : role }}</option>
         }
-      </select>
-    </label>
-    <label class="admin-filters__field">
-      <span>{{ ui.adminStatus }}</span>
-      <select [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+      
+    </vc-select>
+    <vc-select
+      class="admin-filters__field"
+      [label]="ui.adminStatus"
+      [(value)]="statusFilter"
+    >
         <option value="all">{{ ui.all }}</option>
         <option value="active">{{ ui.adminActive }}</option>
         <option value="pending">Pending</option>
-      </select>
-    </label>
+      
+    </vc-select>
   </div>
 
   @if (filteredMembers().length === 0) {

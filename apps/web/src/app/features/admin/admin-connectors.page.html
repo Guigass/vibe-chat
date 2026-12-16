@@ -9,45 +9,55 @@
     <p class="admin-error" role="alert">{{ ui.adminConnectorsLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); create()">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminConnectorsProvider }}</span>
-        <select [value]="provider()" (change)="provider.set($any($event.target).value)">
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.adminConnectorsProvider"
+        [(value)]="provider"
+      >
           @for (item of catalog(); track item.id) {
             <option [value]="item.id">{{ item.id }}</option>
           }
-        </select>
-      </label>
+        
+      </vc-select>
       <p data-testid="connector-scopes">
         {{ ui.adminConnectorsScopes }}:
         @for (scope of scopesFor(provider()); track scope) {
           <span>{{ scope }}</span>
         }
       </p>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminConnectorsDestination }}</span>
-        <select [value]="destinationKind()" (change)="destinationKind.set($any($event.target).value)">
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.adminConnectorsDestination"
+        [(value)]="destinationKind"
+      >
           <option value="channel">{{ ui.connectorDestChannel }}</option>
           <option value="task">{{ ui.connectorDestTask }}</option>
           <option value="incident">{{ ui.connectorDestIncident }}</option>
-        </select>
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminConnectorsDestinationId }}</span>
-        <input [value]="destinationId()" (input)="destinationId.set($any($event.target).value)" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminConnectorsToken }}</span>
-        <input type="password" autocomplete="off" [value]="token()" (input)="token.set($any($event.target).value)" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminConnectorsClientId }}</span>
-        <input [value]="clientId()" (input)="clientId.set($any($event.target).value)" />
-      </label>
+        
+      </vc-select>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminConnectorsDestinationId"
+        [(value)]="destinationId"
+      />
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminConnectorsToken"
+        type="password"
+        autocomplete="off"
+        [(value)]="token"
+      />
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminConnectorsClientId"
+        [(value)]="clientId"
+      />
       @if (provider() === 'calendar') {
-        <label class="admin-filters__field">
-          <span>{{ ui.adminConnectorsBaseUrl }}</span>
-          <input [value]="baseUrl()" (input)="baseUrl.set($any($event.target).value)" />
-        </label>
+        <vc-input
+          class="admin-filters__field"
+          [label]="ui.adminConnectorsBaseUrl"
+          [(value)]="baseUrl"
+        />
       }
       <button type="submit" class="admin-btn" [disabled]="busy()">{{ ui.adminConnectorsCreate }}</button>
     </form>
@@ -77,10 +87,13 @@
             @if (item.lastErrorCode) {
               <span>{{ ui.adminConnectorsRecovery }}</span>
             }
-            <label class="admin-filters__field">
-              <span>{{ ui.adminConnectorsToken }}</span>
-              <input type="password" autocomplete="off" [value]="rotateToken()" (input)="rotateToken.set($any($event.target).value)" />
-            </label>
+            <vc-input
+              class="admin-filters__field"
+              [label]="ui.adminConnectorsToken"
+              type="password"
+              autocomplete="off"
+              [(value)]="rotateToken"
+            />
             <button type="button" class="admin-btn" [disabled]="busy()" (click)="rotate(item)">{{ ui.adminConnectorsRotate }}</button>
             <button type="button" class="admin-btn" [disabled]="busy()" (click)="reconnect(item)">{{ ui.adminConnectorsReconnect }}</button>
             <button type="button" class="admin-btn" [disabled]="busy()" (click)="revoke(item)">

@@ -16,11 +16,13 @@ interface ConversationOption {
   label: string;
   type: string;
 }
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-admin-conversations',
   standalone: true,
-  imports: [DatePipe, Badge, ...HlmSelectImports, EmptyState],
+  imports: [Badge, DatePipe, EmptyState, ...HlmSelectImports, Select, VcInput],
   templateUrl: './admin-conversations.page.html',
   styleUrls: ['./admin-shared.scss', './admin-conversations.page.scss'],
 })

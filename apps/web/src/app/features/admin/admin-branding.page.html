@@ -17,18 +17,27 @@
     }
 
     <form class="admin-filters" (submit)="save($event)">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandName }}</span>
-        <input [value]="name()" maxlength="40" (input)="name.set(read($event))" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandColor }}</span>
-        <input [value]="brandColor()" maxlength="7" (input)="brandColor.set(read($event))" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandAccent }}</span>
-        <input [value]="accentColor()" maxlength="7" (input)="accentColor.set(read($event))" />
-      </label>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminBrandName"
+        [maxlength]="40"
+        (input)="name.set(read($event))"
+        [(value)]="name"
+      />
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminBrandColor"
+        [maxlength]="7"
+        (input)="brandColor.set(read($event))"
+        [(value)]="brandColor"
+      />
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminBrandAccent"
+        [maxlength]="7"
+        (input)="accentColor.set(read($event))"
+        [(value)]="accentColor"
+      />
       <vc-button type="submit" variant="primary" [disabled]="busy()">{{ ui.adminBrandSave }}</vc-button>
       <vc-button type="button" variant="ghost" [disabled]="busy() || !view()?.hasRollback" (click)="rollback()">{{ ui.adminBrandRollback }}</vc-button>
     </form>

@@ -16,26 +16,37 @@
 
     <h2 class="admin-section">{{ ui.chatBackupDestinations }}</h2>
     <form class="admin-filters" (submit)="$event.preventDefault(); createDestination()">
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupName }}</span>
-        <input [value]="name()" (input)="name.set(asValue($event))" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupKind }}</span>
-        <select [value]="kind()" (change)="kind.set(asValue($event))">
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.chatBackupName"
+        (input)="name.set(asValue($event))"
+        [(value)]="name"
+      />
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.chatBackupKind"
+        (change)="kind.set(asValue($event))"
+        [(value)]="kind"
+      >
           @for (item of kinds; track item) {
             <option [value]="item" [selected]="kind() === item">{{ item }}</option>
           }
-        </select>
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupHost }}</span>
-        <input [value]="host()" (input)="host.set(asValue($event))" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupSecret }}</span>
-        <input type="password" autocomplete="new-password" [value]="secret()" (input)="secret.set(asValue($event))" />
-      </label>
+        
+      </vc-select>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.chatBackupHost"
+        (input)="host.set(asValue($event))"
+        [(value)]="host"
+      />
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.chatBackupSecret"
+        type="password"
+        autocomplete="new-password"
+        (input)="secret.set(asValue($event))"
+        [(value)]="secret"
+      />
       <button type="submit" class="admin-btn">{{ ui.chatBackupCreateDestination }}</button>
     </form>
 
@@ -72,18 +83,23 @@
 
     <h2 class="admin-section">{{ ui.chatBackupJobs }}</h2>
     <form class="admin-filters" (submit)="$event.preventDefault(); createJob()">
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupName }}</span>
-        <input [value]="jobName()" (input)="jobName.set(asValue($event))" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupDestinations }}</span>
-        <select [value]="destinationId()" (change)="destinationId.set(asValue($event))">
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.chatBackupName"
+        (input)="jobName.set(asValue($event))"
+        [(value)]="jobName"
+      />
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.chatBackupDestinations"
+        (change)="destinationId.set(asValue($event))"
+        [(value)]="destinationId"
+      >
           @for (row of model.destinations; track row.id) {
             <option [value]="row.id" [selected]="destinationId() === row.id">{{ row.name }}</option>
           }
-        </select>
-      </label>
+        
+      </vc-select>
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupIncludeFiles }}</span>
         <input type="checkbox" [checked]="includeFiles()" (change)="includeFiles.set(asChecked($event))" />

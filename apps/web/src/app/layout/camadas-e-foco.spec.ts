@@ -561,15 +561,12 @@ describe('o campo do admin e o campo do app', () => {
     expect(controle).toBeTruthy();
     expect(controle![0]).toContain('background: var(--vc-surface-sunken)');
 
-    const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
-    // O bloco passou a cobrir tambem o textarea, que o seletor antigo deixava
-    // de fora; a aparencia mora ali agora.
-    const filtro = admin.match(
-      /\.admin-filters__field input[^,]*,\s*\.admin-filters__field select,\s*\.admin-filters__field textarea \{[^}]*\}/s,
+    // O admin ja nao tem bloco nenhum a dizer isto: os seus campos sao as
+    // pecas, e o fundo vem de .vc-field__control, acima. A pergunta "o admin
+    // usa o fundo certo?" deixou de existir com a regra que a fazia.
+    expect(leia('apps/web/src/app/features/admin/admin-shared.scss')).not.toMatch(
+      /\.admin-(?:filters__field|form) (?:input|select|textarea)[^{]*\{/,
     );
-    expect(filtro).toBeTruthy();
-    expect(filtro![0]).toContain('background: var(--vc-surface-sunken)');
-    expect(filtro![0]).toContain('border-radius: var(--vc-radius-md)');
   });
 
   it('falam com a mesma voz no rotulo', () => {
@@ -947,23 +944,27 @@ describe('o admin, por dentro', () => {
     }
   });
 
-  it('veste input, select e textarea, nao so um deles', () => {
+  it('nao tem campo nenhum por vestir', () => {
     // A aparencia do .admin-form valia so para o textarea, e a dos filtros so
     // para input e select: nove campos e cinco textarea apareciam como caixas
-    // cruas do navegador no meio de campos vestidos.
-    const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
-    const forma = admin.match(
-      /\.admin-form input[^,]*,\s*\.admin-form select,\s*\.admin-form textarea \{[^}]*\}/s,
+    // cruas do navegador no meio de campos vestidos. Esse era o defeito
+    // enquanto a aparencia morava num seletor; morando na peca, o que ha a
+    // guardar e que nao sobrou campo cru -- nenhum seletor pode esquecer-se
+    // de um campo que nao existe.
+    // A pasta toda, nao a lista acima: um template novo com um campo cru
+    // tem de fazer este teste falhar sem ninguem se lembrar de o inscrever.
+    const todas = readdirSync(join(RAIZ, 'apps/web/src/app/features/admin')).filter((n) =>
+      n.endsWith('.html'),
     );
-    expect(forma, '.admin-form precisa vestir os tres').toBeTruthy();
-    expect(forma![0]).toContain('background: var(--vc-surface-sunken)');
-    expect(forma![0]).toContain('border-radius: var(--vc-radius-md)');
-
-    const filtro = admin.match(
-      /\.admin-filters__field input[^,]*,\s*\.admin-filters__field select,\s*\.admin-filters__field textarea \{[^}]*\}/s,
-    );
-    expect(filtro, 'os filtros tambem').toBeTruthy();
-    expect(filtro![0]).toContain('background: var(--vc-surface-sunken)');
+    const crus: string[] = [];
+    for (const nome of todas) {
+      const fonte = leiaPagina(nome);
+      for (const m of fonte.matchAll(/<(input|select|textarea)\b[\s\S]{0,260}?>/g)) {
+        if (m[1] === 'input' && /type="(checkbox|radio)"/.test(m[0])) continue;
+        crus.push(`${nome}: ${m[0].split('\n')[0].slice(0, 46)}`);
+      }
+    }
+    expect(crus).toEqual([]);
   });
 
   it('nao deixa um botao esticar pela coluna', () => {
@@ -1297,11 +1298,15 @@ describe('o controle refeito a mao', () => {
      Isto nao apanha `.menu button { padding; }`: uma linha de menu que e um
      <button> nao e um botao de acao, e desenha-se como linha.
 
-     A lista abaixo e o que falta migrar. So pode encolher: um ficheiro novo
-     nela faz este teste falhar. */
-  const POR_MIGRAR = [
-    'admin-shared.scss',
-  ];
+     A lista abaixo chegou a ter vinte e um nomes e esta vazia. Ficou assim
+     por engano nenhum: cada entrada saiu com a sua migracao, e a ultima --
+     admin-shared.scss, cerca de quarenta campos em doze templates -- saiu
+     com esta. Vazia ela vale mais do que valia cheia: qualquer regra nova
+     que refaca uma peca faz este teste falhar, sem ter onde se inscrever.
+     Quem precisar mesmo de um desenho que a peca nao cobre marca-o no
+     proprio codigo com um comentario `nao-peca:` que diga porque -- e a
+     justificacao fica ao lado do que ela justifica, nao numa lista aqui. */
+  const POR_MIGRAR: string[] = [];
 
   it('nao aparece num ficheiro fora da lista por migrar', () => {
     const ALVO = /(^|[\s>+~])(input|textarea|select|button)(\s*[:[]|\s*$)/;

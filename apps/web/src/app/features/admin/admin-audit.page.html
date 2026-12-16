@@ -6,22 +6,28 @@
   <p class="admin-error" role="alert">{{ ui.adminAuditLoadError }}</p>
 } @else {
   <div class="admin-filters" [attr.aria-label]="ui.adminAuditFilters">
-    <label class="admin-filters__field">
-      <span>{{ ui.adminAction }}</span>
-      <select [value]="actionFilter()" (change)="actionFilter.set($any($event.target).value)">
+    <vc-select
+      class="admin-filters__field"
+      [label]="ui.adminAction"
+      [(value)]="actionFilter"
+    >
         @for (action of actionOptions(); track action) {
           <option [value]="action">{{ action === 'all' ? ui.allFeminine : action }}</option>
         }
-      </select>
-    </label>
-    <label class="admin-filters__field">
-      <span>{{ ui.adminFrom }}</span>
-      <input type="date" [value]="dateFrom()" (input)="dateFrom.set($any($event.target).value)" />
-    </label>
-    <label class="admin-filters__field">
-      <span>{{ ui.adminUntil }}</span>
-      <input type="date" [value]="dateTo()" (input)="dateTo.set($any($event.target).value)" />
-    </label>
+      
+    </vc-select>
+    <vc-input
+      class="admin-filters__field"
+      [label]="ui.adminFrom"
+      type="date"
+      [(value)]="dateFrom"
+    />
+    <vc-input
+      class="admin-filters__field"
+      [label]="ui.adminUntil"
+      type="date"
+      [(value)]="dateTo"
+    />
   </div>
 
   @if (filteredEvents().length === 0) {

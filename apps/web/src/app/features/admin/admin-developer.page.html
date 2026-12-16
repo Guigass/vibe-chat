@@ -43,10 +43,11 @@
 
     <h2>{{ ui.developerCredentials }}</h2>
     <form class="admin-filters" (submit)="$event.preventDefault(); create()">
-      <label class="admin-filters__field">
-        <span>{{ ui.developerName }}</span>
-        <input [value]="name()" (input)="name.set($any($event.target).value)" />
-      </label>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.developerName"
+        [(value)]="name"
+      />
       <label class="admin-filters__field">
         <span>{{ ui.adminBotAllowDms }}</span>
         <input type="checkbox" [checked]="allowDms()" (change)="allowDms.set($any($event.target).checked)" />
@@ -107,30 +108,36 @@
     <h2>{{ ui.developerExplorer }}</h2>
     <p class="admin-note">{{ ui.developerRotateWarning }}</p>
     <form class="admin-filters" (submit)="$event.preventDefault(); runExplore()">
-      <label class="admin-filters__field">
-        <span>{{ ui.developerCredentials }}</span>
-        <select [value]="exploreCredentialId()" (change)="exploreCredentialId.set($any($event.target).value)">
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.developerCredentials"
+        [(value)]="exploreCredentialId"
+      >
           @for (row of credentials(); track row.id) {
             <option [value]="row.id">{{ row.name }}</option>
           }
-        </select>
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.developerOperationSend }}</span>
-        <select [value]="exploreOperation()" (change)="exploreOperation.set($any($event.target).value)">
+        
+      </vc-select>
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.developerOperationSend"
+        [(value)]="exploreOperation"
+      >
           <option value="messages.send">{{ ui.developerOperationSend }}</option>
           <option value="messages.dm">{{ ui.developerOperationDm }}</option>
-        </select>
-      </label>
+        
+      </vc-select>
       @if (exploreOperation() === 'messages.send') {
-        <label class="admin-filters__field">
-          <span>{{ ui.adminBotChannels }}</span>
-          <select [value]="exploreChannelId()" (change)="exploreChannelId.set($any($event.target).value)">
+        <vc-select
+          class="admin-filters__field"
+          [label]="ui.adminBotChannels"
+          [(value)]="exploreChannelId"
+        >
             @for (channel of channels(); track channel.id) {
               <option [value]="channel.id">{{ channel.name }}</option>
             }
-          </select>
-        </label>
+          
+        </vc-select>
       }
       <button type="submit" class="admin-btn" [disabled]="busy()">{{ ui.developerRun }}</button>
       <button type="button" class="admin-btn" [disabled]="busy()" (click)="inspect()">{{ ui.developerInspector }}</button>

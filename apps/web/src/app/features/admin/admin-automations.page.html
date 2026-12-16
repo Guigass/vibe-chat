@@ -7,14 +7,16 @@
     <p class="admin-error" role="alert">{{ ui.adminAutomationsLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); create()">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminAutomationsName }}</span>
-        <input [value]="name()" (input)="name.set($any($event.target).value)" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminAutomationsMessage }}</span>
-        <input [value]="body()" (input)="body.set($any($event.target).value)" />
-      </label>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminAutomationsName"
+        [(value)]="name"
+      />
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminAutomationsMessage"
+        [(value)]="body"
+      />
       <div class="admin-filters__field">
         <span>{{ ui.adminAutomationsChannels }}</span>
         @for (channel of channels(); track channel.id) {

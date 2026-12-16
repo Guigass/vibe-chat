@@ -6,11 +6,12 @@ import { Channel } from '../../shared/models/chat.models';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 import { EmptyState } from '../../shared/ui';
+import { Input as VcInput } from '../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-admin-automations',
   standalone: true,
-  imports: [EmptyState],
+  imports: [EmptyState, VcInput],
   templateUrl: './admin-automations.page.html',
   styleUrl: './admin-shared.scss',
 })

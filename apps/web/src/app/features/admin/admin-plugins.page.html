@@ -39,14 +39,13 @@
     </form>
 
     <form class="admin-filters" (submit)="$event.preventDefault(); installManifest()">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminPluginManifest }}</span>
-        <textarea
-          rows="5"
-          [value]="manifestText()"
-          (input)="manifestText.set($any($event.target).value)"
-        ></textarea>
-      </label>
+      <vc-textarea
+        class="admin-filters__field"
+        [label]="ui.adminPluginManifest"
+        [rows]="5"
+        [value]="manifestText()"
+        (valueChange)="manifestText.set($event)"
+      />
       <button type="submit" class="admin-btn" [disabled]="busy() || !manifestText().trim()">
         {{ ui.adminPluginInstallCustom }}
       </button>
@@ -67,13 +66,11 @@
     @if (plugins().length === 0) {
       <vc-empty-state [inline]="true" [title]="ui.adminPluginsEmpty" />
     } @else {
-      <label class="admin-filters__field">
-        <span>{{ ui.adminPluginFilter }}</span>
-        <input
-          [value]="filterQuery()"
-          (input)="filterQuery.set($any($event.target).value)"
-        />
-      </label>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminPluginFilter"
+        [(value)]="filterQuery"
+      />
       @if (filtered().length === 0) {
         <vc-empty-state [inline]="true" [title]="ui.adminPluginNoMatch" />
       } @else {
@@ -108,9 +105,12 @@
                       <span class="admin-chip">{{ quota.capability }} {{ quota.used }}/{{ quota.limit }}</span>
                     }
                     @if (plugin.capabilities.includes('history.read')) {
-                      <form (submit)="$event.preventDefault(); grantHistory(plugin, start.value, end.value)">
-                        <input #start type="datetime-local" [attr.aria-label]="ui.adminPluginWindowStart" />
-                        <input #end type="datetime-local" [attr.aria-label]="ui.adminPluginWindowEnd" />
+                      <!-- O formulario lia start.value e end.value do DOM. Com a peca
+                           le-se o sinal, e os dois campos ganham o rotulo visivel que
+                           so existia para leitores de tela: a string ja estava escrita. -->
+                      <form (submit)="$event.preventDefault(); grantHistory(plugin, start.value(), end.value())">
+                        <vc-input #start type="datetime-local" [label]="ui.adminPluginWindowStart" />
+                        <vc-input #end type="datetime-local" [label]="ui.adminPluginWindowEnd" />
                         <button type="submit" class="admin-btn" [disabled]="busy() || selectedChannelIds().length === 0">
                           {{ ui.adminPluginGrantHistory }}
                         </button>

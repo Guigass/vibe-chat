@@ -129,40 +129,14 @@
   color: var(--vc-ink-muted);
 }
 
-/* Mesmo raio e mesmo fundo de .vc-field: eram --vc-radius-sm e --vc-surface
-   contra --vc-radius-md e o fundo de controle do design system. */
-.admin-filters__field input:not([type='checkbox']):not([type='radio']),
-.admin-filters__field select,
-.admin-filters__field textarea {
-  padding: 0 var(--vc-space-3);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-sunken);
-  color: var(--vc-ink);
-  font: inherit;
-}
-
-.admin-filters__field input:not([type='checkbox']):not([type='radio']),
-.admin-filters__field select {
-  height: var(--vc-control-height);
-}
-
-/* Um checkbox e um radio nao sao campos de texto: a caixa acompanha a altura
-   do texto ao lado, e quem veste a opcao e .vc-choice, no styles.scss. Sem a
-   exclusao estas regras lhes davam borda, fundo e 40px de altura — a caixa
-   saia com 16 de largura por 40 de altura, esticada, e com o fundo e a borda
-   de um campo em volta. O styles.scss ja fazia esta exclusao na regra de
-   largura maxima do admin; aqui faltava. */
-
-/* O seletor cobria input e select e esquecia o textarea: cinco deles, em
-   Plugins e em Skills de bots, ficavam sem borda, sem raio e sem fundo ao lado
-   de campos vestidos. Para ele a altura e piso, e o padding tem de valer
-   tambem em cima e embaixo. */
-.admin-filters__field textarea {
-  min-height: calc(var(--vc-control-height) * 2);
-  padding-block: var(--vc-space-2);
-  resize: vertical;
-}
+/* Aqui viviam tres regras a vestir campos crus, e tres comentarios a contar
+   as voltas que elas custaram: a exclusao de checkbox e radio, que sem ela
+   saiam esticados a 40px; o textarea esquecido pelo seletor, que ficava sem
+   borda ao lado de campos vestidos; o raio e o fundo que divergiam do
+   .vc-field. Nenhuma dessas perguntas se faz a uma peca: ela sabe o que e um
+   checkbox, o que e um textarea, e de onde vem o seu raio. Os campos destes
+   filtros sao agora vc-input, vc-select e vc-textarea, e esta classe so diz
+   onde cada um fica. */
 
 .admin-form {
   display: grid;
@@ -180,36 +154,11 @@
   font-weight: 500;
 }
 
-/* A aparencia valia so para o textarea: input e select recebiam altura e nada
-   mais — sem borda, sem raio, sem fundo. Nove campos de "Fontes de bots" e
-   "Servidores MCP" apareciam como caixas cruas do navegador no meio de campos
-   vestidos, e ninguem reparava porque as duas paginas vivem atras de uma flag
-   desligada. */
-.admin-form input:not([type='checkbox']):not([type='radio']),
-.admin-form select,
-.admin-form textarea {
-  width: 100%;
-  min-width: 0;
-  padding: var(--vc-space-2) var(--vc-space-3);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-sunken);
-  color: var(--vc-ink);
-  font: inherit;
-  font-weight: 400;
-}
-
-.admin-form input:not([type='checkbox']):not([type='radio']),
-.admin-form select {
-  height: var(--vc-control-height);
-  padding-block: 0;
-}
-
-/* O textarea cresce com o texto: para ele a altura e piso, nao medida. */
-.admin-form textarea {
-  min-height: 6rem;
-  resize: vertical;
-}
+/* E aqui o mesmo, com a sua propria historia: a aparencia valia so para o
+   textarea, e nove campos de "Fontes de bots" e "Servidores MCP" apareciam
+   como caixas cruas do navegador -- ninguem reparava, porque as duas paginas
+   vivem atras de uma flag desligada. Um campo que se veste sozinho nao tem
+   paginas onde se esqueceram dele. */
 
 /* Um bloco dentro de um formulario: diz de que trata o grupo de campos que
    se segue. Seis a oito campos empilhados numa coluna so sao uma parede, e

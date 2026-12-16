@@ -9,13 +9,11 @@
     <p class="admin-error" role="alert">{{ ui.adminScimLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); createToken()">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminScimTokenName }}</span>
-        <input
-          [value]="tokenName()"
-          (input)="tokenName.set($any($event.target).value)"
-        />
-      </label>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminScimTokenName"
+        [(value)]="tokenName"
+      />
       <button type="submit" class="admin-btn" [disabled]="busy() || !tokenName().trim()">
         {{ ui.adminScimCreateToken }}
       </button>
@@ -78,25 +76,26 @@
       <vc-empty-state [inline]="true" [title]="ui.adminScimNoGroups" />
     } @else {
       <form class="admin-filters" (submit)="$event.preventDefault(); dryRun()">
-        <label class="admin-filters__field">
-          <span>{{ ui.adminScimGroup }}</span>
-          <select
-            [value]="groupId()"
-            (change)="groupId.set($any($event.target).value)"
-          >
+        <vc-select
+          class="admin-filters__field"
+          [label]="ui.adminScimGroup"
+          [(value)]="groupId"
+        >
             @for (group of groups(); track group.id) {
               <option [value]="group.id">{{ group.displayName }}</option>
             }
-          </select>
-        </label>
-        <label class="admin-filters__field">
-          <span>{{ ui.adminRole }}</span>
-          <select [value]="role()" (change)="role.set($any($event.target).value)">
+          
+        </vc-select>
+        <vc-select
+          class="admin-filters__field"
+          [label]="ui.adminRole"
+          [(value)]="role"
+        >
             @for (item of roles; track item) {
               <option [value]="item">{{ roleLabel(item) }}</option>
             }
-          </select>
-        </label>
+          
+        </vc-select>
         <button type="submit" class="admin-btn" [disabled]="busy()">{{ ui.adminScimDryRun }}</button>
         <button type="button" class="admin-btn" [disabled]="busy()" (click)="applyMapping()">
           {{ ui.adminScimApplyMapping }}

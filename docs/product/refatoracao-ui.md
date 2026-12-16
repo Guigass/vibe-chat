@@ -1573,3 +1573,71 @@ com `[selected]`, que o `@for` aplica depois do binding do pai.
 Isto fecha o padrão da rodada: as três lacunas do `vc-input` e esta do
 `vc-select` só apareceram quando alguém tentou usar as peças para o trabalho
 real. Uma volta local é sempre um palpite sobre onde está o defeito.
+
+## A lista chegou a zero
+
+Faltava `admin-shared.scss`: duas famílias de regras, `.admin-filters__field`
+e `.admin-form`, a vestir quarenta campos em doze templates. Era a última
+entrada, e a maior.
+
+Os campos repetiam uma forma só:
+
+```html
+<label class="admin-filters__field">
+  <span>{{ ui.X }}</span>
+  <input [value]="sig()" (input)="sig.set($any($event.target).value)" />
+</label>
+```
+
+Trinta e cinco converteram-se com um transformador escrito para essa forma,
+que reporta o que não bate em vez de adivinhar: sobraram três checkboxes
+(legítimos — quem os veste é `.vc-choice`), um textarea e os dois campos de
+janela dos plugins.
+
+### O que as regras custavam
+
+As seis regras que saíram traziam três comentários a contar voltas:
+
+- a exclusão de `checkbox` e `radio`, sem a qual a caixa saía com 16 de
+  largura por 40 de altura, esticada e com borda de campo à volta;
+- o `textarea` esquecido pelo seletor — cinco deles, em Plugins e em Skills
+  de bots, sem borda nem fundo ao lado de campos vestidos;
+- o raio e o fundo que divergiam do `.vc-field`.
+
+E no `.admin-form`, a aparência valia só para o textarea: nove campos de
+"Fontes de bots" e "Servidores MCP" apareciam como caixas cruas do
+navegador, e ninguém reparava porque as duas páginas vivem atrás de uma flag
+desligada.
+
+Nenhuma dessas perguntas se faz a uma peça. Ela sabe o que é um checkbox, o
+que é um textarea, e de onde vem o seu raio. **Um campo que se veste sozinho
+não tem páginas onde se esqueceram dele.**
+
+### Os dois que liam o DOM
+
+O formulário de janela de histórico lia `start.value` e `end.value` por
+referência de template. Com a peça lê-se o sinal — `start.value()` — e os
+dois campos ganharam o rótulo visível que só existia para leitores de tela:
+a string já estava escrita.
+
+Visto: instalei um plugin com `history.read`, escrevi 09:00 e 18:00, e o
+corpo do pedido levou `2026-12-01T12:00:00.000Z` e `2026-12-15T21:00:00.000Z`
+— as mesmas horas em UTC. O plugin de teste foi removido depois.
+
+### O que os testes passam a guardar
+
+Dois testes guardavam que aquelas regras tivessem o fundo e o raio certos.
+Sem regras, não há o que guardar ali: passam a verificar que **nenhum
+template do admin tem campo cru**, lendo a pasta inteira em vez de uma lista
+de nomes — um template novo com um `<input>` nu falha sem ninguém se lembrar
+de o inscrever.
+
+E a lista `POR_MIGRAR`, que chegou a vinte e um nomes, ficou vazia. Vazia
+vale mais do que valia cheia: qualquer regra nova que refaça uma peça faz o
+teste falhar, sem ter onde se inscrever. Quem precisar mesmo de um desenho
+que a peça não cobre marca-o no próprio código com `nao-peca:` e diz porquê
+— a justificação fica ao lado do que justifica.
+
+Medido depois: três páginas varridas campo a campo e nove por rota, todas a
+**40px e raio 10px**, com o fundo de controlo; zero elementos crus fora dos
+`<input type="file">`, que vivem dentro do `vc-file`.

@@ -5,11 +5,13 @@ import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 import { EmptyState } from '../../shared/ui';
 import { FileInput } from '../../shared/ui/file-input/file-input';
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-admin-chat-backup',
   standalone: true,
-  imports: [EmptyState, FileInput],
+  imports: [EmptyState, FileInput, Select, VcInput],
   templateUrl: './admin-chat-backup.page.html',
   styleUrl: './admin-shared.scss',
 })
