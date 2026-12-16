@@ -1355,3 +1355,78 @@ do `shell.page.scss`, que já lá estava.
 
 O total inicial do bundle caiu de **61,94 kB para 60,52 kB**: o CSS que
 viajava inline dentro de quatro templates agora comprime como os outros.
+
+## Trinta e três cantos a refazer a peça
+
+A varredura da doença que eu tinha escrito exigia **campo e botão na mesma
+regra**. Por isso deixou passar a nona cópia, em `schedule-panel.css`:
+
+```
+input { min-height; padding; border; border-radius; background; color }
+```
+
+Só `input`, sem botão. O teste não a via.
+
+A pergunta certa não é "campo e botão juntos", é: **esta regra está a refazer
+o que a peça já faz?** A peça dá altura, borda, raio e fundo. Uma regra que
+apanha `input`, `textarea`, `select` ou `button` como *elemento* e lhes dá
+borda **e** fundo **e** uma altura ou raio está a construir a peça de novo
+num canto — e a ganhar-lhe por especificidade.
+
+Essa pergunta deu **33 cantos**. Não é `.menu button { padding }`: uma linha
+de menu que é um `<button>` não é um botão de ação, e desenha-se como linha.
+
+### O pior: a cópia que ganhava à classe certa
+
+`saved-panel` e `followed-threads-panel` já punham `class="vc-row-action"`
+nos seus botões — a classe que o app inteiro usa para ações de linha. E logo
+abaixo, no mesmo ficheiro, uma regra `.saved-panel__actions button { border;
+background; border-radius }` que **ganha** à classe por especificidade.
+
+O botão tinha a classe certa aplicada e era ignorado. Resultado: 34px sem
+borda em todo o app, menos nestes dois painéis, onde ganhavam borda e fundo
+próprios. `pins-panel` era a mesma regra sem sequer a classe.
+
+### Cinco cópias da mesma mão
+
+`bridge-banner`, `e2ee-banner` e `federation-banner` traziam o mesmo botão
+refeito à mão, **byte a byte igual**, cada um com o seu
+`:focus-visible { outline: none }` — que nunca valeu nada, porque o anel
+global leva `!important`. `huddle-notes` e `huddle-capture` traziam a quinta
+e a sexta.
+
+### A hierarquia feita por duas regras a brigar
+
+No diálogo de encaminhar:
+
+```
+.fwd__footer button, .fwd__header button { background: var(--vc-brand); … }
+.fwd__footer .ghost, .fwd__header .ghost  { background: transparent; }
+```
+
+A primeira pintava **todo** botão do rodapé e do cabeçalho com a cor de
+marca; a segunda despintava os que tivessem `.ghost`. O `×` de fechar, no
+cabeçalho, não tinha `.ghost` — era um botão primário por acidente.
+
+Visto depois: busca de 40px e raio 10px, comentário de 58px, `×` transparente,
+"Cancelar" transparente e "Encaminhar (1)" no ciano da marca com texto
+escuro. A peça já sabe a diferença.
+
+### O que falta, numa lista que só encolhe
+
+Restam 19 ficheiros. Estão numa lista dentro do teste, e um ficheiro novo
+nela faz o teste falhar. Um segundo teste recusa nomes a mais: migrado um
+ficheiro, o nome sai de lá — a lista não guarda mortos.
+
+### O huddle, e o que não deu para ver
+
+`huddle-control` não dava aparência nenhuma aos seus sete botões de sessão:
+só `opacity` no desabilitado. Para os ver, liguei o provedor de áudio em
+`dev` (`Features__Live__Provider`, no `.env` local, que não entra no commit):
+o fallback de chave está no próprio código, e não precisa do LiveKit.
+
+Funcionou até meio caminho: "Entrar com áudio" apareceu a 36px e raio 10px, e
+Alice entrou na lista de participantes. Mas o microfone é bloqueado no painel
+do navegador, a ligação não completa, e os botões de dentro da sessão não
+chegam a renderizar. **Não os vi na tela.** Compilam e a suíte passa; isso é
+tudo o que posso afirmar deles.

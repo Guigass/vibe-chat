@@ -2,10 +2,12 @@ import { Component, effect, inject, input, OnDestroy, output, signal } from '@an
 import { AuthService } from '../core/auth/auth.service';
 import { LiveApiService, LiveState } from '../core/api/live-api.service';
 import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
+import { Button } from '../shared/ui/button/button';
 
 @Component({
   selector: 'vc-huddle-capture',
   standalone: true,
+  imports: [Button],
   template: `
     @if (sharers().length) {
       <p class="capture__banner" role="status" data-testid="huddle-share-banner">
@@ -17,34 +19,34 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
         <p>{{ recording.state === 'recording' ? recordOn(recording.startedByName) : recordAsk(recording.startedByName) }}</p>
         @if (recording.state === 'consent') {
           <div class="capture__actions">
-            <button type="button" data-testid="huddle-consent-accept" (click)="consent('accept')">
+            <vc-button variant="ghost" size="sm" testId="huddle-consent-accept" (click)="consent('accept')">
               {{ ui.huddleAcceptRecording }}
-            </button>
-            <button type="button" data-testid="huddle-consent-decline" (click)="consent('decline')">
+            </vc-button>
+            <vc-button variant="ghost" size="sm" testId="huddle-consent-decline" (click)="consent('decline')">
               {{ ui.huddleDeclineRecording }}
-            </button>
-            <button type="button" data-testid="huddle-leave-before" (click)="leaveBefore()">
+            </vc-button>
+            <vc-button variant="ghost" size="sm" testId="huddle-leave-before" (click)="leaveBefore()">
               {{ ui.huddleLeaveBefore }}
-            </button>
+            </vc-button>
           </div>
         } @else if (canRecord()) {
-          <button type="button" data-testid="huddle-stop-recording" (click)="stopRecording()">
+          <vc-button variant="ghost" size="sm" testId="huddle-stop-recording" (click)="stopRecording()">
             {{ ui.huddleStopRecording }}
-          </button>
+          </vc-button>
         }
       </div>
     }
     @if (connected()) {
       <div class="capture__actions">
         @if (canShare()) {
-          <button type="button" data-testid="huddle-share" (click)="toggleShare()">
+          <vc-button variant="ghost" size="sm" testId="huddle-share" (click)="toggleShare()">
             {{ sharingSelf() ? ui.huddleStopShare : ui.huddleShare }}
-          </button>
+          </vc-button>
         }
         @if (canRecord() && !notice()) {
-          <button type="button" data-testid="huddle-record" (click)="startRecording()">
+          <vc-button variant="ghost" size="sm" testId="huddle-record" (click)="startRecording()">
             {{ ui.huddleStartRecording }}
-          </button>
+          </vc-button>
         }
       </div>
     }
@@ -83,21 +85,9 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
     }
     .capture__banner p { margin: 0; }
     .capture__actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-1); }
-    .capture__actions button, .capture__banner button {
-      margin: 0;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-md);
-      background: transparent;
-      color: var(--vc-ink);
-      font: inherit;
-      font-size: var(--vc-text-sm);
-      line-height: 1.2;
-      padding: 0.25rem var(--vc-space-2);
-      cursor: pointer;
-    }
-    .capture__actions button:focus-visible, .capture__banner button:focus-visible {
-      outline: none;
-    }
+    /* Aqui vivia a mesma copia a mao do botao -- a quinta desta familia --
+       com o seu ":focus-visible { outline: none }" morto. Os botoes sao
+       vc-button. */
     .capture__error { color: var(--vc-danger); }
     @media (max-width: 960px) {
       .capture__banner, .capture__banner--record {

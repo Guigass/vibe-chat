@@ -5,11 +5,12 @@ import { IconButton } from '../../../shared/ui';
 import { ui } from '../../../core/i18n/strings';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Tabs } from '../../../shared/ui/tabs/tabs';
+import { Input as VcInput } from '../../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-saved-panel',
   standalone: true,
-  imports: [IconButton, EmptyState, Tabs],
+  imports: [EmptyState, IconButton, Tabs, VcInput],
   template: `
     <section class="saved-panel" [attr.aria-label]="ui.savedMessages">
       <header class="vc-panel__head">
@@ -57,17 +58,16 @@ import { Tabs } from '../../../shared/ui/tabs/tabs';
                   <small class="saved-panel__note">{{ item.note }}</small>
                 }
               </div>
-              <div class="saved-panel__note-edit">
-                <input
-                  type="text"
-                  maxlength="280"
-                  [value]="noteDrafts()[item.messageId] ?? item.note ?? ''"
-                  (input)="onNoteInput(item.messageId, $event)"
-                  (change)="onNoteCommit(item)"
-                  [attr.aria-label]="ui.savedNote"
-                  [placeholder]="ui.savedNotePh"
-                />
-              </div>
+              <vc-input
+                class="saved-panel__note-edit"
+                size="sm"
+                [maxlength]="280"
+                [value]="noteDrafts()[item.messageId] ?? item.note ?? ''"
+                (valueChange)="onNoteInput(item.messageId, $event)"
+                (blurred)="onNoteCommit(item)"
+                [ariaLabel]="ui.savedNote"
+                [placeholder]="ui.savedNotePh"
+              />
               <div class="saved-panel__actions">
                 @if (!item.messageRemoved) {
                   <button type="button" class="vc-row-action" (click)="saved.jumpToSaved(item)">{{ ui.savedJump }}</button>
@@ -139,15 +139,11 @@ import { Tabs } from '../../../shared/ui/tabs/tabs';
       font-size: var(--vc-text-xs);
     }
 
-    .saved-panel__note-edit input {
-      width: 100%;
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: var(--vc-surface);
-      color: var(--vc-text);
+    /* O campo da nota era refeito a mao. A borda, o fundo e a altura vem
+       da peca; o painel so diz que ele ocupa a linha. */
+    .saved-panel__note-edit {
+      display: block;
+      inline-size: 100%;
     }
 
     .saved-panel__actions {
@@ -156,16 +152,10 @@ import { Tabs } from '../../../shared/ui/tabs/tabs';
       gap: var(--vc-space-2);
     }
 
-    .saved-panel__actions button {
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: var(--vc-surface-raised);
-      color: var(--vc-text);
-      cursor: pointer;
-    }
+    /* Aqui vivia uma copia local do botao de linha -- borda, raio, fundo
+       proprio -- repetida nos tres paineis. Os botoes ja levavam a classe
+       .vc-row-action, que o app inteiro usa; a regra local ganhava-lhe por
+       especificidade e dava-lhes borda onde o resto do app nao tem. */
   `,
 })
 export class SavedPanel {
@@ -191,8 +181,7 @@ export class SavedPanel {
     return `#${raw}`;
   }
 
-  onNoteInput(messageId: string, event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
+  onNoteInput(messageId: string, value: string): void {
     this.noteDrafts.update((current) => ({ ...current, [messageId]: value }));
   }
 

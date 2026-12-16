@@ -103,16 +103,10 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       gap: var(--vc-space-2);
     }
 
-    .followed-threads-panel__actions button {
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: var(--vc-surface-raised);
-      color: var(--vc-text);
-      cursor: pointer;
-    }
+    /* Aqui vivia uma copia local do botao de linha -- borda, raio, fundo
+       proprio -- repetida nos tres paineis. Os botoes ja levavam a classe
+       .vc-row-action, que o app inteiro usa; a regra local ganhava-lhe por
+       especificidade e dava-lhes borda onde o resto do app nao tem. */
   `,
 })
 export class FollowedThreadsPanel {

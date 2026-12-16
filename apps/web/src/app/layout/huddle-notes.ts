@@ -1,10 +1,12 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { LiveApiService, LiveNote, LiveState } from '../core/api/live-api.service';
 import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
+import { Button } from '../shared/ui/button/button';
 
 @Component({
   selector: 'vc-huddle-notes',
   standalone: true,
+  imports: [Button],
   template: `
     @if (!review()) {
       @if (banner(); as item) {
@@ -12,25 +14,25 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
           <p>{{ item }}</p>
           @if (transcript()?.state === 'consent') {
             <div class="notes__actions">
-              <button type="button" data-testid="huddle-notes-accept" (click)="consent('accept')">
+              <vc-button size="sm" testId="huddle-notes-accept" (click)="consent('accept')">
                 {{ ui.huddleAcceptNotes }}
-              </button>
-              <button type="button" data-testid="huddle-notes-decline" (click)="consent('decline')">
+              </vc-button>
+              <vc-button variant="ghost" size="sm" testId="huddle-notes-decline" (click)="consent('decline')">
                 {{ ui.huddleDeclineNotes }}
-              </button>
+              </vc-button>
               @if (canTranscribe()) {
-                <button type="button" data-testid="huddle-notes-cancel" (click)="cancel()">
+                <vc-button variant="ghost" size="sm" testId="huddle-notes-cancel" (click)="cancel()">
                   {{ ui.huddleCancelNotes }}
-                </button>
+                </vc-button>
               }
             </div>
           }
         </div>
       }
       @if (connected() && canTranscribe() && !transcript()) {
-        <button type="button" data-testid="huddle-notes-start" (click)="start()">
+        <vc-button variant="subtle" size="sm" testId="huddle-notes-start" (click)="start()">
           {{ ui.huddleStartNotes }}
-        </button>
+        </vc-button>
       }
       @if (error()) {
         <p class="notes__error" role="alert">{{ error() }}</p>
@@ -58,12 +60,12 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
                 <span>{{ citation(suggestion.startMs, suggestion.endMs) }}</span>
                 <span>{{ suggestion.text }}</span>
                 @if (suggestion.state === 'suggested') {
-                  <button type="button" [attr.data-testid]="'huddle-notes-publish-' + suggestion.kind" (click)="reviewSuggestion(suggestion.id, 'confirm')">
+                  <vc-button size="sm" [testId]="'huddle-notes-publish-' + suggestion.kind" (click)="reviewSuggestion(suggestion.id, 'confirm')">
                     {{ ui.huddleConfirmSuggestion }}
-                  </button>
-                  <button type="button" (click)="reviewSuggestion(suggestion.id, 'dismiss')">
+                  </vc-button>
+                  <vc-button variant="ghost" size="sm" (click)="reviewSuggestion(suggestion.id, 'dismiss')">
                     {{ ui.huddleDismissSuggestion }}
-                  </button>
+                  </vc-button>
                 }
               </li>
             }
@@ -71,13 +73,13 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
         }
         @if (canTranscribe()) {
           @if (!confirmingDelete()) {
-            <button type="button" data-testid="huddle-notes-delete" (click)="confirmingDelete.set(true)">
+            <vc-button variant="ghost" size="sm" testId="huddle-notes-delete" (click)="confirmingDelete.set(true)">
               {{ ui.huddleDeleteNotes }}
-            </button>
+            </vc-button>
           } @else {
-            <button type="button" data-testid="huddle-notes-delete-confirm" (click)="remove()">
+            <vc-button variant="ghost" size="sm" testId="huddle-notes-delete-confirm" (click)="remove()">
               {{ ui.huddleDeleteNotesConfirm }}
-            </button>
+            </vc-button>
           }
         }
         @if (error()) {
@@ -115,21 +117,9 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
     .notes__list { list-style: none; margin: 0; padding: 0; }
     .notes__list li { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); align-items: baseline; }
     .notes__actions, .notes__list li { display: flex; flex-wrap: wrap; gap: var(--vc-space-1); }
-    .notes__banner button, .notes button, :host > button {
-      margin: 0;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-md);
-      background: transparent;
-      color: var(--vc-ink);
-      font: inherit;
-      font-size: var(--vc-text-sm);
-      line-height: 1.2;
-      padding: 0.25rem var(--vc-space-2);
-      cursor: pointer;
-    }
-    .notes__banner button:focus-visible, .notes button:focus-visible, :host > button:focus-visible {
-      outline: none;
-    }
+    /* Aqui vivia um botao refeito a mao -- borda, raio, fundo, padding --
+       e um ":focus-visible { outline: none }" que nunca valeu nada: o
+       anel global leva !important. Os oito botoes sao vc-button. */
     .notes__error { color: var(--vc-danger); }
     @media (max-width: 960px) {
       .notes__banner {

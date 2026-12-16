@@ -688,7 +688,9 @@ describe('a barra superior do canal', () => {
     // huddle nao declarava altura: 27px eram o texto mais um padding de
     // 0.25rem, que nao e token de nada.
     const huddle = leia('apps/web/src/app/layout/huddle-control.ts');
-    const regra = huddle.slice(huddle.indexOf('.huddle__toggle, .huddle__actions button'));
+    // Os botoes de dentro da sessao sairam deste seletor: sao vc-button.
+    // Ficam o gatilho e o fechar, que sao mesmo desta barra.
+    const regra = huddle.slice(huddle.indexOf('.huddle__toggle, .huddle__close'));
     expect(regra.slice(0, regra.indexOf('}'))).toMatch(
       /height:\s*var\(--vc-control-height-sm\)/,
     );
@@ -1271,5 +1273,85 @@ describe('o estilo que mora num template', () => {
       .filter(({ texto }) => /<style[\s>]/.test(texto))
       .map(({ rel }) => rel.split('/').pop());
     expect(culpados).toEqual([]);
+  });
+});
+
+describe('o controle refeito a mao', () => {
+  /* A peca (vc-button, vc-input, vc-select, vc-textarea) ja da altura,
+     borda, raio e fundo. Uma regra que apanha `input`, `textarea`, `select`
+     ou `button` como ELEMENTO e lhes da borda E fundo E uma altura ou raio
+     esta a refazer a peca inteira num canto -- e a ganhar-lhe por
+     especificidade, como a copia de .vc-row-action que vivia em tres
+     paineis e lhes punha borda onde o resto do app nao tem.
+
+     Isto nao apanha `.menu button { padding; }`: uma linha de menu que e um
+     <button> nao e um botao de acao, e desenha-se como linha.
+
+     A lista abaixo e o que falta migrar. So pode encolher: um ficheiro novo
+     nela faz este teste falhar. */
+  const POR_MIGRAR = [
+    'admin-members.page.scss',
+    'admin-onboarding.page.scss',
+    'admin-plugin-registry.scss',
+    'admin-shared.scss',
+    'command-palette.ts',
+    'commitment-dialog.ts',
+    'commitment-panel.ts',
+    'composer-announcement-ack.scss',
+    'composer-poll-form.scss',
+    'composer-schedule-fields.scss',
+    'composer.scss',
+    'forward-dialog.ts',
+    'login.page.scss',
+    'member-profile-drawer.ts',
+    'mention-autocomplete.ts',
+    'notification-preferences-panel.ts',
+    'slash-autocomplete.ts',
+    'task-dialog.ts',
+    'user-status-editor.ts',
+  ];
+
+  it('nao aparece num ficheiro fora da lista por migrar', () => {
+    const ALVO = /(^|[\s>+~])(input|textarea|select|button)(\s*[:[]|\s*$)/;
+    const tem = (corpo: string, prop: string) =>
+      new RegExp(`(^|;)\\s*${prop}\\s*:`).test(corpo);
+    const achados = new Set<string>();
+    for (const { rel, texto } of todosOsEstilos()) {
+      if (rel.endsWith('src/styles.scss') || rel.includes('/shared/ui/')) continue;
+      const limpo = semComentarios(texto);
+      for (const m of limpo.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+        const corpo = m[2];
+        if (!(tem(corpo, 'border') && tem(corpo, 'background'))) continue;
+        if (!(tem(corpo, 'border-radius') || tem(corpo, 'min-height') || tem(corpo, 'height'))) continue;
+        if (m[1].split(',').some((parte) => ALVO.test(parte.trim()))) {
+          achados.add(rel.split('/').pop()!);
+          break;
+        }
+      }
+    }
+    const novos = [...achados].filter((f) => !POR_MIGRAR.includes(f)).sort();
+    expect(novos).toEqual([]);
+  });
+
+  it('a lista por migrar nao tem nomes a mais', () => {
+    // Migrado um ficheiro, o seu nome sai daqui: a lista nao guarda mortos.
+    const ALVO = /(^|[\s>+~])(input|textarea|select|button)(\s*[:[]|\s*$)/;
+    const tem = (corpo: string, prop: string) =>
+      new RegExp(`(^|;)\\s*${prop}\\s*:`).test(corpo);
+    const achados = new Set<string>();
+    for (const { rel, texto } of todosOsEstilos()) {
+      if (rel.endsWith('src/styles.scss') || rel.includes('/shared/ui/')) continue;
+      const limpo = semComentarios(texto);
+      for (const m of limpo.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+        const corpo = m[2];
+        if (!(tem(corpo, 'border') && tem(corpo, 'background'))) continue;
+        if (!(tem(corpo, 'border-radius') || tem(corpo, 'min-height') || tem(corpo, 'height'))) continue;
+        if (m[1].split(',').some((parte) => ALVO.test(parte.trim()))) {
+          achados.add(rel.split('/').pop()!);
+          break;
+        }
+      }
+    }
+    expect(POR_MIGRAR.filter((f) => !achados.has(f))).toEqual([]);
   });
 });

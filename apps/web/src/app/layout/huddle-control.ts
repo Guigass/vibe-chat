@@ -7,11 +7,12 @@ import { HuddleCapture } from './huddle-capture';
 import { HuddleNotes } from './huddle-notes';
 
 const reactions = ['👍', '✅', '👀', '🎉'] as const;
+import { Button } from '../shared/ui/button/button';
 
 @Component({
   selector: 'vc-huddle-control',
   standalone: true,
-  imports: [A11yModule, HuddleCapture, HuddleNotes],
+  imports: [A11yModule, Button, HuddleCapture, HuddleNotes],
   template: `
     @if (available()) {
       <div class="huddle">
@@ -82,22 +83,22 @@ const reactions = ['👍', '✅', '👀', '🎉'] as const;
             }
             @if (connected()) {
               <div class="huddle__actions">
-                <button type="button" data-testid="huddle-mute" (click)="toggleMute()">
+                <vc-button variant="ghost" size="sm" testId="huddle-mute" (click)="toggleMute()">
                   {{ muted() ? ui.huddleUnmute : ui.huddleMute }}
-                </button>
-                <button type="button" data-testid="huddle-camera" [disabled]="!videoAllowed()" (click)="toggleCamera()">
+                </vc-button>
+                <vc-button variant="ghost" size="sm" testId="huddle-camera" [disabled]="!videoAllowed()" (click)="toggleCamera()">
                   {{ ui.huddleCamera }}
-                </button>
+                </vc-button>
                 @for (emoji of reactionChoices; track emoji) {
-                  <button type="button" [attr.aria-label]="ui.huddleReaction" (click)="react(emoji)">{{ emoji }}</button>
+                  <vc-button variant="ghost" size="sm" [attr.aria-label]="ui.huddleReaction" (click)="react(emoji)">{{ emoji }}</vc-button>
                 }
-                <button type="button" data-testid="huddle-leave" (click)="leave()">{{ ui.huddleLeave }}</button>
+                <vc-button variant="ghost" size="sm" testId="huddle-leave" (click)="leave()">{{ ui.huddleLeave }}</vc-button>
               </div>
             } @else if (providerHealthy()) {
               <div class="huddle__actions">
-                <button type="button" data-testid="huddle-confirm" [disabled]="busy()" (click)="confirm()">
+                <vc-button variant="ghost" size="sm" testId="huddle-confirm" [disabled]="busy()" (click)="confirm()">
                   {{ ui.huddleConfirm }}
-                </button>
+                </vc-button>
               </div>
             }
             @if (error()) {
@@ -116,7 +117,9 @@ const reactions = ['👍', '✅', '👀', '🎉'] as const;
        dois um token — e dava 27px: nem os 40 de um controle, nem os 36 da
        barra onde este botao vive. Na barra superior do canal ele ficava mais
        baixo e mais acima que os icones ao lado. */
-    .huddle__toggle, .huddle__actions button, .huddle__close {
+    /* .huddle__actions button saiu daqui: os botoes de dentro da sessao sao
+       vc-button. Ficam o gatilho e o fechar, que sao desta barra. */
+    .huddle__toggle, .huddle__close {
       display: inline-flex; align-items: center;
       height: var(--vc-control-height-sm);
       margin: 0; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-md);
