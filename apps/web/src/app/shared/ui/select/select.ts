@@ -40,7 +40,14 @@ let proximoId = 0;
         (change)="onChange($event)"
       >
         @for (option of options(); track option.value) {
-          <option [value]="option.value">{{ option.label }}</option>
+          <!-- O selected aqui nao e redundante com o [value] do select acima.
+               O binding do pai corre antes de este bloco existir, e um select
+               a que se da um valor que ainda nao tem opcao nenhuma descarta-o
+               e fica na primeira. Quem passava [options] via o valor saltar
+               para a primeira da lista; a volta era um efeito a repor o valor
+               depois de renderizar, escrito fora da peca por quem batia
+               nisto. -->
+          <option [value]="option.value" [selected]="option.value === value()">{{ option.label }}</option>
         }
         <ng-content />
       </select>

@@ -102,16 +102,8 @@ h1 {
   font-size: 0.92rem;
 }
 
-.login-hero__domain input {
-  width: 100%;
-  border: 1px solid var(--vc-border-control);
-  border-radius: var(--vc-radius-md);
-  background: rgba(4, 18, 20, 0.5);
-  color: var(--vc-ink);
-  min-height: var(--vc-control-height);
-  padding: var(--vc-space-2) var(--vc-space-3);
-  font: inherit;
-}
+/* O campo era refeito a mao, e com um fundo seu -- rgba(4,18,20,.5) --
+   que nenhum token nomeia. E a peca; aqui so se diz onde ele fica. */
 
 .login-hero__domain-hint {
   margin: 0;

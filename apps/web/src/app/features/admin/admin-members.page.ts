@@ -4,6 +4,8 @@ import { ApiService } from '../../core/api/api.service';
 import { fillTemplate, ui } from '../../core/i18n/strings';
 import { ContactGroup, WorkspaceMember } from '../../shared/models/chat.models';
 import { Badge, EmptyState } from '../../shared/ui';
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 
@@ -20,7 +22,7 @@ function isPendingMember(member: WorkspaceMember): boolean {
 @Component({
   selector: 'vc-admin-members',
   standalone: true,
-  imports: [Badge, ...HlmSelectImports, EmptyState],
+  imports: [Badge, ...HlmSelectImports, EmptyState, Select, VcInput],
   templateUrl: './admin-members.page.html',
   styleUrls: ['./admin-shared.scss', './admin-members.page.scss'],
 })

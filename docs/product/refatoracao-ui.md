@@ -1491,3 +1491,85 @@ Em vez de os deixar numa lista de trabalho que nunca encolhe, estão marcados
 no próprio código com um comentário que começa por `nao-peca:` e diz porquê.
 O teste lê o marcador e passa adiante. A lista de ficheiros por migrar fica
 só com trabalho real: **14**.
+
+## O detector contava `border: 0` como borda
+
+A varredura apanhava `.composer__menu button`, que tem `border: 0`. Zerar a
+borda é o contrário de dar uma: aquela regra é um menu de linhas, não um
+controlo refeito. Corrigido o detector — `border: 0` e `border: none` não
+contam —, a lista caiu de 14 para 10, e com um alvo por ficheiro: a lista
+toda cabia numa tela.
+
+## O que faltava era pouco e repetido
+
+Três campos de data no composer: dois eram `<input type="datetime-local">`
+nus, e o terceiro, em `composer-schedule-fields`, já era `vc-input` — a regra
+tinha ficado para trás da migração, e não vestia ninguém.
+
+Login, registo de plugins e onboarding tinham um campo cada. O do login
+trazia a dica num `<p>` a seguir, ligada por um `aria-describedby` escrito à
+mão; a peça liga a sua, com um id gerado, num sítio só. O do onboarding tinha
+`min-height: 8rem` e `padding: 0.75rem`, medidas que nenhum token nomeia.
+
+`commitment-dialog` é gémeo do `task-dialog`: a mesma hierarquia por
+`button[type='submit']`, a mesma correção.
+
+## Um viewChild que a peça dispensa
+
+O select de fuso horário do painel de notificações arrastava consigo um
+`viewChild<ElementRef<HTMLSelectElement>>` e um `afterRenderEffect` cujo
+trabalho era pôr o valor no elemento quando o sinal mudava. A peça liga o
+valor nos dois sentidos: os três saíram juntos, e com eles `ElementRef`,
+`viewChild` e `afterRenderEffect` dos imports.
+
+Visto: 418 opções, 40px, raio 10px, rótulo ligado; escolher São Paulo com o
+sinal em Abidjan passa nos dois sentidos.
+
+## A terceira coisa que faltava ao vc-input
+
+Os quatro campos do admin de membros vivem dentro de um `<form>` lido por
+`FormData`, e um deles grava ao sair do campo — `(change)`, não `(input)`. O
+`valueChange` dispara a cada tecla e o `blurred` não traz valor, por isso
+quem precisava do `change` ficava com um `<input>` nu. A peça ganhou
+`changed`. É a terceira lacuna da mesma peça nesta rodada: `keydown`,
+`nativeElement()`, `changed` — todas evidentes só quando alguém tentou usá-la
+para o trabalho real.
+
+Com eles saiu também um acerto de altura que já tinha o seu comentário: sem
+altura declarada, a conta do navegador — entrelinha 24 + padding 16 + bordas
+2 — dava 42, e aqueles três campos ficavam dois pixels mais altos que o resto
+do admin. A peça declara a sua altura; o acerto deixa de ser preciso.
+
+Visto: quatro campos a 40px e raio 10px, `name` e `required` preservados,
+zero elementos crus no formulário.
+
+## Fica um
+
+`admin-shared.scss` — `.admin-filters__field` e `.admin-form`, que vestem
+cerca de 50 campos em catorze templates do admin. É a única entrada que
+sobra, e é uma rodada inteira.
+
+## Ligado para ver
+
+`IDENTITY_SSO_ENABLED` estava `false`; liguei. A API passou a responder, mas
+a lista de provedores vem vazia — não há provedor de identidade configurado
+no Keycloak deste ambiente, e criar um esbarra em CORS. **O campo de domínio
+SSO do login, migrado nesta rodada, não foi visto na tela.**
+
+## O efeito escrito fora da peça apontava para um defeito dentro dela
+
+O `afterRenderEffect` do fuso horário não era desleixo de quem o escreveu: o
+`vc-select` punha `[value]` no `<select>` e desenhava as `<option>` dentro
+dele com `@for`. O binding do pai corre antes de esse bloco existir, e um
+select a que se dá um valor sem opção correspondente descarta-o e fica na
+primeira. Quem passava `[options]` via o valor saltar para `Africa/Abidjan`.
+
+A volta era repor o valor depois de renderizar — e estava escrita fora da
+peça, por quem bateu nisto e resolveu onde doía. Tirei a volta e o teste do
+painel caiu, o que foi a sorte: mostrou o defeito em vez de o deixar passar
+para o próximo que usasse `[options]`. A peça marca agora a opção escolhida
+com `[selected]`, que o `@for` aplica depois do binding do pai.
+
+Isto fecha o padrão da rodada: as três lacunas do `vc-input` e esta do
+`vc-select` só apareceram quando alguém tentou usar as peças para o trabalho
+real. Uma volta local é sempre um palpite sobre onde está o defeito.

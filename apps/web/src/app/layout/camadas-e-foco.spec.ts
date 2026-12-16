@@ -1300,26 +1300,20 @@ describe('o controle refeito a mao', () => {
      A lista abaixo e o que falta migrar. So pode encolher: um ficheiro novo
      nela faz este teste falhar. */
   const POR_MIGRAR = [
-    'admin-members.page.scss',
-    'admin-onboarding.page.scss',
-    'admin-plugin-registry.scss',
     'admin-shared.scss',
-    'commitment-dialog.ts',
-    'commitment-panel.ts',
-    'composer-announcement-ack.scss',
-    'composer-poll-form.scss',
-    'composer-schedule-fields.scss',
-    'composer.scss',
-    'login.page.scss',
-    'mention-autocomplete.ts',
-    'notification-preferences-panel.ts',
-    'slash-autocomplete.ts',
   ];
 
   it('nao aparece num ficheiro fora da lista por migrar', () => {
     const ALVO = /(^|[\s>+~])(input|textarea|select|button)(\s*[:[]|\s*$)/;
-    const tem = (corpo: string, prop: string) =>
-      new RegExp(`(^|;)\\s*${prop}\\s*:`).test(corpo);
+    /* `border: 0` e `border: none` zeram a borda: sao o contrario de a dar,
+       e uma regra que o faz nao esta a refazer a peca. Sem isto a varredura
+       apanhava menus de linhas, que nao tem borda nenhuma. */
+    const tem = (corpo: string, prop: string) => {
+      const m = new RegExp(`(^|;)\\s*${prop}\\s*:([^;]*)`).exec(corpo);
+      if (!m) return false;
+      if (prop === 'border' && /^\s*(0\w*|none)\s*$/.test(m[2])) return false;
+      return true;
+    };
     const achados = new Set<string>();
     for (const { rel, texto } of todosOsEstilos()) {
       if (rel.endsWith('src/styles.scss') || rel.includes('/shared/ui/')) continue;
@@ -1342,8 +1336,15 @@ describe('o controle refeito a mao', () => {
   it('a lista por migrar nao tem nomes a mais', () => {
     // Migrado um ficheiro, o seu nome sai daqui: a lista nao guarda mortos.
     const ALVO = /(^|[\s>+~])(input|textarea|select|button)(\s*[:[]|\s*$)/;
-    const tem = (corpo: string, prop: string) =>
-      new RegExp(`(^|;)\\s*${prop}\\s*:`).test(corpo);
+    /* `border: 0` e `border: none` zeram a borda: sao o contrario de a dar,
+       e uma regra que o faz nao esta a refazer a peca. Sem isto a varredura
+       apanhava menus de linhas, que nao tem borda nenhuma. */
+    const tem = (corpo: string, prop: string) => {
+      const m = new RegExp(`(^|;)\\s*${prop}\\s*:([^;]*)`).exec(corpo);
+      if (!m) return false;
+      if (prop === 'border' && /^\s*(0\w*|none)\s*$/.test(m[2])) return false;
+      return true;
+    };
     const achados = new Set<string>();
     for (const { rel, texto } of todosOsEstilos()) {
       if (rel.endsWith('src/styles.scss') || rel.includes('/shared/ui/')) continue;

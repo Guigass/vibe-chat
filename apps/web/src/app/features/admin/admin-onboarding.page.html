@@ -48,13 +48,13 @@
           </form>
 
           <form id="import-template" (submit)="$event.preventDefault(); previewImport()">
-            <label for="template-import">{{ ui.adminOnboardingImport }}</label>
-            <textarea
-              id="template-import"
-              rows="6"
+            <vc-textarea
+              controlId="template-import"
+              [label]="ui.adminOnboardingImport"
+              [rows]="6"
               [value]="manifestText()"
-              (input)="manifestText.set($any($event.target).value)"
-            ></textarea>
+              (valueChange)="manifestText.set($event)"
+            />
             <button type="submit" class="admin-btn admin-btn--ghost" [disabled]="busy() || !manifestText().trim()">
               {{ ui.adminOnboardingPreviewImport }}
             </button>

@@ -62,16 +62,7 @@
   color: var(--vc-ink-muted);
 }
 
-.invite__field input,
-.roles__select {
-  /* Sem altura declarada, a conta do navegador vencia o token: entrelinha 24
-     + padding 16 + bordas 2 davam 42, e estes tres campos ficavam dois
-     pixels mais altos que todos os outros do admin. */
-  height: var(--vc-control-height);
-  padding: var(--vc-space-2) var(--vc-space-2);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-sunken);
-  color: var(--vc-ink);
-  font: inherit;
-}
+/* Aqui a altura destes campos era acertada a mao: sem ela declarada, a
+   conta do navegador vencia o token -- entrelinha 24 + padding 16 + bordas 2
+   davam 42 -- e os tres ficavam dois pixels mais altos que o resto do admin.
+   A peca declara a sua altura, e o acerto deixa de ser preciso. */

@@ -4,10 +4,12 @@ import { ChannelStore } from '../../../core/services/channel.store';
 import { MessageStore } from '../../../core/services/message.store';
 import { isAnnouncementReadOnly, isCanPublishAnnouncement } from './composer-announcement';
 import { ComposerState } from './composer-state';
+import { Input as VcInput } from '../../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-composer-announcement-ack',
   standalone: true,
+  imports: [VcInput],
   templateUrl: './composer-announcement-ack.html',
   styleUrl: './composer-announcement-ack.scss',
 })
@@ -25,9 +27,5 @@ export class ComposerAnnouncementAck {
     const checked = (event.target as HTMLInputElement).checked;
     this.requireAck.set(checked);
     if (!checked) this.ackByLocal.set('');
-  }
-
-  onAckByChange(event: Event): void {
-    this.ackByLocal.set((event.target as HTMLInputElement).value);
   }
 }

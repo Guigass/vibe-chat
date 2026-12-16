@@ -44,19 +44,8 @@
   margin: 0.75rem 0;
 }
 
-.admin-onboarding textarea {
-  display: block;
-  width: 100%;
-  min-height: 8rem;
-  margin: var(--vc-space-1) 0 0.75rem;
-  padding: 0.75rem;
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-sunken);
-  color: var(--vc-ink);
-  font: inherit;
-  font-size: 1rem;
-}
+/* A area era refeita a mao, com 8rem de altura e 0.75rem de padding que
+   nenhum token nomeia. E a peca; aqui so se diz onde ela fica. */
 
 .admin-onboarding progress {
   display: block;

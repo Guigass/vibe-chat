@@ -13,15 +13,14 @@
               <span>{{ ui.composerRequireAck }}</span>
             </label>
             @if (requireAck()) {
-              <label class="composer__ack-by" for="vc-announcement-by">
-                <span>{{ ui.composerAckBy }}</span>
-                <input
-                  id="vc-announcement-by"
-                  type="datetime-local"
-                  [value]="ackByLocal()"
-                  (change)="onAckByChange($event)"
-                />
-              </label>
+              <vc-input
+                class="composer__ack-by"
+                controlId="vc-announcement-by"
+                type="datetime-local"
+                [label]="ui.composerAckBy"
+                [value]="ackByLocal()"
+                (valueChange)="ackByLocal.set($event)"
+              />
             }
           </div>
         }

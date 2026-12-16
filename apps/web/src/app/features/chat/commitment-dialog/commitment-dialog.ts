@@ -5,11 +5,12 @@ import { CommitmentStore } from '../../../core/services/commitment.store';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
 import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
+import { Button } from '../../../shared/ui/button/button';
 
 @Component({
   selector: 'vc-commitment-dialog',
   standalone: true,
-  imports: [A11yModule, IconButton, Input, Select, Textarea],
+  imports: [A11yModule, Button, IconButton, Input, Select, Textarea],
   template: `
     @if (commitments.draft(); as draft) {
       <div class="commitment-dialog__backdrop" (click)="commitments.cancelDraft()"></div>
@@ -77,8 +78,8 @@ import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
           }
           <div class="commitment-dialog__actions">
             <!-- No rodape de um formulario este botao e Cancelar, nao Fechar. -->
-            <button type="button" (click)="commitments.cancelDraft()">{{ ui.cancel }}</button>
-            <button type="submit" [disabled]="commitments.saving()">{{ ui.commitmentCreate }}</button>
+            <vc-button variant="ghost" (click)="commitments.cancelDraft()">{{ ui.cancel }}</vc-button>
+            <vc-button type="submit" [disabled]="commitments.saving()">{{ ui.commitmentCreate }}</vc-button>
           </div>
         </form>
       </section>
@@ -120,20 +121,8 @@ import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
        componente nao alcanca — entao ela so pegava o ultimo campo a mao e o
        deixava com outro fundo e outro raio, o unico diferente entre os sete.
        Como o campo se veste esta em .vc-field, no styles.scss. */
-    .commitment-dialog button {
-      font: inherit;
-      cursor: pointer;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      background: transparent;
-      color: var(--vc-ink);
-      padding: var(--vc-space-1) var(--vc-space-3);
-    }
-    .commitment-dialog button[type='submit'] {
-      background: var(--vc-brand);
-      color: var(--vc-on-brand);
-      border-color: transparent;
-    }
+    /* Como no dialogo de tarefa ao lado, a diferenca entre criar e
+       cancelar vinha de um seletor por atributo. A peca ja a sabe. */
   `,
 })
 export class CommitmentDialog {

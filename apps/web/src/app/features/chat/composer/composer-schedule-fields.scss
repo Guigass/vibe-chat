@@ -8,12 +8,7 @@
       color: var(--vc-ink-muted);
       font-weight: 500;
     }
-    .composer__poll-deadline input[type='datetime-local'] {
-      width: 100%;
-      min-height: var(--vc-control-height);
-      padding: var(--vc-space-2) var(--vc-space-3);
-      border-radius: var(--vc-radius-md);
-      border: 1px solid var(--vc-border);
-      background: var(--vc-surface-elevated);
-      color: var(--vc-ink);
-    }
+    /* Esta regra ficou para tras quando os dois campos daqui viraram
+       vc-input: o seletor pede um <input> filho direto da classe, e o que
+       existe agora e o <input> de dentro da peca, com outro _ngcontent.
+       Nao vestia ninguem. */

@@ -11,11 +11,12 @@ interface SsoProviderView {
   label: string;
   domains: string[];
 }
+import { Input as VcInput } from '../../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-login-page',
   standalone: true,
-  imports: [Button, ThemeToggle, LocaleControl],
+  imports: [Button, LocaleControl, ThemeToggle, VcInput],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })
@@ -42,11 +43,6 @@ export class LoginPage implements OnInit {
     if (this.auth.isAuthenticated()) {
       await this.router.navigateByUrl(this.consumeReturnUrl());
     }
-  }
-
-  onDomainInput(event: Event): void {
-    const value = event.target instanceof HTMLInputElement ? event.target.value : '';
-    this.onDomain(value);
   }
 
   onDomain(value: string): void {

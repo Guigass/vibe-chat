@@ -9,22 +9,28 @@
       {{ ui.adminInviteHint }}
     </p>
     <div class="invite__row">
-      <label class="invite__field">
-        <span>{{ ui.adminEmail }}</span>
-        <input name="email" type="email" required autocomplete="email" [disabled]="inviteBusy()" />
-      </label>
-      <label class="invite__field">
-        <span>{{ ui.adminNameOptional }}</span>
-        <input name="displayName" type="text" maxlength="160" autocomplete="name" [disabled]="inviteBusy()" />
-      </label>
-      <label class="invite__field">
-        <span>{{ ui.adminRole }}</span>
-        <select name="role" class="roles__select" [disabled]="inviteBusy()">
-          @for (role of assignableRoles(); track role) {
-            <option [value]="role" [selected]="role === 'Member'">{{ role }}</option>
-          }
-        </select>
-      </label>
+      <vc-input
+        class="invite__field"
+        name="email"
+        type="email"
+        [required]="true"
+        autocomplete="email"
+        [label]="ui.adminEmail"
+        [disabled]="inviteBusy()"
+      />
+      <vc-input
+        class="invite__field"
+        name="displayName"
+        [maxlength]="160"
+        autocomplete="name"
+        [label]="ui.adminNameOptional"
+        [disabled]="inviteBusy()"
+      />
+      <vc-select class="invite__field" name="role" [label]="ui.adminRole" [disabled]="inviteBusy()">
+        @for (role of assignableRoles(); track role) {
+          <option [value]="role" [selected]="role === 'Member'">{{ role }}</option>
+        }
+      </vc-select>
       <button type="submit" class="admin-btn" [disabled]="inviteBusy()">
         {{ inviteBusy() ? ui.adminInviting : ui.adminInvite }}
       </button>
@@ -47,10 +53,14 @@
     <h2 id="departments-heading" class="invite__title">{{ ui.adminDepartments }}</h2>
     <p class="invite__hint">{{ ui.adminDepartmentsLead }}</p>
     <form class="invite__row" (submit)="onDepartmentSubmit($event)">
-      <label class="invite__field">
-        <span>{{ ui.adminDepartmentName }}</span>
-        <input name="name" type="text" maxlength="80" [placeholder]="ui.adminDepartmentNamePh" [disabled]="departmentBusy()" />
-      </label>
+      <vc-input
+        class="invite__field"
+        name="name"
+        [maxlength]="80"
+        [label]="ui.adminDepartmentName"
+        [placeholder]="ui.adminDepartmentNamePh"
+        [disabled]="departmentBusy()"
+      />
       <button type="submit" class="admin-btn" [disabled]="departmentBusy()">{{ ui.adminNewDepartment }}</button>
     </form>
     @if (departmentFeedback(); as feedback) {
@@ -64,16 +74,14 @@
     } @else {
       @for (group of departments(); track group.id) {
         <article class="dept">
-          <label class="invite__field">
-            <span>{{ ui.adminDepartmentName }}</span>
-            <input
-              type="text"
-              maxlength="80"
-              [value]="group.name"
-              [disabled]="departmentBusy()"
-              (change)="renameDepartment(group, $any($event.target).value)"
-            />
-          </label>
+          <vc-input
+            class="invite__field"
+            [maxlength]="80"
+            [label]="ui.adminDepartmentName"
+            [value]="group.name"
+            [disabled]="departmentBusy()"
+            (changed)="renameDepartment(group, $event)"
+          />
           <fieldset class="dept__people">
             <legend>{{ ui.adminAssignMembers }}</legend>
             @for (member of members(); track member.userId) {

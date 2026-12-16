@@ -31,17 +31,7 @@
   color: var(--vc-ink-muted);
 }
 
-.registry__field textarea {
-  width: 100%;
-  min-height: 6.5rem;
-  padding: var(--vc-space-2) var(--vc-space-3);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-sunken);
-  color: var(--vc-ink);
-  font: inherit;
-  resize: vertical;
-}
+/* A area era refeita a mao. E a peca; aqui so se diz onde ela fica. */
 
 .registry__grant {
   display: flex;

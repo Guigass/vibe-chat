@@ -30,10 +30,13 @@
                 {{ ui.composerPollAnonymous }}
               </label>
             </div>
-            <label class="composer__poll-deadline">
-              {{ ui.composerPollDeadline }}
-              <input type="datetime-local" [value]="pollClosesAt()" (input)="pollClosesAt.set($any($event.target).value)" />
-            </label>
+            <vc-input
+              class="composer__poll-deadline"
+              type="datetime-local"
+              [label]="ui.composerPollDeadline"
+              [value]="pollClosesAt()"
+              (valueChange)="pollClosesAt.set($event)"
+            />
             <div class="composer__poll-footer">
               <vc-button type="button" variant="primary" (click)="submitPoll($event)">{{ ui.composerPollPublish }}</vc-button>
             </div>

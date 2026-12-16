@@ -53,6 +53,7 @@ let proximoId = 0;
         [value]="value()"
         (input)="value.set($any($event.target).value)"
         (keydown)="keydown.emit($event)"
+        (change)="changed.emit($any($event.target).value)"
         (focus)="focused.emit()"
         (blur)="blurred.emit()"
       />
@@ -125,6 +126,11 @@ export class Input {
      pecas irmas com contratos diferentes sao um defeito da familia, nao uma
      escolha de quem as usa. */
   readonly keydown = output<KeyboardEvent>();
+  /* O change do campo nativo dispara ao sair dele, ja com o valor novo: e o
+     evento de quem so quer gravar uma vez, e nao a cada tecla. O valueChange
+     nao serve (dispara a cada tecla) e o blurred nao traz valor. Sem este,
+     quem precisava dele ficava com um <input> nu. */
+  readonly changed = output<string>();
   readonly focused = output<void>();
   readonly blurred = output<void>();
 

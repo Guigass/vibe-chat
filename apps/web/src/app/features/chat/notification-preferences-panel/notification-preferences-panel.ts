@@ -1,4 +1,4 @@
-import { Component, ElementRef, WritableSignal, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, WritableSignal, computed, effect, inject, signal } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LocaleService } from '../../../core/i18n/locale.service';
 import { ui } from '../../../core/i18n/strings';
@@ -10,6 +10,7 @@ import { NotificationLevel, NotificationPreferences, WorkspaceMember } from '../
 import { AppearancePanel } from '../appearance-panel/appearance-panel';
 import { OfflineControl } from '../../../shared/ui/offline-control/offline-control';
 import { Button, IconButton, Input, LocaleControl, PushDevicesControl } from '../../../shared/ui';
+import { Select } from '../../../shared/ui/select/select';
 
 const PRIORITY_CONTACT_LIMIT = 50;
 
@@ -60,7 +61,7 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
 @Component({
   selector: 'vc-notification-preferences-panel',
   standalone: true,
-  imports: [AppearancePanel, Button, IconButton, Input, LocaleControl, PushDevicesControl, OfflineControl],
+  imports: [AppearancePanel, Button, IconButton, Input, LocaleControl, PushDevicesControl, OfflineControl, Select],
   template: `
     <section class="notif-panel" data-testid="prefs-panel" [attr.aria-label]="ui.settings">
       <header class="notif-panel__header">
@@ -137,21 +138,13 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
               }
             </div>
             <p class="notif-panel__hint">{{ ui.notifDaysHint }}</p>
-            <label class="notif-panel__field">
-              <span>{{ ui.notifTimeZone }}</span>
-              <select
-                #timeZoneEl
-                data-testid="notif-timezone"
-                [attr.aria-label]="ui.notifTimeZone"
-                (change)="onTimeZoneChange($event)"
-              >
-                @for (option of timeZoneOptions(); track option.id) {
-                  <option [value]="option.id" [selected]="option.id === timeZone()">
-                    {{ option.label }}
-                  </option>
-                }
-              </select>
-            </label>
+            <vc-select
+              class="notif-panel__field"
+              testId="notif-timezone"
+              [label]="ui.notifTimeZone"
+              [options]="timeZoneOptions()"
+              [(value)]="timeZone"
+            />
 
             <div class="notif-panel__priority">
               <p class="notif-panel__hint">{{ ui.notifPriority }}</p>
@@ -349,17 +342,9 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
       color: var(--vc-ink-muted);
       font-weight: 500;
     }
-    .notif-panel__field select {
-      width: 100%;
-      min-height: var(--vc-control-height);
-      padding: var(--vc-space-2) var(--vc-space-3);
-      border-radius: var(--vc-radius-md);
-      border: 1px solid var(--vc-border);
-      background: var(--vc-surface-elevated);
-      color: var(--vc-ink);
-      font: inherit;
-      cursor: pointer;
-    }
+    /* O select do fuso era refeito a mao, e com ele vinha um viewChild e um
+       afterRenderEffect so para por o valor no elemento quando o sinal
+       mudava. A peca liga o valor nos dois sentidos; os tres saem juntos. */
     .notif-panel__priority {
       display: flex;
       flex-direction: column;
@@ -463,7 +448,7 @@ export class NotificationPreferencesPanel {
   readonly timeZoneOptions = computed(() => {
     const locale = this.locales.locale();
     return listTimeZones(this.timeZone()).map((id) => ({
-      id,
+      value: id,
       label: timeZoneLabel(id, locale),
     }));
   });
@@ -483,8 +468,6 @@ export class NotificationPreferencesPanel {
   readonly digestEnabled = signal(false);
   readonly priorityContactUserIds = signal<string[]>([]);
   readonly contactQuery = signal('');
-  private readonly timeZoneEl = viewChild<ElementRef<HTMLSelectElement>>('timeZoneEl');
-
   readonly saving = signal(false);
   readonly saved = signal(false);
 
@@ -519,13 +502,6 @@ export class NotificationPreferencesPanel {
       }
       this.applyPrefs(prefs);
     });
-    afterRenderEffect(() => {
-      const zone = this.timeZone();
-      const el = this.timeZoneEl()?.nativeElement;
-      if (el && el.value !== zone) {
-        el.value = zone;
-      }
-    });
   }
 
   isDaySelected(bit: number): boolean {
@@ -557,10 +533,6 @@ export class NotificationPreferencesPanel {
 
   onChecked(event: Event, target: WritableSignal<boolean>): void {
     target.set((event.target as HTMLInputElement).checked);
-  }
-
-  onTimeZoneChange(event: Event): void {
-    this.timeZone.set((event.target as HTMLSelectElement).value);
   }
 
   async save(): Promise<void> {
