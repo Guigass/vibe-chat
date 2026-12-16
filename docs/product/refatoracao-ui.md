@@ -615,3 +615,39 @@ inline: nome técnico, resultado e explicação saíam grudados numa palavra só
 Agora cada linha tem o código à esquerda, o resultado à direita e a explicação
 embaixo, com borda separando. Um `Fail` lê em vermelho e um `Warn` em âmbar —
 antes os três resultados tinham a mesma cor de texto.
+
+## "Botão declarar incidente tá ruim"
+
+Primeiro: ele não fica no topo do admin. Fica no **painel de membros do
+canal**, no chat — só aparece para quem pode gerir o canal, e é por isso que
+custou achá-lo.
+
+Encontrado, o diagnóstico foi pior que o esperado. O painel inteiro não usava
+nenhuma peça do sistema:
+
+- **Nove botões** `<button>` crus, vestidos por um CSS local que refazia o
+  botão à mão: `min-height: 2rem` — que não é nem `--vc-control-height` (40px)
+  nem a variante pequena (36px) —, borda e fundo próprios, e um fallback para
+  `--vc-radius-sm`, que existe desde sempre.
+- **Dois inputs e um select** que herdavam só `font` e `color`: caixas cruas do
+  navegador, sem borda, sem fundo, sem rótulo ligado.
+- Os passos e a linha do tempo com `<span>` nus — **o mesmo defeito do
+  Diagnóstico**, encontrado no mesmo dia em outra parte do produto.
+
+Agora são `vc-button`, `vc-input` e `vc-select`: o "Declarar incidente" tem
+40px e a cor da marca, o formulário tem rótulo e marca de obrigatório, e o
+"Abrir sala" casa de altura com o campo ao lado.
+
+### Duas coisas que o trabalho ensinou
+
+**O `data-testid` para no embrulho.** Migrar um campo para a peça move o
+atributo para o host, e o `fill()` do Playwright deixa de achar algo editável.
+A peça já tinha `testId` para isso desde a primeira leva — eu não sabia, e
+tentei acrescentar o que já existia. O script passou porque o `assert` conferia
+o vizinho, não o que eu ia inserir.
+
+**O barril `shared/ui` fecha ciclo.** Ele exporta o `update-banner`, que
+importa o `incident-banner`; importar o barril de dentro do incident-banner
+deixava o Shell sem definição em tempo de teste — nove testes do shell caíram
+com "Cannot read properties of undefined". Para um componente que o barril
+alcança, o caminho é direto.

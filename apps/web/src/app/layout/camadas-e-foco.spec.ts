@@ -536,6 +536,51 @@ describe('o campo do admin e o campo do app', () => {
   });
 });
 
+describe('o painel de incidente', () => {
+  const fonte = leia('apps/web/src/app/features/chat/incident-banner/incident-banner.ts');
+
+  it('usa os botoes e os campos do sistema, em vez dos seus', () => {
+    // O painel refazia o botao a mao: 2rem de altura, que nao e nenhuma das
+    // duas do sistema, borda e fundo proprios, e um fallback para
+    // --vc-radius-sm, que existe. Os campos nem isso: input e select herdavam
+    // so a fonte e a cor, e saiam como caixas cruas do navegador.
+    expect(fonte).not.toMatch(/<button[\s>]/);
+    expect(fonte).not.toMatch(/<input[\s>]/);
+    expect(fonte).not.toMatch(/<select[\s>]/);
+    expect(fonte).toContain('<vc-button');
+    expect(fonte).toContain('<vc-input');
+    expect(fonte).toContain('<vc-select');
+
+    // E o estilo deixou de redefinir o que a peca ja traz.
+    const estilo = fonte.slice(fonte.indexOf('styles: `'));
+    expect(estilo).not.toMatch(/^\s*button \{/m);
+    expect(estilo).not.toContain('min-height: 2rem');
+    expect(estilo).not.toContain('--vc-radius-sm, 0.4rem');
+  });
+
+  it('o teste ainda alcanca o campo, e nao o embrulho', () => {
+    // data-testid no host de uma peca para no embrulho, e o fill() do E2E nao
+    // acha nada editavel: os tres campos passam o seu adiante com testId.
+    for (const alvo of ['incident-title', 'incident-severity-input', 'incident-note']) {
+      expect(fonte, alvo).toContain(`testId="${alvo}"`);
+      expect(fonte, alvo).not.toContain(`data-testid="${alvo}"`);
+    }
+    const campo = leia('apps/web/src/app/shared/ui/input/input.ts');
+    expect(campo).toContain('[attr.data-testid]="testId() || null"');
+  });
+
+  it('os passos e a linha do tempo nao saem colados', () => {
+    // Spans nus num <li>, e span e inline: o nome do passo, o seu estado e o
+    // aviso de falha viravam uma palavra so — o mesmo defeito do Diagnostico.
+    expect(fonte).toContain('class="incident__step"');
+    expect(fonte).toContain('class="incident__event"');
+    expect(fonte).not.toMatch(/<span>\{\{ stepLabel/);
+    expect(fonte).not.toMatch(/<span>\{\{ item\.kind/);
+    // Um passo que falhou nao le igual a um que correu.
+    expect(fonte).toMatch(/\.incident__failed \{[^}]*--vc-danger/s);
+  });
+});
+
 describe('uma caixa de marcar nao e um campo de texto', () => {
   const PASTA = 'apps/web/src/app/features/admin';
   const admin = leia(`${PASTA}/admin-shared.scss`);

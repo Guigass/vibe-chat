@@ -2,12 +2,18 @@ import { Component, effect, inject, signal, input} from '@angular/core';
 import { IncidentApiService, IncidentDetail, IncidentSeverity } from '../../../core/api/incident-api.service';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { ChannelStore } from '../../../core/services/channel.store';
+/* Caminho direto, e nao o barril shared/ui: o barril exporta o update-banner,
+   que importa este componente, e o ciclo deixava o Shell sem definicao em
+   tempo de teste ("Cannot read properties of undefined (reading 'cmp')"). */
+import { Button } from '../../../shared/ui/button/button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Input } from '../../../shared/ui/input/input';
+import { Select } from '../../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-incident-banner',
   standalone: true,
-  imports: [EmptyState],
+  imports: [Button, EmptyState, Input, Select],
   template: `
     @if (incident(); as room) {
       <section class="incident" [attr.data-severity]="room.severity" data-testid="incident-banner" [attr.aria-label]="ui.incidentBanner">
@@ -19,15 +25,15 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
           </p>
           <div class="incident__actions">
             @if (room.status === 'declared') {
-              <button type="button" data-testid="incident-mitigate" (click)="transition('mitigating')">{{ ui.incidentMitigate }}</button>
+              <vc-button type="button" data-testid="incident-mitigate" (click)="transition('mitigating')">{{ ui.incidentMitigate }}</vc-button>
             }
             @if (room.status === 'mitigating' && !confirming()) {
-              <button type="button" data-testid="incident-resolve" (click)="confirming.set(true)">{{ ui.incidentResolve }}</button>
+              <vc-button type="button" data-testid="incident-resolve" (click)="confirming.set(true)">{{ ui.incidentResolve }}</vc-button>
             }
             @if (confirming()) {
-              <button type="button" data-testid="incident-resolve-confirm" (click)="transition('resolved')">{{ ui.incidentResolveConfirm }}</button>
+              <vc-button type="button" data-testid="incident-resolve-confirm" (click)="transition('resolved')">{{ ui.incidentResolveConfirm }}</vc-button>
             }
-            <button type="button" data-testid="incident-command" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ ui.incidentCommand }}</button>
+            <vc-button variant="ghost" type="button" data-testid="incident-command" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ ui.incidentCommand }}</vc-button>
           </div>
         </div>
         @if (error()) {
@@ -36,16 +42,18 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
         @if (open()) {
           <div class="incident__panel" data-testid="incident-panel">
             <h2>{{ ui.incidentSteps }}</h2>
-            <ul>
+            <!-- Os spans vinham nus, e span e inline: o nome do passo, o seu
+                 estado e o aviso de falha saiam colados numa palavra so. -->
+            <ul class="incident__list">
               @for (step of room.steps; track step.id) {
-                <li>
-                  <span>{{ stepLabel(step.code) }}</span>
-                  <span>{{ step.status }}</span>
+                <li class="incident__step">
+                  <span class="incident__step-name">{{ stepLabel(step.code) }}</span>
+                  <span class="incident__meta">{{ step.status }}</span>
                   @if (room.status !== 'resolved') {
-                    <button type="button" (click)="run(step.id)">{{ ui.incidentRunStep }}</button>
+                    <vc-button variant="subtle" type="button" (click)="run(step.id)">{{ ui.incidentRunStep }}</vc-button>
                   }
                   @if (step.errorCode) {
-                    <span role="status">{{ ui.incidentAutomationFailed }}</span>
+                    <span class="incident__failed" role="status">{{ ui.incidentAutomationFailed }}</span>
                   }
                 </li>
               }
@@ -54,13 +62,13 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
             @if (room.timeline.length === 0) {
               <vc-empty-state [title]="ui.incidentEmptyTimeline" [inline]="true" />
             } @else {
-              <ul>
+              <ul class="incident__list">
                 @for (item of room.timeline; track item.id) {
-                  <li>
-                    <span>{{ item.kind }}</span>
-                    <span>{{ item.sourceId }}</span>
+                  <li class="incident__event">
+                    <span class="incident__meta">{{ item.kind }}</span>
+                    <span class="incident__meta">{{ item.sourceId }}</span>
                     @if (item.note) {
-                      <span>{{ item.note }}</span>
+                      <span class="incident__note">{{ item.note }}</span>
                     }
                   </li>
                 }
@@ -68,14 +76,17 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
             }
             @if (room.status !== 'resolved') {
               <form (submit)="postUpdate($event)">
-                <label>{{ ui.incidentUpdateLabel }}
-                  <input data-testid="incident-note" [value]="note()" (input)="note.set(valueOf($event))" />
-                </label>
-                <button type="submit" data-testid="incident-update">{{ ui.incidentUpdate }}</button>
+                <vc-input
+                  [label]="ui.incidentUpdateLabel"
+                  testId="incident-note"
+                  [value]="note()"
+                  (valueChange)="note.set($event)"
+                />
+                <vc-button type="submit" data-testid="incident-update">{{ ui.incidentUpdate }}</vc-button>
               </form>
             }
             @if (room.canExport) {
-              <button type="button" data-testid="incident-export" (click)="exportPostmortem()">{{ ui.incidentExport }}</button>
+              <vc-button variant="ghost" type="button" data-testid="incident-export" (click)="exportPostmortem()">{{ ui.incidentExport }}</vc-button>
               @if (exported()) {
                 <p role="status" data-testid="incident-exported">{{ ui.incidentExport }}</p>
               }
@@ -85,21 +96,28 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       </section>
     } @else if (canManage() && permiteDeclarar()) {
       <section class="incident incident--declare" [attr.aria-label]="ui.incidentDeclare">
-        <button type="button" data-testid="incident-declare" (click)="declaring.set(!declaring())">{{ ui.incidentDeclare }}</button>
+        <vc-button type="button" data-testid="incident-declare" (click)="declaring.set(!declaring())">{{ ui.incidentDeclare }}</vc-button>
         @if (declaring()) {
           <form (submit)="create($event)">
-            <label>{{ ui.incidentTitleLabel }}
-              <input data-testid="incident-title" [value]="title()" (input)="title.set(valueOf($event))" required />
-            </label>
-            <label>{{ ui.incidentSeverity }}
-              <select data-testid="incident-severity-input" [value]="severity()" (change)="severity.set(severityOf($event))">
-                <option value="sev1">{{ ui.incidentSev1 }}</option>
-                <option value="sev2">{{ ui.incidentSev2 }}</option>
-                <option value="sev3">{{ ui.incidentSev3 }}</option>
-                <option value="sev4">{{ ui.incidentSev4 }}</option>
-              </select>
-            </label>
-            <button type="submit" data-testid="incident-create">{{ ui.incidentCreate }}</button>
+            <vc-input
+              [label]="ui.incidentTitleLabel"
+              testId="incident-title"
+              [value]="title()"
+              [required]="true"
+              (valueChange)="title.set($event)"
+            />
+            <vc-select
+              [label]="ui.incidentSeverity"
+              testId="incident-severity-input"
+              [value]="severity()"
+              (change)="severity.set(severityOf($event))"
+            >
+              <option value="sev1">{{ ui.incidentSev1 }}</option>
+              <option value="sev2">{{ ui.incidentSev2 }}</option>
+              <option value="sev3">{{ ui.incidentSev3 }}</option>
+              <option value="sev4">{{ ui.incidentSev4 }}</option>
+            </vc-select>
+            <vc-button type="submit" data-testid="incident-create">{{ ui.incidentCreate }}</vc-button>
           </form>
         }
         @if (error()) {
@@ -138,18 +156,9 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       justify-content: space-between;
     }
 
-    button, input, select {
-      font: inherit;
-      color: inherit;
-    }
-
-    button {
-      min-height: 2rem;
-      padding: var(--vc-space-1) var(--vc-space-3);
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm, 0.4rem);
-      background: var(--vc-surface-elevated);
-    }
+    /* Havia aqui um botao inteiro refeito a mao: 2rem de altura, que nao e
+       nenhuma das duas do sistema, borda e fundo proprios, e um fallback para
+       --vc-radius-sm, que existe. Os nove botoes deste painel usam a peca. */
 
     .incident__panel {
       display: flex;
@@ -159,12 +168,43 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
     h2 {
       margin: 0;
-      font-size: 0.85rem;
+      font-size: var(--vc-text-sm);
     }
 
-    ul {
+    .incident__list {
+      display: grid;
+      gap: var(--vc-space-1);
       margin: 0;
-      padding-left: var(--vc-space-4);
+      padding: 0;
+      list-style: none;
+    }
+
+    .incident__step,
+    .incident__event {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--vc-space-1) var(--vc-space-3);
+    }
+
+    .incident__step-name {
+      font-weight: 500;
+    }
+
+    .incident__meta {
+      color: var(--vc-ink-muted);
+      font-size: var(--vc-text-sm);
+    }
+
+    /* Um passo que falhou nao le igual a um que correu. */
+    .incident__failed {
+      color: var(--vc-danger);
+      font-size: var(--vc-text-sm);
+    }
+
+    .incident__note {
+      flex-basis: 100%;
+      font-size: var(--vc-text-sm);
     }
   `,
 })
