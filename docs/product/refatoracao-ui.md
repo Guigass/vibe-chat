@@ -769,3 +769,27 @@ os cinco ícones.
 Medido: 51px, enquanto um item de canal tem 34. É maior, mas é um cartão de
 conta com avatar, nome e status — o lugar é o mesmo que Slack e Discord usam.
 Não é defeito; é a pergunta de produto que ficou em aberto.
+
+## O cartão de conta no rodapé do menu
+
+51px num canto onde um item de canal tem 34. A altura não vinha do
+`min-height` de 2.5rem — o conteúdo já passava dele. Vinha das duas linhas de
+texto: **o nome herdava o corpo da página** (16px com entrelinha 1.5 = 24) e o
+status somava 19.
+
+Com o corpo do próprio canto — `sm` para o nome, `xs` para o status — o cartão
+desce a **42px**. Não os 40 de um controle: duas linhas mais o respiro não
+alcançam isso, e preferi dizer o número verdadeiro a espremer a entrelinha
+para fechar uma conta bonita. O `min-height` fica como piso para quem não tem
+status e só mostra o nome.
+
+Os quatro valores da regra eram soltos (`0.5rem`, `2.5rem`, `0.25rem`,
+`0.8rem`) e a escala tem todos. O `0.8rem` do status nem sequer existia nela:
+ficava entre o `xs` e o `sm`.
+
+### O erro que já tinha cometido três vezes
+
+O teste procurava `0.8rem` na regra e **encontrou no comentário que explica por
+que o 0.8rem foi embora**. Quarta vez nesta refatoração. Em vez de limpar o
+comentário mais uma vez, o `replace` que eu vinha repetindo solto ganhou nome
+— `semComentarios()` — e os três lugares passaram a usá-lo.

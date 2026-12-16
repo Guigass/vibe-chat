@@ -5,6 +5,11 @@ import { describe, expect, it } from 'vitest';
 const RAIZ = join(import.meta.dirname, '../../../../..');
 const leia = (rel: string) => readFileSync(join(RAIZ, rel), 'utf8');
 
+/* Um teste que procura um valor proibido no CSS encontra-o no comentario que
+   explica por que ele foi embora, e falha contando uma mentira. Aconteceu
+   quatro vezes nesta refatoracao. */
+const semComentarios = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
 function todosOsEstilos(): { rel: string; texto: string }[] {
   const achados: { rel: string; texto: string }[] = [];
   const pilha = ['apps/web/src'];
@@ -427,7 +432,7 @@ describe('a pagina de Configuracoes do admin', () => {
       expect(regra, arquivo).toBeTruthy();
       // Sem os comentarios: eles citam o que foi tirado, e o teste casaria
       // com a propria explicacao.
-      const decls = regra![0].replace(/\/\*[\s\S]*?\*\//g, '');
+      const decls = semComentarios(regra![0]);
       expect(decls, arquivo).not.toContain('align-items');
       expect(decls, arquivo).not.toContain('display:');
       // O label se esticava pela coluna: um clique no vazio alternava a opcao.
@@ -452,7 +457,7 @@ describe('o campo, um so para os tres', () => {
     for (const arquivo of COMPONENTES) {
       const estilos = leia(arquivo).match(/styles: `[\s\S]*?\n  `/);
       expect(estilos, arquivo).toBeTruthy();
-      const decls = estilos![0].replace(/\/\*[\s\S]*?\*\//g, '');
+      const decls = semComentarios(estilos![0]);
       for (const propriedade of ['background:', 'border:', 'border-radius:', 'font-size:']) {
         expect(decls, `${arquivo} / ${propriedade}`).not.toContain(propriedade);
       }
@@ -533,6 +538,29 @@ describe('o campo do admin e o campo do app', () => {
     ]) {
       expect(leia(arquivo), arquivo).toContain('[attr.form]="formId() || null"');
     }
+  });
+});
+
+describe('o cartao de conta no rodape do menu', () => {
+  it('tem o corpo do seu proprio canto, e nao o da pagina', () => {
+    // 51px num canto onde um item de canal tem 34: o nome herdava o corpo da
+    // pagina (16px com entrelinha 1.5 = 24) e o status somava 19.
+    const css = leia('apps/web/src/app/layout/shell.page.scss');
+    const nome = css.slice(css.indexOf('.shell__status-name {'));
+    expect(nome.slice(0, nome.indexOf('}'))).toContain('var(--vc-text-sm)');
+
+    // 0.8rem nao e tamanho desta escala: ficava entre o xs e o sm.
+    const linha = css.slice(css.indexOf('.shell__status-line,'));
+    const corpo = semComentarios(linha.slice(0, linha.indexOf('}')));
+    expect(corpo).toContain('var(--vc-text-xs)');
+    expect(corpo).not.toContain('0.8rem');
+  });
+
+  it('os seus espacos vem da escala', () => {
+    const css = leia('apps/web/src/app/layout/shell.page.scss');
+    const regra = css.slice(css.indexOf('.shell__status {'));
+    const corpo = semComentarios(regra.slice(0, regra.indexOf('}')));
+    expect(corpo).not.toMatch(/gap: 0\.5rem|min-height: 2\.5rem|padding: 0\.25rem/);
   });
 });
 
