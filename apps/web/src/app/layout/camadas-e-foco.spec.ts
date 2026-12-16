@@ -536,6 +536,37 @@ describe('o campo do admin e o campo do app', () => {
   });
 });
 
+describe('a barra superior do canal', () => {
+  it('tudo nela tem a mesma altura', () => {
+    // Tres alturas na mesma linha — 27, 36 e 40 — e tres topos. O botao do
+    // huddle nao declarava altura: 27px eram o texto mais um padding de
+    // 0.25rem, que nao e token de nada.
+    const huddle = leia('apps/web/src/app/layout/huddle-control.ts');
+    const regra = huddle.slice(huddle.indexOf('.huddle__toggle, .huddle__actions button'));
+    expect(regra.slice(0, regra.indexOf('}'))).toMatch(
+      /height:\s*var\(--vc-control-height-sm\)/,
+    );
+    expect(regra.slice(0, regra.indexOf('}'))).not.toContain('0.25rem');
+
+    // E a busca usa a altura da barra, nao a de um formulario.
+    const shell = leia('apps/web/src/app/layout/shell.page.html');
+    const busca = shell.slice(shell.indexOf('controlId="vc-search"'));
+    expect(busca.slice(0, busca.indexOf('/>'))).toContain('size="sm"');
+  });
+
+  it('a altura compacta vem depois da padrao, ou nao vale', () => {
+    // As duas regras tem a mesma especificidade: posta antes, a compacta era
+    // aplicada no elemento e ignorada na tela — a classe aparecia no HTML sem
+    // mudar coisa nenhuma.
+    const global = leia('apps/web/src/styles.scss');
+    expect(global.indexOf('.vc-field__control--sm {')).toBeGreaterThan(
+      global.indexOf('.vc-field__control {'),
+    );
+    const campo = leia('apps/web/src/app/shared/ui/input/input.ts');
+    expect(campo).toContain(`[class.vc-field__control--sm]="size() === 'sm'"`);
+  });
+});
+
 describe('o painel de incidente', () => {
   const fonte = leia('apps/web/src/app/features/chat/incident-banner/incident-banner.ts');
 

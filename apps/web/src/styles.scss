@@ -462,6 +462,18 @@ html[data-theme='dark'] {
   line-height: 1.25;
 }
 
+/* Depois do bloco acima, e nao antes: as duas regras tem a mesma
+   especificidade, entao quem vence e a que vem por ultimo — posta antes, a
+   altura compacta era aplicada e ignorada, e a classe aparecia no elemento
+   sem mudar nada.
+
+   Numa barra de ferramentas o campo divide a linha com botoes de icone, que
+   usam a altura compacta: um campo de 40 ao lado de icones de 36 deixa os dois
+   fora de prumo. */
+.vc-field__control--sm {
+  height: var(--vc-control-height-sm);
+}
+
 /* O textarea cresce com o texto: para ele a altura e piso, nao medida. */
 textarea.vc-field__control {
   height: auto;

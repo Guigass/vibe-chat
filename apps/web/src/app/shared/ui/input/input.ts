@@ -32,6 +32,7 @@ let proximoId = 0;
       }
       <input
         class="vc-field__control"
+        [class.vc-field__control--sm]="size() === 'sm'"
         [attr.id]="id()"
         [attr.type]="type()"
         [attr.placeholder]="placeholder()"
@@ -95,6 +96,9 @@ export class Input {
      e se liga a ele por este atributo, e o submit le tudo com FormData. Sem
      repassa-lo, migrar um campo de la significa perde-lo no envio. */
   readonly formId = input('');
+  /* 'sm' para o campo que divide uma barra de ferramentas com botoes de
+     icone, que sao mais baixos; 'md', o padrao, para um formulario. */
+  readonly size = input<'md' | 'sm'>('md');
   readonly autocomplete = input('');
   readonly maxlength = input<number | null>(null);
   readonly min = input('');

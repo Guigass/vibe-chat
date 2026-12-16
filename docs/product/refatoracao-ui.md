@@ -651,3 +651,36 @@ importa o `incident-banner`; importar o barril de dentro do incident-banner
 deixava o Shell sem definição em tempo de teste — nove testes do shell caíram
 com "Cannot read properties of undefined". Para um componente que o barril
 alcança, o caminho é direto.
+
+## A barra superior do canal
+
+Medidos os botões de uma tela do chat, **doze formas diferentes**. A maioria é
+legítima — um ícone de ação de mensagem não é um botão de formulário, um item
+de canal não é um botão. Mas na barra superior, numa linha só:
+
+| item | altura | topo |
+|---|---|---|
+| Buscar mensagens | **40** | 18 |
+| **Iniciar huddle** | **27** | **24** |
+| Compacta, tema, configurações | 36 | 20 |
+
+Três alturas e três topos. O botão do huddle não declarava altura nenhuma: os
+27px eram o texto mais `padding: 0.25rem 0.6rem` — nem um nem outro um token.
+
+Uma barra de ferramentas usa a altura compacta, e o campo nela também: o
+`vc-input` ganhou `size="sm"`. Agora a barra inteira tem 36px e um só topo.
+
+### A regra que era aplicada e ignorada
+
+Escrevi `.vc-field__control--sm` **antes** de `.vc-field__control`. As duas têm
+a mesma especificidade, então vence a última: a classe aparecia no elemento, a
+inspeção confirmava que estava lá, e a altura continuava 40. Só a medição na
+tela pegou.
+
+### Sobre os `outline: none`
+
+Doze lugares do app apagam o anel de foco sem pôr nada no lugar. Parecia o
+achado do dia — mas o `styles.scss` tem `:focus-visible { outline: 2px solid
+!important }`, que vence todos. Confirmado navegando por teclado: catorze
+elementos seguidos, todos com anel de 2px. As doze regras são ruído morto, não
+defeito; ficam para uma limpeza, não para uma correção.

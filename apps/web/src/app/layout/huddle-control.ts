@@ -112,13 +112,16 @@ const reactions = ['👍', '✅', '👀', '🎉'] as const;
   styles: `
     :host { display: contents; }
     .huddle { position: relative; }
+    /* A altura saia do padding — 0.25rem de alto, 0.6rem de lado, nenhum dos
+       dois um token — e dava 27px: nem os 40 de um controle, nem os 36 da
+       barra onde este botao vive. Na barra superior do canal ele ficava mais
+       baixo e mais acima que os icones ao lado. */
     .huddle__toggle, .huddle__actions button, .huddle__close {
+      display: inline-flex; align-items: center;
+      height: var(--vc-control-height-sm);
       margin: 0; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-md);
       background: transparent; color: var(--vc-ink); font: inherit; font-size: var(--vc-text-sm);
-      line-height: 1.2; padding: 0.25rem 0.6rem; cursor: pointer;
-    }
-    .huddle__toggle:focus-visible, .huddle__actions button:focus-visible, .huddle__close:focus-visible {
-      outline: none;
+      line-height: 1.2; padding: 0 var(--vc-space-3); cursor: pointer;
     }
     .huddle__toggle[aria-expanded='true'] { background: color-mix(in srgb, var(--vc-accent) 16%, var(--vc-surface)); }
     .huddle__panel {
