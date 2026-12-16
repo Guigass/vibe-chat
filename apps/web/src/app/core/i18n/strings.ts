@@ -402,6 +402,7 @@ export const ui = {
   knowledgeSaveError: $localize`:@@knowledge.saveError:Não foi possível salvar.`,
   knowledgeConflict: $localize`:@@knowledge.conflict:Alguém atualizou esta página. Recarregue antes de salvar.`,
   knowledgeReload: $localize`:@@knowledge.reload:Recarregar`,
+  knowledgeEdit: $localize`:@@knowledge.edit:Editar página`,
   knowledgeTitleLabel: $localize`:@@knowledge.titleLabel:Título`,
   knowledgeBodyLabel: $localize`:@@knowledge.bodyLabel:Conteúdo`,
   knowledgePreview: $localize`:@@knowledge.preview:Prévia`,
@@ -429,6 +430,9 @@ export const ui = {
   canvasHistoryEmpty: $localize`:@@canvas.historyEmpty:Nenhuma versão salva`,
   canvasSnapshot: $localize`:@@canvas.snapshot:Guardar versão`,
   canvasRestore: $localize`:@@canvas.restore:Restaurar esta versão`,
+  /* Dentro da caixa de confirmacao, cujo titulo ja diz qual versao: ali
+     "Restaurar esta versao" duas vezes e uma palavra a mais. */
+  canvasRestoreAction: $localize`:@@canvas.restoreAction:Restaurar`,
   canvasRestoreConfirm: $localize`:@@canvas.restoreConfirm:Restaurar substitui o texto atual desta página.`,
   canvasDisabled: $localize`:@@canvas.disabled:A coedição está desligada.`,
   canvasAuthoritative: $localize`:@@canvas.authoritative:O texto desta página muda pela coedição.`,

@@ -67,7 +67,7 @@
           <button type="button" class="admin-btn admin-btn--ghost" (click)="discover()">{{ ui.mcpDiscover }}</button>
           <button type="button" class="admin-btn admin-btn--ghost" (click)="setEnabled(true)">{{ ui.mcpEnable }}</button>
           <button type="button" class="admin-btn admin-btn--ghost" (click)="setEnabled(false)">{{ ui.mcpDisable }}</button>
-          <button type="button" class="admin-btn admin-btn--ghost" (click)="revoke()">{{ ui.mcpRevoke }}</button>
+          <button type="button" class="admin-btn admin-btn--ghost" (click)="pedirRevogacao()">{{ ui.mcpRevoke }}</button>
         </p>
 
         @for (tool of selected()!.tools; track tool.id) {
@@ -134,3 +134,17 @@
     }
   }
 </article>
+
+<!-- A caixa do app, e nao a do sistema operativo. -->
+<vc-modal
+  [open]="aRevogar()"
+  [title]="ui.mcpRevoke"
+  [closeLabel]="ui.close"
+  (openChange)="aoFecharRevogacao($event)"
+>
+  <p class="admin-note">{{ ui.mcpConfirmRevoke }}</p>
+  <p>
+    <vc-button variant="ghost" size="sm" (click)="aRevogar.set(false)">{{ ui.cancel }}</vc-button>
+    <vc-button size="sm" testId="mcp-revoke-confirm" (click)="revoke()">{{ ui.mcpRevoke }}</vc-button>
+  </p>
+</vc-modal>

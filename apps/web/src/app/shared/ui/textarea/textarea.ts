@@ -44,10 +44,13 @@ let proximoId = 0;
         [attr.form]="formId() || null"
         [attr.maxlength]="maxlength() || null"
         [attr.data-testid]="testId() || null"
+        [attr.readonly]="readonly() ? '' : null"
         [disabled]="disabled()"
         [value]="value()"
         (input)="onInput($event)"
         (keydown)="onKeydown($event)"
+        (keyup)="onCaret($event)"
+        (click)="onCaret($event)"
       ></textarea>
       @if (hint() && !error()) {
         <p class="vc-field__hint" [attr.id]="id() + '-ajuda'">{{ hint() }}</p>
@@ -99,9 +102,16 @@ export class Textarea {
      isso. Quem pede mais linhas, pede a altura inicial. */
   readonly rows = input(1);
   readonly maxlength = input<number | null>(null);
+  /* Nao e o mesmo que disabled: um campo desligado nao recebe foco nem deixa
+     selecionar o que la esta. Um texto que se le — a pagina partilhada de
+     quem nao tem permissao de escrita — e para copiar, nao para ignorar. */
+  readonly readonly = input(false);
   readonly testId = input('');
   readonly keydown = output<KeyboardEvent>();
   readonly textInput = output<Event>();
+  /* Onde esta o cursor, para quem precisa de o mostrar aos outros. Emite em
+     tudo o que o move: escrever, navegar com as setas, clicar. */
+  readonly caretMove = output<number>();
 
   private readonly proprio = `vc-area-${proximoId++}`;
   readonly id = computed(() => this.controlId() || this.proprio);
@@ -137,7 +147,13 @@ export class Textarea {
     const el = event.target as HTMLTextAreaElement;
     this.value.set(el.value);
     this.autosize(el);
+    this.caretMove.emit(el.selectionStart ?? 0);
     this.textInput.emit(event);
+  }
+
+  onCaret(event: Event): void {
+    const el = event.target as HTMLTextAreaElement;
+    this.caretMove.emit(el.selectionStart ?? 0);
   }
 
   private autosize(el: HTMLTextAreaElement | null): void {

@@ -2142,6 +2142,8 @@
     "topics.titlePh": "Topic title",
     "topics.unfollow": "Unfollow",
     "typing.many": "%n% people typing…",
-    "typing.one": "%name% is typing…"
+    "typing.one": "%name% is typing…",
+    "knowledge.edit": "Edit page",
+    "canvas.restoreAction": "Restore"
   }
 }

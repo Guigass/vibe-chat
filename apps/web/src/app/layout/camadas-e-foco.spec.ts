@@ -21,6 +21,27 @@ const leia = (rel: string) => {
    quatro vezes nesta refatoracao. */
 const semComentarios = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+/* Os ficheiros que trazem template: .html, e os .ts que escrevem um. */
+let varreduraTemplates: { rel: string; texto: string }[] | null = null;
+function todosOsTemplates() {
+  if (varreduraTemplates) return varreduraTemplates;
+  const achados: { rel: string; texto: string }[] = [];
+  const ande = (dir: string) => {
+    for (const entrada of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
+      const nome = entrada.name;
+      const rel = `${dir}/${nome}`;
+      if (entrada.isDirectory()) {
+        ande(rel);
+      } else if (/\.(html|ts)$/.test(nome) && !/\.spec\.ts$/.test(nome)) {
+        achados.push({ rel, texto: readFileSync(join(RAIZ, rel), 'utf8') });
+      }
+    }
+  };
+  ande('apps/web/src/app');
+  varreduraTemplates = achados;
+  return achados;
+}
+
 let varreduraFeita: { rel: string; texto: string }[] | null = null;
 
 function todosOsEstilos(): { rel: string; texto: string }[] {
@@ -1111,5 +1132,70 @@ describe('a lingua em que o app e escrito', () => {
     const comPreview = textos.filter(({ texto }) => /\bpreview\b/i.test(texto));
     // So o admin fala de ambiente de preview, que e outra coisa.
     expect(comPreview.map(({ chave }) => chave).filter((c) => !c.startsWith('admin.'))).toEqual([]);
+  });
+});
+
+describe('os blocos de um painel', () => {
+  const PAINEIS = [
+    'apps/web/src/app/features/chat/knowledge-panel/knowledge-panel.ts',
+    'apps/web/src/app/features/chat/form-panel/form-panel.ts',
+  ];
+
+  it('anunciam-se todos, ou nenhum', () => {
+    // Um bloco de conteudo ganha uma moldura. Com titulo, a moldura diz
+    // "isto e uma parte"; sem ele, diz so "isto esta dentro de uma caixa",
+    // e a coluna passa a ter duas gramaticas. No painel de Conhecimento,
+    // seis blocos tinham h3 e o setimo — o editor da pagina — nao tinha.
+    const semTitulo: string[] = [];
+    for (const rel of PAINEIS) {
+      // Tambem os de template: um <!-- --> entre a <section> e o <h3> nao
+      // e conteudo, e sem o tirar o teste acusava o proprio comentario que
+      // explica a correcao.
+      const fonte = semComentarios(leia(rel)).replace(/<!--[\s\S]*?-->/g, '');
+      // Cada abertura de bloco, e o que vem logo a seguir.
+      for (const m of fonte.matchAll(/<(section|fieldset) class="[a-z-]+__bloco"[^>]*>\s*([^]{0,120})/g)) {
+        const depois = m[2];
+        if (!/<h[1-6]>|<legend>/.test(depois)) {
+          semTitulo.push(`${rel.split('/').pop()}: ${depois.trim().slice(0, 60)}`);
+        }
+      }
+    }
+    expect(semTitulo).toEqual([]);
+  });
+});
+
+describe('as datas que o produto mostra', () => {
+  it('nunca saem em cru para a tela', () => {
+    // No painel de Conhecimento, a lista de versoes lia-se
+    // "2026-12-16T17:01:04.88821+00:00". As outras onze datas do app ja
+    // passavam por date:'short' ou por formatLocaleDate; esta nao.
+    const CAMPOS = /\b(createdAt|updatedAt|expiresAt|lastUsedAt|occurredAt|startedAt|revokedAt|publishedAt)\b/;
+    const cruas: string[] = [];
+    for (const { rel, texto } of todosOsTemplates()) {
+      for (const m of semComentarios(texto).matchAll(/\{\{([^}]*)\}\}/g)) {
+        const dentro = m[1];
+        if (!CAMPOS.test(dentro)) continue;
+        // Formatado por pipe, ou por uma funcao que o componente chama.
+        if (/\|\s*date|format|Label|\(/.test(dentro)) continue;
+        cruas.push(`${rel.split('/').pop()}: {{${dentro.trim()}}}`);
+      }
+    }
+    expect(cruas).toEqual([]);
+  });
+});
+
+describe('as confirmacoes que o produto pede', () => {
+  it('nao sao caixas do sistema operativo', () => {
+    // window.confirm desenha uma caixa do navegador: tipografia do sistema,
+    // botoes na lingua do sistema, nenhuma relacao com a pagina por baixo.
+    // O app ja tinha vc-modal, e so a pagina de design-system o usava.
+    const usos: string[] = [];
+    for (const { rel, texto } of todosOsTemplates()) {
+      const limpo = semComentarios(texto).replace(/<!--[\s\S]*?-->/g, '');
+      if (/\bwindow\.(confirm|alert|prompt)\s*\(/.test(limpo)) {
+        usos.push(rel.split('/').pop() ?? rel);
+      }
+    }
+    expect(usos).toEqual([]);
   });
 });

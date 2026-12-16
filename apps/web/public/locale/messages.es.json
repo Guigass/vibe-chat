@@ -2142,6 +2142,8 @@
     "topics.titlePh": "Título del tema",
     "topics.unfollow": "Dejar de seguir",
     "typing.many": "%n% personas escribiendo…",
-    "typing.one": "%name% está escribiendo…"
+    "typing.one": "%name% está escribiendo…",
+    "knowledge.edit": "Editar página",
+    "canvas.restoreAction": "Restaurar"
   }
 }

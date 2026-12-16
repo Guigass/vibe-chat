@@ -2142,6 +2142,8 @@
     "topics.titlePh": "Название темы",
     "topics.unfollow": "Не следить",
     "typing.many": "Печатают %n% человек…",
-    "typing.one": "%name% печатает…"
+    "typing.one": "%name% печатает…",
+    "knowledge.edit": "Редактировать страницу",
+    "canvas.restoreAction": "Восстановить"
   }
 }

@@ -2142,6 +2142,8 @@
     "topics.titlePh": "주제 제목",
     "topics.unfollow": "팔로우 해제",
     "typing.many": "%n%명이 입력 중…",
-    "typing.one": "%name% 님이 입력 중…"
+    "typing.one": "%name% 님이 입력 중…",
+    "knowledge.edit": "페이지 편집",
+    "canvas.restoreAction": "복원"
   }
 }

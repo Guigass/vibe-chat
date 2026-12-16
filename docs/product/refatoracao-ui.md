@@ -998,3 +998,71 @@ há um só espaço.
 
 Ganhou um "+" num quadrado da cor da marca e um respiro acima. Continua onde
 estava — é ali que pertence — mas agora lê-se como uma ação.
+
+## Quarenta e quatro, de quando quarenta e quatro era a regra
+
+Quatro lugares pediam `2.75rem` — 44px — de altura mínima: o item de
+anúncio pendente na barra lateral, o botão de confirmar um anúncio, o botão
+de confirmar no composer e o esqueleto de uma prévia de link a carregar.
+
+44 foi durante anos o alvo de toque recomendado. Este app decidiu outra
+coisa: `--vc-touch` são 40px, iguais a `--vc-control-height`. Os quatro
+valores vinham de antes do token existir e ninguém os reviu depois.
+
+Passam a nomear o token. **Mas não os vi na tela:** os três primeiros só
+aparecem com um anúncio pendente, que o ambiente de demonstração não tem, e
+o quarto só durante o carregamento de uma prévia. Medi os tokens — ambos
+2,5rem — e o build passa; o que não posso afirmar é como os quatro ficam no
+layout em volta. Fica dito.
+
+## Um bloco que não se anunciava
+
+No painel de Conhecimento, seis blocos tinham título — COLEÇÕES, PÁGINAS,
+PRÉVIA, REFERÊNCIAS, HISTÓRICO, RESULTADOS — e o sétimo, o editor da página,
+tinha só a moldura. A moldura passava a significar duas coisas na mesma
+coluna: ora "isto é uma parte com nome", ora "isto está dentro de uma
+caixa".
+
+Ganhou um "Editar página", nas dez línguas. Um teste novo recusa qualquer
+`__bloco` que abra sem `h3` ou `legend`.
+
+## O editor partilhado era um produto à parte
+
+Criei uma coleção e uma página para ver o painel de Conhecimento com
+conteúdo — e por baixo do editor apareceu outra coisa: `vc-canvas-editor`,
+o editor de texto partilhado, com **zero classes** em todos os seus
+elementos. Botões crus a 16px e peso 400. Um `<textarea>` com um `<label>`
+escrito à mão. E a doença que já tirei de sete painéis, aqui outra vez:
+
+```
+.canvas textarea, .canvas button { border: 1px solid …; border-radius: …; }
+```
+
+Uma regra a vestir campo e botão da mesma maneira — a razão de, no app
+inteiro, um campo e um botão se parecerem e ninguém saber onde clicar.
+
+Passou a usar as peças: `vc-textarea`, dois `vc-button` (um fantasma, um
+primário), e `.vc-row-action` na lista de versões. Medido depois: **zero
+elementos crus**, textarea com `vc-field__control`, botões de 36px, linha de
+versão de 34px.
+
+### O que a peça não tinha, e passou a ter
+
+O editor precisava de duas coisas que `vc-textarea` não dava, e nenhuma era
+um capricho dele:
+
+- **`readonly`.** Não é `disabled`: um campo desligado não recebe foco nem
+  deixa selecionar o que lá está. Uma página partilhada que não se pode
+  editar ainda é para ler e copiar.
+- **`caretMove`.** Numa edição a dois, onde está o cursor é informação que
+  se mostra aos outros. Emite em escrever, navegar com as setas e clicar.
+
+### Dois defeitos que só se viram com conteúdo na tela
+
+- `window.confirm` para confirmar um restauro: um diálogo do sistema
+  operativo por cima do produto, com a sua tipografia e os seus botões.
+  Passou a ser `vc-modal`, que já existia e só a página de design-system
+  usava. (Sobra um, em `admin-mcp.page.ts`.)
+- A data de cada versão saía em cru: `2026-12-16T17:01:04.88821+00:00`. As
+  outras onze datas do app já passam por `date:'short'`. Um teste novo
+  recusa qualquer `createdAt` e companhia impressos sem formatação.

@@ -2142,6 +2142,8 @@
     "topics.titlePh": "Thementitel",
     "topics.unfollow": "Nicht mehr folgen",
     "typing.many": "%n% Personen schreiben…",
-    "typing.one": "%name% schreibt…"
+    "typing.one": "%name% schreibt…",
+    "knowledge.edit": "Seite bearbeiten",
+    "canvas.restoreAction": "Wiederherstellen"
   }
 }

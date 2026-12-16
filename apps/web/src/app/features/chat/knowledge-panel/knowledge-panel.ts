@@ -152,6 +152,10 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
 
       @if (knowledge.page(); as page) {
         <section class="knowledge__bloco">
+          <!-- O unico bloco sem h3 era este. Os outros seis anunciam-se —
+               COLECOES, PAGINAS, PREVIA — e a moldura mudava de sentido a
+               meio da coluna: ora a seguir a um titulo, ora a nada. -->
+          <h3>{{ ui.knowledgeEdit }}</h3>
           <form class="knowledge__form" (submit)="save($event)">
             @if (knowledge.draftLocal()) {
               <p class="knowledge__nota">{{ ui.knowledgeDraft }}</p>

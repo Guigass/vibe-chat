@@ -2142,6 +2142,8 @@
     "topics.titlePh": "话题标题",
     "topics.unfollow": "取消关注",
     "typing.many": "%n% 人正在输入…",
-    "typing.one": "%name% 正在输入…"
+    "typing.one": "%name% 正在输入…",
+    "knowledge.edit": "编辑页面",
+    "canvas.restoreAction": "恢复"
   }
 }
