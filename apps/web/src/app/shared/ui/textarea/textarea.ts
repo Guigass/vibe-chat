@@ -48,7 +48,6 @@ let proximoId = 0;
         [disabled]="disabled()"
         [value]="value()"
         (input)="onInput($event)"
-        (keydown)="onKeydown($event)"
         (keyup)="onCaret($event)"
         (click)="onCaret($event)"
       ></textarea>
@@ -107,7 +106,14 @@ export class Textarea {
      quem nao tem permissao de escrita — e para copiar, nao para ignorar. */
   readonly readonly = input(false);
   readonly testId = input('');
-  readonly keydown = output<KeyboardEvent>();
+  /* NAO declarar aqui um output chamado keydown (nem com o nome de outro
+     evento do DOM que borbulha). O Angular, ao ver (keydown) no
+     <vc-textarea>, liga-se ao output E deixa o listener do DOM no host: o
+     evento nasce no <textarea>, sobe ate ao host, e o mesmo handler corre
+     duas vezes. Foi assim que a paleta de comandos passou a saltar os
+     resultados de dois em dois -- metade deles deixou de ter como ser
+     alcancada pelo teclado. O evento ja chega a quem o liga, sozinho,
+     porque borbulha; o output nao acrescentava nada e so o duplicava. */
   readonly textInput = output<Event>();
   /* Onde esta o cursor, para quem precisa de o mostrar aos outros. Emite em
      tudo o que o move: escrever, navegar com as setas, clicar. */
@@ -134,13 +140,6 @@ export class Textarea {
 
   nativeElement(): HTMLTextAreaElement | null {
     return this.controlRef()?.nativeElement ?? null;
-  }
-
-  onKeydown(event: KeyboardEvent): void {
-    this.keydown.emit(event);
-    if (event.defaultPrevented) {
-      event.stopPropagation();
-    }
   }
 
   onInput(event: Event): void {

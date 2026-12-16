@@ -131,7 +131,11 @@
   cursor: pointer;
 }
 
+/* A linha marcada pelas setas veste-se como a que esta sob o rato: e a
+   mesma ideia -- "e esta que o Enter abre" -- e duas aparencias diferentes
+   para o mesmo estado so fariam a pessoa procurar a diferenca. */
 .shell__search-hit:hover,
+.shell__search-hit.is-active,
 .shell__search-hit:focus-visible {
   background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
   outline: none;

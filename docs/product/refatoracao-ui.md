@@ -1832,3 +1832,84 @@ kB e o componente novo nao dispara aviso proprio, mas o shell ainda e grande
 demais para uma peca so. A familia seguinte e a do DM -- 18 regras e cerca de
 quinze membros entre invite, member, peer e group -- e tem o mesmo feitio:
 estado proprio, template proprio, e pouco que o shell lhe peca.
+
+## A tecla que chegava duas vezes
+
+A busca tinha `role="listbox"`, nove resultados e `role="option"` em cada
+linha — e as setas não faziam nada. Quem escrevia e carregava para baixo via
+o cursor andar no texto. O Enter também não abria nada. Era uma lista que
+existia para o rato e prometia ao leitor de tela uma navegação que não havia.
+
+Ao ligar o teclado, a seta passou a saltar de dois em dois. E a mesma conta
+estava na **paleta de comandos**, que já tinha teclado desde sempre:
+
+```
+17 → 0 → 2 → 4 → 6 …
+```
+
+Metade dos comandos não tinha como ser alcançada pelo teclado, numa paleta
+que só existe para o teclado.
+
+### A causa
+
+Um output com o nome de um evento do DOM que borbulha. O `vc-input` tinha:
+
+```ts
+readonly keydown = output<KeyboardEvent>();
+// e no template:  (keydown)="keydown.emit($event)"
+```
+
+Ao ver `(keydown)` no `<vc-input>`, o Angular liga-se ao output **e** deixa o
+listener do DOM no host. A tecla nasce no `<input>`, o output emite, e o
+mesmo evento sobe até ao host, onde o listener corre outra vez.
+
+Medido na tela, com o evento disparado nos dois sítios:
+
+| onde se dispara | quanto anda |
+|---|---|
+| no host `<vc-input>` | **1** (só o listener do DOM) |
+| no `<input>` de dentro | **2** (o output **mais** o que borbulha) |
+
+O `vc-textarea` tinha uma defesa parcial — `if (event.defaultPrevented)
+event.stopPropagation()` — que só valia para quem chamasse `preventDefault()`.
+O `vc-input` não tinha nenhuma.
+
+### A correção
+
+O output saiu das duas peças. O evento já chega a quem o liga, sozinho,
+porque borbulha: o output não acrescentava nada e só o duplicava. Nenhum dos
+cinco consumidores mudou uma linha.
+
+O comentário que ficou no lugar diz o que não se pode voltar a fazer, e o
+teste novo (`tecla-chega-uma-vez.spec.ts`) conta as chamadas por tecla —
+repondo o output, falha com `expected 2 to be 1`. Nenhum teste tinha visto
+isto, porque todos chamavam o handler uma vez e perguntavam o que ele fez.
+
+### E o teclado da busca
+
+Com a conta certa, a busca ganhou o padrão inteiro. O `vc-input` passou a
+saber ser combobox: dando-lhe o id da lista, ele põe os cinco atributos que
+andam sempre juntos (`role`, `aria-autocomplete`, `aria-controls`,
+`aria-expanded`, `aria-activedescendant`) — que ninguém escreve à mão sem
+esquecer um.
+
+As linhas vêm do DOM, não de uma lista computada em paralelo: são seis blocos
+`@for` diferentes, e uma cópia teria de ser mantida a par do template. As
+duas famílias que nem `option` eram — recentes e sugestões, dentro do mesmo
+`listbox` — passaram a ser.
+
+Visto na tela: a paleta anda 11→12→13→14→15 e sobe 15→14→13; a busca anda
+0→1→2 e sobe para 1, com a linha marcada pintada como a que está sob o rato;
+o Enter abre a linha marcada, fecha o painel e guarda a busca nas recentes.
+
+### Os vizinhos, verificados
+
+A mesma varredura achou mais sete outputs com nome de evento do DOM: seis
+`select` e um `toggle`. Nenhum tem o problema, e a diferença é só uma: esses
+eventos não borbulham.
+
+Isso não se conclui da tabela de especificação — mede-se. O `vc-sidebar-nav`
+emite `select`, o `channel-list` liga-se a ele, e tem três `vc-input` por
+dentro: selecionar texto no filtro de canais seria o caso. Escrevi no filtro,
+selecionei o texto (pelo evento e por `select()`), e o canal não mudou nem a
+rota se mexeu. Ficam como estão.

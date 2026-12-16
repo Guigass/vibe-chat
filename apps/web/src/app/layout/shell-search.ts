@@ -1,5 +1,6 @@
 import {
   Component,
+  ElementRef,
   OnDestroy,
   effect,
   inject,
@@ -62,6 +63,7 @@ export class ShellSearch implements OnDestroy {
   private readonly api = inject(ApiService);
   private readonly push = inject(PushNotificationService);
   private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** O salto parou numa mensagem apagada ou que ja nao esta la. */
   readonly jumpNotice = output<string | null>();
@@ -92,6 +94,10 @@ export class ShellSearch implements OnDestroy {
 
       this.searchLoading.set(true);
       this.searchOpen.set(true);
+      // Resultados novos, marca velha: o id que ela guarda ou deixa de
+      // existir ou passa a ser outra linha, e o leitor de tela anunciaria
+      // uma linha que a pessoa nao escolheu.
+      this.activeHit.set('');
       const seq = ++this.searchSeq;
       this.searchTimer = setTimeout(() => {
         void this.runSearch(workspaceId, parsed, seq);
@@ -104,6 +110,8 @@ export class ShellSearch implements OnDestroy {
   }
 
   readonly search = signal('');
+  /** A linha marcada no painel, pelo id. Vazia: nenhuma, e o Enter e da busca. */
+  readonly activeHit = signal('');
 
   readonly searchFocused = signal(false);
 
@@ -216,6 +224,60 @@ export class ShellSearch implements OnDestroy {
     this.refreshRecentSearches();
   }
 
+  /** O id de uma linha do painel. O template chama-o tres vezes por linha --
+   *  para o id, para a marca e para o aria-selected -- e por isso e um
+   *  metodo e nao tres strings escritas a mao que se desencontram. */
+  optId(familia: string, indice: number): string {
+    return `vc-hit-${familia}-${indice}`;
+  }
+
+  /* O painel tinha role="listbox" e nove resultados, e as setas nao faziam
+   * nada: quem escrevia a busca e carregava para baixo via o cursor andar
+   * no texto. O Enter tambem nao chegava a abrir nada. Era uma lista que
+   * existia para o rato e prometia ao leitor de tela uma navegacao que nao
+   * havia -- e duas das seis familias de linha (recentes e sugestoes) nem
+   * option eram, dentro do mesmo listbox.
+   *
+   * As linhas vem do DOM, e nao de uma lista calculada em paralelo: sao seis
+   * blocos @for diferentes, e a ordem que a pessoa ve e a ordem em que estao
+   * na tela. Uma copia computada teria de ser mantida a par do template e
+   * divergiria no dia em que alguem acrescentasse um grupo. */
+  private linhas(): HTMLElement[] {
+    const painel = this.host.nativeElement.querySelector<HTMLElement>('.shell__search-panel');
+    return painel ? [...painel.querySelectorAll<HTMLElement>('.shell__search-hit')] : [];
+  }
+
+  onSearchKey(event: KeyboardEvent): void {
+    const linhas = this.linhas();
+    if (!linhas.length) return;
+    const atual = linhas.findIndex((linha) => linha.id === this.activeHit());
+    let alvo: number;
+    switch (event.key) {
+      case 'ArrowDown':
+        alvo = atual + 1 >= linhas.length ? 0 : atual + 1;
+        break;
+      case 'ArrowUp':
+        alvo = atual <= 0 ? linhas.length - 1 : atual - 1;
+        break;
+      case 'Enter':
+        // Sem linha marcada, o Enter e da busca, nao de um resultado: deixa-se
+        // passar, que e o que faz a pessoa que escreveu e quer ver tudo.
+        if (atual < 0) return;
+        event.preventDefault();
+        // As linhas respondem a mousedown, e nao a click, porque o blur do
+        // campo fecharia o painel antes do clique chegar.
+        linhas[atual].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        return;
+      default:
+        // Home e End movem o cursor no texto: num campo de busca sao da
+        // escrita, nao da lista.
+        return;
+    }
+    event.preventDefault();
+    this.activeHit.set(linhas[alvo].id);
+    linhas[alvo].scrollIntoView({ block: 'nearest' });
+  }
+
   removeSearchChip(chip: SearchChip): void {
     this.search.set(removeSearchChip(this.search(), chip));
   }
@@ -277,6 +339,7 @@ export class ShellSearch implements OnDestroy {
   }
 
   private closeSearch(): void {
+    this.activeHit.set('');
     this.searchOpen.set(false);
     this.searchFocused.set(false);
     this.collapseSearchIfEmpty();

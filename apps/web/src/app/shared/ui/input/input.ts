@@ -39,6 +39,11 @@ let proximoId = 0;
         [attr.placeholder]="placeholder()"
         [attr.aria-label]="rotuloInvisivel()"
         [attr.aria-describedby]="descrito()"
+        [attr.role]="listboxId() ? 'combobox' : null"
+        [attr.aria-autocomplete]="listboxId() ? 'list' : null"
+        [attr.aria-controls]="listboxId() || null"
+        [attr.aria-expanded]="listboxId() ? (expanded() ? 'true' : 'false') : null"
+        [attr.aria-activedescendant]="activeOptionId() || null"
         [attr.aria-invalid]="error() ? 'true' : null"
         [attr.aria-errormessage]="error() ? id() + '-erro' : null"
         [attr.required]="required() ? '' : null"
@@ -52,7 +57,6 @@ let proximoId = 0;
         [disabled]="disabled()"
         [value]="value()"
         (input)="value.set($any($event.target).value)"
-        (keydown)="keydown.emit($event)"
         (change)="changed.emit($any($event.target).value)"
         (focus)="focused.emit()"
         (blur)="blurred.emit()"
@@ -119,13 +123,23 @@ export class Input {
      numero e so o servidor recusa, depois de a pessoa gravar. */
   readonly max = input<string | number>('');
   readonly testId = input('');
-  /* A peca irma, o vc-textarea, entrega as teclas e o seu elemento desde
-     sempre; esta nao entregava nenhum dos dois, e isso bastava para deixar
-     a paleta de comandos de fora -- um campo cujo trabalho e navegar nos
-     resultados com as setas e que precisa de receber o foco ao abrir. Duas
-     pecas irmas com contratos diferentes sao um defeito da familia, nao uma
-     escolha de quem as usa. */
-  readonly keydown = output<KeyboardEvent>();
+  /* NAO declarar aqui um output chamado keydown (nem com o nome de outro
+     evento do DOM que borbulha). O Angular, ao ver (keydown) no
+     <vc-input>, liga-se ao output E deixa o listener do DOM no host: o
+     evento nasce no <input>, sobe ate ao host, e o mesmo handler corre
+     duas vezes. Foi assim que a paleta de comandos passou a saltar os
+     resultados de dois em dois -- metade deles deixou de ter como ser
+     alcancada pelo teclado. O evento ja chega a quem o liga, sozinho,
+     porque borbulha; o output nao acrescentava nada e so o duplicava. */
+  /* Um campo que filtra uma lista de resultados nao e um campo de texto para
+     quem le a tela: e um combobox, e sem o dizer a lista existe no ecra e nao
+     existe para o teclado. Sao cinco atributos que andam sempre juntos e que
+     ninguem escreve a mao sem esquecer um; dando-lhe o id da lista, a peca
+     poe os cinco. O activeOptionId e o que diz qual linha esta marcada --
+     o foco fica no campo, onde a pessoa continua a escrever. */
+  readonly listboxId = input('');
+  readonly activeOptionId = input('');
+  readonly expanded = input(false);
   /* O change do campo nativo dispara ao sair dele, ja com o valor novo: e o
      evento de quem so quer gravar uma vez, e nao a cada tecla. O valueChange
      nao serve (dispara a cada tecla) e o blurred nao traz valor. Sem este,

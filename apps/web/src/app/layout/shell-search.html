@@ -10,6 +10,10 @@
     [(value)]="search"
     [placeholder]="ui.searchPlaceholder"
     [ariaLabel]="ui.searchAria"
+    listboxId="vc-search-painel"
+    [activeOptionId]="activeHit()"
+    [expanded]="searchOpen()"
+    (keydown)="onSearchKey($event)"
     (focused)="onSearchFocus()"
     (blurred)="searchFocused.set(false); collapseSearchIfEmpty()"
   />
@@ -24,7 +28,12 @@
     </div>
   }
   @if (searchOpen()) {
-    <div class="shell__search-panel" role="listbox" [attr.aria-label]="ui.searchResults">
+    <div
+      class="shell__search-panel"
+      id="vc-search-painel"
+      role="listbox"
+      [attr.aria-label]="ui.searchResults"
+    >
       <div class="shell__search-toolbar">
         <div class="shell__search-toggles" role="group" [attr.aria-label]="ui.searchScope">
           <button
@@ -58,7 +67,15 @@
       @if (!search().trim() && searchRecent().length) {
         <p class="shell__search-hint">{{ ui.searchRecent }}</p>
         @for (recent of searchRecent(); track recent) {
-          <button type="button" class="shell__search-hit" (mousedown)="applyRecent(recent)">
+          <button
+            type="button"
+            class="shell__search-hit"
+            role="option"
+            [id]="optId('recente', $index)"
+            [class.is-active]="activeHit() === optId('recente', $index)"
+            [attr.aria-selected]="activeHit() === optId('recente', $index)"
+            (mousedown)="applyRecent(recent)"
+          >
             <span class="shell__search-hit-body">{{ recent }}</span>
           </button>
         }
@@ -66,7 +83,15 @@
       @if (searchSuggestions().length) {
         <p class="shell__search-hint">{{ ui.searchSuggestions }}</p>
         @for (item of searchSuggestions(); track item.value) {
-          <button type="button" class="shell__search-hit" (mousedown)="applySuggestion(item.value)">
+          <button
+            type="button"
+            class="shell__search-hit"
+            role="option"
+            [id]="optId('sugestao', $index)"
+            [class.is-active]="activeHit() === optId('sugestao', $index)"
+            [attr.aria-selected]="activeHit() === optId('sugestao', $index)"
+            (mousedown)="applySuggestion(item.value)"
+          >
             <span class="shell__search-hit-body">{{ item.label }}</span>
           </button>
         }
@@ -91,6 +116,9 @@
                 type="button"
                 class="shell__search-hit"
                 role="option"
+                [id]="optId('canal', $index)"
+                [class.is-active]="activeHit() === optId('canal', $index)"
+                [attr.aria-selected]="activeHit() === optId('canal', $index)"
                 (mousedown)="openSearchChannel(hit)"
               >
                 <span class="shell__search-hit-body">#{{ hit.channelName }}</span>
@@ -104,6 +132,9 @@
                 type="button"
                 class="shell__search-hit"
                 role="option"
+                [id]="optId('pessoa', $index)"
+                [class.is-active]="activeHit() === optId('pessoa', $index)"
+                [attr.aria-selected]="activeHit() === optId('pessoa', $index)"
                 (mousedown)="openSearchPerson(hit)"
               >
                 <span class="shell__search-hit-body">{{ hit.displayName }}</span>
@@ -117,6 +148,9 @@
                 type="button"
                 class="shell__search-hit"
                 role="option"
+                [id]="optId('anexo', $index)"
+                [class.is-active]="activeHit() === optId('anexo', $index)"
+                [attr.aria-selected]="activeHit() === optId('anexo', $index)"
                 (mousedown)="openSearchAttachment(hit)"
               >
                 <span class="shell__search-hit-meta">#{{ hit.channelName }}</span>
@@ -134,6 +168,9 @@
                 type="button"
                 class="shell__search-hit"
                 role="option"
+                [id]="optId('mensagem', $index)"
+                [class.is-active]="activeHit() === optId('mensagem', $index)"
+                [attr.aria-selected]="activeHit() === optId('mensagem', $index)"
                 (mousedown)="openSearchHit(hit)"
               >
                 <span class="shell__search-hit-meta">
