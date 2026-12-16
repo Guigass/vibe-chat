@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (disabled()) {
-    <vc-empty-state [title]="ui.pluginRegistryDisabled" />
+    <vc-empty-state [title]="ui.pluginRegistryDisabled" [level]="2" />
   } @else {
     <form class="registry__form" (submit)="$event.preventDefault(); preview()">
       <label class="registry__field">
@@ -37,7 +37,7 @@
     @if (entries().length === 0) {
       <vc-empty-state [inline]="true" [title]="ui.adminPluginRegistryEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>
@@ -80,7 +80,7 @@
     @if (installs().length === 0) {
       <vc-empty-state [inline]="true" [title]="ui.adminPluginRegistryInstalledEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>

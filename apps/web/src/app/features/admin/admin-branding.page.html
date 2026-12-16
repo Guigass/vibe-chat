@@ -7,7 +7,7 @@
   @if (loading()) {
     <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (denied()) {
-    <vc-empty-state [title]="ui.adminNoAccessBody" />
+    <vc-empty-state [title]="ui.adminNoAccessBody" [level]="2" />
   } @else if (loadError()) {
     <p class="admin-error" role="alert">{{ ui.adminBrandLoadError }}</p>
   } @else {

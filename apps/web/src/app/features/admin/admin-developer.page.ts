@@ -6,12 +6,12 @@ import { fillTemplate, translateErrorCode, ui } from '../../core/i18n/strings';
 import { Channel } from '../../shared/models/chat.models';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
-import { EmptyState } from '../../shared/ui';
+import { EmptyState, TabItem, Tabs } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-developer',
   standalone: true,
-  imports: [EmptyState],
+  imports: [EmptyState, Tabs],
   templateUrl: './admin-developer.page.html',
   styleUrl: './admin-shared.scss',
 })
@@ -23,6 +23,18 @@ export class AdminDeveloperPage implements OnInit {
   private readonly sdk = inject(SdkApiService);
   private readonly api = inject(ApiService);
   readonly ctx = inject(AdminContextService);
+
+  /* Nove assuntos — do primeiro passo ao changelog — numa rolagem de 1903px.
+     Agrupados em quatro: comecar, testar, construir e o que mudou. Escondidos
+     com [hidden], o que a pessoa digitou no explorador continua la quando ela
+     volta da aba ao lado. */
+  readonly aba = signal('comecar');
+  readonly abas: TabItem[] = [
+    { id: 'comecar', label: ui.developerTabStart },
+    { id: 'testar', label: ui.developerTabTest },
+    { id: 'construir', label: ui.developerTabBuild },
+    { id: 'mudancas', label: ui.developerTabChanges },
+  ];
 
   readonly loading = signal(true);
   readonly disabled = signal(false);

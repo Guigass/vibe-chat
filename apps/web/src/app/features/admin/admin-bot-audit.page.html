@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-loading" role="status">{{ ui.botAuditLoading }}</p>
   } @else if (disabled()) {
-    <vc-empty-state data-testid="bot-audit-disabled" role="status" [title]="ui.botAuditDisabled" />
+    <vc-empty-state data-testid="bot-audit-disabled" role="status" [title]="ui.botAuditDisabled" [level]="2" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="bot-audit-denied">{{ ui.botAuditDenied }}</p>
   } @else if (loadError()) {
@@ -17,7 +17,7 @@
     @if (detail.omitted.length) {
       <p data-testid="bot-audit-omitted">{{ ui.botAuditOmitted }}</p>
     }
-    <div class="admin-table-wrap">
+    <div class="admin-table-wrap admin-table-wrap--scroll">
       <table class="admin-table">
         <thead>
           <tr>
@@ -46,7 +46,7 @@
     }
   } @else {
     @if (metrics(); as stats) {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <tbody>
             <tr>
@@ -74,7 +74,7 @@
     @if (runs().length === 0) {
       <vc-empty-state [inline]="true" data-testid="bot-audit-empty" [title]="ui.botAuditEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>

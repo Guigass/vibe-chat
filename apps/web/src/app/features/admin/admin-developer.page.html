@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-loading" role="status">{{ ui.developerLoading }}</p>
   } @else if (disabled()) {
-    <vc-empty-state data-testid="developer-disabled" role="status" [title]="ui.developerDisabled" />
+    <vc-empty-state data-testid="developer-disabled" role="status" [title]="ui.developerDisabled" [level]="2" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="developer-denied">{{ ui.developerDenied }}</p>
   } @else if (loadError() || !catalog()) {
@@ -15,6 +15,9 @@
       <p class="admin-note">{{ ui.developerLiveSendOff }}</p>
     }
 
+    <vc-tabs class="developer__tabs" [tabs]="abas" [(active)]="aba" />
+
+    <div role="tabpanel" [hidden]="aba() !== 'comecar'" [attr.aria-labelledby]="'vc-tab-comecar'">
     <h2>{{ ui.developerQuickstart }}</h2>
     <p>{{ ui.developerQuickstartBody }}</p>
     <p>
@@ -67,7 +70,7 @@
     @if (credentials().length === 0) {
       <vc-empty-state [inline]="true" [title]="ui.developerEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>
@@ -98,6 +101,9 @@
       </div>
     }
 
+    </div>
+
+    <div role="tabpanel" [hidden]="aba() !== 'testar'" [attr.aria-labelledby]="'vc-tab-testar'">
     <h2>{{ ui.developerExplorer }}</h2>
     <p class="admin-note">{{ ui.developerRotateWarning }}</p>
     <form class="admin-filters" (submit)="$event.preventDefault(); runExplore()">
@@ -139,6 +145,9 @@
     <h2>{{ ui.developerUsage }}</h2>
     <p>{{ ui.developerUsage }}: {{ usage()?.errors ?? 0 }}</p>
 
+    </div>
+
+    <div role="tabpanel" [hidden]="aba() !== 'construir'" [attr.aria-labelledby]="'vc-tab-construir'">
     <h2>{{ ui.developerSdkTitle }}</h2>
     @if (sdkDisabled()) {
       <p class="admin-note" data-testid="sdk-disabled">{{ ui.developerSdkDisabled }}</p>
@@ -173,11 +182,15 @@
       }
     </ul>
 
+    </div>
+
+    <div role="tabpanel" [hidden]="aba() !== 'mudancas'" [attr.aria-labelledby]="'vc-tab-mudancas'">
     <h2>{{ ui.developerChangelog }}</h2>
     <ul>
       @for (item of catalog()!.changelog; track item.id) {
         <li>{{ changelogLabel(item.id) }} — {{ statusLabel(item.status) }}@if (item.retiresOn) { {{ item.retiresOn }} }</li>
       }
     </ul>
+    </div>
   }
 </article>

@@ -57,7 +57,7 @@
   } @else if (selectedConversationId() && conversationMessages().length === 0) {
     <vc-empty-state [inline]="true" [title]="ui.adminNoMessages" />
   } @else if (conversationMessages().length > 0) {
-    <div class="admin-table-wrap">
+    <div class="admin-table-wrap admin-table-wrap--scroll">
       <table class="admin-table" style="min-width: 48rem">
         <thead>
           <tr>
@@ -110,7 +110,7 @@
       } @else if (threadMessages().length === 0) {
         <vc-empty-state [inline]="true" [title]="ui.adminNoThreadReplies" />
       } @else {
-        <div class="admin-table-wrap">
+        <div class="admin-table-wrap admin-table-wrap--scroll">
           <table class="admin-table" style="min-width: 40rem">
             <thead>
               <tr>

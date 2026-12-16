@@ -55,6 +55,9 @@
 
   --vc-sidebar-width: 280px;
   --vc-context-width: 372px;
+  /* Ate onde uma tabela de lista cresce antes de rolar dentro de si, em vez de
+     empurrar a pagina. Umas doze linhas: o bastante para ver que ha mais. */
+  --vc-table-max-height: 30rem;
 
   /* Density defaults = comfortable (aligned with index.html data-density). */
   --vc-density-row: 2.125rem;

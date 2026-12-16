@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (disabled()) {
-    <vc-empty-state [title]="ui.adminQuarantineDisabled" />
+    <vc-empty-state [title]="ui.adminQuarantineDisabled" [level]="2" />
   } @else if (loadError()) {
     <p class="admin-error" role="alert">{{ ui.adminQuarantineLoadError }}</p>
   } @else {
@@ -19,7 +19,7 @@
     @if (items().length === 0) {
       <vc-empty-state [inline]="true" [title]="ui.adminQuarantineEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>

@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-loading" role="status">{{ ui.chatBackupLoading }}</p>
   } @else if (disabled()) {
-    <vc-empty-state data-testid="chat-backup-disabled" role="status" [title]="ui.chatBackupDisabled" />
+    <vc-empty-state data-testid="chat-backup-disabled" role="status" [title]="ui.chatBackupDisabled" [level]="2" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="chat-backup-denied">{{ ui.chatBackupDenied }}</p>
   } @else if (loadError() && !model()) {
@@ -42,7 +42,7 @@
     @if (model.destinations.length === 0) {
       <vc-empty-state [inline]="true" [title]="ui.chatBackupEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>
@@ -92,7 +92,7 @@
     </form>
 
     @if (model.jobs.length > 0) {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>

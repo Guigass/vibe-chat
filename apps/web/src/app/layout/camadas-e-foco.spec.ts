@@ -536,6 +536,59 @@ describe('o campo do admin e o campo do app', () => {
   });
 });
 
+describe('o admin nao cresce sem limite', () => {
+  const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
+  const PASTA = 'apps/web/src/app/features/admin';
+  const paginas = readdirSync(join(RAIZ, PASTA)).filter((n) => n.endsWith('.html'));
+
+  it('a tabela de uma lista rola dentro de si, com o cabecalho grudado', () => {
+    // O Registro de auditoria carrega 80 eventos e tinha 3242px: quatro telas,
+    // com os filtros fora de alcance de quem lia a ultima linha. O thead ja se
+    // declarava sticky e nunca grudou — sem um contentor que role na vertical
+    // nao ha do que grudar.
+    const rolagem = admin.slice(admin.indexOf('.admin-table-wrap--scroll {'));
+    expect(rolagem).toMatch(/overflow-y:\s*auto/);
+    expect(rolagem).toMatch(/max-block-size:\s*var\(--vc-table-max-height/);
+    expect(admin.slice(admin.indexOf('.admin-table thead {'))).toMatch(/position:\s*sticky/);
+
+    // Toda tabela do admin cresce com os dados do tenant, nao so a auditoria.
+    for (const nome of paginas) {
+      expect(leia(`${PASTA}/${nome}`), nome).not.toContain('class="admin-table-wrap"');
+    }
+  });
+
+  it('o portal de desenvolvedores cabe em pedacos', () => {
+    // Nove assuntos, do primeiro passo ao changelog, numa rolagem de 1903px.
+    const html = leia(`${PASTA}/admin-developer.page.html`);
+    expect(html).toContain('<vc-tabs');
+    expect(html.match(/role="tabpanel"/g)?.length).toBe(4);
+    // Escondido com [hidden], o que a pessoa digitou no explorador sobrevive a
+    // uma ida a aba ao lado; com @if, o campo sai do DOM e leva o texto junto.
+    expect(html).not.toMatch(/@if \(aba\(\)/);
+    expect(html.match(/\[hidden\]="aba\(\) !==/g)?.length).toBe(4);
+  });
+
+  it('nenhum cabecalho do admin pula um nivel', () => {
+    // O vazio de pagina inteira nasceu h3, para viver dentro de um painel que
+    // ja tem o seu h2. Sozinho embaixo do h1 da pagina, pulava um nivel: SCIM,
+    // Quarentena e Skills de bots iam de h1 para h3 sem nada no meio.
+    const comp = leia('apps/web/src/app/shared/ui/empty-state/empty-state.ts');
+    expect(comp).toMatch(/readonly level = input<2 \| 3>\(3\)/);
+    expect(comp).toContain('<h2>{{ title() }}</h2>');
+
+    for (const nome of paginas) {
+      const fonte = leia(`${PASTA}/${nome}`);
+      // Tanto a tag que se fecha sozinha quanto a que embrulha um link.
+      for (const tag of fonte.match(/<vc-empty-state[\s\S]*?(?:\/>|>)/g) ?? []) {
+        // Inline nao e cabecalho nenhum: e uma nota no lugar da lista.
+        if (tag.includes('[inline]')) continue;
+        expect(tag, nome).toContain('[level]="2"');
+      }
+      expect(fonte, nome).not.toContain('<h3 class="admin-section"');
+    }
+  });
+});
+
 describe('o admin, por dentro', () => {
   const paginas = [
     'admin-ai-bots.page.html', 'admin-ai-knowledge.page.html', 'admin-ai-skills.page.html',

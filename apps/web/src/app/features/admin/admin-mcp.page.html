@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-loading" role="status">{{ ui.mcpLoading }}</p>
   } @else if (disabled()) {
-    <vc-empty-state data-testid="mcp-disabled" role="status" [title]="ui.mcpDisabled" />
+    <vc-empty-state data-testid="mcp-disabled" role="status" [title]="ui.mcpDisabled" [level]="2" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="mcp-denied">{{ ui.mcpDenied }}</p>
   } @else if (loadError()) {
@@ -17,7 +17,7 @@
     @if (servers().length === 0 && !selected()) {
       <vc-empty-state [inline]="true" data-testid="mcp-empty" [title]="ui.mcpEmpty" />
     } @else if (servers().length > 0) {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>

@@ -21,7 +21,13 @@ import { Component, computed, input } from '@angular/core';
       @if (inline()) {
         <p class="vc-empty__line">{{ title() }}</p>
       } @else {
-        <h3>{{ title() }}</h3>
+        <!-- O nivel escolhe a etiqueta do titulo, e so ela: a descricao e a
+             mesma nos dois, e ficar dentro de um dos ramos a fazia sumir. -->
+        @if (level() === 2) {
+          <h2>{{ title() }}</h2>
+        } @else {
+          <h3>{{ title() }}</h3>
+        }
         @if (description()) {
           <p>{{ description() }}</p>
         }
@@ -37,8 +43,10 @@ import { Component, computed, input } from '@angular/core';
       padding: var(--vc-space-8) var(--vc-space-4);
       color: var(--vc-ink-muted);
     }
+    h2,
     h3 {
       margin: 0 0 var(--vc-space-2);
+      font-size: var(--vc-text-lg);
       color: var(--vc-ink);
       font-family: var(--vc-font-display);
     }
@@ -67,6 +75,11 @@ export class EmptyState {
   readonly description = input<string>('');
   /** Uma nota discreta no lugar da lista, para filtro sem resultado. */
   readonly inline = input(false);
+  /* Dentro de um painel que ja tem o seu h2, o vazio e um h3 — e e por isso
+     que ele nasceu assim. Quando o vazio e a pagina inteira, logo abaixo do h1
+     do cabecalho, h3 pula um nivel: tres paginas do admin iam de h1 para h3
+     sem nada no meio. */
+  readonly level = input<2 | 3>(3);
   /* Um painel que fica vazio enquanto a pessoa olha — ela mudou o filtro, ou a
    * ultima tarefa saiu da lista — tem de se anunciar, senao a lista some em
    * silencio para quem usa leitor de tela. O vazio de entrada nao: ja estava

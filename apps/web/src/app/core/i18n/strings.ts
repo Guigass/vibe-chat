@@ -1954,6 +1954,11 @@ export const ui = {
   developerSandbox: $localize`:@@developer.sandbox:Sandbox deste tenant. A chamada de teste não sai da instalação e não grava mensagem.`,
   developerLiveSendOff: $localize`:@@developer.liveSendOff:O envio real continua desligado nesta instalação.`,
   developerQuickstart: $localize`:@@developer.quickstart:Começo rápido`,
+  /* Nove assuntos numa rolagem viraram quatro abas. */
+  developerTabStart: $localize`:@@developer.tabStart:Começar`,
+  developerTabTest: $localize`:@@developer.tabTest:Testar`,
+  developerTabBuild: $localize`:@@developer.tabBuild:Construir`,
+  developerTabChanges: $localize`:@@developer.tabChanges:Mudanças`,
   developerQuickstartBody: $localize`:@@developer.quickstartBody:Crie uma credencial, copie o segredo e use o explorador. O segredo não vai na URL.`,
   developerDownloadOpenApi: $localize`:@@developer.downloadOpenApi:Baixar OpenAPI`,
   developerDownloadKit: $localize`:@@developer.downloadKit:Baixar contract kit`,

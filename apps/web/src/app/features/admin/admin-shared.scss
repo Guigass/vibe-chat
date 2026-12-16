@@ -5,10 +5,27 @@
   background: var(--vc-surface-elevated);
 }
 
+/* Uma tabela de log cresce com os dados e empurra a pagina: o Registro de
+   auditoria carrega 80 eventos e ficava com 3242px — quatro telas, com os
+   filtros la em cima, fora de alcance de quem le a ultima linha. Rolando
+   dentro de si, a pagina para de crescer e os filtros continuam a mao.
+
+   O thead ja se declarava sticky desde sempre, e nunca grudou: sem um
+   contentor que role na vertical nao ha do que grudar. Agora ha. */
+.developer__tabs {
+  margin-block: var(--vc-space-3) var(--vc-space-2);
+}
+
+.admin-table-wrap--scroll {
+  overflow-y: auto;
+  max-block-size: var(--vc-table-max-height);
+  overscroll-behavior: contain;
+}
+
 .admin-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: var(--vc-text-sm);
 }
 
 .admin-table thead {
@@ -37,7 +54,7 @@
 .admin-table th {
   color: var(--vc-ink-muted);
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: var(--vc-text-xs);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }

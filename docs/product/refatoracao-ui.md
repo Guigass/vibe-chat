@@ -517,3 +517,37 @@ publicar, ainda merece tratamento próprio.
 
 - `ai-skills` salta de `h1` para `h3`: falta o nível do meio.
 - Os 94 inline do chat seguem como estavam; só o admin foi separado.
+
+## Nada muito extenso
+
+Medidas as 23 páginas do admin, duas destoavam.
+
+**Registro de auditoria: 3242px, quatro telas.** Não era desorganização — é uma
+tabela de 80 eventos sem limite de altura. Quem lia a última linha tinha os
+filtros quatro telas acima. O `thead` já se declarava `sticky` desde sempre e
+nunca grudou: sem um contêiner que role na vertical não há do que grudar.
+Com `overflow-y` e um teto de 30rem, a página voltou a 812px, o cabeçalho
+passou a grudar e os filtros ficam à mão. As 26 tabelas do admin receberam o
+mesmo — todas crescem com os dados do tenant, não só a auditoria.
+
+**Portal de desenvolvedores: nove assuntos numa rolagem.** Do primeiro passo ao
+changelog, empilhados. Agrupados em quatro abas — começar, testar, construir e
+o que mudou — cada uma cabe em uma tela (812–1056px).
+
+### Os saltos de cabeçalho
+
+Três páginas iam de `h1` direto para `h3`. O `vc-empty-state` nasceu `h3`
+porque vive dentro de um painel que já tem o seu `h2`; quando o vazio é a
+página inteira, logo abaixo do `h1`, pula um nível. O componente ganhou
+`level`, e os 15 vazios de página inteira do admin usam 2.
+
+Ao dar o nível eu quase quebrei o componente: deixei a descrição dentro do ramo
+do `h3`, e com nível 2 ela sumia. Um teste que já existia pegou — o do "sem
+acesso ao admin", que procura o texto do corpo.
+
+### Sobre as duas tabelas
+
+`.vc-table` e `.admin-table` são duas implementações do mesmo componente. A do
+admin é a mais completa: tem zebra, hover e `thead` grudado; a do design system
+não tem nenhum dos três e **não é usada em lugar nenhum**. Unificar é peça
+própria, e quem herda de quem já está claro.
