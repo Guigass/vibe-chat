@@ -558,11 +558,8 @@ html[data-wallpaper] .shell__conversation::after {
   gap: 0.25rem;
 }
 
-.shell__dm-popover-footer ::ng-deep .vc-btn {
-  min-height: 1.85rem;
-  padding: 0.25rem 0.75rem;
-  font-size: 0.82rem;
-}
+/* Encolhia o botao do sistema a mao: 29.6px de altura e 13.1px de corpo,
+   nenhum dos dois da escala. O size="sm" do proprio botao faz isso agora. */
 
 .shell__dm-danger {
   min-height: 1.85rem;

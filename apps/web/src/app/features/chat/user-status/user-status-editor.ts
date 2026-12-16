@@ -161,7 +161,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       background: transparent;
       color: var(--vc-ink);
       border-radius: var(--vc-radius-sm);
-      min-height: 2.25rem;
+      min-height: var(--vc-control-height-sm);
       padding: var(--vc-space-1) var(--vc-space-3);
       font: inherit;
       cursor: pointer;
@@ -186,7 +186,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       gap: 0.25rem;
     }
     .status-editor__field input {
-      min-height: 2.5rem;
+      min-height: var(--vc-control-height);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: var(--vc-surface);

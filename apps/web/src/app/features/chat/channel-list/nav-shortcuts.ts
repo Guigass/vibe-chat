@@ -255,7 +255,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
     .channel-list__saved--compact {
       grid-template-columns: 1fr;
       width: 2.25rem;
-      min-height: 2.25rem;
+      min-height: var(--vc-control-height-sm);
       margin-inline: auto;
       padding: 0;
       justify-items: center;

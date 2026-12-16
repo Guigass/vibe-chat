@@ -451,8 +451,8 @@
                         [(value)]="groupName"
                       />
                       <div class="shell__dm-popover-footer">
-                        <vc-button type="button" variant="ghost" (click)="closeDmPanel()">{{ ui.groupDmCancel }}</vc-button>
-                        <vc-button type="submit" [disabled]="!groupName().trim()">{{ ui.composerSave }}</vc-button>
+                        <vc-button size="sm" type="button" variant="ghost" (click)="closeDmPanel()">{{ ui.groupDmCancel }}</vc-button>
+                        <vc-button size="sm" type="submit" [disabled]="!groupName().trim()">{{ ui.composerSave }}</vc-button>
                       </div>
                     </form>
                   </div>
@@ -475,7 +475,7 @@
                     <p class="shell__dm-popover-title">{{ ui.groupDmLeaveConfirm }}</p>
                     <p class="shell__dm-popover-warn">{{ ui.groupDmLeaveHint }}</p>
                     <div class="shell__dm-popover-footer">
-                      <vc-button type="button" variant="ghost" (click)="closeDmPanel()">{{ ui.groupDmCancel }}</vc-button>
+                      <vc-button size="sm" type="button" variant="ghost" (click)="closeDmPanel()">{{ ui.groupDmCancel }}</vc-button>
                       <button
                         type="button"
                         class="shell__dm-danger"

@@ -67,7 +67,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
       flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
-      min-height: 2.5rem;
+      min-height: var(--vc-control-height);
       padding: var(--vc-space-1) 0.75rem;
       color: var(--vc-ink);
       font-size: 0.85rem;

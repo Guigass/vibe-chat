@@ -70,10 +70,9 @@
     }
 
 
-.composer__actions ::ng-deep .vc-icon-btn {
-  width: 1.7rem;
-  height: 1.7rem;
-}
+/* A regra que vivia aqui dava 1.7rem — 27px — aos botoes de icone do
+   composer. Medidos na tela, eles tem 36: a peca ganhou min-width e
+   min-height, que esta regra nao vencia. Ficava a mentir para quem lesse. */
 
 /* Separa escrever de juntar a mensagem: sem isso os icones voltam a ser uma
    fila so, que era o problema. */
@@ -158,7 +157,7 @@
       /* 2.25rem e a altura de vc-icon-btn, que e o que esta ao lado: com
          1.85rem o Enviar media 30px entre botoes de 36 e ficava afundado na
          propria barra. */
-      min-height: 2.25rem;
+      min-height: var(--vc-control-height-sm);
       padding: 0.25rem 0.75rem;
       font-size: 0.82rem;
     }

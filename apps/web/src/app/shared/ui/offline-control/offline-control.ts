@@ -49,7 +49,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
       line-height: 1.45;
     }
     .offline-control__action {
-      min-height: 2.25rem;
+      min-height: var(--vc-control-height-sm);
       padding: var(--vc-space-1) 0.75rem;
       border: 1px solid var(--vc-border-control);
       border-radius: var(--vc-radius-sm);

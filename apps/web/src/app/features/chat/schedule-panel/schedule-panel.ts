@@ -164,7 +164,7 @@ function defaultLocalInput(): string {
       color: var(--vc-ink-muted);
     }
     input {
-      min-height: 2.25rem;
+      min-height: var(--vc-control-height-sm);
       padding: var(--vc-space-2) var(--vc-space-2);
       border-radius: var(--vc-radius-md);
       border: 1px solid var(--vc-border);

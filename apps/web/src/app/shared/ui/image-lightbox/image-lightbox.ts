@@ -139,7 +139,7 @@ export interface LightboxImage {
     }
     .lb__nav {
       width: 2.25rem;
-      height: 2.25rem;
+      height: var(--vc-control-height-sm);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);

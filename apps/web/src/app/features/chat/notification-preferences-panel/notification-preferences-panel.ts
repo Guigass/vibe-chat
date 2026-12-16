@@ -351,7 +351,7 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
     }
     .notif-panel__field select {
       width: 100%;
-      min-height: 2.5rem;
+      min-height: var(--vc-control-height);
       padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       border: 1px solid var(--vc-border);

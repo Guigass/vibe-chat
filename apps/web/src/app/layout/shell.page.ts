@@ -64,7 +64,6 @@ import {
   UpdateBanner,
   PushOptInBanner,
   InAppNoticeBanner,
-  VcTooltip,
   provideVcTooltipDefaults,
   provideVcTooltipGroup,
 } from '../shared/ui';
@@ -109,7 +108,9 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
     IconButton,
     Input,
     ShellDialogs,
-    VcTooltip,
+    /* A diretiva saiu dos imports: o template do shell nao a usa, e cada
+       build avisava NG8113. Os dois provide* ficam — descem para os filhos,
+       que a usam. */
     CommandPalette, SemanticSearchPanel,
   ],
   providers: [provideVcTooltipDefaults(), ...provideVcTooltipGroup()],

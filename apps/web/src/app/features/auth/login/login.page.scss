@@ -50,7 +50,7 @@
 
 .login-hero__logo {
   display: block;
-  height: 2.5rem;
+  height: var(--vc-control-height);
   width: auto;
   max-width: 10rem;
   margin: 0 0 var(--vc-space-3);

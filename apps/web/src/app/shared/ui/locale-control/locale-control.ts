@@ -46,7 +46,7 @@ import { ui } from '../../../core/i18n/strings';
     }
     .locale-control--field select {
       width: 100%;
-      min-height: 2.5rem;
+      min-height: var(--vc-control-height);
       padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
