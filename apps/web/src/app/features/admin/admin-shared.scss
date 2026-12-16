@@ -1,17 +1,8 @@
-.admin-table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-elevated);
-}
-
-/* Uma tabela de log cresce com os dados e empurra a pagina: o Registro de
-   auditoria carrega 80 eventos e ficava com 3242px — quatro telas, com os
-   filtros la em cima, fora de alcance de quem le a ultima linha. Rolando
-   dentro de si, a pagina para de crescer e os filtros continuam a mao.
-
-   O thead ja se declarava sticky desde sempre, e nunca grudou: sem um
-   contentor que role na vertical nao ha do que grudar. Agora ha. */
+/* .admin-table e .admin-table-wrap mudaram-se para styles/_controls.scss,
+   onde moram as regras da tabela do sistema: eram duas definicoes quase
+   iguais da mesma coisa, e agora as duas classes apontam para o mesmo
+   conjunto. O que o admin tinha a mais — thead pegajoso, zebra, realce ao
+   passar o rato, e a altura maxima com rolagem propria — foi junto. */
 /* A saude do workspace, linha a linha: o nome a esquerda, o resultado a
    direita, e a explicacao — quando ha — embaixo do nome. */
 .diag__checks {
@@ -113,49 +104,6 @@
 
 .developer__tabs {
   margin-block: var(--vc-space-3) var(--vc-space-2);
-}
-
-.admin-table-wrap--scroll {
-  overflow-y: auto;
-  max-block-size: var(--vc-table-max-height);
-  overscroll-behavior: contain;
-}
-
-.admin-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--vc-text-sm);
-}
-
-.admin-table thead {
-  position: sticky;
-  top: 0;
-  z-index: var(--vc-z-raised);
-  background: var(--vc-surface-elevated);
-}
-
-.admin-table th,
-.admin-table td {
-  text-align: left;
-  padding: var(--vc-space-2) var(--vc-space-3);
-  border-bottom: 1px solid var(--vc-border);
-  vertical-align: middle;
-}
-
-.admin-table tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--vc-ink) 2%, transparent);
-}
-
-.admin-table tbody tr:hover {
-  background: color-mix(in srgb, var(--vc-brand) 6%, transparent);
-}
-
-.admin-table th {
-  color: var(--vc-ink-muted);
-  font-weight: 600;
-  font-size: var(--vc-text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .admin-filters {
