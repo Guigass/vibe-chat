@@ -5,11 +5,12 @@ import { BrandingService } from '../../core/services/branding.service';
 import { Button, EmptyState } from '../../shared/ui';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { FileInput } from '../../shared/ui/file-input/file-input';
 
 @Component({
   selector: 'vc-admin-branding',
   standalone: true,
-  imports: [Button, EmptyState],
+  imports: [Button, EmptyState, FileInput],
   templateUrl: './admin-branding.page.html',
   styleUrls: ['./admin-shared.scss', './admin-branding.page.scss'],
 })

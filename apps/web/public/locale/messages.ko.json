@@ -2130,6 +2130,8 @@
     "botAudit.statusCancelled": "취소",
     "botAudit.statusStarted": "진행 중",
     "botAudit.statusDenied": "거부",
-    "botAudit.statusOther": "기타"
+    "botAudit.statusOther": "기타",
+    "common.fileChoose": "파일 선택",
+    "common.fileNone": "선택된 파일 없음"
   }
 }

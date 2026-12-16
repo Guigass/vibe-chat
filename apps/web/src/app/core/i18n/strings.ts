@@ -189,6 +189,8 @@ export const ui = {
   cancel: $localize`:@@common.cancel:Cancelar`,
   close: $localize`:@@common.close:Fechar`,
   fieldRequired: $localize`:@@common.fieldRequired:obrigatório`,
+  fileChoose: $localize`:@@common.fileChoose:Escolher arquivo`,
+  fileNone: $localize`:@@common.fileNone:Nenhum arquivo escolhido`,
   retry: $localize`:@@common.retry:Tentar novamente`,
   loading: $localize`:@@common.loading:Carregando…`,
   remove: $localize`:@@common.remove:Remover`,

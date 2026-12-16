@@ -23,8 +23,12 @@
      45%, 55% — e a tela escurecia diferente conforme o que abria. Sao duas
      intencoes, nao quatro: o normal, e o forte de quando o conteudo e visual
      e tudo em volta tem de sumir. */
-  --vc-scrim: color-mix(in srgb, var(--vc-ink) 40%, transparent);
-  --vc-scrim-strong: color-mix(in srgb, var(--vc-ink) 62%, transparent);
+  /* De uma cor escura, e nao da cor do texto: --vc-ink e escuro no tema claro
+     e CLARO no escuro, entao o veu clareava a tela em vez de escurece-la —
+     um lencol quase branco a 40% sobre o app inteiro, em dez dialogos. O
+     quase-preto abaixo tem a tonalidade das superficies da marca. */
+  --vc-scrim: rgb(2 12 14 / 46%);
+  --vc-scrim-strong: rgb(2 12 14 / 68%);
   --vc-split-side: 16rem;
 
 

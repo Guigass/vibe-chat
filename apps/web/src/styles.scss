@@ -474,6 +474,45 @@ html[data-theme='dark'] {
   height: var(--vc-control-height-sm);
 }
 
+/* O campo de arquivo. O input de verdade fica escondido e o rotulo ao lado faz
+   as suas vezes, porque o controle que o navegador desenha para type=file e do
+   sistema operacional: outra fonte, outro botao, e o texto "Nenhum arquivo
+   escolhido" no idioma do SO, nao no do app. */
+.vc-file {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-3);
+  min-inline-size: 0;
+}
+
+/* Escondido do olho, nao do teclado nem do leitor de tela: display:none o
+   tiraria da ordem de tabulacao e do envio do formulario. */
+.vc-file__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.vc-file__button {
+  flex: none;
+}
+
+
+.vc-file__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* O textarea cresce com o texto: para ele a altura e piso, nao medida. */
 textarea.vc-field__control {
   height: auto;

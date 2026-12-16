@@ -128,10 +128,11 @@
 
     <h2 class="admin-section">{{ ui.chatBackupImport }}</h2>
     <form class="admin-filters" (submit)="$event.preventDefault(); validate()">
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupFile }}</span>
-        <input type="file" accept=".zip,application/zip" (change)="onFile($event)" />
-      </label>
+      <vc-file-input
+        [label]="ui.chatBackupFile"
+        accept=".zip,application/zip"
+        (changed)="onFile($event)"
+      />
       <button type="submit" class="admin-btn admin-btn--ghost">{{ ui.chatBackupValidate }}</button>
       <button type="button" class="admin-btn" [disabled]="!plan()" (click)="execute()">{{ ui.chatBackupExecute }}</button>
     </form>

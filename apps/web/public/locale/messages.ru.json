@@ -2130,6 +2130,8 @@
     "botAudit.statusCancelled": "Отменён",
     "botAudit.statusStarted": "Выполняется",
     "botAudit.statusDenied": "Отклонён",
-    "botAudit.statusOther": "Другое"
+    "botAudit.statusOther": "Другое",
+    "common.fileChoose": "Выбрать файл",
+    "common.fileNone": "Файл не выбран"
   }
 }

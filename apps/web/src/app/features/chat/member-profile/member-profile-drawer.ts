@@ -3,12 +3,17 @@ import { Component, effect, inject, signal } from '@angular/core';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { MemberProfileStore } from '../../../core/services/member-profile.store';
 import { Avatar } from '../../../shared/ui/avatar/avatar';
+/* Caminho direto, nao o barril: ele alcanca este componente de volta. */
+import { Button } from '../../../shared/ui/button/button';
+import { Input } from '../../../shared/ui/input/input';
+import { Textarea } from '../../../shared/ui/textarea/textarea';
 import { IconButton } from '../../../shared/ui';
+import { FileInput } from '../../../shared/ui/file-input/file-input';
 
 @Component({
   selector: 'vc-member-profile-drawer',
   standalone: true,
-  imports: [A11yModule, Avatar, IconButton],
+  imports: [A11yModule, Avatar, IconButton, Button, Input, Textarea, FileInput],
   host: { '(document:keydown.escape)': 'onEscape($event)' },
   template: `
     @if (store.openUserId()) {
@@ -34,33 +39,47 @@ import { IconButton } from '../../../shared/ui';
         @if (store.target(); as card) {
           <vc-avatar [name]="card.displayName" [authPath]="card.avatarUrl" [size]="64" />
           @if (store.isMine()) {
-            <label>
-              <span>{{ ui.profileName }}</span>
-              <input data-testid="profile-name" [value]="name()" maxlength="80" (input)="name.set(read($event))" />
-            </label>
-            <label>
-              <span>{{ ui.profileJobTitle }}</span>
-              <input data-testid="profile-job" [value]="job()" maxlength="80" (input)="job.set(read($event))" />
-            </label>
-            <label>
-              <span>{{ ui.profileAbout }}</span>
-              <textarea data-testid="profile-about" [value]="about()" maxlength="500" rows="3" (input)="about.set(read($event))"></textarea>
-            </label>
-            <label>
-              <span>{{ ui.profileHighlight }}</span>
-              <input data-testid="profile-highlight" [value]="highlight()" maxlength="160" (input)="highlight.set(read($event))" />
-            </label>
-            <label class="profile-drawer__file">
-              <span>{{ ui.profileAvatarChange }}</span>
-              <input data-testid="profile-avatar" type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="onFile($event)" />
-            </label>
+            <vc-input
+              [label]="ui.profileName"
+              testId="profile-name"
+              [value]="name()"
+              [maxlength]="80"
+              (valueChange)="name.set($event)"
+            />
+            <vc-input
+              [label]="ui.profileJobTitle"
+              testId="profile-job"
+              [value]="job()"
+              [maxlength]="80"
+              (valueChange)="job.set($event)"
+            />
+            <vc-textarea
+              [label]="ui.profileAbout"
+              testId="profile-about"
+              [value]="about()"
+              [maxlength]="500"
+              (valueChange)="about.set($event)"
+            />
+            <vc-input
+              [label]="ui.profileHighlight"
+              testId="profile-highlight"
+              [value]="highlight()"
+              [maxlength]="160"
+              (valueChange)="highlight.set($event)"
+            />
+            <vc-file-input
+              [label]="ui.profileAvatarChange"
+              testId="profile-avatar"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              (changed)="onFile($event)"
+            />
             @if (card.avatarUrl) {
-              <button type="button" data-testid="profile-avatar-remove" (click)="store.removeAvatar()">{{ ui.profileAvatarRemove }}</button>
+              <vc-button variant="ghost" type="button" data-testid="profile-avatar-remove" (click)="store.removeAvatar()">{{ ui.profileAvatarRemove }}</vc-button>
             }
             <div class="profile-drawer__actions">
-              <button type="button" data-testid="profile-save" [disabled]="store.loading()" (click)="save()">
+              <vc-button type="button" data-testid="profile-save" [disabled]="store.loading()" (click)="save()">
                 {{ store.loading() ? ui.profileSaving : ui.profileSave }}
-              </button>
+              </vc-button>
             </div>
             @if (store.saved()) {
               <p role="status">{{ ui.profileSaved }}</p>
@@ -70,7 +89,7 @@ import { IconButton } from '../../../shared/ui';
             <p>{{ card.jobTitle || ui.profileEmpty }}</p>
             <p>{{ card.about || ui.profileEmpty }}</p>
             <p>{{ card.highlightMessage || ui.profileEmpty }}</p>
-            <button type="button" data-testid="profile-message" (click)="store.message()">{{ ui.profileMessage }}</button>
+            <vc-button type="button" data-testid="profile-message" (click)="store.message()">{{ ui.profileMessage }}</vc-button>
           }
         }
 

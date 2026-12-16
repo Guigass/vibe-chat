@@ -2130,6 +2130,8 @@
     "botAudit.statusCancelled": "已取消",
     "botAudit.statusStarted": "进行中",
     "botAudit.statusDenied": "已拒绝",
-    "botAudit.statusOther": "其他"
+    "botAudit.statusOther": "其他",
+    "common.fileChoose": "选择文件",
+    "common.fileNone": "未选择文件"
   }
 }

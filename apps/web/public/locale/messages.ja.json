@@ -2130,6 +2130,8 @@
     "botAudit.statusCancelled": "キャンセル",
     "botAudit.statusStarted": "進行中",
     "botAudit.statusDenied": "拒否",
-    "botAudit.statusOther": "その他"
+    "botAudit.statusOther": "その他",
+    "common.fileChoose": "ファイルを選択",
+    "common.fileNone": "ファイルが選択されていません"
   }
 }

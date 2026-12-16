@@ -17,10 +17,11 @@
           <option value="discord">discord</option>
         </select>
       </label>
-      <label>
-        {{ ui.adminImportFile }}
-        <input type="file" accept="application/json,.json" (change)="onFile($event)" />
-      </label>
+      <vc-file-input
+        [label]="ui.adminImportFile"
+        accept="application/json,.json"
+        (changed)="onFile($event)"
+      />
       <div class="admin-onboarding__actions">
         <button type="button" class="admin-btn" [disabled]="busy()" (click)="validate()">{{ ui.adminImportValidate }}</button>
         <button type="button" class="admin-btn admin-btn--ghost" [disabled]="busy() || !job()" (click)="plan()">{{ ui.adminImportPlan }}</button>

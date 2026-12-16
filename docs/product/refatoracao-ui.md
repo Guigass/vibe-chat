@@ -684,3 +684,53 @@ achado do dia — mas o `styles.scss` tem `:focus-visible { outline: 2px solid
 !important }`, que vence todos. Confirmado navegando por teclado: catorze
 elementos seguidos, todos com anel de 2px. As doze regras são ruído morto, não
 defeito; ficam para uma limpeza, não para uma correção.
+
+## O perfil, e o véu de todos os diálogos
+
+"O perfil buga a página inteira." Abri, medi: a página não quebra — largura,
+altura e rolagem ficam iguais. Mas o app atrás **fica lavado**.
+
+A causa não é do perfil:
+
+```scss
+--vc-scrim: color-mix(in srgb, var(--vc-ink) 40%, transparent);
+```
+
+`--vc-ink` é a **cor do texto**: escura no tema claro, **clara** no escuro. No
+tema escuro o véu virava um lençol quase branco a 40% sobre o app inteiro — e
+**dez diálogos** usam esse token. Quem já tinha passado por ali unificou quatro
+opacidades soltas (35/40/45/55) em duas intenções, o que estava certo; só
+ancorou na cor errada. Agora vem de um quase-preto com a tonalidade das
+superfícies da marca.
+
+### O painel em si
+
+| controle | antes | depois |
+|---|---|---|
+| Nome, Cargo, Sobre, Destaque | 42px, raio 6, sem classe | 40px, raio 10, a peça |
+| Salvar perfil | 42px, cru | 40px, primary |
+| Trocar foto | **controle do SO** | a peça nova |
+
+## Uma peça para o campo de arquivo
+
+`<input type="file">` cru desenha o controle do **sistema operacional**: outra
+fonte, outro botão, e "Nenhum arquivo escolhido" no idioma do SO, não no do
+app. Estava em sete telas — a foto do perfil, os três logos da Marca, o
+restauro do backup, a importação.
+
+`vc-file-input` esconde o input e mostra o botão do sistema com o nome do
+arquivo ao lado. O evento sai como veio (`$event.target.files`), então nenhum
+dos chamadores teve o método reescrito.
+
+O composer fica de fora, e com razão: lá o input cobre o ícone de anexo,
+invisível por `opacity`. É um botão, não um campo.
+
+### Dois erros no caminho
+
+Vesti o `<label>` com `class="vc-btn vc-btn--subtle"` — e `.vc-btn` vive
+**encapsulado** no componente de botão, então não pegou: saiu um rótulo sem
+fundo nem borda, 24px em vez de 40. A medição e o olho pegaram juntos. Agora
+usa `<vc-button>` de verdade.
+
+E escrevi um comentário HTML com crases dentro de uma template string de
+crases, o que fechou a string no meio do template.

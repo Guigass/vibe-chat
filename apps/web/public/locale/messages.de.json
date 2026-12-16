@@ -2130,6 +2130,8 @@
     "botAudit.statusCancelled": "Abgebrochen",
     "botAudit.statusStarted": "Laufend",
     "botAudit.statusDenied": "Abgelehnt",
-    "botAudit.statusOther": "Sonstiges"
+    "botAudit.statusOther": "Sonstiges",
+    "common.fileChoose": "Datei auswählen",
+    "common.fileNone": "Keine Datei ausgewählt"
   }
 }

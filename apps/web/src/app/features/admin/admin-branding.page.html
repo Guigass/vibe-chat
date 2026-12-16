@@ -43,18 +43,21 @@
     </div>
 
     <div class="admin-filters">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandLogoLight }}</span>
-        <input type="file" accept="image/png,image/jpeg" (change)="onFile('logo-light', $event)" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandLogoDark }}</span>
-        <input type="file" accept="image/png,image/jpeg" (change)="onFile('logo-dark', $event)" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandFavicon }}</span>
-        <input type="file" accept="image/png,image/jpeg" (change)="onFile('favicon', $event)" />
-      </label>
+      <vc-file-input
+        [label]="ui.adminBrandLogoLight"
+        accept="image/png,image/jpeg"
+        (changed)="onFile('logo-light', $event)"
+      />
+      <vc-file-input
+        [label]="ui.adminBrandLogoDark"
+        accept="image/png,image/jpeg"
+        (changed)="onFile('logo-dark', $event)"
+      />
+      <vc-file-input
+        [label]="ui.adminBrandFavicon"
+        accept="image/png,image/jpeg"
+        (changed)="onFile('favicon', $event)"
+      />
     </div>
     <p>{{ ui.adminBrandFallback }}</p>
     @if (feedback()) {

@@ -5,13 +5,14 @@ import { ImportJob } from '../../core/api/import-api.service';
 import { fillTemplate, translateErrorCode, ui } from '../../core/i18n/strings';
 import { AdminAreaId } from './admin-permissions';
 import { AdminContextService } from './admin-context.service';
+import { FileInput } from '../../shared/ui/file-input/file-input';
 
 const storageKey = 'vibechat.import.job';
 
 @Component({
   selector: 'vc-admin-import',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, FileInput],
   templateUrl: './admin-import.page.html',
   styleUrl: './admin-shared.scss',
 })

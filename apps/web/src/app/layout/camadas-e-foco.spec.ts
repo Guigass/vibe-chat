@@ -536,6 +536,51 @@ describe('o campo do admin e o campo do app', () => {
   });
 });
 
+describe('o veu atras de um dialogo', () => {
+  it('escurece, em vez de clarear', () => {
+    // --vc-scrim era --vc-ink a 40%, e --vc-ink e a cor do TEXTO: escura no
+    // tema claro, clara no escuro. No escuro o veu virava um lencol quase
+    // branco sobre o app inteiro — em dez dialogos.
+    const tokens = leia('apps/web/src/styles/_tokens.scss');
+    const linha = tokens.split('\n').find((l) => l.includes('--vc-scrim:')) ?? '';
+    expect(linha).not.toContain('--vc-ink');
+    expect(linha).toMatch(/rgb\(\s*2 12 14/);
+  });
+});
+
+describe('o campo de arquivo', () => {
+  it('nao sobra nenhum type=file cru fora do composer', () => {
+    // O controle que o navegador desenha para type=file e do sistema
+    // operacional: outra fonte, outro botao, e "Nenhum arquivo escolhido" no
+    // idioma do SO. Estava em sete telas. O composer e a excecao de verdade:
+    // la o input cobre o icone de anexo, invisivel por opacity.
+    const pastas = [
+      'apps/web/src/app/features/admin',
+      'apps/web/src/app/features/chat',
+      'apps/web/src/app/shared/ui',
+    ];
+    const crus: string[] = [];
+    for (const pasta of pastas) {
+      for (const arq of readdirSync(join(RAIZ, pasta), { recursive: true }) as string[]) {
+        const nome = String(arq);
+        if (!/\.(ts|html)$/.test(nome) || nome.includes('spec')) continue;
+        if (nome.includes('composer') || nome.includes('file-input')) continue;
+        if (/type="file"|type='file'/.test(leia(join(pasta, nome)))) crus.push(nome);
+      }
+    }
+    expect(crus).toEqual([]);
+  });
+
+  it('usa a peca de botao, e nao uma copia das suas classes', () => {
+    // .vc-btn vive encapsulado no componente de botao: vestida a mao num
+    // <label>, a classe nao pega, e o resultado foi um rotulo sem fundo nem
+    // borda, com 24px no lugar de 40.
+    const peca = leia('apps/web/src/app/shared/ui/file-input/file-input.ts');
+    expect(peca).toContain('<vc-button');
+    expect(peca).not.toContain('class="vc-btn');
+  });
+});
+
 describe('a barra superior do canal', () => {
   it('tudo nela tem a mesma altura', () => {
     // Tres alturas na mesma linha — 27, 36 e 40 — e tres topos. O botao do
