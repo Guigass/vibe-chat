@@ -478,6 +478,38 @@ html[data-theme='dark'] {
    as suas vezes, porque o controle que o navegador desenha para type=file e do
    sistema operacional: outra fonte, outro botao, e o texto "Nenhum arquivo
    escolhido" no idioma do SO, nao no do app. */
+/* A acao que mora dentro de uma linha de lista — "Marcar lido", "Abrir
+   origem", "Concluir", "Remover". Nao e um vc-button: numa lista densa, cinco
+   botoes de 40px por item afogam o item. Cada painel vinha inventando o seu,
+   e em dois deles a mesma regra vestia o <select> do filtro junto, o que dava
+   aos filtros a altura de um botao pequeno — 32px — em vez da de um campo. */
+.vc-row-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--vc-density-row);
+  padding: 0 var(--vc-space-2);
+  border: 0;
+  border-radius: var(--vc-radius-row);
+  background: transparent;
+  color: var(--vc-ink-muted);
+  font: inherit;
+  font-size: var(--vc-text-xs);
+  cursor: pointer;
+  transition:
+    color var(--vc-dur-fast) var(--vc-ease-out),
+    background var(--vc-dur-fast) var(--vc-ease-out);
+}
+
+.vc-row-action:hover:not(:disabled) {
+  color: var(--vc-ink);
+  background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+}
+
+.vc-row-action--danger:hover:not(:disabled) {
+  color: var(--vc-danger);
+  background: color-mix(in srgb, var(--vc-danger) 10%, transparent);
+}
+
 .vc-file {
   display: flex;
   align-items: center;

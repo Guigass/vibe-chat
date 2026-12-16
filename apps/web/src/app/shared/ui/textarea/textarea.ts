@@ -32,7 +32,7 @@ let proximoId = 0;
       <textarea
         #control
         class="vc-field__control"
-        rows="1"
+        [attr.rows]="rows()"
         [attr.id]="id()"
         [attr.placeholder]="placeholder()"
         [attr.aria-label]="rotuloInvisivel()"
@@ -93,6 +93,11 @@ export class Textarea {
      e se liga a ele por este atributo, e o submit le tudo com FormData. Sem
      repassa-lo, migrar um campo de la significa perde-lo no envio. */
   readonly formId = input('');
+  /* O campo cresce com o que se escreve, e por isso nascia com uma linha so.
+     Mas o corpo de uma pagina de conhecimento, ou de um documento, comeca
+     vazio e ja e para ser escrito: abrir com um risco de uma linha nao diz
+     isso. Quem pede mais linhas, pede a altura inicial. */
+  readonly rows = input(1);
   readonly maxlength = input<number | null>(null);
   readonly testId = input('');
   readonly keydown = output<KeyboardEvent>();

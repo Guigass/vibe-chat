@@ -25,6 +25,7 @@ let proximoId = 0;
       }
       <select
         class="vc-field__control"
+        [class.vc-field__control--sm]="size() === 'sm'"
         [attr.id]="id()"
         [attr.aria-label]="rotuloInvisivel()"
         [attr.aria-describedby]="descrito()"
@@ -80,6 +81,9 @@ export class Select {
      e se liga a ele por este atributo, e o submit le tudo com FormData. Sem
      repassa-lo, migrar um campo de la significa perde-lo no envio. */
   readonly formId = input('');
+  /* 'sm' para o filtro que mora numa barra estreita — tres deles lado a lado
+     num painel de 300px — e 'md', o padrao, para um formulario. */
+  readonly size = input<'md' | 'sm'>('md');
   readonly testId = input('');
 
   private readonly proprio = `vc-escolha-${proximoId++}`;
