@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty" role="status">{{ ui.mcpLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="mcp-disabled">{{ ui.mcpDisabled }}</p>
+    <vc-empty-state data-testid="mcp-disabled" role="status" [title]="ui.mcpDisabled" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="mcp-denied">{{ ui.mcpDenied }}</p>
   } @else if (loadError()) {

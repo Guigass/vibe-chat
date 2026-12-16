@@ -3,10 +3,12 @@ import { QuarantineApiService, QuarantineItem } from '../../core/api/quarantine-
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-quarantine',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-quarantine.page.html',
   styleUrl: './admin-shared.scss',
 })

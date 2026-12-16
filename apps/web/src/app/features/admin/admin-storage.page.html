@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty" role="status">{{ ui.storageLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="storage-disabled">{{ ui.storageDisabled }}</p>
+    <vc-empty-state data-testid="storage-disabled" role="status" [title]="ui.storageDisabled" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="storage-denied">{{ ui.storageDenied }}</p>
   } @else if (loadError() || !usage()) {

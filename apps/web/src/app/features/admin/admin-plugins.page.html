@@ -45,7 +45,6 @@
           rows="5"
           [value]="manifestText()"
           (input)="manifestText.set($any($event.target).value)"
-          [attr.aria-label]="ui.adminPluginManifest"
         ></textarea>
       </label>
       <button type="submit" class="admin-btn" [disabled]="busy() || !manifestText().trim()">
@@ -73,7 +72,6 @@
         <input
           [value]="filterQuery()"
           (input)="filterQuery.set($any($event.target).value)"
-          [attr.aria-label]="ui.adminPluginFilter"
         />
       </label>
       @if (filtered().length === 0) {

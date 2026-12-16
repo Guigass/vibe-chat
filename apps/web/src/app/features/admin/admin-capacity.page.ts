@@ -3,10 +3,12 @@ import { CapacityApiService, CapacityDashboard, CapacityRecovery, CapacitySli, C
 import { fillTemplate, ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-capacity',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-capacity.page.html',
   styleUrl: './admin-shared.scss',
 })

@@ -5,8 +5,11 @@
     <p class="admin-empty">{{ ui.adminLoadingConsole }}</p>
   } @else {
     <form (submit)="$event.preventDefault()">
-      <label>
-        {{ ui.adminImportAdapter }}
+      <!-- Sem classe nenhuma, nenhuma regra do admin alcancava este select: ele
+           ficava com a altura padrao do navegador, 24px, ao lado de campos de
+           40. -->
+      <label class="admin-filters__field">
+        <span>{{ ui.adminImportAdapter }}</span>
         <select [value]="adapter()" (change)="adapter.set($any($event.target).value)">
           <option value="vibechat">vibechat</option>
           <option value="slack">slack</option>

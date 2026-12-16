@@ -3,10 +3,12 @@ import { McpApiService, McpCallResult, McpDraft, McpServerDetail, McpServerSumma
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-mcp',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-mcp.page.html',
   styleUrl: './admin-shared.scss',
 })

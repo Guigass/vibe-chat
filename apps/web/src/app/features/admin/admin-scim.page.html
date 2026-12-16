@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty">{{ ui.adminScimDisabled }}</p>
+    <vc-empty-state [title]="ui.adminScimDisabled" />
   } @else if (loadError()) {
     <p class="admin-empty">{{ ui.adminScimLoadError }}</p>
   } @else {
@@ -14,7 +14,6 @@
         <input
           [value]="tokenName()"
           (input)="tokenName.set($any($event.target).value)"
-          [attr.aria-label]="ui.adminScimTokenName"
         />
       </label>
       <button type="submit" class="admin-btn" [disabled]="busy() || !tokenName().trim()">
@@ -84,7 +83,6 @@
           <select
             [value]="groupId()"
             (change)="groupId.set($any($event.target).value)"
-            [attr.aria-label]="ui.adminScimGroup"
           >
             @for (group of groups(); track group.id) {
               <option [value]="group.id">{{ group.displayName }}</option>
@@ -93,7 +91,7 @@
         </label>
         <label class="admin-filters__field">
           <span>{{ ui.adminRole }}</span>
-          <select [value]="role()" (change)="role.set($any($event.target).value)" [attr.aria-label]="ui.adminRole">
+          <select [value]="role()" (change)="role.set($any($event.target).value)">
             @for (item of roles; track item) {
               <option [value]="item">{{ roleLabel(item) }}</option>
             }

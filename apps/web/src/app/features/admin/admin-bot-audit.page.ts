@@ -3,10 +3,12 @@ import { BotAuditApiService, BotAuditMetrics, BotAuditRunDetail, BotAuditRunSumm
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-bot-audit',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-bot-audit.page.html',
   styleUrl: './admin-shared.scss',
 })

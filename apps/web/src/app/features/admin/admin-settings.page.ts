@@ -5,13 +5,13 @@ import { Channel, SensitiveSettings, WebhookEndpointSettings } from '../../share
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 import { ContentAuditPanel } from './content-audit-panel';
-import { Select } from '../../shared/ui';
+import { Select, Tabs, TabItem } from '../../shared/ui';
 
 type CredentialKind = 'openrouter' | 'smtp' | 'webhook' | 'vapid';
 @Component({
   selector: 'vc-admin-settings',
   standalone: true,
-  imports: [ContentAuditPanel, Select],
+  imports: [ContentAuditPanel, Select, Tabs],
   templateUrl: './admin-settings.page.html',
   styleUrl: './admin-shared.scss',
 })
@@ -38,6 +38,25 @@ export class AdminSettingsPage implements OnInit {
   readonly loading = signal(true);
   readonly loadError = signal(false);
   readonly settings = signal<SensitiveSettings | null>(null);
+  /* Eram cinco secoes e um painel empilhados numa rolagem de quase cinco mil
+     pixels: 56 campos, e para chegar a criptografia o administrador passava por
+     todos. Cada secao vira uma aba. O vc-tabs ja existia, com teclado e ARIA,
+     usado so na vitrine.
+
+     As secoes somem com [hidden], nao com @if: o <form> ancora e um so, e os
+     campos se ligam a ele pelo atributo form. Tirados do DOM, sairiam
+     silenciosamente do FormData, e salvar uma aba apagaria o que estivesse nas
+     outras. Escondido continua enviando. */
+  readonly aba = signal('integracoes');
+  readonly abas: TabItem[] = [
+    { id: 'integracoes', label: ui.adminTabIntegrations },
+    { id: 'limites', label: ui.adminTabLimits },
+    { id: 'mensageria', label: ui.adminTabMessaging },
+    { id: 'retencao', label: ui.adminTabRetention },
+    { id: 'seguranca', label: ui.adminTabEncryption },
+    { id: 'conteudo', label: ui.adminTabContent },
+  ];
+
   readonly settingsBusy = signal(false);
   readonly settingsFeedback = signal<string | null>(null);
   readonly settingsErrorMessage = signal<string | null>(null);

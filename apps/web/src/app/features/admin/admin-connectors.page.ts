@@ -4,10 +4,12 @@ import { ConnectorCatalogItem, ConnectorInstallation } from '../../core/api/conn
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-connectors',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-connectors.page.html',
   styleUrl: './admin-shared.scss',
 })

@@ -5,7 +5,7 @@
   @if (loading()) {
     <p class="admin-empty" role="status">{{ ui.capacityLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="capacity-disabled">{{ ui.capacityDisabled }}</p>
+    <vc-empty-state data-testid="capacity-disabled" role="status" [title]="ui.capacityDisabled" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="capacity-denied">{{ ui.capacityDenied }}</p>
   } @else if (loadError() || !dashboard()) {

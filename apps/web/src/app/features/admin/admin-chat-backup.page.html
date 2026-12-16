@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty" role="status">{{ ui.chatBackupLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="chat-backup-disabled">{{ ui.chatBackupDisabled }}</p>
+    <vc-empty-state data-testid="chat-backup-disabled" role="status" [title]="ui.chatBackupDisabled" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="chat-backup-denied">{{ ui.chatBackupDenied }}</p>
   } @else if (loadError() && !model()) {
@@ -18,11 +18,11 @@
     <form class="admin-filters" (submit)="$event.preventDefault(); createDestination()">
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupName }}</span>
-        <input [value]="name()" (input)="name.set(asValue($event))" [attr.aria-label]="ui.chatBackupName" />
+        <input [value]="name()" (input)="name.set(asValue($event))" />
       </label>
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupKind }}</span>
-        <select [value]="kind()" (change)="kind.set(asValue($event))" [attr.aria-label]="ui.chatBackupKind">
+        <select [value]="kind()" (change)="kind.set(asValue($event))">
           @for (item of kinds; track item) {
             <option [value]="item" [selected]="kind() === item">{{ item }}</option>
           }
@@ -30,11 +30,11 @@
       </label>
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupHost }}</span>
-        <input [value]="host()" (input)="host.set(asValue($event))" [attr.aria-label]="ui.chatBackupHost" />
+        <input [value]="host()" (input)="host.set(asValue($event))" />
       </label>
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupSecret }}</span>
-        <input type="password" autocomplete="new-password" [value]="secret()" (input)="secret.set(asValue($event))" [attr.aria-label]="ui.chatBackupSecret" />
+        <input type="password" autocomplete="new-password" [value]="secret()" (input)="secret.set(asValue($event))" />
       </label>
       <button type="submit" class="admin-btn">{{ ui.chatBackupCreateDestination }}</button>
     </form>
@@ -74,11 +74,11 @@
     <form class="admin-filters" (submit)="$event.preventDefault(); createJob()">
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupName }}</span>
-        <input [value]="jobName()" (input)="jobName.set(asValue($event))" [attr.aria-label]="ui.chatBackupName" />
+        <input [value]="jobName()" (input)="jobName.set(asValue($event))" />
       </label>
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupDestinations }}</span>
-        <select [value]="destinationId()" (change)="destinationId.set(asValue($event))" [attr.aria-label]="ui.chatBackupDestinations">
+        <select [value]="destinationId()" (change)="destinationId.set(asValue($event))">
           @for (row of model.destinations; track row.id) {
             <option [value]="row.id" [selected]="destinationId() === row.id">{{ row.name }}</option>
           }
@@ -86,7 +86,7 @@
       </label>
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupIncludeFiles }}</span>
-        <input type="checkbox" [checked]="includeFiles()" (change)="includeFiles.set(asChecked($event))" [attr.aria-label]="ui.chatBackupIncludeFiles" />
+        <input type="checkbox" [checked]="includeFiles()" (change)="includeFiles.set(asChecked($event))" />
       </label>
       <button type="submit" class="admin-btn">{{ ui.chatBackupCreateJob }}</button>
     </form>
@@ -130,7 +130,7 @@
     <form class="admin-filters" (submit)="$event.preventDefault(); validate()">
       <label class="admin-filters__field">
         <span>{{ ui.chatBackupFile }}</span>
-        <input type="file" accept=".zip,application/zip" (change)="onFile($event)" [attr.aria-label]="ui.chatBackupFile" />
+        <input type="file" accept=".zip,application/zip" (change)="onFile($event)" />
       </label>
       <button type="submit" class="admin-btn admin-btn--ghost">{{ ui.chatBackupValidate }}</button>
       <button type="button" class="admin-btn" [disabled]="!plan()" (click)="execute()">{{ ui.chatBackupExecute }}</button>

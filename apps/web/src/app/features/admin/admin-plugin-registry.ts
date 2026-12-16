@@ -2,10 +2,12 @@ import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { ApiService } from '../../core/api/api.service';
 import { PluginRegistryEntry, PluginRegistryInstallView } from '../../core/api/plugin-api.service';
 import { translateErrorCode, ui } from '../../core/i18n/strings';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-plugin-registry',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-plugin-registry.html',
   styleUrl: './admin-plugin-registry.scss',
 })

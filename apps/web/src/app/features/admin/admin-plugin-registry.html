@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty">{{ ui.pluginRegistryDisabled }}</p>
+    <vc-empty-state [title]="ui.pluginRegistryDisabled" />
   } @else {
     <form class="registry__form" (submit)="$event.preventDefault(); preview()">
       <label class="registry__field">
@@ -13,7 +13,6 @@
           rows="4"
           [value]="indexText()"
           (input)="indexText.set($any($event.target).value)"
-          [attr.aria-label]="ui.adminPluginRegistryIndex"
         ></textarea>
       </label>
       <label class="registry__grant">

@@ -1482,6 +1482,13 @@ export const ui = {
   adminRetentionProcess: $localize`:@@admin.retentionProcess:Retenção (processo)`,
   adminDbOverrides: $localize`:@@admin.dbOverrides:Overrides DB`,
   adminIntegrations: $localize`:@@admin.integrations:Integrações`,
+  /* Rotulo de aba: curto. O titulo da secao, dentro dela, continua inteiro. */
+  adminTabIntegrations: $localize`:@@admin.tabIntegrations:Integrações`,
+  adminTabLimits: $localize`:@@admin.tabLimits:Limites`,
+  adminTabMessaging: $localize`:@@admin.tabMessaging:Mensagens`,
+  adminTabRetention: $localize`:@@admin.tabRetention:Retenção`,
+  adminTabEncryption: $localize`:@@admin.tabEncryption:Criptografia`,
+  adminTabContent: $localize`:@@admin.tabContent:Conteúdo`,
   adminIntegrationsDesc: $localize`:@@admin.integrationsDesc:Provedores externos. Salve os campos abaixo; use “Substituir” só para rotacionar secrets.`,
   adminAiTitle: $localize`:@@admin.aiTitle:Inteligência artificial`,
   adminAiKill: $localize`:@@admin.aiKill:Kill switch da instância (IA)`,

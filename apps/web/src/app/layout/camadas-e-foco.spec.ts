@@ -494,7 +494,11 @@ describe('o campo do admin e o campo do app', () => {
     expect(controle![0]).toContain('background: var(--vc-surface-sunken)');
 
     const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
-    const filtro = admin.match(/\.admin-filters__field input,\s*\.admin-filters__field select \{[^}]*\}/s);
+    // O bloco passou a cobrir tambem o textarea, que o seletor antigo deixava
+    // de fora; a aparencia mora ali agora.
+    const filtro = admin.match(
+      /\.admin-filters__field input,\s*\.admin-filters__field select,\s*\.admin-filters__field textarea \{[^}]*\}/s,
+    );
     expect(filtro).toBeTruthy();
     expect(filtro![0]).toContain('background: var(--vc-surface-sunken)');
     expect(filtro![0]).toContain('border-radius: var(--vc-radius-md)');
@@ -529,5 +533,87 @@ describe('o campo do admin e o campo do app', () => {
     ]) {
       expect(leia(arquivo), arquivo).toContain('[attr.form]="formId() || null"');
     }
+  });
+});
+
+describe('o admin, por dentro', () => {
+  const paginas = [
+    'admin-ai-bots.page.html', 'admin-ai-knowledge.page.html', 'admin-ai-skills.page.html',
+    'admin-bot-audit.page.html', 'admin-branding.page.html', 'admin-capacity.page.html',
+    'admin-chat-backup.page.html', 'admin-connectors.page.html', 'admin-developer.page.html',
+    'admin-mcp.page.html', 'admin-members.page.html', 'admin-plugin-registry.html',
+    'admin-plugins.page.html', 'admin-quarantine.page.html', 'admin-scim.page.html',
+    'admin-settings.page.html', 'admin-storage.page.html', 'admin-import.page.html',
+  ];
+  const leiaPagina = (nome: string) => leia(`apps/web/src/app/features/admin/${nome}`);
+
+  it('nao repete no aria-label o rotulo que ja esta na tela', () => {
+    // Um label que envolve o campo ja o nomeia. Com o mesmo texto tambem no
+    // aria-label, o leitor de tela anuncia o nome duas vezes seguidas. Eram
+    // dezesseis campos assim.
+    for (const nome of paginas) {
+      const fonte = leiaPagina(nome);
+      for (const bloco of fonte.matchAll(
+        /<label[^>]*>\s*(?:<span>)?\s*\{\{\s*(ui\.\w+)[^}]*\}\}[\s\S]{0,400}?<(?:input|select|textarea)\b([^>]*)>/g,
+      )) {
+        const [, rotulo, atributos] = bloco;
+        expect(atributos, `${nome}: ${rotulo}`).not.toContain(`aria-label]="${rotulo}"`);
+      }
+    }
+  });
+
+  it('veste input, select e textarea, nao so um deles', () => {
+    // A aparencia do .admin-form valia so para o textarea, e a dos filtros so
+    // para input e select: nove campos e cinco textarea apareciam como caixas
+    // cruas do navegador no meio de campos vestidos.
+    const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
+    const forma = admin.match(
+      /\.admin-form input,\s*\.admin-form select,\s*\.admin-form textarea \{[^}]*\}/s,
+    );
+    expect(forma, '.admin-form precisa vestir os tres').toBeTruthy();
+    expect(forma![0]).toContain('background: var(--vc-surface-sunken)');
+    expect(forma![0]).toContain('border-radius: var(--vc-radius-md)');
+
+    const filtro = admin.match(
+      /\.admin-filters__field input,\s*\.admin-filters__field select,\s*\.admin-filters__field textarea \{[^}]*\}/s,
+    );
+    expect(filtro, 'os filtros tambem').toBeTruthy();
+    expect(filtro![0]).toContain('background: var(--vc-surface-sunken)');
+  });
+
+  it('nao deixa um botao esticar pela coluna', () => {
+    // Num grid de uma coluna o botao ia ate a borda: 992px para "Re-encriptar
+    // para versao ativa". A largura vem do rotulo.
+    const admin = leia('apps/web/src/app/features/admin/admin-shared.scss');
+    const botao = admin.match(/^\.admin-btn \{[^}]*\}/ms);
+    expect(botao).toBeTruthy();
+    expect(botao![0]).toContain('justify-self: start');
+  });
+
+  it('diz o vazio com o componente, nao com um paragrafo solto', () => {
+    // Catorze paginas anunciavam "desligado nesta instalacao" num <p> cinza
+    // encostado no canto. O vc-empty-state ja existia, usado em catorze
+    // arquivos do chat e em nenhum do admin.
+    for (const nome of paginas) {
+      const fonte = leiaPagina(nome);
+      for (const bloco of fonte.matchAll(/@else if \((?:disabled|denied)\(\)\) \{\s*\n\s*([^\n]+)/g)) {
+        expect(bloco[1], nome).not.toContain('<p class="admin-empty"');
+      }
+    }
+  });
+
+  it('separa as Configuracoes em abas sem tirar campo do envio', () => {
+    // Eram 56 campos numa rolagem de 4991px. As secoes somem com [hidden]:
+    // com @if sairiam do DOM, e um campo fora do DOM nao entra no FormData —
+    // salvar uma aba apagaria o que estivesse nas outras.
+    const pagina = leiaPagina('admin-settings.page.html');
+    expect(pagina).toContain('<vc-tabs');
+    const paineis = [...pagina.matchAll(/<section class="settings__section"([^>]*)>/g)];
+    expect(paineis.length).toBeGreaterThanOrEqual(5);
+    for (const [, atributos] of paineis) {
+      expect(atributos).toContain('[hidden]="aba() !==');
+      expect(atributos).toContain('role="tabpanel"');
+    }
+    expect(pagina).not.toMatch(/@if \(aba\(\)/);
   });
 });

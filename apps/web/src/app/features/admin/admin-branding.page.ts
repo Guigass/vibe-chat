@@ -2,14 +2,14 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { BrandAssetKind, BrandingApiService, BrandView } from '../../core/api/branding-api.service';
 import { fillTemplate, translateErrorCode, ui } from '../../core/i18n/strings';
 import { BrandingService } from '../../core/services/branding.service';
-import { Button } from '../../shared/ui';
+import { Button, EmptyState } from '../../shared/ui';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 
 @Component({
   selector: 'vc-admin-branding',
   standalone: true,
-  imports: [Button],
+  imports: [Button, EmptyState],
   templateUrl: './admin-branding.page.html',
   styleUrls: ['./admin-shared.scss', './admin-branding.page.scss'],
 })

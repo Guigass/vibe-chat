@@ -417,3 +417,67 @@ Com `formId` nos três, o primeiro campo do admin virou `<vc-select>`, e a prova
 - O `vc-cluster` e o `vc-select` são usados **só na vitrine** fora do que
   migramos. Um grupo de campos agora alinha pelo topo, não pelo centro: num
   grupo de quatro, o único sem linha de ajuda descia oito pixels.
+
+## O admin por dentro
+
+A tarefa era migrar os 110 campos crus do admin para os componentes. A medição
+mudou o trabalho duas vezes.
+
+### Primeiro: metade do admin não aparecia
+
+Treze das 23 páginas mostravam entre 100 e 213 caracteres — título, um parágrafo
+e mais nada. Não era tela faltando: dezoito features estavam `false`, e o
+`compose.yaml` passa oito delas por variável de ambiente, que vence o
+`appsettings`. Declarar as dez restantes no `compose.dev.yaml` (mesmo default de
+hoje, `:-false`) permite ligá-las no `.env`, que é local. Cinco páginas
+acordaram; **nove campos de duas delas nunca tinham sido vistos por ninguém.**
+
+### Segundo: migrar as tags não resolveria nada
+
+Com as telas à mostra, a auditoria de 74 campos deu:
+
+| | antes | depois |
+|---|---|---|
+| sem nome acessível | 0 | 0 |
+| `aria-label` repetindo o rótulo visível | **16** | 0 |
+| fora de 40px | **5** (42px ×3, 24px ×1) | 0 |
+| aparências distintas | **2** (uma sem borda, raio nem fundo) | 1 |
+
+Nenhum desses se resolve trocando `<input>` por `<vc-input>`. Um `<label>` que
+envolve o campo **já o nomeia** — os 67 filtros do admin não ganhariam nada com
+a troca, e cada uma das 110 seria uma chance de perder um handler.
+
+O que estava quebrado:
+
+- **16 `aria-label` iguais ao rótulo visível** — o leitor de tela dizia o nome
+  duas vezes seguidas. Era o mesmo bug dos diálogos.
+- **`.admin-form` vestia só o `textarea`** — `input` e `select` recebiam altura
+  e nada mais. Nove campos pareciam caixas cruas do navegador.
+- **Os filtros vestiam só `input` e `select`** — cinco textarea de fora.
+- **`.invite__field` sem `height`**: entrelinha 24 + padding 16 + bordas 2 = 42.
+- **Um select do Importar sem classe nenhuma**, com os 24px do navegador.
+- **Botão esticando num grid de uma coluna**: 992px para "Re-encriptar".
+
+### Terceiro: o extremo oposto
+
+As Configurações tinham **56 campos numa rolagem de 4991px** — cinco seções e um
+painel empilhados. Viraram seis abas, de 812 a 1909px.
+
+As seções somem com `[hidden]`, não com `@if`. Aqueles formulários são
+não-controlados: o campo fica fora do `<form>` e se liga a ele pelo atributo
+`form`, e o submit lê tudo com `FormData`. Fora do DOM, o campo sai do envio em
+silêncio — salvar uma aba apagaria o que estivesse nas outras. Medido: 32 chaves
+no `FormData` antes e depois.
+
+O `vc-tabs` já existia, com teclado e ARIA, usado só na vitrine. Junto com o
+`vc-cluster`, o `vc-select` e o `vc-empty-state`, são quatro peças prontas que o
+app não usava.
+
+### O vazio
+
+108 `<p class="admin-empty">` no admin, contra o `vc-empty-state` em catorze
+arquivos do chat e nenhum do admin. Os catorze que ocupam a página inteira
+("desligado nesta instalação") passaram ao componente: centralizado, com
+respiro, parece decisão em vez de abandono. Os outros 94, que são notas ao lado
+de uma lista, ficam para uma passada própria — o componente tem o modo `inline`
+exatamente para eles.

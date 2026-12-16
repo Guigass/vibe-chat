@@ -5,6 +5,7 @@ import { fillTemplate, ui } from '../../core/i18n/strings';
 import { Channel } from '../../shared/models/chat.models';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 type Step = 'identity' | 'personality' | 'capabilities' | 'limits' | 'review';
 
@@ -13,6 +14,7 @@ const STEPS: readonly Step[] = ['identity', 'personality', 'capabilities', 'limi
 @Component({
   selector: 'vc-admin-ai-bots',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-ai-bots.page.html',
   styleUrl: './admin-shared.scss',
 })

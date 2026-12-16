@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty" role="status">{{ ui.botAuditLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="bot-audit-disabled">{{ ui.botAuditDisabled }}</p>
+    <vc-empty-state data-testid="bot-audit-disabled" role="status" [title]="ui.botAuditDisabled" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="bot-audit-denied">{{ ui.botAuditDenied }}</p>
   } @else if (loadError()) {

@@ -5,7 +5,7 @@
   @if (loading()) {
     <p class="admin-empty" role="status">{{ ui.aiSkillLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="ai-skills-disabled">{{ ui.aiSkillDisabled }}</p>
+    <vc-empty-state data-testid="ai-skills-disabled" role="status" [title]="ui.aiSkillDisabled" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="ai-skills-denied">{{ ui.aiSkillDenied }}</p>
   } @else if (loadError()) {

@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty">{{ ui.adminConnectorsDisabled }}</p>
+    <vc-empty-state [title]="ui.adminConnectorsDisabled" />
   } @else if (loadError()) {
     <p class="admin-empty">{{ ui.adminConnectorsLoadError }}</p>
   } @else {

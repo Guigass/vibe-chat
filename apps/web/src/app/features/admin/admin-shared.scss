@@ -68,14 +68,29 @@
 /* Mesmo raio e mesmo fundo de .vc-field: eram --vc-radius-sm e --vc-surface
    contra --vc-radius-md e o fundo de controle do design system. */
 .admin-filters__field input,
-.admin-filters__field select {
-  height: var(--vc-control-height);
+.admin-filters__field select,
+.admin-filters__field textarea {
   padding: 0 var(--vc-space-3);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
   background: var(--vc-surface-sunken);
   color: var(--vc-ink);
   font: inherit;
+}
+
+.admin-filters__field input,
+.admin-filters__field select {
+  height: var(--vc-control-height);
+}
+
+/* O seletor cobria input e select e esquecia o textarea: cinco deles, em
+   Plugins e em Skills de bots, ficavam sem borda, sem raio e sem fundo ao lado
+   de campos vestidos. Para ele a altura e piso, e o padding tem de valer
+   tambem em cima e embaixo. */
+.admin-filters__field textarea {
+  min-height: calc(var(--vc-control-height) * 2);
+  padding-block: var(--vc-space-2);
+  resize: vertical;
 }
 
 .admin-form {
@@ -94,17 +109,16 @@
   font-weight: 500;
 }
 
+/* A aparencia valia so para o textarea: input e select recebiam altura e nada
+   mais — sem borda, sem raio, sem fundo. Nove campos de "Fontes de bots" e
+   "Servidores MCP" apareciam como caixas cruas do navegador no meio de campos
+   vestidos, e ninguem reparava porque as duas paginas vivem atras de uma flag
+   desligada. */
 .admin-form input,
-.admin-form select {
-  height: var(--vc-control-height);
-  padding-block: 0;
-}
-
+.admin-form select,
 .admin-form textarea {
   width: 100%;
-  /* O textarea cresce com o texto, entao para ele e piso, nao altura; os de
-     uma linha ganham a altura fixa logo abaixo. */
-  min-height: var(--vc-control-height);
+  min-width: 0;
   padding: var(--vc-space-2) var(--vc-space-3);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
@@ -114,6 +128,13 @@
   font-weight: 400;
 }
 
+.admin-form input,
+.admin-form select {
+  height: var(--vc-control-height);
+  padding-block: 0;
+}
+
+/* O textarea cresce com o texto: para ele a altura e piso, nao medida. */
 .admin-form textarea {
   min-height: 6rem;
   resize: vertical;
@@ -185,6 +206,11 @@
   /* Lado a lado com os campos na barra de filtros, e o vc-button do app ja usa
      este raio. */
   border-radius: var(--vc-radius-md);
+  /* Num grid de uma coluna o botao esticava ate a borda: "Re-encriptar para
+     versao ativa" com 992px de largura, e "Salvar rascunho" com 576. A largura
+     de um botao vem do seu rotulo, nao da coluna em que ele caiu. Em flex esta
+     linha nao faz nada; so impede o esticamento onde ele acontecia. */
+  justify-self: start;
   background: var(--vc-brand);
   color: var(--vc-on-brand);
   font-weight: 600;

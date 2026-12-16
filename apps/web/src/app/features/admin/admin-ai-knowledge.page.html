@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty" role="status">{{ ui.aiKnowledgeLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="ai-knowledge-disabled">{{ ui.aiKnowledgeDisabled }}</p>
+    <vc-empty-state data-testid="ai-knowledge-disabled" role="status" [title]="ui.aiKnowledgeDisabled" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="ai-knowledge-denied">{{ ui.aiKnowledgeDenied }}</p>
   } @else if (loadError()) {

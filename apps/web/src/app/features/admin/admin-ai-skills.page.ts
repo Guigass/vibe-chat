@@ -3,10 +3,12 @@ import { AiSkillApiService, AiSkillComposition, AiSkillDetail, AiSkillDiff, AiSk
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-ai-skills',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-ai-skills.page.html',
   styleUrl: './admin-shared.scss',
 })

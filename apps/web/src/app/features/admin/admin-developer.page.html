@@ -4,7 +4,7 @@
   @if (loading()) {
     <p class="admin-empty" role="status">{{ ui.developerLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="developer-disabled">{{ ui.developerDisabled }}</p>
+    <vc-empty-state data-testid="developer-disabled" role="status" [title]="ui.developerDisabled" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="developer-denied">{{ ui.developerDenied }}</p>
   } @else if (loadError() || !catalog()) {
@@ -42,7 +42,7 @@
     <form class="admin-filters" (submit)="$event.preventDefault(); create()">
       <label class="admin-filters__field">
         <span>{{ ui.developerName }}</span>
-        <input [value]="name()" (input)="name.set($any($event.target).value)" [attr.aria-label]="ui.developerName" />
+        <input [value]="name()" (input)="name.set($any($event.target).value)" />
       </label>
       <label class="admin-filters__field">
         <span>{{ ui.adminBotAllowDms }}</span>

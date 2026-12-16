@@ -6,10 +6,12 @@ import { fillTemplate, translateErrorCode, ui } from '../../core/i18n/strings';
 import { Channel } from '../../shared/models/chat.models';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-developer',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-developer.page.html',
   styleUrl: './admin-shared.scss',
 })

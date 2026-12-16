@@ -4,10 +4,12 @@ import { formatLocaleDate } from '../../core/i18n/format';
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-scim',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-scim.page.html',
   styleUrl: './admin-shared.scss',
 })
