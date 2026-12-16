@@ -1706,6 +1706,7 @@ export const ui = {
   catchUpTask: $localize`:@@catchup.task:Tarefas`,
   catchUpSettings: $localize`:@@catchup.settings:Preferências do resumo`,
   catchUpEnabled: $localize`:@@catchup.enabled:Receber resumo programado`,
+  catchUpCadence: $localize`:@@catchup.cadence:Frequência`,
   catchUpDaily: $localize`:@@catchup.daily:Diário`,
   catchUpWeekly: $localize`:@@catchup.weekly:Semanal`,
   catchUpTime: $localize`:@@catchup.time:Horário`,

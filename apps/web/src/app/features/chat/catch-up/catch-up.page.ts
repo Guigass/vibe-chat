@@ -4,21 +4,31 @@ import { DigestApiService, DigestSection, DigestSettings, DigestView } from '../
 import { DirectoryApiService } from '../../../core/api/directory-api.service';
 import { ui } from '../../../core/i18n/strings';
 import { Workspace } from '../../../shared/models/chat.models';
+/* Caminho direto, nao o barril shared/ui: ele alcanca o incident-banner, que
+   fecha ciclo com o shell. */
+import { Button } from '../../../shared/ui/button/button';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Input } from '../../../shared/ui/input/input';
+import { Select } from '../../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-catch-up-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, Button, EmptyState, Input, Select],
   template: `
     <main class="catch" data-testid="catch-up-page">
       <header class="catch__bar">
-        <a routerLink="/app">{{ ui.catchUpBack }}</a>
+        <a routerLink="/app" class="catch__back">{{ ui.catchUpBack }}</a>
         <h1>{{ ui.catchUpTitle }}</h1>
+        <p class="catch__lead">{{ ui.catchUpLead }}</p>
       </header>
-      <p class="catch__lead">{{ ui.catchUpLead }}</p>
 
       @if (disabled()) {
-        <p role="status" data-testid="catch-up-disabled">{{ ui.catchUpDisabled }}</p>
+        <vc-empty-state
+          [level]="2"
+          [title]="ui.catchUpDisabled"
+          data-testid="catch-up-disabled"
+        />
       } @else {
         <!-- O resumo e a razao desta tela, entao e o que ela mostra ao abrir.
              Antes a pagina abria num formulario de agendamento — horario,
@@ -26,62 +36,87 @@ import { Workspace } from '../../../shared/models/chat.models';
              "Gerar agora", la no fim. -->
         <section class="catch__digest" aria-live="polite">
           @if (workspaces().length > 1) {
-            <label>
-              {{ ui.workspace }}
-              <select [value]="workspaceId()" (change)="workspaceId.set(value($event))">
-                @for (workspace of workspaces(); track workspace.id) {
-                  <option [value]="workspace.id">{{ workspace.name }}</option>
-                }
-              </select>
-            </label>
+            <vc-select
+              class="catch__workspace"
+              [label]="ui.workspace"
+              [value]="workspaceId()"
+              (valueChange)="workspaceId.set($event)"
+            >
+              @for (workspace of workspaces(); track workspace.id) {
+                <option [value]="workspace.id">{{ workspace.name }}</option>
+              }
+            </vc-select>
           }
           @if (loading()) {
-            <p data-testid="catch-up-loading">{{ ui.catchUpLoading }}</p>
+            <p class="catch__loading" data-testid="catch-up-loading">{{ ui.catchUpLoading }}</p>
           } @else if (error()) {
-            <p role="alert">{{ ui.catchUpError }}</p>
-            <button type="button" class="vc-btn" data-testid="catch-up-generate" (click)="generate()">
-              {{ ui.catchUpGenerate }}
-            </button>
+            <vc-empty-state [level]="2" [title]="ui.catchUpError">
+              <vc-button type="button" data-testid="catch-up-generate" (click)="generate()">
+                {{ ui.catchUpGenerate }}
+              </vc-button>
+            </vc-empty-state>
           } @else if (digest(); as view) {
-            <p data-testid="catch-up-ai" role="status">{{ aiLabel(view) }}</p>
-            @if (view.summary) {
-              <p>{{ view.summary }}</p>
-            }
-            @if (view.externalDeferred || view.status === 'partial') {
-              <p>{{ ui.catchUpPartial }}</p>
-            }
             @if (itemCount(view) === 0) {
-              <p data-testid="catch-up-empty">{{ ui.catchUpEmpty }}</p>
-            }
-            @for (section of view.sections; track section.kind) {
-              @if (section.items.length) {
-                <section>
-                  <h2>{{ sectionLabel(section.kind) }}</h2>
-                  <ul>
-                    @for (item of section.items; track item.sourceId) {
-                      <li>
-                        <span>{{ item.channelName }}</span>
-                        <a
-                          data-testid="catch-up-item"
-                          [href]="openHref(item.channelId, item.messageId, item.sequence)"
-                        >{{ ui.catchUpOpen }}</a>
-                      </li>
-                    }
-                  </ul>
-                </section>
+              <vc-empty-state
+                [level]="2"
+                [title]="ui.catchUpEmpty"
+                [description]="aiLabel(view)"
+                data-testid="catch-up-empty"
+              >
+                <vc-button
+                  variant="ghost"
+                  type="button"
+                  data-testid="catch-up-generate"
+                  [disabled]="!workspaceId()"
+                  (click)="generate()"
+                >{{ ui.catchUpGenerate }}</vc-button>
+              </vc-empty-state>
+            } @else {
+              @if (view.summary) {
+                <p class="catch__summary">{{ view.summary }}</p>
               }
+              <p class="catch__note" data-testid="catch-up-ai" role="status">{{ aiLabel(view) }}</p>
+              @if (view.externalDeferred || view.status === 'partial') {
+                <p class="catch__note">{{ ui.catchUpPartial }}</p>
+              }
+              @for (section of view.sections; track section.kind) {
+                @if (section.items.length) {
+                  <!-- Cada assunto no seu bloco, com o seu titulo e a sua
+                       moldura: numa coluna corrida de paragrafos nao se ve
+                       onde um acaba e o outro comeca. -->
+                  <section class="catch__section">
+                    <h2>{{ sectionLabel(section.kind) }}</h2>
+                    <ul>
+                      @for (item of section.items; track item.sourceId) {
+                        <li>
+                          <span class="catch__channel">{{ item.channelName }}</span>
+                          <a
+                            class="catch__open"
+                            data-testid="catch-up-item"
+                            [href]="openHref(item.channelId, item.messageId, item.sequence)"
+                          >{{ ui.catchUpOpen }}</a>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                }
+              }
+              <vc-button
+                variant="ghost"
+                type="button"
+                class="catch__again"
+                data-testid="catch-up-generate"
+                [disabled]="!workspaceId()"
+                (click)="generate()"
+              >{{ ui.catchUpGenerate }}</vc-button>
             }
-            <button
-              type="button"
-              class="catch__again"
-              data-testid="catch-up-generate"
-              (click)="generate()"
-              [disabled]="!workspaceId()"
-            >{{ ui.catchUpGenerate }}</button>
           } @else {
-            <button type="button" class="vc-btn" data-testid="catch-up-generate" (click)="generate()" [disabled]="!workspaceId()">
-              {{ ui.catchUpGenerate }}
-            </button>
+            <vc-button
+              type="button"
+              data-testid="catch-up-generate"
+              [disabled]="!workspaceId()"
+              (click)="generate()"
+            >{{ ui.catchUpGenerate }}</vc-button>
           }
         </section>
 
@@ -90,41 +125,57 @@ import { Workspace } from '../../../shared/models/chat.models';
         <details class="catch__prefs">
           <summary>{{ ui.catchUpSettings }}</summary>
           <form class="catch__settings" (submit)="save($event)">
-            <label><input type="checkbox" [checked]="enabled()" (change)="enabled.set(checked($event))" /> {{ ui.catchUpEnabled }}</label>
-            <label>
-              {{ ui.catchUpDaily }} / {{ ui.catchUpWeekly }}
-              <select [value]="cadence()" (change)="setCadence($event)" data-testid="catch-up-cadence">
-                <option value="daily">{{ ui.catchUpDaily }}</option>
-                <option value="weekly">{{ ui.catchUpWeekly }}</option>
-              </select>
+            <label class="vc-choice">
+              <input type="checkbox" [checked]="enabled()" (change)="enabled.set(checked($event))" />
+              {{ ui.catchUpEnabled }}
             </label>
-            <label>
-              {{ ui.catchUpTime }}
-              <input type="time" [value]="localTime()" (input)="localTime.set(value($event))" />
-            </label>
+            <vc-select
+              [label]="ui.catchUpCadence"
+              testId="catch-up-cadence"
+              [value]="cadence()"
+              (valueChange)="cadence.set($any($event))"
+            >
+              <option value="daily">{{ ui.catchUpDaily }}</option>
+              <option value="weekly">{{ ui.catchUpWeekly }}</option>
+            </vc-select>
+            <vc-input
+              [label]="ui.catchUpTime"
+              type="time"
+              [value]="localTime()"
+              (valueChange)="localTime.set($event)"
+            />
             @if (cadence() === 'weekly') {
-              <label>
-                {{ ui.catchUpWeekday }}
-                <select [value]="weekday()" (change)="weekday.set(+value($event))">
-                  @for (day of days; track day.value) {
-                    <option [value]="day.value">{{ day.label }}</option>
-                  }
-                </select>
-              </label>
+              <vc-select
+                [label]="ui.catchUpWeekday"
+                [value]="weekday() + ''"
+                (valueChange)="weekday.set(+$event)"
+              >
+                @for (day of days; track day.value) {
+                  <option [value]="day.value">{{ day.label }}</option>
+                }
+              </vc-select>
             }
-            <label>
-              {{ ui.catchUpDelivery }}
-              <select [value]="delivery()" (change)="setDelivery($event)">
-                <option value="in_app">{{ ui.catchUpInApp }}</option>
-                <option value="email">{{ ui.catchUpEmail }}</option>
-                <option value="push">{{ ui.catchUpPush }}</option>
-              </select>
+            <vc-select
+              [label]="ui.catchUpDelivery"
+              [value]="delivery()"
+              (valueChange)="delivery.set($any($event))"
+            >
+              <option value="in_app">{{ ui.catchUpInApp }}</option>
+              <option value="email">{{ ui.catchUpEmail }}</option>
+              <option value="push">{{ ui.catchUpPush }}</option>
+            </vc-select>
+            <label class="vc-choice">
+              <input type="checkbox" [checked]="includeAi()" (change)="includeAi.set(checked($event))" />
+              {{ ui.catchUpIncludeAi }}
             </label>
-            <label><input type="checkbox" [checked]="includeAi()" (change)="includeAi.set(checked($event))" /> {{ ui.catchUpIncludeAi }}</label>
-            <button type="submit" class="vc-btn" data-testid="catch-up-save" [disabled]="saving()">{{ ui.catchUpSave }}</button>
-            @if (saved()) {
-              <p role="status">{{ ui.catchUpSaved }}</p>
-            }
+            <div class="catch__save">
+              <vc-button type="submit" data-testid="catch-up-save" [disabled]="saving()">
+                {{ ui.catchUpSave }}
+              </vc-button>
+              @if (saved()) {
+                <p class="catch__note" role="status">{{ ui.catchUpSaved }}</p>
+              }
+            </div>
           </form>
         </details>
       }
@@ -132,26 +183,135 @@ import { Workspace } from '../../../shared/models/chat.models';
   `,
   styles: `
     .catch {
-      max-width: 40rem;
+      max-width: 44rem;
       margin: 0 auto;
-      padding: var(--vc-space-6);
+      padding: var(--vc-space-8) var(--vc-space-6);
       color: var(--vc-ink);
       background: var(--vc-surface);
       min-height: 100dvh;
       font-family: var(--vc-font-body);
     }
-    h1, h2 { font-family: var(--vc-font-display); font-weight: 560; }
-    .catch__lead, .catch__bar { color: var(--vc-ink-muted); }
-    .catch__settings, section { display: grid; gap: var(--vc-space-3); margin: var(--vc-space-6) 0; }
-    label { display: grid; gap: var(--vc-space-1); }
-    a { color: var(--vc-brand); }
-    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--vc-space-2); }
-    .catch__digest { display: grid; gap: var(--vc-space-3); margin-block: var(--vc-space-6); }
-    .catch__prefs { border-top: 1px solid var(--vc-border); padding-top: var(--vc-space-4); }
-    .catch__prefs summary { cursor: pointer; color: var(--vc-ink-muted); font-family: var(--vc-font-display); }
-    .catch__prefs[open] summary { margin-bottom: var(--vc-space-3); }
-    .catch__again { justify-self: start; border: 1px solid var(--vc-border-control); border-radius: var(--vc-radius-sm); background: transparent; color: var(--vc-ink-muted); padding: var(--vc-space-1) var(--vc-space-3); cursor: pointer; }
-    li { display: flex; justify-content: space-between; gap: var(--vc-space-3); padding-block: var(--vc-space-2); border-bottom: 1px solid var(--vc-border); }
+
+    .catch__bar {
+      display: grid;
+      gap: var(--vc-space-2);
+      padding-block-end: var(--vc-space-4);
+      border-block-end: 1px solid var(--vc-border);
+    }
+
+    .catch__back {
+      justify-self: start;
+      color: var(--vc-ink-muted);
+      font-size: var(--vc-text-sm);
+    }
+
+    /* O titulo da pagina tinha 16px: o mesmo corpo do texto ao lado dele. */
+    h1 {
+      margin: 0;
+      font-family: var(--vc-font-display);
+      font-size: var(--vc-text-2xl);
+      font-weight: 560;
+    }
+
+    h2 {
+      margin: 0;
+      font-family: var(--vc-font-display);
+      font-size: var(--vc-text-md);
+      font-weight: 560;
+    }
+
+    .catch__lead {
+      margin: 0;
+      color: var(--vc-ink-muted);
+      font-size: var(--vc-text-sm);
+    }
+
+    .catch__digest {
+      display: grid;
+      gap: var(--vc-space-4);
+      margin-block: var(--vc-space-6);
+      justify-items: start;
+    }
+
+    .catch__workspace { width: min(100%, 18rem); }
+
+    .catch__summary { margin: 0; }
+
+    /* O que a tela diz sobre si mesma — se a IA esta ligada, se o resumo veio
+       parcial, se as preferencias foram salvas — e nota de rodape, nao
+       conteudo: vinha do mesmo tamanho e da mesma cor do resumo. */
+    .catch__note,
+    .catch__loading {
+      margin: 0;
+      color: var(--vc-ink-muted);
+      font-size: var(--vc-text-sm);
+    }
+
+    .catch__section {
+      width: 100%;
+      display: grid;
+      gap: var(--vc-space-2);
+      padding: var(--vc-space-4);
+      border: 1px solid var(--vc-border);
+      border-radius: var(--vc-radius-md);
+      background: var(--vc-surface-elevated);
+    }
+
+    ul {
+      display: grid;
+      gap: 0;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--vc-space-3);
+      padding-block: var(--vc-space-2);
+    }
+
+    li + li { border-block-start: 1px solid var(--vc-border); }
+
+    .catch__channel {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .catch__open {
+      flex: none;
+      color: var(--vc-brand);
+      font-size: var(--vc-text-sm);
+    }
+
+    .catch__prefs {
+      padding-block-start: var(--vc-space-4);
+      border-block-start: 1px solid var(--vc-border);
+    }
+
+    .catch__prefs summary {
+      cursor: pointer;
+      color: var(--vc-ink-muted);
+      font-family: var(--vc-font-display);
+    }
+
+    .catch__prefs[open] summary { margin-block-end: var(--vc-space-4); }
+
+    .catch__settings {
+      display: grid;
+      gap: var(--vc-space-4);
+      max-width: 22rem;
+    }
+
+    .catch__save {
+      display: grid;
+      gap: var(--vc-space-2);
+      justify-items: start;
+    }
   `,
 })
 export class CatchUpPage implements OnInit {

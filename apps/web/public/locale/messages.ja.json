@@ -2132,6 +2132,7 @@
     "botAudit.statusDenied": "拒否",
     "botAudit.statusOther": "その他",
     "common.fileChoose": "ファイルを選択",
-    "common.fileNone": "ファイルが選択されていません"
+    "common.fileNone": "ファイルが選択されていません",
+    "catchup.cadence": "頻度"
   }
 }

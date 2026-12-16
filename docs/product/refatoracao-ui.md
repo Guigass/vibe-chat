@@ -793,3 +793,37 @@ O teste procurava `0.8rem` na regra e **encontrou no comentário que explica por
 que o 0.8rem foi embora**. Quarta vez nesta refatoração. Em vez de limpar o
 comentário mais uma vez, o `replace` que eu vinha repetindo solto ganhou nome
 — `semComentarios()` — e os três lugares passaram a usá-lo.
+
+## "Recuperar dia, precisa ser repensado"
+
+Medido antes de mexer:
+
+| | antes | depois |
+|---|---|---|
+| título da página | **16px** (o corpo do texto) | 24px |
+| "Salvar" | **24px, sem borda, sem fundo** | 40px, primary |
+| "Gerar agora" | 34px, estilo próprio | 40px, ghost |
+| frequência, horário, entrega | 24px, controles crus do SO | 40px, as peças |
+| sem nada novo | um `<p>` solto | `vc-empty-state` |
+| cada assunto | parágrafos numa coluna corrida | um bloco com título e moldura |
+
+O "Salvar" merece nota: vinha com `class="vc-btn"`, e **essa classe vive
+encapsulada no componente de botão**. Na tela ele saía como um botão do
+navegador sem estilo nenhum. É exatamente a armadilha em que eu caí hoje no
+campo de arquivo — e aqui ela já estava em produção.
+
+O rótulo da frequência era `{{ daily }} / {{ weekly }}` — "Diário / Semanal"
+como nome do campo. Virou uma chave própria, `catchup.cadence`, nos nove
+idiomas.
+
+A lógica eu não toquei: quem passou por aqui antes já tinha feito a parte
+difícil, pondo o resumo na frente do formulário de agendamento. O que faltava
+era a tela em si.
+
+### O que não dava para ver na tela
+
+A conta de demonstração nunca mostra as seções: só há o que mostrar quando há
+algo novo desde a última visita, e ao abrir vê-se sempre o vazio. Em vez de
+declarar o caminho principal "pronto" sem olhar, ele ganhou quatro testes de
+componente que montam o resumo à mão — dois blocos viram dois cartões, uma
+seção sem itens não vira cartão vazio, e os controles são os do sistema.

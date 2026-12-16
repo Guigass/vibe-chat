@@ -2132,6 +2132,7 @@
     "botAudit.statusDenied": "已拒绝",
     "botAudit.statusOther": "其他",
     "common.fileChoose": "选择文件",
-    "common.fileNone": "未选择文件"
+    "common.fileNone": "未选择文件",
+    "catchup.cadence": "频率"
   }
 }

@@ -2132,6 +2132,7 @@
     "botAudit.statusDenied": "Negata",
     "botAudit.statusOther": "Altro",
     "common.fileChoose": "Scegli file",
-    "common.fileNone": "Nessun file selezionato"
+    "common.fileNone": "Nessun file selezionato",
+    "catchup.cadence": "Frequenza"
   }
 }

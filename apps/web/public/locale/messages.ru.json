@@ -2132,6 +2132,7 @@
     "botAudit.statusDenied": "Отклонён",
     "botAudit.statusOther": "Другое",
     "common.fileChoose": "Выбрать файл",
-    "common.fileNone": "Файл не выбран"
+    "common.fileNone": "Файл не выбран",
+    "catchup.cadence": "Частота"
   }
 }
