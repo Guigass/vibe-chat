@@ -734,3 +734,38 @@ usa `<vc-button>` de verdade.
 
 E escrevi um comentário HTML com crases dentro de uma template string de
 crases, o que fechou a string no meio do template.
+
+## O composer: o que era queixa e o que não era
+
+"O composer abre umas coisas muito juntas sem cancelar." Fui testar cada
+afirmação separadamente, e **a parte do cancelar não se confirmou**:
+
+- Esc fecha o painel aberto.
+- Clique fora fecha.
+- Abrir o segundo painel fecha o primeiro — emoji e "Mais ações" nunca
+  aparecem juntos.
+
+Também contei 27 `.cdk-overlay-pane` vazios no DOM e quase os chamei de
+vazamento: eles **já existem ao carregar a página** e não crescem com o uso
+(abri e fechei cinco vezes seguidas, sempre 27). É desperdício de DOM, não um
+defeito do composer. Fica anotado, não corrigido.
+
+### O que se confirmou
+
+O clipe de anexar tinha **27×27 entre cinco vizinhos de 36×36**, com o raio
+menor da escala enquanto os vizinhos usam o médio — e `width: 1.7rem`, um
+valor solto que não vem de token nenhum. É o mesmo padrão do botão do huddle:
+um controle que ninguém mediu ao lado dos outros.
+
+De caminho, `vc-icon-btn` escrevia `2.25rem` quatro vezes. O token
+`--vc-control-height-sm` **é** 2.25rem; o número repetido só permite que os
+dois se separem um dia em que alguém mude a escala e não pense nesse arquivo.
+
+Agora a fila tem uma altura só e um topo só, com o Enviar (40px) centrado com
+os cinco ícones.
+
+### O rodapé da sidebar
+
+Medido: 51px, enquanto um item de canal tem 34. É maior, mas é um cartão de
+conta com avatar, nome e status — o lugar é o mesmo que Slack e Discord usam.
+Não é defeito; é a pergunta de produto que ficou em aberto.

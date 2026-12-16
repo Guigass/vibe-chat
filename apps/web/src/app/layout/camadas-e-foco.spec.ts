@@ -536,6 +536,26 @@ describe('o campo do admin e o campo do app', () => {
   });
 });
 
+describe('a fila de botoes do composer', () => {
+  it('o clipe de anexar tem o tamanho dos vizinhos', () => {
+    // 27px entre cinco vizinhos de 36, escritos em rem solto: o clipe e um
+    // botao de icone como os outros, e so ele tinha tamanho proprio.
+    const css = leia('apps/web/src/app/features/chat/composer/composer.scss');
+    const regra = css.slice(css.indexOf('.composer__attach {'));
+    const corpo = regra.slice(0, regra.indexOf('}'));
+    expect(corpo).toContain('var(--vc-control-height-sm)');
+    expect(corpo).not.toContain('1.7rem');
+  });
+
+  it('o botao de icone vem do token, e nao do numero', () => {
+    // --vc-control-height-sm e exatamente 2.25rem, e o numero estava escrito
+    // quatro vezes: livre para se separar do token sem ninguem notar.
+    const peca = leia('apps/web/src/app/shared/ui/icon-button/icon-button.ts');
+    const regra = peca.slice(peca.indexOf('.vc-icon-btn {'));
+    expect(regra.slice(0, regra.indexOf('}'))).not.toContain('2.25rem');
+  });
+});
+
 describe('o veu atras de um dialogo', () => {
   it('escurece, em vez de clarear', () => {
     // --vc-scrim era --vc-ink a 40%, e --vc-ink e a cor do TEXTO: escura no

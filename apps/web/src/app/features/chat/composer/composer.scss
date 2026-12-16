@@ -167,9 +167,13 @@
       overflow: hidden;
       display: inline-grid;
       place-items: center;
-      width: 1.7rem;
-      height: 1.7rem;
-      border-radius: var(--vc-radius-sm);
+      /* 27px entre vizinhos de 36: o clipe de anexar e um botao de icone
+         como os quatro ao lado, e so aqui tinha um tamanho proprio, escrito
+         em rem solto. O raio tambem era o menor da escala, enquanto os
+         vizinhos usam o medio. */
+      width: var(--vc-control-height-sm);
+      height: var(--vc-control-height-sm);
+      border-radius: var(--vc-radius-md);
       color: var(--vc-ink-muted);
       cursor: pointer;
       transition:

@@ -22,11 +22,14 @@ import { VcTooltip } from '../tooltip/tooltip';
     </button>
   `,
   styles: `
+    /* --vc-control-height-sm e exatamente 2.25rem: o numero estava escrito
+       quatro vezes aqui, livre para se separar do token num dia em que
+       alguem mude a escala e nao pense neste arquivo. */
     .vc-icon-btn {
-      width: 2.25rem;
-      height: 2.25rem;
-      min-width: 2.25rem;
-      min-height: 2.25rem;
+      width: var(--vc-control-height-sm);
+      height: var(--vc-control-height-sm);
+      min-width: var(--vc-control-height-sm);
+      min-height: var(--vc-control-height-sm);
       display: inline-grid;
       place-items: center;
       border: 1px solid transparent;
