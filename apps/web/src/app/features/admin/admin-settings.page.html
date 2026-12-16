@@ -106,7 +106,7 @@
         <!-- O primeiro campo do admin a usar o componente: o atributo form o
              mantem ligado ao <form> la de cima, que e quem o envia. -->
         <vc-select
-          class="settings__field settings__field--narrow"
+          class="settings__field"
           [label]="ui.adminProvider"
           formId="admin-settings-form"
           name="aiProvider"
@@ -187,7 +187,7 @@
               autocomplete="off"
             />
           </label>
-          <label class="settings__field settings__field--narrow">
+          <label class="settings__field">
             <span>{{ ui.adminPort }}</span>
             <input
               form="admin-settings-form"
@@ -413,7 +413,7 @@
               [value]="s.files.maxSizeBytes"
             />
           </label>
-          <label class="settings__field settings__field--narrow">
+          <label class="settings__field">
             <span>{{ ui.adminAttachmentsPerMessage }}</span>
             <input
               form="admin-settings-form"
@@ -438,7 +438,7 @@
       </div>
       <fieldset class="settings__fields" [disabled]="settingsBusy()">
         <div class="settings__row">
-          <label class="settings__field settings__field--narrow">
+          <label class="settings__field">
             <span>{{ ui.adminSendPerMinute }}</span>
             <input
               form="admin-settings-form"
@@ -449,7 +449,7 @@
               [value]="s.rateLimit.sendPerMinute"
             />
           </label>
-          <label class="settings__field settings__field--narrow">
+          <label class="settings__field">
             <span>{{ ui.adminHubPerMinute }}</span>
             <input
               form="admin-settings-form"
@@ -481,7 +481,7 @@
           />
           <span>{{ ui.adminMessagingEditEnabled }}</span>
         </label>
-        <label class="settings__field settings__field--narrow">
+        <label class="settings__field">
           <span>{{ ui.adminMessagingEditWindow }}</span>
           <input
             form="admin-settings-form"
@@ -523,7 +523,7 @@
           />
           <span>{{ ui.adminMessagingDeleteEnabled }}</span>
         </label>
-        <label class="settings__field settings__field--narrow">
+        <label class="settings__field">
           <span>{{ ui.adminMessagingDeleteWindow }}</span>
           <input
             form="admin-settings-form"
@@ -594,7 +594,7 @@
           />
           <span>{{ ui.adminPurgeEnabled }}</span>
         </label>
-        <label class="settings__field settings__field--narrow">
+        <label class="settings__field">
           <span>{{ ui.adminRetentionDays }}</span>
           <input
             form="admin-settings-form"
@@ -605,7 +605,7 @@
             [value]="s.retention.retentionDays"
           />
         </label>
-        <label class="settings__field settings__field--narrow">
+        <label class="settings__field">
           <span>{{ ui.adminDefaultDays }}</span>
           <input
             form="admin-settings-form"
@@ -616,7 +616,7 @@
             [value]="s.retention.defaultRetentionDays"
           />
         </label>
-        <label class="settings__field settings__field--narrow">
+        <label class="settings__field">
           <span>{{ ui.adminAuditBatch }}</span>
           <input
             form="admin-settings-form"
@@ -627,7 +627,7 @@
             [value]="s.retention.batchSize ?? 500"
           />
         </label>
-        <label class="settings__field settings__field--narrow">
+        <label class="settings__field">
           <span>{{ ui.adminIntervalMin }}</span>
           <input
             form="admin-settings-form"
@@ -665,7 +665,7 @@
           />
           <span>{{ ui.adminPreviewEnabled }}</span>
         </label>
-        <label class="settings__field settings__field--narrow">
+        <label class="settings__field">
           <span>{{ ui.adminAuditTimeoutMs }}</span>
           <input
             form="admin-settings-form"
@@ -922,10 +922,10 @@
     flex: 1 1 11rem;
   }
 
-  .settings__field--narrow {
-    flex: 0 1 7.5rem;
-    min-width: 6.5rem;
-  }
+  /* A regra --narrow saiu com a classe: a largura de um campo vem do que ele
+     guarda — admin-shared.scss decide pelo type do input — e nao de quem se
+     lembrou de escrever a classe. Eram treze campos com um atributo que nao
+     fazia nada. */
 
   .settings__field span {
     font-size: var(--vc-text-sm);

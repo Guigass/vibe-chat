@@ -70,7 +70,7 @@
         <label class="admin-filters__field"><span>{{ ui.aiBotProvider }}</span>
           <select [value]="draft().provider" (change)="patch({ provider: inputValue($event) })">
             @for (provider of providers; track provider) {
-              <option [value]="provider">{{ provider }}</option>
+              <option [value]="provider">{{ providerLabel(provider) }}</option>
             }
           </select>
         </label>
@@ -122,7 +122,7 @@
       </section>
     } @else {
       <section data-testid="ai-bot-step-review">
-        <p>{{ draft().name }} · {{ statusLabel(selected()?.status ?? 'Draft') }}</p>
+        <p>{{ draft().name.trim() || ui.aiBotUnnamed }} · {{ statusLabel(selected()?.status ?? 'Draft') }}</p>
 
         <!-- O prompt diz o que o bot vai fazer, e esta e a tela onde se
              confere isso antes de publicar. Vinha sem rotulo, em cinza miudo,
@@ -133,8 +133,8 @@
         <pre class="admin-review__prompt">{{ draft().systemPrompt }}</pre>
 
         <dl class="admin-review__specs">
-          <div><dt>{{ ui.aiBotProvider }}</dt><dd>{{ draft().provider }}</dd></div>
-          <div><dt>{{ ui.aiBotModel }}</dt><dd>{{ draft().modelId }}</dd></div>
+          <div><dt>{{ ui.aiBotProvider }}</dt><dd>{{ providerLabel(draft().provider) }}</dd></div>
+          <div><dt>{{ ui.aiBotModel }}</dt><dd>{{ ouTraco(draft().modelId) }}</dd></div>
         </dl>
 
         <p>

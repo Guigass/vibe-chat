@@ -167,6 +167,19 @@ export class AdminAiBotsPage implements OnInit {
     }
   }
 
+  /* 'none' e o valor com que um bot nasce, e e um valor de API: na tela de
+     revisao aparecia assim mesmo, em ingles e em minuscula, ao lado de
+     "Provedor". O resto da lista sao nomes proprios e ficam como estao. */
+  providerLabel(provider: string): string {
+    return provider === 'none' ? ui.aiBotProviderNone : provider;
+  }
+
+  /* Um campo que ainda nao foi preenchido nao e uma cadeia vazia na tela: um
+     <dd> vazio parece defeito. */
+  ouTraco(valor: string): string {
+    return valor.trim() || '—';
+  }
+
   statusLabel(status: string): string {
     switch (status) {
       case 'Published': return ui.aiBotStatusPublished;
