@@ -107,12 +107,15 @@ describe('o estado que o app guarda', () => {
   it('mostra o aviso de quando o salto da busca nao chega a mensagem', () => {
     const html = readFileSync(join(RAIZ, 'apps/web/src/app/layout/shell.page.html'), 'utf8');
     const ts = readFileSync(join(RAIZ, 'apps/web/src/app/layout/shell.page.ts'), 'utf8');
+    const busca = readFileSync(join(RAIZ, 'apps/web/src/app/layout/shell-search.ts'), 'utf8');
     expect(html).toContain('searchJumpNotice()');
     expect(html).toContain('search-jump-notice');
+    // A busca e um componente: quem sabe do salto e ela, quem mostra e o shell.
+    expect(html).toContain('(jumpNotice)="avisarSalto($event)"');
     // E some sozinho: preso na tela, passaria a falar da conversa errada
     // assim que a pessoa mudasse de canal pela lista, que nao passa por aqui.
     expect(ts).toMatch(/jumpNoticeTimer[\s\S]{0,400}setTimeout/);
-    expect(ts).toContain('avisarSalto(ui.searchJumpRemoved)');
-    expect(ts).toContain('avisarSalto(ui.searchJumpMissing)');
+    expect(busca).toContain('jumpNotice.emit(ui.searchJumpRemoved)');
+    expect(busca).toContain('jumpNotice.emit(ui.searchJumpMissing)');
   });
 });

@@ -1765,3 +1765,70 @@ presença é o elemento cujo **estilo o pinta** por `data-status='online'` ou
 
 Confirmei que morde: tirei a presença do `memberLabel` e o teste falhou com
 `sidebar-nav.ts: 2 ponto(s) sem palavra`.
+
+## A busca sai do shell
+
+O aviso de orçamento dizia há rodadas o que o `shell.page.ts` já mostrava
+contando linhas: 1114 delas, 279 membros, e um `.scss` de 15,07 kB com o
+aviso permanente. A busca era 28% disso.
+
+Era extraível porque o contrato já era estreito: ela só usa lojas que se
+injetam (`channels`, `messages`, `auth`, `push`, `route`, `api`), e o que o
+shell lhe pedia era uma coisa só — o foco, pelo atalho ou pela lupa. Para
+fora, uma só também: o aviso de quando o salto não chega à mensagem, que
+quem mostra é o shell, acima da conversa.
+
+```
+shell → busca:  focus(), close()
+busca → shell:  (jumpNotice)
+```
+
+### O host que não se podia interpor
+
+A parte delicada não foi o TypeScript: foi o layout. O campo e a lupa são
+**dois itens** do flex do cabeçalho, e na tela estreita isso importa — o
+campo desce para a sua própria linha (`order: 5`, `flex: 1 1 100%`) enquanto
+a lupa fica entre os botões. Há até um seletor de irmão a ligá-los:
+
+```scss
+.shell__search:not(.is-expanded) ~ .shell__search-open { display: inline-flex; }
+```
+
+Um host que se interpusesse juntava os dois num item só e desfazia isso. Por
+isso `vc-shell-search` tem `display: contents`: o componente existe para o
+TypeScript e não existe para o flex, e o campo e a lupa continuam a ser
+irmãos diretos do cabeçalho — incluindo para aquele `~`.
+
+### O que o recorte levou a mais
+
+Cortar por fronteiras de membro leva vizinhos. O `collapseSearchIfEmpty`
+arrastou o `cycleActiveChannel` atrás dele, e o `applyPushDeepLink` e o
+`jumpToPushTarget` foram no mesmo laço. O compilador apanhou os três, e a
+reposição veio do próprio `git show HEAD`.
+
+Seis testes falharam, todos verdadeiros e todos pela mesma razão: liam o
+`shell.page.*` à procura da busca. As garantias não mudaram — a busca é que
+mudou de casa. Foram reapontados, não afrouxados.
+
+### Onde ficou
+
+| | antes | depois |
+|---|---|---|
+| `shell.page.ts` | 1114 linhas | 800 |
+| `shell.page.html` | 624 | 447 |
+| `shell.page.scss` | 971 (15,07 kB) | 781 (12,18 kB) |
+| `shell-search.*` | — | 461 + 178 + 199 |
+
+Visto na tela, nos dois modos: o painel abre com 9 resultados, barra de
+escopo e ordenação, e o destaque na palavra; `Ctrl+Shift+F` leva o foco ao
+campo através do `viewChild`; `Escape` fecha pelo `close()`; e o aviso de
+salto atravessa o output — apaguei a mensagem com o resultado na tela, cliquei
+nele, e "Esta mensagem foi removida." apareceu na cor de aviso enquanto a
+busca se fechava. Na tela estreita o campo recolhe, a lupa aparece a 40×40 e
+abre o campo na linha de baixo, com 728px e o painel ancorado nas duas pontas.
+
+O aviso de orcamento continua: 12,18 kB contra os 8 kB do limite. Caiu 2,89
+kB e o componente novo nao dispara aviso proprio, mas o shell ainda e grande
+demais para uma peca so. A familia seguinte e a do DM -- 18 regras e cerca de
+quinze membros entre invite, member, peer e group -- e tem o mesmo feitio:
+estado proprio, template proprio, e pouco que o shell lhe peca.

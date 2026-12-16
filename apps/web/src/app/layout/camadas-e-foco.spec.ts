@@ -704,7 +704,7 @@ describe('a barra superior do canal', () => {
     expect(regra.slice(0, regra.indexOf('}'))).not.toContain('0.25rem');
 
     // E a busca usa a altura da barra, nao a de um formulario.
-    const shell = leia('apps/web/src/app/layout/shell.page.html');
+    const shell = leia('apps/web/src/app/layout/shell-search.html');
     const busca = shell.slice(shell.indexOf('controlId="vc-search"'));
     expect(busca.slice(0, busca.indexOf('/>'))).toContain('size="sm"');
   });

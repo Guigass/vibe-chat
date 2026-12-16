@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 const layoutDir = dirname(fileURLToPath(import.meta.url));
 const scss = readFileSync(join(layoutDir, 'shell.page.scss'), 'utf8');
 const html = readFileSync(join(layoutDir, 'shell.page.html'), 'utf8');
+// A busca saiu do shell para componente proprio; o que ela garante le-se la.
+const buscaScss = readFileSync(join(layoutDir, 'shell-search.scss'), 'utf8');
 
 describe('shell header title (OPS-E2E-B098)', () => {
   it('keeps a non-zero min-width so #geral stays visible next to search', () => {
@@ -17,7 +19,7 @@ describe('shell header title (OPS-E2E-B098)', () => {
 
   it('keeps DM add out of the title so the header matches channel pages', () => {
     const titleStart = html.indexOf('class="shell__title"');
-    const titleEnd = html.indexOf('class="shell__search"');
+    const titleEnd = html.indexOf('<vc-shell-search');
     const titleBlock = html.slice(titleStart, titleEnd);
     const actionsStart = html.indexOf('class="shell__actions"');
     const actionsBlock = html.slice(actionsStart);
@@ -37,7 +39,7 @@ describe('shell header title (OPS-E2E-B098)', () => {
   });
 
   it('lets the search field shrink instead of crushing the title', () => {
-    const block = scss.match(/\.shell__search\s*\{([^}]+)\}/)?.[1] ?? '';
+    const block = buscaScss.match(/\.shell__search\s*\{([^}]+)\}/)?.[1] ?? '';
     expect(block).toMatch(/flex:\s*0 1/);
     expect(block).toMatch(/min-width:\s*10rem/);
   });

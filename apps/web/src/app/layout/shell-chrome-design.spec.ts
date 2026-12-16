@@ -33,8 +33,8 @@ describe('o shell em repouso', () => {
   });
 
   it('recolhe a busca onde a linha e cara, e so ali', () => {
-    const scss = ler('layout/shell.page.scss');
-    const html = ler('layout/shell.page.html');
+    const scss = ler('layout/shell-search.scss');
+    const html = ler('layout/shell-search.html');
     expect(html).toContain('data-testid="search-open"');
     // Na tela larga a lupa nao existe: o campo se acha sem precisar procurar.
     const base = scss.slice(scss.indexOf('.shell__search-open {'));
@@ -46,7 +46,7 @@ describe('o shell em repouso', () => {
   });
 
   it('da a busca recolhida o mesmo alvo de toque dos outros botoes', () => {
-    const html = ler('layout/shell.page.html');
+    const html = ler('layout/shell-search.html');
     // Reusa o botao do design system em vez de reestilizar um do zero: e dele
     // que vem o alvo de toque, e com ele a lupa fica igual aos vizinhos.
     expect(html).toContain('<vc-icon-button');
@@ -86,7 +86,7 @@ describe('o shell em repouso', () => {
   });
 
   it('devolve a busca ao repouso quando nao ha o que mostrar', () => {
-    const ts = ler('layout/shell.page.ts');
+    const ts = ler('layout/shell-search.ts');
     expect(ts).toContain('collapseSearchIfEmpty');
     // Um campo aberto e vazio ocupa a linha a toa, que era o problema de origem.
     const metodo = ts.slice(ts.indexOf('collapseSearchIfEmpty(): void'));

@@ -1,4 +1,15 @@
-import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  HostListener,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink, RouterLinkActive, ActivatedRoute } from '@angular/router';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -28,23 +39,7 @@ import { FormStore } from '../core/services/form.store';
 import { KnowledgeStore } from '../core/services/knowledge.store';
 import { SuggestReplyButton } from '../features/ai/suggest-reply-button';
 import { SummarizeButton } from '../features/ai/summarize-button';
-import {
-  SearchAttachmentHit,
-  SearchChannelHit,
-  SearchMessageHit,
-  SearchPersonHit,
-  WorkspaceMember,
-} from '../shared/models/chat.models';
-import {
-  applySearchOperator,
-  hasSearchFilter,
-  highlightSearchPreview,
-  parseSearchQuery,
-  removeSearchChip,
-  type SearchChip,
-  type SearchSort,
-} from '../shared/search/search-query';
-import { readRecentSearches, writeRecentSearch } from '../shared/search/search-recent';
+import { ShellSearch } from './shell-search';
 import { CommandPalette } from '../features/chat/command-palette/command-palette';
 import { SemanticSearchPanel } from './semantic-search-panel';
 import { CommandPaletteService } from '../core/services/command-palette.service';
@@ -87,6 +82,7 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
   standalone: true,
   imports: [
     A11yModule,
+    ShellSearch,
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger,
@@ -118,6 +114,7 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
   styleUrl: './shell.page.scss',
 })
 export class ShellPage implements OnInit, OnDestroy {
+  private readonly busca = viewChild(ShellSearch);
   readonly auth = inject(AuthService);
   readonly channels = inject(ChannelStore);
   readonly messages = inject(MessageStore);
@@ -359,9 +356,6 @@ export class ShellPage implements OnInit, OnDestroy {
     return pluralCount(count, 'pin');
   }
 
-  resultCountLabel(count: number): string {
-    return pluralCount(count, 'result');
-  }
 
   /** UX-003: tracks max-width 960px; sidebar starts collapsed on narrow. */
   readonly narrowViewport = signal(false);
@@ -369,37 +363,6 @@ export class ShellPage implements OnInit, OnDestroy {
   /** B-184: icon-only desktop rail; persisted in localStorage. */
   readonly navCompact = signal(readNavCompact());
   readonly fileDragActive = signal(false);
-  readonly search = signal('');
-  readonly searchFocused = signal(false);
-  /** So conta na tela estreita, onde a busca recolhe numa lupa. */
-  readonly searchExpanded = signal(false);
-  readonly searchResults = signal<SearchMessageHit[]>([]);
-  readonly searchChannels = signal<SearchChannelHit[]>([]);
-  readonly searchPeople = signal<SearchPersonHit[]>([]);
-  readonly searchAttachments = signal<SearchAttachmentHit[]>([]);
-  readonly searchLoading = signal(false);
-  readonly searchError = signal<string | null>(null);
-  readonly searchOpen = signal(false);
-  readonly searchScope = signal<'workspace' | 'channel'>('workspace');
-  readonly searchSort = signal<SearchSort>('relevance');
-  readonly searchTotal = signal(0);
-  readonly searchCursor = signal<string | null>(null);
-  readonly searchRecent = signal<string[]>([]);
-  readonly parsedSearch = computed(() => parseSearchQuery(this.search()));
-  readonly searchChips = computed(() => this.parsedSearch().chips);
-  readonly searchSuggestions = computed(() => this.buildSearchSuggestions());
-  readonly searchGroups = computed(() => this.groupSearchHits(this.searchResults()));
-  readonly searchHasHits = computed(
-    () =>
-      this.searchResults().length > 0 ||
-      this.searchChannels().length > 0 ||
-      this.searchPeople().length > 0 ||
-      this.searchAttachments().length > 0,
-  );
-  readonly searchCanRun = computed(() => {
-    const parsed = this.parsedSearch();
-    return parsed.term.length >= 2 || hasSearchFilter(parsed);
-  });
   readonly canAccessAdmin = computed(() =>
     this.channels.workspaces().some((workspace) => hasAdminDashboard(workspace.role)),
   );
@@ -430,8 +393,6 @@ export class ShellPage implements OnInit, OnDestroy {
     () => this.channels.workspaces().length > 1 && !(this.navCompact() && !this.narrowViewport()),
   );
 
-  private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  private searchSeq = 0;
   private lastChannelId: string | null = null;
   private unsubPresence: (() => void) | null = null;
   private fileDragDepth = 0;
@@ -467,33 +428,6 @@ export class ShellPage implements OnInit, OnDestroy {
       void this.followedThreads.loadForWorkspace(workspaceId);
     });
 
-    effect(() => {
-      const raw = this.search();
-      const parsed = parseSearchQuery(raw);
-      const workspaceId = this.channels.activeWorkspace()?.id;
-      const canRun = parsed.term.length >= 2 || hasSearchFilter(parsed);
-      this.searchSort();
-      this.searchScope();
-      if (this.searchTimer) {
-        clearTimeout(this.searchTimer);
-        this.searchTimer = null;
-      }
-
-      if (!workspaceId || !canRun || this.auth.isOfflineDemo() || this.channels.isDemo()) {
-        this.clearSearchHits();
-        this.searchError.set(null);
-        this.searchLoading.set(false);
-        this.searchOpen.set(this.searchFocused());
-        return;
-      }
-
-      this.searchLoading.set(true);
-      this.searchOpen.set(true);
-      const seq = ++this.searchSeq;
-      this.searchTimer = setTimeout(() => {
-        void this.runSearch(workspaceId, parsed, seq);
-      }, 280);
-    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -514,10 +448,42 @@ export class ShellPage implements OnInit, OnDestroy {
     }
   }
 
-  ngOnDestroy(): void {
-    if (this.searchTimer) {
-      clearTimeout(this.searchTimer);
+  private async cycleActiveChannel(
+    direction: 1 | -1,
+    filter: 'all' | 'unread' | 'mention',
+  ): Promise<void> {
+    const next = cycleChannel(
+      [...this.channels.publicChannels(), ...this.channels.directChannels()],
+      this.channels.activeChannelId(),
+      direction,
+      filter,
+    );
+    if (!next) return;
+    this.channels.selectChannel(next.id);
+    await this.messages.loadChannel(next.id);
+    this.palette.requestComposerFocus();
+  }
+
+  private async applyPushDeepLink(): Promise<void> {
+    const params = this.route.snapshot.queryParamMap;
+    const channelId = params.get('channel');
+    const messageId = params.get('message');
+    const seqRaw = params.get('seq');
+    if (!channelId) return;
+    const seq = seqRaw ? Number(seqRaw) : NaN;
+    await this.jumpToPushTarget(channelId, messageId, Number.isFinite(seq) ? seq : undefined);
+  }
+
+  private async jumpToPushTarget(channelId: string, messageId: string | null, seq?: number): Promise<void> {
+    this.channels.selectChannel(channelId);
+    if (messageId && seq && seq > 0) {
+      await this.messages.jumpToSequence(channelId, seq, messageId);
+    } else if (messageId) {
+      this.messages.jumpToMessage(messageId);
     }
+  }
+
+  ngOnDestroy(): void {
     if (this.jumpNoticeTimer) {
       clearTimeout(this.jumpNoticeTimer);
     }
@@ -575,9 +541,7 @@ export class ShellPage implements OnInit, OnDestroy {
         this.sidebarOpen.set(false);
         return;
       }
-      this.searchFocused.set(false);
-      this.searchOpen.set(false);
-      this.collapseSearchIfEmpty();
+      this.busca()?.close();
       (document.activeElement as HTMLElement | null)?.blur?.();
       return;
     }
@@ -593,7 +557,10 @@ export class ShellPage implements OnInit, OnDestroy {
         this.palette.openPalette();
         return;
       case 'search':
-        this.focusMessageSearch();
+        // A busca e um componente; o atalho pede-lhe o foco. Na tela
+        // estreita ela so entra no DOM depois de aberta, e por isso o
+        // viewChild pode ainda nao a ter: o optional chaining e o caso.
+        this.busca()?.focus();
         return;
       case 'channel-prev':
         void this.cycleActiveChannel(-1, 'all');
@@ -619,46 +586,8 @@ export class ShellPage implements OnInit, OnDestroy {
     }
   }
 
-  focusMessageSearch(): void {
-    this.searchExpanded.set(true);
-    this.searchFocused.set(true);
-    this.searchOpen.set(true);
-    this.refreshRecentSearches();
-    // Recolhida, a busca so entra no DOM depois deste ciclo: o foco espera por
-    // ela, senao quem toca na lupa abre o campo e fica sem poder digitar.
-    const focar = () => (document.getElementById('vc-search') as HTMLInputElement | null)?.focus();
-    focar();
-    setTimeout(focar);
-  }
 
-  /** Abre a busca recolhida da tela estreita; o atalho faz o mesmo. */
-  expandSearch(): void {
-    this.focusMessageSearch();
-  }
 
-  /* Volta a recolher quando nao ha o que mostrar: um campo aberto e vazio
-   * ocupa a linha a toa, que era o problema de origem. */
-  collapseSearchIfEmpty(): void {
-    if (!this.search().trim() && !this.searchChips().length) {
-      this.searchExpanded.set(false);
-    }
-  }
-
-  private async cycleActiveChannel(
-    direction: 1 | -1,
-    filter: 'all' | 'unread' | 'mention',
-  ): Promise<void> {
-    const next = cycleChannel(
-      [...this.channels.publicChannels(), ...this.channels.directChannels()],
-      this.channels.activeChannelId(),
-      direction,
-      filter,
-    );
-    if (!next) return;
-    this.channels.selectChannel(next.id);
-    await this.messages.loadChannel(next.id);
-    this.palette.requestComposerFocus();
-  }
 
   private bindNarrowViewport(): void {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -850,7 +779,7 @@ export class ShellPage implements OnInit, OnDestroy {
   /* O aviso e sobre o salto que a pessoa acabou de pedir, e some sozinho:
      preso na tela, passaria a falar da conversa errada assim que ela
      mudasse de canal pela lista, que nao passa por aqui. */
-  private avisarSalto(texto: string | null): void {
+  avisarSalto(texto: string | null): void {
     if (this.jumpNoticeTimer) {
       clearTimeout(this.jumpNoticeTimer);
       this.jumpNoticeTimer = null;
@@ -866,267 +795,5 @@ export class ShellPage implements OnInit, OnDestroy {
     if (!notice) return;
     await this.jumpToPushTarget(notice.channelId, notice.messageId, notice.seq);
     this.push.dismissNotice();
-  }
-
-  async openSearchHit(hit: SearchMessageHit): Promise<void> {
-    this.rememberSearch();
-    await this.jumpToSearchMessage(hit.channelId, hit.sequence, hit.messageId);
-  }
-
-  async openSearchChannel(hit: SearchChannelHit): Promise<void> {
-    this.rememberSearch();
-    this.channels.selectChannel(hit.channelId);
-    await this.messages.loadChannel(hit.channelId);
-    this.closeSearch();
-  }
-
-  async openSearchPerson(hit: SearchPersonHit): Promise<void> {
-    this.rememberSearch();
-    const channel = await this.channels.openDirectMessage(hit.userId);
-    if (channel) {
-      await this.messages.loadChannel(channel.id);
-    }
-    this.closeSearch();
-  }
-
-  async openSearchAttachment(hit: SearchAttachmentHit): Promise<void> {
-    this.rememberSearch();
-    await this.jumpToSearchMessage(hit.channelId, hit.sequence, hit.messageId);
-  }
-
-  onSearchFocus(): void {
-    this.searchFocused.set(true);
-    this.searchOpen.set(true);
-    this.refreshRecentSearches();
-  }
-
-  removeSearchChip(chip: SearchChip): void {
-    this.search.set(removeSearchChip(this.search(), chip));
-  }
-
-  applySuggestion(value: string): void {
-    const active = this.parsedSearch().activeOperator;
-    if (!active) {
-      this.search.set(value);
-      return;
-    }
-    this.search.set(applySearchOperator(this.search(), active.op, value));
-  }
-
-  applyRecent(query: string): void {
-    this.search.set(query);
-  }
-
-  setSearchScope(scope: 'workspace' | 'channel'): void {
-    this.searchScope.set(scope);
-  }
-
-  setSearchSort(sort: SearchSort): void {
-    this.searchSort.set(sort);
-  }
-
-  highlightParts(text: string): Array<{ text: string; hit: boolean }> {
-    return highlightSearchPreview(text, this.parsedSearch().term);
-  }
-
-  async loadMoreSearch(): Promise<void> {
-    const workspaceId = this.channels.activeWorkspace()?.id;
-    const cursor = this.searchCursor();
-    if (!workspaceId || !cursor) {
-      return;
-    }
-    const seq = ++this.searchSeq;
-    await this.runSearch(workspaceId, this.parsedSearch(), seq, cursor);
-  }
-
-  private clearSearchHits(): void {
-    this.searchResults.set([]);
-    this.searchChannels.set([]);
-    this.searchPeople.set([]);
-    this.searchAttachments.set([]);
-    this.searchTotal.set(0);
-    this.searchCursor.set(null);
-  }
-
-  private rememberSearch(): void {
-    const userId = this.auth.profile()?.id;
-    if (userId && this.search().trim()) {
-      this.searchRecent.set(writeRecentSearch(userId, this.search().trim()));
-    }
-  }
-
-  private closeSearch(): void {
-    this.searchOpen.set(false);
-    this.searchFocused.set(false);
-    this.collapseSearchIfEmpty();
-  }
-
-  private async jumpToSearchMessage(channelId: string, sequence: number, messageId: string): Promise<void> {
-    await this.channels.selectChannel(channelId);
-    const result = await this.messages.jumpToSequence(channelId, sequence, messageId);
-    if (result === 'deleted') {
-      this.avisarSalto(ui.searchJumpRemoved);
-    } else if (result === 'missing') {
-      this.avisarSalto(ui.searchJumpMissing);
-    } else {
-      this.avisarSalto(null);
-    }
-    this.closeSearch();
-  }
-
-  private refreshRecentSearches(): void {
-    const userId = this.auth.profile()?.id;
-    this.searchRecent.set(userId ? readRecentSearches(userId) : []);
-  }
-
-  private resolveAuthorId(token: string | undefined, members: WorkspaceMember[]): string | undefined {
-    if (!token) return undefined;
-    const needle = token.replace(/^@/, '').toLowerCase();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(needle)) {
-      return needle;
-    }
-    const exact = members.find((m) => m.displayName.toLowerCase() === needle);
-    if (exact) return exact.userId;
-    return members.find((m) => m.displayName.toLowerCase().startsWith(needle))?.userId;
-  }
-
-  private resolveChannelId(token: string | undefined): string | undefined {
-    if (!token) return undefined;
-    const needle = token.replace(/^#/, '').toLowerCase();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(needle)) {
-      return needle;
-    }
-    const channels = this.channels.channels();
-    const exact = channels.find((c) => c.name.toLowerCase() === needle);
-    if (exact) return exact.id;
-    return channels.find((c) => c.name.toLowerCase().startsWith(needle))?.id;
-  }
-
-  private buildSearchSuggestions(): Array<{ value: string; label: string }> {
-    const active = this.parsedSearch().activeOperator;
-    if (!active) {
-      return [];
-    }
-    const q = active.query.replace(/^[@#]/, '').toLowerCase();
-    if (active.op === 'de') {
-      return this.channels
-        .members()
-        .filter((m) => !q || m.displayName.toLowerCase().includes(q))
-        .slice(0, 8)
-        .map((m) => ({ value: m.displayName, label: m.displayName }));
-    }
-    if (active.op === 'em') {
-      return this.channels
-        .channels()
-        .filter((c) => !c.isDirect)
-        .filter((c) => !q || c.name.toLowerCase().includes(q))
-        .slice(0, 8)
-        .map((c) => ({ value: c.name, label: `#${c.name}` }));
-    }
-    if (active.op === 'tem') {
-      return [
-        { value: 'anexo', label: 'tem:anexo' },
-        { value: 'link', label: 'tem:link' },
-        { value: 'imagem', label: 'tem:imagem' },
-        { value: 'audio', label: 'tem:audio' },
-        { value: 'documento', label: 'tem:documento' },
-      ].filter((item) => !q || item.value.startsWith(q));
-    }
-    if (active.op === 'antes' || active.op === 'depois') {
-      const today = new Date().toISOString().slice(0, 10);
-      return [{ value: today, label: today }];
-    }
-    return [];
-  }
-
-  private groupSearchHits(items: SearchMessageHit[]): Array<{
-    channelId: string;
-    channelName: string;
-    count: number;
-    items: SearchMessageHit[];
-  }> {
-    const groups = new Map<string, { channelId: string; channelName: string; items: SearchMessageHit[] }>();
-    for (const hit of items) {
-      const current = groups.get(hit.channelId) ?? {
-        channelId: hit.channelId,
-        channelName: hit.channelName,
-        items: [],
-      };
-      current.items.push(hit);
-      groups.set(hit.channelId, current);
-    }
-    return [...groups.values()].map((group) => ({ ...group, count: group.items.length }));
-  }
-
-  private async applyPushDeepLink(): Promise<void> {
-    const params = this.route.snapshot.queryParamMap;
-    const channelId = params.get('channel');
-    const messageId = params.get('message');
-    const seqRaw = params.get('seq');
-    if (!channelId) return;
-    const seq = seqRaw ? Number(seqRaw) : NaN;
-    await this.jumpToPushTarget(channelId, messageId, Number.isFinite(seq) ? seq : undefined);
-  }
-
-  private async jumpToPushTarget(channelId: string, messageId: string | null, seq?: number): Promise<void> {
-    this.channels.selectChannel(channelId);
-    if (messageId && seq && seq > 0) {
-      await this.messages.jumpToSequence(channelId, seq, messageId);
-    } else if (messageId) {
-      this.messages.jumpToMessage(messageId);
-    }
-  }
-
-  private async runSearch(
-    workspaceId: string,
-    parsed: ReturnType<typeof parseSearchQuery>,
-    seq: number,
-    cursor?: string,
-  ): Promise<void> {
-    try {
-      const authorId = this.resolveAuthorId(parsed.authorToken, this.channels.members());
-      const channelFromOp = this.resolveChannelId(parsed.channelToken);
-      const channelId =
-        channelFromOp ??
-        (this.searchScope() === 'channel' ? this.channels.activeChannelId() ?? undefined : undefined);
-      const result = await this.api.searchMessages({
-        workspaceId,
-        q: parsed.term,
-        channelId,
-        authorId,
-        from: parsed.from,
-        to: parsed.to,
-        hasAttachment: parsed.hasAttachment,
-        hasLink: parsed.hasLink,
-        attachmentKind: parsed.attachmentKind,
-        sort: this.searchSort(),
-        cursor,
-        limit: 20,
-      });
-      if (seq !== this.searchSeq) {
-        return;
-      }
-      this.searchResults.set(cursor ? [...this.searchResults(), ...result.items] : result.items);
-      if (!cursor) {
-        this.searchChannels.set(result.channels ?? []);
-        this.searchPeople.set(result.people ?? []);
-        this.searchAttachments.set(result.attachments ?? []);
-      }
-      this.searchTotal.set(result.total ?? result.items.length);
-      this.searchCursor.set(result.cursor ?? null);
-      this.searchError.set(null);
-    } catch {
-      if (seq !== this.searchSeq) {
-        return;
-      }
-      if (!cursor) {
-        this.clearSearchHits();
-      }
-      this.searchError.set(ui.searchFailed);
-    } finally {
-      if (seq === this.searchSeq) {
-        this.searchLoading.set(false);
-      }
-    }
   }
 }
