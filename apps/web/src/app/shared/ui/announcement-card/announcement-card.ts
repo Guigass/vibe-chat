@@ -90,7 +90,8 @@ import { AnnouncementSummary } from '../../models/chat.models';
     .announcement__report,
     .announcement__close {
       justify-self: start;
-      min-height: 2.75rem;
+      /* O alvo de toque do app sao 40px, nao 44. */
+      min-height: var(--vc-touch);
       padding: var(--vc-space-2) 0.75rem;
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);

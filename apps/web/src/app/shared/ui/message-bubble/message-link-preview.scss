@@ -27,7 +27,8 @@
       display: block;
       width: min(22rem, 100%);
       max-width: 100%;
-      min-height: 2.75rem;
+      /* O esqueleto ocupa a altura de um controle enquanto carrega. */
+      min-height: var(--vc-control-height);
       pointer-events: none;
       background: color-mix(in srgb, var(--vc-surface-elevated) 70%, transparent);
     }

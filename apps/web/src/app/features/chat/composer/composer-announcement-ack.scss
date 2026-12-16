@@ -23,6 +23,7 @@
       background: transparent;
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
-      min-height: 2.75rem;
+      /* O alvo de toque do app sao 40px, nao 44. */
+      min-height: var(--vc-touch);
       padding: 0.25rem 0.5rem;
     }

@@ -124,7 +124,9 @@ import { ui } from '../../../core/i18n/strings';
       display: grid;
       gap: var(--vc-space-1);
       text-align: start;
-      min-height: 2.75rem;
+      /* --vc-touch, nao 2.75rem: o app ja decidiu que o alvo de toque sao
+         40px, e este 44 vinha de antes do token existir. */
+      min-height: var(--vc-touch);
       padding: var(--vc-space-1) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
