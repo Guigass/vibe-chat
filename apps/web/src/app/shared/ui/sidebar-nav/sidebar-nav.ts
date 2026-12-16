@@ -94,7 +94,16 @@ function matchesFilter(text: string, query: string): boolean {
           @if (canCreate() && !hasFilter() && !compact()) {
             <div class="vc-sidebar-nav__create">
               @if (!createOpen()) {
-                <button type="button" class="vc-sidebar-nav__create-toggle" (click)="createOpen.set(true)">
+                <!-- O sinal de mais e o respiro acima: sem eles, este botao
+                     lia-se como mais um canal da lista — e, com as mensagens
+                     diretas logo abaixo no mesmo bloco, partia ao meio o que
+                     e para ser lido de seguida. -->
+                <button
+                  type="button"
+                  class="vc-sidebar-nav__create-toggle vc-sidebar-nav__create-toggle--acao"
+                  (click)="createOpen.set(true)"
+                >
+                  <span class="vc-sidebar-nav__create-mais" aria-hidden="true">+</span>
                   {{ ui.navNewChannel }}
                 </button>
               } @else {
@@ -489,7 +498,25 @@ function matchesFilter(text: string, query: string): boolean {
       gap: var(--vc-space-1);
     }
     .vc-sidebar-nav__create {
-      margin-top: var(--vc-space-1);
+      margin-top: var(--vc-space-3);
+    }
+
+    .vc-sidebar-nav__create-toggle--acao {
+      gap: var(--vc-space-2);
+    }
+
+    .vc-sidebar-nav__create-mais {
+      display: inline-grid;
+      place-items: center;
+      /* Da escala, e nao um numero escolhido a olho: 1rem num item de 34px
+         deixa o sinal visivel sem competir com o nome ao lado. */
+      inline-size: var(--vc-space-4);
+      block-size: var(--vc-space-4);
+      border-radius: var(--vc-radius-sm);
+      background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
+      color: var(--vc-brand);
+      font-size: var(--vc-text-xs);
+      line-height: 1;
     }
     .vc-sidebar-nav__create-toggle {
       width: 100%;
@@ -526,7 +553,7 @@ function matchesFilter(text: string, query: string): boolean {
       font-size: 0.82rem;
       color: var(--vc-ink-muted);
     }
-    .vc-sidebar-nav__select select { min-height: 2.5rem; padding: 0.55rem 0.8rem; border-radius: var(--vc-radius-md); border: 1px solid var(--vc-border); background: var(--vc-surface-elevated); color: var(--vc-ink); font: inherit; }
+    .vc-sidebar-nav__select select { min-height: var(--vc-control-height); padding: 0.55rem 0.8rem; border-radius: var(--vc-radius-md); border: 1px solid var(--vc-border); background: var(--vc-surface-elevated); color: var(--vc-ink); font: inherit; }
     .vc-sidebar-nav__form-actions { display: flex; gap: var(--vc-space-2); flex-wrap: wrap; }
     .vc-sidebar-nav__error {
       margin: 0;

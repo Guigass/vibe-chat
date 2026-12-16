@@ -294,7 +294,7 @@ describe('a barra do composer', () => {
     const scss = leia('apps/web/src/app/features/chat/composer/composer.scss');
     const regra = scss.match(/\.composer__actions ::ng-deep \.vc-btn \{[^}]*\}/s);
     expect(regra).toBeTruthy();
-    expect(regra![0]).toContain('min-height: 2.25rem');
+    expect(regra![0]).toContain('min-height: var(--vc-control-height-sm)');
   });
 });
 
@@ -825,10 +825,13 @@ describe('o admin nao cresce sem limite', () => {
     // com os filtros fora de alcance de quem lia a ultima linha. O thead ja se
     // declarava sticky e nunca grudou — sem um contentor que role na vertical
     // nao ha do que grudar.
-    const rolagem = admin.slice(admin.indexOf('.admin-table-wrap--scroll {'));
+    /* As regras mudaram-se para _controls.scss, com .vc-table no mesmo
+       seletor: uma tabela so no produto inteiro. */
+    const controles = semComentarios(leia('apps/web/src/styles/_controls.scss'));
+    const rolagem = controles.slice(controles.indexOf('.admin-table-wrap--scroll {'));
     expect(rolagem).toMatch(/overflow-y:\s*auto/);
     expect(rolagem).toMatch(/max-block-size:\s*var\(--vc-table-max-height/);
-    expect(admin.slice(admin.indexOf('.admin-table thead {'))).toMatch(/position:\s*sticky/);
+    expect(controles.slice(controles.indexOf('.admin-table thead {'))).toMatch(/position:\s*sticky/);
 
     // Toda tabela do admin cresce com os dados do tenant, nao so a auditoria.
     for (const nome of paginas) {
@@ -1051,5 +1054,62 @@ describe('a variante compacta', () => {
       const fonte = leia(`apps/web/src/app/shared/ui/${peca}.ts`);
       expect(fonte).toContain("readonly size = input<'md' | 'sm'>('md');");
     }
+  });
+});
+
+describe('as alturas de controle do app inteiro', () => {
+  it('nao reescrevem a mao um valor que ja e token', () => {
+    // 2.5rem e exatamente --vc-control-height; 2.25rem e --vc-control-height-sm.
+    // Escritos a mao, ficam livres para se separar da escala no dia em que
+    // alguem a mude e nao pense naquele arquivo. Eram quinze lugares.
+    const culpados: string[] = [];
+    for (const { rel, texto } of todosOsEstilos()) {
+      for (const linha of semComentarios(texto).split('\n')) {
+        const m = /(?:^|[^-\w])(?:min-|max-)?(?:height|block-size)\s*:\s*(2\.5rem|2\.25rem)\s*;/.exec(linha);
+        if (m) culpados.push(`${rel}: ${linha.trim()}`);
+      }
+    }
+    expect(culpados).toEqual([]);
+  });
+});
+
+describe('a tabela', () => {
+  it('tem uma definicao so, com as duas classes no mesmo seletor', () => {
+    // .vc-table e .admin-table eram duas definicoes quase iguais da mesma
+    // coisa, e so a do admin tinha thead pegajoso, zebra e realce.
+    const admin = semComentarios(leia('apps/web/src/app/features/admin/admin-shared.scss'));
+    expect(admin).not.toMatch(/^\.admin-table\b/m);
+    const controles = semComentarios(leia('apps/web/src/styles/_controls.scss'));
+    for (const regra of ['thead', 'tbody tr:hover', 'tbody tr:nth-child(even)']) {
+      expect(controles).toContain(`.vc-table ${regra}`);
+      expect(controles).toContain(`.admin-table ${regra}`);
+    }
+  });
+});
+
+describe('a lingua em que o app e escrito', () => {
+  const fonte = leia('apps/web/src/app/core/i18n/strings.ts');
+  const textos = [...fonte.matchAll(/\w+:\s*\$localize`:@@([\w.]+):([^`]*)`/g)].map((m) => ({
+    chave: m[1],
+    texto: m[2],
+  }));
+
+  it('nao mistura ingles no meio de uma frase em portugues', () => {
+    // "Novo channel" ficou meses na barra lateral. Nos outros nove locales
+    // estava certo: a lingua-fonte e a que ninguem revê.
+    const remendos = /\b(channel|channels|new|delete|cancel|save|settings|search|loading|error|preview)\b/i;
+    const portugues = /[áàâãéêíóôõúç]|\b(o|a|os|as|um|uma|de|do|da|no|na|para|com|que)\b/i;
+    const misturados = textos
+      .filter(({ chave }) => !chave.startsWith('admin.preview'))
+      .filter(({ texto }) => remendos.test(texto) && portugues.test(texto))
+      .map(({ chave, texto }) => `${chave}: ${texto}`);
+    expect(misturados).toEqual([]);
+  });
+
+  it('chama a mesma coisa pelo mesmo nome', () => {
+    // Sete chaves diziam "Prévia" e quatro diziam "preview".
+    const comPreview = textos.filter(({ texto }) => /\bpreview\b/i.test(texto));
+    // So o admin fala de ambiente de preview, que e outra coisa.
+    expect(comPreview.map(({ chave }) => chave).filter((c) => !c.startsWith('admin.'))).toEqual([]);
   });
 });

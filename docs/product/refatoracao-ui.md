@@ -902,3 +902,99 @@ camadas lê os mesmos arquivos dezenas de vezes (78 chamadas a `leia()` e três
 varreduras do projeto inteiro), e cada `it()` refazia tudo. Com o projeto
 crescendo, passou do limite. Leitura e varredura agora ficam guardadas; o
 arquivo que era o mais lento voltou a correr em milissegundos.
+
+## Medidas escritas à mão, e regras que mentem
+
+Varredura de todas as alturas de controle do app, fora de comentários:
+42 lugares escreviam um número em vez do token. Quinze deles escreviam
+**exatamente o valor do token** — `2.5rem` onde existe `--vc-control-height`,
+`2.25rem` onde existe `--vc-control-height-sm` — livres para se separar do
+sistema no dia em que alguém mude a escala e não pense naquele arquivo.
+
+Três regras não escreviam só um número: mentiam.
+
+- `.composer__actions ::ng-deep .vc-icon-btn { width: 1.7rem; height: 1.7rem }`
+  pedia 27px aos botões de ícone do composer. **Medidos na tela: 36.** A peça
+  ganhou `min-width`/`min-height` numa passada anterior, e esta regra deixou
+  de vencer sem que ninguém a apagasse. O mesmo na barra de formatação.
+- `.shell__dm-popover-footer ::ng-deep .vc-btn` encolhia o botão do sistema à
+  mão para 29,6px de altura e 13,1px de corpo — nenhum dos dois na escala.
+  Agora os dois botões usam `size="sm"`, que é o mesmo pedido feito à peça em
+  vez de contra ela.
+
+Uma regra morta é pior do que uma regra errada: quem lê o arquivo acredita
+nela, e quem mede não passa por ali.
+
+## Uma tabela, não duas
+
+`.vc-table` (a peça do sistema, usada só na página de demonstração) e
+`.admin-table` (usada em dezesseis telas) eram quase a mesma coisa — mesmo
+enchimento, mesma borda, mesmo `th` em maiúsculas — mas a do admin tinha três
+coisas que a do sistema não tinha: cabeçalho que gruda ao rolar, linhas em
+zebra, realce ao passar o rato, e uma variante com altura máxima e rolagem
+própria. As regras passaram para `styles/_controls.scss`, com as duas classes
+no mesmo seletor: uma definição, e o que o admin aprendeu vale para qualquer
+tabela do produto.
+
+## Vinte e um nós invisíveis, e uma hipótese que não se confirmou
+
+Ao carregar o app, o DOM traz 21 `<div class="cdk-overlay-pane">` vazios. A
+primeira hipótese era o seletor de emoji de reação, montado uma vez por
+mensagem: cada `cdkConnectedOverlay` cria o seu pane assim que é montado,
+aberto ou não. Escrevi a correção — envolver o seletor num `@if` — e só
+então fui medir com a mesma régua de sempre.
+
+**Com zero mensagens na tela, os 21 panes continuavam lá**, ao lado de um
+único seletor de emoji e dois gatilhos de menu. A causa é outra, e a correção
+teria mudado o comportamento de posicionamento de um popover sem resolver
+nada. Foi revertida.
+
+Fica anotado como dívida com o diagnóstico ainda por fazer, e como lembrete do
+método: a medição vem antes da correção, mesmo — sobretudo — quando a
+explicação parece óbvia.
+
+### O aviso que tinha razão
+
+A diretiva de tooltip saiu dos imports do shell, onde o template não a usava: cada build avisava `NG8113` e o aviso tinha razão. Os
+dois `provide*` ficam, porque descem para os filhos que a usam.
+
+### Um aviso que não é defeito
+
+`Locale data for 'pt-BR' cannot be found. Using locale data for 'pt'` aparece
+em todo build e parece um bug de localização. Não é: no CLDR, `pt` **é** o
+português do Brasil — Portugal é `pt-PT`. O `DatePipe` formata
+`dd/MM/aaaa` como se espera. Fica registado aqui para ninguém gastar uma
+tarde a perseguir isso.
+
+## A língua-fonte era a pior das dez
+
+O app fala dez línguas, e o português — a língua em que é escrito — era a
+única com remendos de inglês.
+
+- **"Novo channel"** na barra lateral, meio em português meio em inglês. Nos
+  outros nove locales estava certo: *New channel*, *Nuevo canal*, *Neuer
+  Kanal*, *新しいチャンネル*. Só a fonte estava torta.
+- **"preview" e "prévia"** para a mesma coisa, em telas diferentes: sete
+  chaves diziam "Prévia" e quatro diziam "preview". Também aqui, as nove
+  traduções já usavam uma palavra só.
+- **"Ajustes runtime"** no topo de uma tela chamada "Configurações".
+- E, achados pelo próprio teste que escrevi para travar isto: **"Nome do
+  channel"**, **"Informe o nome do channel."** e **"Sem permissão para alterar
+  settings sensíveis."**
+
+A lição é sobre onde olhar: num app traduzido, a língua-fonte é a que ninguém
+revê. Os tradutores leram cada chave — em inglês, espanhol, alemão, japonês
+está tudo certo — e o texto original nunca passou por isso. O teste agora
+recusa inglês solto no meio de uma frase em português, e recusa "preview"
+onde o app diz "prévia".
+
+## O botão que parecia um canal
+
+Na barra lateral, "Novo canal" ficava entre os canais e as mensagens diretas —
+mesma altura, mesma cor, mesmo alinhamento que um item da lista. Não só se
+lia como um canal chamado "Novo canal": partia ao meio um bloco que é para
+ser lido de seguida, já que canais e DMs vivem sob o mesmo "Conversas" quando
+há um só espaço.
+
+Ganhou um "+" num quadrado da cor da marca e um respiro acima. Continua onde
+estava — é ali que pertence — mas agora lê-se como uma ação.

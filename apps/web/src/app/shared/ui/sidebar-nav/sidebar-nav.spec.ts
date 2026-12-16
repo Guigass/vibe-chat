@@ -214,11 +214,11 @@ describe('SidebarNav (B-184)', () => {
   it('hides new-channel control in compact mode', () => {
     fixture.componentRef.setInput('canCreate', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Novo channel');
+    expect(fixture.nativeElement.textContent).toContain('Novo canal');
 
     fixture.componentRef.setInput('compact', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('Novo channel');
-    expect(fixture.nativeElement.querySelector('[aria-label="Novo channel"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Novo canal');
+    expect(fixture.nativeElement.querySelector('[aria-label="Novo canal"]')).toBeNull();
   });
 });
