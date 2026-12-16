@@ -3,14 +3,28 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const RAIZ = join(import.meta.dirname, '../../../../..');
-const leia = (rel: string) => readFileSync(join(RAIZ, rel), 'utf8');
+/* Esta suite le os mesmos arquivos dezenas de vezes — 78 chamadas a leia() e
+   tres varreduras do projeto inteiro — e cada it() refazia tudo. Com o projeto
+   crescendo, tres testes passaram dos 5s de limite e a suite comecou a falhar
+   por tempo, nao por defeito. Lido uma vez, guardado. */
+const cacheArquivos = new Map<string, string>();
+const leia = (rel: string) => {
+  const guardado = cacheArquivos.get(rel);
+  if (guardado !== undefined) return guardado;
+  const texto = readFileSync(join(RAIZ, rel), 'utf8');
+  cacheArquivos.set(rel, texto);
+  return texto;
+};
 
 /* Um teste que procura um valor proibido no CSS encontra-o no comentario que
    explica por que ele foi embora, e falha contando uma mentira. Aconteceu
    quatro vezes nesta refatoracao. */
 const semComentarios = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
+let varreduraFeita: { rel: string; texto: string }[] | null = null;
+
 function todosOsEstilos(): { rel: string; texto: string }[] {
+  if (varreduraFeita) return varreduraFeita;
   const achados: { rel: string; texto: string }[] = [];
   const pilha = ['apps/web/src'];
   while (pilha.length) {
@@ -23,6 +37,7 @@ function todosOsEstilos(): { rel: string; texto: string }[] {
       }
     }
   }
+  varreduraFeita = achados;
   return achados;
 }
 
@@ -932,5 +947,109 @@ describe('o admin, por dentro', () => {
       expect(atributos).toContain('role="tabpanel"');
     }
     expect(pagina).not.toMatch(/@if \(aba\(\)/);
+  });
+});
+
+describe('as sete ferramentas da barra lateral', () => {
+  const PAINEIS = [
+    'features/chat/inbox-panel/inbox-panel.ts',
+    'features/chat/saved-panel/saved-panel.ts',
+    'features/chat/followed-threads-panel/followed-threads-panel.ts',
+    'features/chat/commitment-panel/commitment-panel.ts',
+    'features/chat/task-panel/task-panel.ts',
+    'features/chat/form-panel/form-panel.ts',
+    'features/chat/knowledge-panel/knowledge-panel.ts',
+  ].map((rel) => `apps/web/src/app/${rel}`);
+
+  /* So o bloco styles: do componente. Lido inteiro, o arquivo traz o template
+     junto, e um <li> com <button> dentro conta como "regra" que veste os dois. */
+  const soOsEstilos = (rel: string) => {
+    const fonte = leia(rel);
+    const i = fonte.indexOf('styles: `');
+    return i < 0 ? '' : semComentarios(fonte.slice(i));
+  };
+
+  it('nao veste um campo e um botao com a mesma regra', () => {
+    // A doenca que os sete tinham em comum: uma regra que listava
+    // input/select/textarea E button junta, dando a todos a mesma borda, o
+    // mesmo raio e a mesma altura. O resultado era um select de 32px com cara
+    // de botao pequeno, e um botao "Nova colecao" com cara de campo vazio.
+    const culpados: string[] = [];
+    for (const rel of PAINEIS) {
+      const css = soOsEstilos(rel);
+      for (const seletor of css.match(/^[^{}]+\{/gm) ?? []) {
+        const temCampo = /\b(input|select|textarea)\b/.test(seletor);
+        const temBotao = /\bbutton\b/.test(seletor);
+        if (temCampo && temBotao) culpados.push(`${rel}: ${seletor.trim()}`);
+      }
+    }
+    expect(culpados).toEqual([]);
+  });
+
+  it('usa o select do sistema nos filtros, e nao a tag crua', () => {
+    // Os sete filtros destes painéis eram <select> solto com aria-label.
+    const crus: string[] = [];
+    for (const rel of PAINEIS) {
+      const fonte = leia(rel);
+      const template = fonte.slice(fonte.indexOf('template: `'), fonte.indexOf('styles: `'));
+      if (/<select[\s>]/.test(template)) crus.push(rel);
+    }
+    expect(crus).toEqual([]);
+  });
+
+  it('nao escreve uma altura de controle fora da escala', () => {
+    // 26, 28, 32 e 34px apareciam nestes painéis, cada um escrito a mao.
+    const fora: string[] = [];
+    for (const rel of PAINEIS) {
+      const css = soOsEstilos(rel);
+      for (const linha of css.split('\n')) {
+        if (!/(?:^|[^-])\b(?:min-)?(?:height|block-size)\s*:/.test(linha)) continue;
+        /* O que se procura e um numero de pixels escrito a mao. Uma altura
+           relativa ao pai, ou o token, nao sao disso. */
+        if (/var\(--vc-|%|auto|inherit|fit-content|\b0\b/.test(linha)) continue;
+        fora.push(`${rel}: ${linha.trim()}`);
+      }
+    }
+    expect(fora).toEqual([]);
+  });
+});
+
+describe('a acao que mora numa linha de lista', () => {
+  it('e uma peca do sistema, e nao um botao de cada painel', () => {
+    // .vc-row-action nasceu porque cinco painéis tinham cada um a sua versao
+    // do botao "Marcar lido" / "Abrir origem" / "Remover".
+    const css = semComentarios(leia('apps/web/src/styles.scss'));
+    expect(css).toMatch(/\.vc-row-action \{/);
+    expect(css).toMatch(/\.vc-row-action--danger:hover/);
+  });
+
+  it('tem alvo de clique de uma linha de densidade', () => {
+    const css = semComentarios(leia('apps/web/src/styles.scss'));
+    const regra = css.slice(css.indexOf('.vc-row-action {'));
+    expect(regra.slice(0, regra.indexOf('}'))).toContain('min-height: var(--vc-density-row)');
+  });
+});
+
+describe('a variante compacta', () => {
+  it('existe nas tres pecas de formulario, e sempre depois da regra base', () => {
+    // A mesma especificidade: posta antes, a altura compacta era aplicada e
+    // ignorada, e a classe aparecia no elemento sem mudar nada.
+    for (const [rel, classe] of [
+      ['apps/web/src/styles.scss', '.vc-field__control--sm'],
+      ['apps/web/src/app/shared/ui/button/button.ts', '.vc-btn--sm'],
+    ] as const) {
+      const css = semComentarios(leia(rel));
+      const base = css.indexOf(classe.replace('--sm', '') + ' {');
+      const compacta = css.indexOf(classe + ' {');
+      expect(compacta).toBeGreaterThan(-1);
+      expect(compacta).toBeGreaterThan(base);
+    }
+  });
+
+  it('e a que o campo, o select e o botao aceitam', () => {
+    for (const peca of ['input/input', 'select/select', 'button/button']) {
+      const fonte = leia(`apps/web/src/app/shared/ui/${peca}.ts`);
+      expect(fonte).toContain("readonly size = input<'md' | 'sm'>('md');");
+    }
   });
 });

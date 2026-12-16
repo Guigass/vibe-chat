@@ -827,3 +827,78 @@ algo novo desde a última visita, e ao abrir vê-se sempre o vazio. Em vez de
 declarar o caminho principal "pronto" sem olhar, ele ganhou quatro testes de
 componente que montam o resumo à mão — dois blocos viram dois cartões, uma
 seção sem itens não vira cartão vazio, e os controles são os do sistema.
+
+## As sete ferramentas da barra lateral
+
+Caixa de entrada, Salvos, Threads seguidas, Decisões, Tarefas, Formulários e
+Conhecimento: sete painéis que abrem do mesmo lugar e que, vistos lado a lado,
+pareciam sete produtos. A doença era a mesma nos sete, e tem um nome.
+
+### Uma regra que vestia campo e botão junto
+
+Em cinco deles existia uma regra assim:
+
+```scss
+.task-panel select,
+.task-panel button {
+  border: 1px solid var(--vc-line);
+  border-radius: var(--vc-radius-sm);
+  padding: 0.25rem 0.5rem;
+}
+```
+
+Um `<select>` e um `<button>` com a mesma borda, o mesmo raio e o mesmo
+enchimento. O efeito aparecia dos dois lados: os filtros desciam para a altura
+de um botão pequeno — 32px medidos na tela, onde um campo do sistema tem 40 —
+e os botões subiam para a aparência de um campo. No Conhecimento o resultado
+era o pior possível: **"Nova coleção" parecia uma caixa de texto vazia**. No
+painel de Formulários a regra não dava altura nenhuma, e os botões saíam com
+**26px**.
+
+Medido antes: 2 selects de 36 na Caixa, 3 de 32 em Decisões, 2 de 32 em
+Tarefas, botões de 26 em Formulários e de 28 em Salvos. Nenhum número desses
+está na escala.
+
+### O que entrou no sistema em vez de em cada painel
+
+Três coisas, para que os painéis parem de inventar:
+
+- **A variante compacta.** `size="sm"` no campo, no select e no botão, todos
+  em `--vc-control-height-sm`. Uma barra de filtros num painel de 300px não
+  comporta três controles de 40px com rótulo; comporta três de 36 sem.
+- **`.vc-row-action`.** A ação que mora dentro de uma linha de lista —
+  "Marcar lido", "Abrir origem", "Concluir", "Remover". Não é um `vc-button`:
+  numa lista densa, cinco botões de 40px por item afogam o item. Alvo de
+  clique de `--vc-density-row`, cor discreta, fundo só no hover, e uma
+  variante `--danger` para o que apaga. Doze botões em cinco painéis usavam,
+  cada um, a sua própria versão disso.
+- **As abas de verdade em Salvos.** "Pendentes / Concluídos" eram dois botões
+  com `role="tab"` escritos à mão. Tinham o papel de ARIA e não a promessa
+  dele: não andavam com as setas do teclado. Agora usam a peça `vc-tabs`, que
+  já traz setas, Home e End.
+
+### O painel de Formulários
+
+O maior dos sete: 23 controles crus num construtor de formulários inteiro
+(título, campos, revisores, modo de aprovação, resultado, responder, aprovar,
+arquivar), tudo numa coluna corrida sem um título de seção.
+
+Refeito em blocos: **Campos** (cada campo com moldura própria, porque são
+quatro controles que pertencem um ao outro), **Revisores**, **Aprovação**, e a
+prévia. Medido depois: 9 campos, todos 40px e todos `vc-field__control`;
+botões de 36 e as ações de linha em 34.
+
+Dois defeitos só apareceram ao olhar a tela, depois de pronto: o bloco de
+campos tinha herdado como título o rótulo de um campo — dizia **"Rótulo"** —
+e o bloco de Revisores, num canal sem membros, ficava com a legenda e mais
+nada, 18px de altura e a cara de algo que falhou. Os dois ganharam chave
+própria (`form.fields`, `form.reviewersEmpty`).
+
+### A suíte estava a estourar o relógio
+
+No meio disto, três testes passaram a falhar sem que nada neles mudasse:
+`Test timed out in 5000ms`. Não era defeito do código — é que a suíte de
+camadas lê os mesmos arquivos dezenas de vezes (78 chamadas a `leia()` e três
+varreduras do projeto inteiro), e cada `it()` refazia tudo. Com o projeto
+crescendo, passou do limite. Leitura e varredura agora ficam guardadas; o
+arquivo que era o mais lento voltou a correr em milissegundos.

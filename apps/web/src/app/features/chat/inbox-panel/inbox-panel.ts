@@ -4,11 +4,12 @@ import { ui } from '../../../core/i18n/strings';
 import { InboxStore } from '../../../core/services/inbox.store';
 import { IconButton } from '../../../shared/ui';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Select } from '../../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-inbox-panel',
   standalone: true,
-  imports: [IconButton, EmptyState],
+  imports: [IconButton, EmptyState, Select],
   template: `
     <section class="inbox-panel" [attr.aria-label]="ui.inboxTitle">
       <header class="vc-panel__head">
@@ -23,7 +24,12 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       <p class="inbox-panel__lead">{{ ui.inboxHint }}</p>
 
       <div class="inbox-panel__filters" role="group" [attr.aria-label]="ui.inboxFilters">
-        <select [value]="inbox.typeFilter()" (change)="onType($event)" [attr.aria-label]="ui.inboxFilters">
+        <vc-select
+          size="sm"
+          [ariaLabel]="ui.inboxFilters"
+          [value]="inbox.typeFilter()"
+          (valueChange)="onType($event)"
+        >
           <option value="">{{ ui.inboxTypeAll }}</option>
           <option value="announcement">{{ ui.inboxKindAnnouncement }}</option>
           <option value="mention">{{ ui.inboxKindMention }}</option>
@@ -33,12 +39,17 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
           <option value="saved">{{ ui.inboxKindSaved }}</option>
           <option value="commitment">{{ ui.inboxKindCommitment }}</option>
           <option value="task">{{ ui.inboxKindTask }}</option>
-        </select>
-        <select [value]="inbox.stateFilter()" (change)="onState($event)" [attr.aria-label]="ui.inboxStateOpen">
+        </vc-select>
+        <vc-select
+          size="sm"
+          [ariaLabel]="ui.inboxStateOpen"
+          [value]="inbox.stateFilter()"
+          (valueChange)="onState($event)"
+        >
           <option value="open">{{ ui.inboxStateOpen }}</option>
           <option value="snoozed">{{ ui.inboxStateSnoozed }}</option>
           <option value="all">{{ ui.inboxStateAll }}</option>
-        </select>
+        </vc-select>
       </div>
 
       @if (inbox.loading() && !inbox.items().length) {
@@ -77,13 +88,13 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
                 </button>
                 <div class="inbox-panel__actions">
                   @if (canRead(item)) {
-                    <button type="button" (click)="inbox.markRead(item)">{{ ui.inboxMarkRead }}</button>
-                    <button type="button" (click)="inbox.markUnread(item)">{{ ui.inboxMarkUnread }}</button>
+                    <button type="button" class="vc-row-action" (click)="inbox.markRead(item)">{{ ui.inboxMarkRead }}</button>
+                    <button type="button" class="vc-row-action" (click)="inbox.markUnread(item)">{{ ui.inboxMarkUnread }}</button>
                   }
                   @if (item.snoozedUntil) {
-                    <button type="button" (click)="inbox.unsnooze(item)">{{ ui.inboxUnsnooze }}</button>
+                    <button type="button" class="vc-row-action" (click)="inbox.unsnooze(item)">{{ ui.inboxUnsnooze }}</button>
                   } @else {
-                    <button type="button" (click)="inbox.snooze(item)">{{ ui.inboxSnooze }}</button>
+                    <button type="button" class="vc-row-action" (click)="inbox.snooze(item)">{{ ui.inboxSnooze }}</button>
                   }
                 </div>
               </div>
@@ -122,14 +133,20 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
     .inbox-panel__header p, .inbox-panel__open small, .inbox-panel__open span {
       color: var(--vc-ink-muted);
     }
-    .inbox-panel__filters select, .inbox-panel__actions button, .inbox-panel__more {
-      font: inherit;
-      color: var(--vc-ink);
-      background: var(--vc-surface-elevated);
+    /* Vestia o select do filtro e as acoes do item com a mesma regra. Os
+       filtros sao vc-select agora e as acoes usam .vc-row-action; aqui fica
+       so o "Carregar mais", que e o unico botao proprio deste painel. */
+    .inbox-panel__more {
+      align-self: flex-start;
+      min-height: var(--vc-control-height-sm);
+      padding: 0 var(--vc-space-3);
       border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      min-height: 2.25rem;
-      padding: 0 var(--vc-space-2);
+      border-radius: var(--vc-radius-md);
+      background: var(--vc-surface-elevated);
+      color: var(--vc-ink);
+      font: inherit;
+      font-size: var(--vc-text-sm);
+      cursor: pointer;
     }
     .inbox-panel__list {
       list-style: none;
@@ -163,13 +180,10 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       padding: var(--vc-space-2);
       cursor: pointer;
     }
-    .inbox-panel__open:focus-visible, .inbox-panel__actions button:focus-visible, .inbox-panel__filters select:focus-visible {
-      outline: 2px solid var(--vc-brand);
-      outline-offset: 2px;
-    }
+    /* O anel de foco vem do :focus-visible global, com !important: estas
+       tres repeticoes nao acrescentavam nada. */
     .inbox-panel__status { margin: 0; color: var(--vc-ink-muted); }
     .inbox-panel__actions { flex-wrap: wrap; justify-content: flex-start; }
-    .inbox-panel__more { align-self: flex-start; }
   `,
 })
 export class InboxPanel {
@@ -200,12 +214,11 @@ export class InboxPanel {
     return item.kind === 'mention' || item.kind === 'dm' || item.kind === 'thread' || item.kind === 'topic';
   }
 
-  onType(event: Event): void {
-    this.inbox.setType((event.target as HTMLSelectElement).value);
+  onType(value: string): void {
+    this.inbox.setType(value);
   }
 
-  onState(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  onState(value: string): void {
     if (value === 'open' || value === 'snoozed' || value === 'all') {
       this.inbox.setState(value);
     }

@@ -39,8 +39,8 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
                 <vc-badge tone="accent">{{ item.unreadCount }}</vc-badge>
               }
               <div class="followed-threads-panel__actions">
-                <button type="button" (click)="followed.jumpToThread(item)">{{ ui.threadFollowJump }}</button>
-                <button type="button" (click)="followed.unfollow(item.threadId)">{{ ui.threadFollowUnfollow }}</button>
+                <button type="button" class="vc-row-action" (click)="followed.jumpToThread(item)">{{ ui.threadFollowJump }}</button>
+                <button type="button" class="vc-row-action" (click)="followed.unfollow(item.threadId)">{{ ui.threadFollowUnfollow }}</button>
               </div>
             </li>
           }

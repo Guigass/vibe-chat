@@ -4,11 +4,12 @@ import { SavedMessageItem } from '../../../shared/models/chat.models';
 import { IconButton } from '../../../shared/ui';
 import { ui } from '../../../core/i18n/strings';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Tabs } from '../../../shared/ui/tabs/tabs';
 
 @Component({
   selector: 'vc-saved-panel',
   standalone: true,
-  imports: [IconButton, EmptyState],
+  imports: [IconButton, EmptyState, Tabs],
   template: `
     <section class="saved-panel" [attr.aria-label]="ui.savedMessages">
       <header class="vc-panel__head">
@@ -18,26 +19,16 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
         </vc-icon-button>
       </header>
 
-      <div class="saved-panel__filters" role="tablist" [attr.aria-label]="ui.savedFilter">
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="!saved.showCompleted()"
-          [class.is-active]="!saved.showCompleted()"
-          (click)="saved.setShowCompleted(false)"
-        >
-          {{ ui.savedPending }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="saved.showCompleted()"
-          [class.is-active]="saved.showCompleted()"
-          (click)="saved.setShowCompleted(true)"
-        >
-          {{ ui.savedDone }}
-        </button>
-      </div>
+      <!-- A peca de abas do sistema, e nao dois botoes com role="tab" a mao:
+           estes nao andavam com as setas do teclado, que e o que um tablist
+           promete a quem navega sem rato. -->
+      <vc-tabs
+        class="saved-panel__filters"
+        [attr.aria-label]="ui.savedFilter"
+        [tabs]="abas"
+        [active]="saved.showCompleted() ? 'done' : 'pending'"
+        (activeChange)="saved.setShowCompleted($event === 'done')"
+      />
 
       @if (saved.loading()) {
         <p class="saved-panel__status">{{ ui.loading }}</p>
@@ -79,12 +70,12 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
               </div>
               <div class="saved-panel__actions">
                 @if (!item.messageRemoved) {
-                  <button type="button" (click)="saved.jumpToSaved(item)">{{ ui.savedJump }}</button>
+                  <button type="button" class="vc-row-action" (click)="saved.jumpToSaved(item)">{{ ui.savedJump }}</button>
                 }
-                <button type="button" (click)="saved.toggleComplete(item)">
+                <button type="button" class="vc-row-action" (click)="saved.toggleComplete(item)">
                   {{ item.completedAt ? ui.savedReopen : ui.savedComplete }}
                 </button>
-                <button type="button" (click)="saved.unsaveMessage(item.messageId)">{{ ui.remove }}</button>
+                <button type="button" class="vc-row-action" (click)="saved.unsaveMessage(item.messageId)">{{ ui.remove }}</button>
               </div>
             </li>
           }
@@ -104,27 +95,7 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 
 
-    .saved-panel__filters {
-      display: flex;
-      gap: var(--vc-space-2);
-    }
-
-    .saved-panel__filters button {
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: transparent;
-      color: var(--vc-text-muted);
-      cursor: pointer;
-    }
-
-    .saved-panel__filters button.is-active {
-      color: var(--vc-text);
-      border-color: var(--vc-border);
-      background: var(--vc-surface-raised);
-    }
+    /* As abas vinham com borda, raio e cor proprios. A peca ja os traz. */
 
     .saved-panel__status {
       margin: 0;
@@ -198,6 +169,11 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
   `,
 })
 export class SavedPanel {
+  readonly abas = [
+    { id: 'pending', label: ui.savedPending },
+    { id: 'done', label: ui.savedDone },
+  ];
+
   readonly ui = ui;
   readonly saved = inject(SavedStore);
   readonly noteDrafts = signal<Record<string, string>>({});

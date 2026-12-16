@@ -4,11 +4,13 @@ import { TaskStore } from '../../../core/services/task.store';
 import { TaskItem, TaskListState, TaskView } from '../../../core/api/task-api.service';
 import { IconButton } from '../../../shared/ui/icon-button/icon-button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Select } from '../../../shared/ui/select/select';
+import { Button } from '../../../shared/ui/button/button';
 
 @Component({
   selector: 'vc-task-panel',
   standalone: true,
-  imports: [IconButton, EmptyState],
+  imports: [IconButton, EmptyState, Select, Button],
   template: `
     <section class="task-panel" [attr.aria-label]="ui.taskPanel" data-testid="task-panel">
       <header class="vc-panel__head">
@@ -19,17 +21,27 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
       </header>
       <p class="task-panel__hint">{{ ui.taskCommentsHint }}</p>
       <div class="task-panel__filters" role="group" [attr.aria-label]="ui.taskPanel">
-        <select [value]="tasks.viewFilter()" (change)="onView($event)" [attr.aria-label]="ui.taskFilterWorkspace">
+        <vc-select
+          size="sm"
+          [ariaLabel]="ui.taskFilterWorkspace"
+          [value]="tasks.viewFilter()"
+          (valueChange)="onView($event)"
+        >
           <option value="workspace">{{ ui.taskFilterWorkspace }}</option>
           <option value="channel">{{ ui.taskFilterChannel }}</option>
           <option value="mine">{{ ui.taskFilterMine }}</option>
-        </select>
-        <select [value]="tasks.stateFilter()" (change)="onState($event)" [attr.aria-label]="ui.taskFilterActive">
+        </vc-select>
+        <vc-select
+          size="sm"
+          [ariaLabel]="ui.taskFilterActive"
+          [value]="tasks.stateFilter()"
+          (valueChange)="onState($event)"
+        >
           <option value="active">{{ ui.taskFilterActive }}</option>
           <option value="completed">{{ ui.taskFilterCompleted }}</option>
           <option value="all">{{ ui.taskFilterAll }}</option>
-        </select>
-        <button type="button" data-testid="task-new" (click)="tasks.beginGlobal()">{{ ui.taskNew }}</button>
+        </vc-select>
+        <vc-button size="sm" type="button" testId="task-new" (click)="tasks.beginGlobal()">{{ ui.taskNew }}</vc-button>
       </div>
       @if (tasks.loading()) {
         <p class="task-panel__hint">{{ ui.loading }}</p>
@@ -68,14 +80,14 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
               }
               <div class="task-panel__actions">
                 @if (!item.sourceRedacted) {
-                  <button type="button" (click)="tasks.openOrigin(item)">{{ ui.taskOpenOrigin }}</button>
+                  <button type="button" class="vc-row-action" (click)="tasks.openOrigin(item)">{{ ui.taskOpenOrigin }}</button>
                 } @else {
                   <p>{{ ui.taskSourceRemoved }}</p>
                 }
                 @if (item.state === 'completed') {
-                  <button type="button" (click)="tasks.reopen(item)">{{ ui.taskReopen }}</button>
+                  <button type="button" class="vc-row-action" (click)="tasks.reopen(item)">{{ ui.taskReopen }}</button>
                 } @else {
-                  <button type="button" data-testid="task-complete" (click)="tasks.complete(item)">{{ ui.taskComplete }}</button>
+                  <button type="button" class="vc-row-action" data-testid="task-complete" (click)="tasks.complete(item)">{{ ui.taskComplete }}</button>
                 }
               </div>
             </li>
@@ -98,15 +110,10 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
     .task-panel__hint { color: var(--vc-ink-muted); font-size: var(--vc-text-sm); }
     .task-panel__filters,
     .task-panel__actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
-    .task-panel select,
-    .task-panel button {
-      font: inherit;
-      color: var(--vc-ink);
-      background: var(--vc-surface);
-      border: 1px solid var(--vc-line);
-      border-radius: var(--vc-radius-sm);
-      padding: 0.25rem 0.5rem;
-    }
+    /* A regra que vivia aqui vestia select E button com a mesma borda e o
+       mesmo raio, e dava aos filtros a altura de um botao pequeno — 32px —
+       em vez da de um campo. Os filtros sao vc-select agora, as acoes de item
+       usam .vc-row-action, e "Nova tarefa" e um vc-button. */
     .task-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-2); }
     .task-panel li { display: grid; gap: 0.25rem; }
     .task-panel label { display: flex; gap: 0.4rem; align-items: flex-start; font-size: var(--vc-text-sm); }
@@ -116,13 +123,11 @@ export class TaskPanel {
   readonly ui = ui;
   readonly tasks = inject(TaskStore);
 
-  onView(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  onView(value: string): void {
     this.tasks.setView(value === 'channel' || value === 'mine' ? value as TaskView : 'workspace');
   }
 
-  onState(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  onState(value: string): void {
     const state: TaskListState = value === 'completed' || value === 'all' ? value : 'active';
     this.tasks.setState(state);
   }
