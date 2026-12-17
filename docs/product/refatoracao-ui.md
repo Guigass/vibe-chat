@@ -2502,3 +2502,19 @@ fazê-lo acrescentei I/O a uma suíte que já roçava os 5 s de limite — dois
 testes passaram a falhar uma corrida sim, outra não. As três varreduras da
 árvore e as 78 leituras avulsas passaram a sair de **uma varredura só**: três
 corridas seguidas limpas.
+
+## "Botão de salvar no admin tá super estranho"
+
+Era isto: o rodapé de ações das Configurações é `position: sticky` com fundo
+a 92% e `backdrop-filter: blur(6px)` — e **ancorado em `bottom: 0`**. Quem
+rola naquela página (`main.admin-shell__content`) tem 16px de padding em
+baixo, e o sticky parava nesses 16px.
+
+Resultado medido: a barra acabava em y=873 numa janela de 889. Nos 16px que
+sobravam passava conteúdo **nítido**, fora do blur. O botão lia-se como um
+cartão solto com coisas a escapar debaixo dele.
+
+Ancorada em `bottom: calc(var(--vc-space-4) * -1)`, a barra sela o fundo
+(0px de sobra; o último pixel da janela é o rodapé). E ganhou o
+`padding-bottom` que não tinha: antes eram 16px de folga por cima do botão e
+**zero** por baixo.

@@ -165,10 +165,18 @@
   padding-top: var(--vc-space-4);
   border-top: 1px solid var(--vc-border);
   position: sticky;
-  bottom: 0;
+  /* Nao 0: quem rola aqui tem 16px de padding em baixo, e o sticky ancorado
+     em zero parava nesses 16px -- por baixo da barra passava conteudo
+     nitido, sem o blur, e o botao de salvar lia-se como um cartao solto com
+     coisas a escapar debaixo dele. Ancorada 16px mais abaixo, a barra sela o
+     fundo. */
+  bottom: calc(var(--vc-space-4) * -1);
   background: color-mix(in srgb, var(--vc-surface-elevated) 92%, transparent);
   backdrop-filter: blur(6px);
   z-index: 1;
+
+  /* E o padding devolve ao botao o respiro que ele perdia contra o fundo. */
+  padding-bottom: var(--vc-space-4);
 }
 
 .settings__footer-hint {
