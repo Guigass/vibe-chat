@@ -94,10 +94,18 @@
             @if (moreActions().length) {
               <!-- Enquete e agendamento saem da fila: num menu elas voltam a
                    ter nome, que um icone solto nao dava. -->
-              <vc-icon-button
+              <!-- Botao nativo, e nao <vc-icon-button>: a diretiva do CDK
+                   poe role="button" e tabindex no elemento onde esta, e no
+                   host do componente isso dava um botao dentro de outro
+                   (axe: nested-interactive). Os outros tres menus do projeto
+                   ja o fazem assim. -->
+              <button
+                type="button"
+                class="composer__more"
+                [class.composer__more--on]="moreOpen()"
                 data-testid="composer-more"
-                [label]="ui.composerMore"
-                [pressed]="moreOpen()"
+                [attr.aria-label]="ui.composerMore"
+                [attr.title]="ui.composerMore"
                 aria-haspopup="menu"
                 [cdkMenuTriggerFor]="moreMenu"
                 (cdkMenuOpened)="openMoreMenu()"
@@ -108,7 +116,7 @@
                   <circle cx="12" cy="12" r="1.4" />
                   <circle cx="19" cy="12" r="1.4" />
                 </svg>
-              </vc-icon-button>
+              </button>
             }
             <vc-button
               type="submit"

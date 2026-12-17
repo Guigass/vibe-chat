@@ -71,6 +71,19 @@
       border: 0;
       box-shadow: none;
     }
+    /* Em alto contraste o sistema deita fora box-shadow e as cores que nao
+       vem da sua paleta: o anel da caixa inteira -- que e a sombra acima --
+       simplesmente nao existe, e a regra de cima ja tinha tirado o outline
+       do campo. Resultado: quem liga o alto contraste escrevia sem ver onde
+       estava o foco. Ali o anel volta ao campo, com Highlight, que e a cor
+       que o sistema reserva para isto. */
+    @media (forced-colors: active) {
+      .composer__input-wrap ::ng-deep .vc-field__control:focus,
+      .composer__input-wrap ::ng-deep .vc-field__control:focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px;
+      }
+    }
     .composer__input-wrap vc-mention-autocomplete,
     .composer__input-wrap vc-slash-autocomplete {
       position: absolute;
@@ -172,6 +185,10 @@
       padding: 0.25rem 0.75rem;
       font-size: 0.82rem;
     }
+    /* O botao de mais acoes e o mesmo botao de icone que o clipe ao lado:
+       mesma medida, mesmo raio, mesma cor. Ele nao pode ser um
+       <vc-icon-button> porque leva a diretiva de menu do CDK. */
+    .composer__more,
     .composer__attach {
       position: relative;
       overflow: hidden;
@@ -190,6 +207,16 @@
         color var(--vc-dur-fast) var(--vc-ease-out),
         background var(--vc-dur-fast) var(--vc-ease-out);
     }
+    /* O mesmo estado ligado que .vc-icon-btn--on da aos vizinhos, para a
+       fila nao ter dois botoes a dizer "aberto" de maneiras diferentes. */
+    .composer__more--on,
+    .composer__more--on:hover {
+      color: var(--vc-ink-on-brand);
+      background: var(--vc-accent);
+      border-color: var(--vc-accent);
+    }
+
+    .composer__more:hover,
     .composer__attach:hover {
       color: var(--vc-ink);
       background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
@@ -229,6 +256,7 @@
 
 @media (max-width: 720px) {
   .composer__actions ::ng-deep .vc-icon-btn,
+  .composer__more,
   .composer__attach {
     width: var(--vc-touch);
     height: var(--vc-touch);

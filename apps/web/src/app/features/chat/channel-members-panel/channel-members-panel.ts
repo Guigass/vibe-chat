@@ -79,7 +79,11 @@ import { IncidentBanner } from '../incident-banner/incident-banner';
                       {{ member.presence === 'away' ? ui.statusAway : ui.statusAvailable }}
                     </span>
                   } @else {
-                    <span class="members-panel__ring" [attr.aria-label]="ui.statusOffline"></span>
+                    <!-- Decorativo: um aria-label num span sem role e
+                         proibido, e quem ouve a pagina ja ouviu "Offline" no
+                         cabecalho deste grupo. O ponto do grupo de cima e
+                         aria-hidden pela mesma razao. -->
+                    <span class="members-panel__ring" aria-hidden="true"></span>
                   }
                   @if (!isSelf(member)) {
                     <div class="members-panel__actions">

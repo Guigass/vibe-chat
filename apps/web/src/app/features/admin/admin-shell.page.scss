@@ -102,7 +102,11 @@
 
 .admin-shell__nav-link--active {
   background: color-mix(in srgb, var(--vc-brand) 14%, transparent);
-  color: var(--vc-brand);
+  /* Nao --vc-brand: a marca sobre 14% da marca da 4.22 no tema escuro, e o
+     minimo e 4.5 (axe: color-contrast). --vc-brand-hover e a mesma cor um
+     passo mais afastada do fundo em cada tema -- 9.28 no claro, 8.21 no
+     escuro --, e mantem o item ativo com a cor da casa. */
+  color: var(--vc-brand-hover);
   font-weight: 600;
 }
 
