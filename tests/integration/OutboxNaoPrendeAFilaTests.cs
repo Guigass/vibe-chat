@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VibeChat.BuildingBlocks;
 using VibeChat.Messaging;
-
 using VibeChat.Infrastructure;
 using VibeChat.SharedKernel;
 using VibeChat.TestHost;
@@ -31,36 +30,18 @@ public sealed class OutboxNaoPrendeAFilaTests(VibeChatApiFactory factory)
     [Fact]
     public async Task Um_evento_sem_canal_nao_segura_a_mensagem_que_vem_atras()
     {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<VibeChatDbContext>();
-        var tenant = SeedData.DemoTenantId;
-        var agora = DateTimeOffset.UtcNow;
-
-        // outbox_messages tem FORCE ROW LEVEL SECURITY: sem app.tenant_id na
-        // sessao, o INSERT leva 42501 e nem chega a haver o que processar.
-        var contexto = scope.ServiceProvider.GetRequiredService<ITenantContext>();
-        contexto.SetTenant(tenant);
-        await RlsSession.EnsureAppliedAsync(db, contexto, CancellationToken.None);
-
         // Um evento de incidente como o modulo o escreve: sem tenantId e sem
         // channelId no payload, porque os seus ouvintes sao outros.
-        var semCanal = new OutboxMessage
+        var id = await GravarAsync(outbox =>
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenant,
-            Type = "incident.declared",
-            Payload = $"{{\"incidentId\":\"{Guid.NewGuid()}\",\"status\":\"declared\"}}",
-            OccurredAt = agora.AddMinutes(-10),
-        };
-        db.OutboxMessages.Add(semCanal);
-        await db.SaveChangesAsync();
+            outbox.Type = "incident.declared";
+            outbox.Payload = $"{{\"incidentId\":\"{Guid.NewGuid()}\",\"status\":\"declared\"}}";
+            outbox.OccurredAt = DateTimeOffset.UtcNow.AddMinutes(-10);
+        });
 
         await EscoarAsync();
 
-        var depois = await db.OutboxMessages.IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstAsync(x => x.Id == semCanal.Id);
-
+        var depois = await LerAsync(id);
         depois.ProcessedAt.Should().NotBeNull("um evento sem canal nao tem para onde ser emitido aqui, e ficar pendente cala a fila");
         depois.Error.Should().BeNull();
     }
@@ -68,42 +49,69 @@ public sealed class OutboxNaoPrendeAFilaTests(VibeChatApiFactory factory)
     [Fact]
     public async Task Uma_linha_que_falhou_de_mais_deixa_de_ocupar_a_pagina()
     {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<VibeChatDbContext>();
-        var tenant = SeedData.DemoTenantId;
-        var agora = DateTimeOffset.UtcNow;
-
-        // outbox_messages tem FORCE ROW LEVEL SECURITY: sem app.tenant_id na
-        // sessao, o INSERT leva 42501 e nem chega a haver o que processar.
-        var contexto = scope.ServiceProvider.GetRequiredService<ITenantContext>();
-        contexto.SetTenant(tenant);
-        await RlsSession.EnsureAppliedAsync(db, contexto, CancellationToken.None);
-
         // Um MessageCreatedEvent sem channelId e um defeito a serio, e por isso
         // continua a falhar -- mas com as tentativas ja gastas nao pode voltar
         // a ser reivindicado, ou leva a fila consigo.
-        var envenenada = new OutboxMessage
+        var id = await GravarAsync(outbox =>
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenant,
-            Type = nameof(MessageCreatedEvent),
-            Payload = "{\"messageId\":\"" + Guid.NewGuid() + "\"}",
-            OccurredAt = agora.AddHours(-2),
-            Attempts = 20,
-            Error = "Outbox payload missing tenantId",
-        };
-        db.OutboxMessages.Add(envenenada);
-        await db.SaveChangesAsync();
+            outbox.Type = nameof(MessageCreatedEvent);
+            outbox.Payload = "{\"messageId\":\"" + Guid.NewGuid() + "\"}";
+            outbox.OccurredAt = DateTimeOffset.UtcNow.AddHours(-2);
+            outbox.Attempts = 20;
+            outbox.Error = "Outbox payload missing tenantId";
+        });
 
         await EscoarAsync();
 
-        var depois = await db.OutboxMessages.IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstAsync(x => x.Id == envenenada.Id);
-
+        var depois = await LerAsync(id);
         depois.Attempts.Should().Be(20, "passado o teto ela nem chega a ser reivindicada");
         depois.ProcessedAt.Should().BeNull("nao se marca como entregue o que nunca foi entregue");
         depois.Error.Should().NotBeNull("o erro fica gravado para quem a for investigar");
+    }
+
+    /* outbox_messages tem FORCE ROW LEVEL SECURITY, e o SET LOCAL que poe o
+       app.tenant_id na sessao exige uma transacao -- EnsureAppliedAsync abre-a
+       se nao houver. Sem o commit explicito, o SaveChangesAsync nao fecha nada:
+       a linha fica por confirmar e bloqueada, e a ligacao do processador, que e
+       outra, nao a chega a ver. O primeiro teste nasceu a falhar exatamente
+       assim, a dizer que a linha nao foi processada quando ela nem existia
+       ainda para quem a devia processar. */
+    private async Task<Guid> GravarAsync(Action<OutboxMessage> encher)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VibeChatDbContext>();
+        var contexto = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+        contexto.SetTenant(SeedData.DemoTenantId);
+        await RlsSession.EnsureAppliedAsync(db, contexto, CancellationToken.None);
+
+        var linha = new OutboxMessage
+        {
+            Id = Guid.NewGuid(),
+            TenantId = SeedData.DemoTenantId,
+            Type = string.Empty,
+            Payload = "{}",
+            OccurredAt = DateTimeOffset.UtcNow,
+        };
+        encher(linha);
+        db.OutboxMessages.Add(linha);
+        await db.SaveChangesAsync();
+        await db.Database.CommitTransactionAsync();
+        return linha.Id;
+    }
+
+    private async Task<OutboxMessage> LerAsync(Guid id)
+    {
+        // Scope novo: depois do COMMIT os valores LOCAL desaparecem e a sessao
+        // fica vazia de proposito, logo a leitura precisa do seu proprio SET.
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VibeChatDbContext>();
+        var contexto = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+        contexto.SetTenant(SeedData.DemoTenantId);
+        await RlsSession.EnsureAppliedAsync(db, contexto, CancellationToken.None);
+
+        return await db.OutboxMessages.IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstAsync(x => x.Id == id);
     }
 
     /* Um ProcessBatchAsync so ve 20 linhas, e numa base partilhada entre
