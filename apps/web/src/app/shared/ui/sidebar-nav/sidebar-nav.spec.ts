@@ -81,9 +81,32 @@ describe('SidebarNav (B-184)', () => {
     expect(root.querySelector('[data-testid="contact-sections"]')).toBeTruthy();
     expect(root.textContent).toContain('Vendas');
     expect(root.textContent).toContain('TI');
-    expect(root.textContent).toContain('Sem grupo');
+    // Com grupo por onde escolher o cabecalho serve; o nome e o mesmo que os
+    // canais sem espaco ja levavam, e nao a falta de um grupo.
+    expect(root.textContent).toContain('Outros');
+    expect(root.textContent).not.toContain('Sem grupo');
     expect(root.textContent).toContain('Carol');
     expect(root.querySelectorAll('.vc-sidebar-nav__member').length).toBe(3);
+  });
+
+  it('nao poe cabecalho quando nao ha grupo nenhum por onde escolher', () => {
+    fixture.componentRef.setInput('contactSections', [
+      {
+        groupId: null,
+        name: null,
+        kind: null,
+        members: [{ userId: 'u-1', displayName: 'Alice', role: 'Member', email: 'alice@example.com' }],
+      },
+    ] as ContactSection[]);
+    fixture.detectChanges();
+    fixture.componentInstance.startConversation();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    // "Membros" ja diz o que a lista e; por baixo nao fica um segundo titulo.
+    expect(root.querySelector('[data-testid="contact-sections"]')).toBeTruthy();
+    expect(root.querySelector('.vc-sidebar-nav__section-toggle')).toBeNull();
+    expect(root.textContent).toContain('Alice');
   });
 
   it('traz o diretorio de volta quando se filtra', () => {

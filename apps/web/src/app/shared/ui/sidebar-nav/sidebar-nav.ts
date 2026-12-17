@@ -235,20 +235,22 @@ function matchesFilter(text: string, query: string): boolean {
           }
           @for (section of filteredContactSections(); track sectionKey(section)) {
             <div class="vc-sidebar-nav__space" [attr.data-testid]="'contact-section'">
-              <button
-                type="button"
-                class="vc-sidebar-nav__section-toggle"
-                [attr.aria-expanded]="!isCollapsed(section)"
-                [attr.aria-label]="sectionToggleLabel(section)"
-                (click)="toggleSection(section)"
-              >
-                <span>{{ sectionTitle(section) }}</span>
-                @if (section.kind === 'department' || section.kind === 'personal') {
-                  <span class="vc-sidebar-nav__section-kind">
-                    {{ section.kind === 'department' ? ui.contactsDepartment : ui.contactsPersonal }}
-                  </span>
-                }
-              </button>
+              @if (showSectionLabels()) {
+                <button
+                  type="button"
+                  class="vc-sidebar-nav__section-toggle"
+                  [attr.aria-expanded]="!isCollapsed(section)"
+                  [attr.aria-label]="sectionToggleLabel(section)"
+                  (click)="toggleSection(section)"
+                >
+                  <span>{{ sectionTitle(section) }}</span>
+                  @if (section.kind === 'department' || section.kind === 'personal') {
+                    <span class="vc-sidebar-nav__section-kind">
+                      {{ section.kind === 'department' ? ui.contactsDepartment : ui.contactsPersonal }}
+                    </span>
+                  }
+                </button>
+              }
               @if (section.kind === 'personal' && section.groupId && !isCollapsed(section)) {
                 <div class="vc-sidebar-nav__form-actions">
                   @if (renamingId() === section.groupId) {
@@ -464,28 +466,23 @@ export class SidebarNav {
   readonly confidentialAck = signal(false);
   readonly pickerOpen = signal(false);
 
-  /* The picker lives inside the members section, which only renders when there
-     is someone to pick. Without this guard the button would open nothing. */
-  /* Em repouso a rail e Conversas e Ferramentas, como no desenho: o diretorio
-   * de pessoas vem quando se pede, pelo filtro ou pelo botao de compor. Na
-   * rail estreita nao ha nem um nem outro, e por isso as caras ficam. */
+  /* Em repouso a rail e Conversas e Ferramentas: as pessoas vem quando se
+   * pede, pelo filtro ou pelo botao de compor -- que vive dentro da seccao de
+   * membros, e sem isto nao abriria nada. Na rail estreita nao ha nenhum dos
+   * dois, e por isso as caras ficam. */
   readonly peopleOpen = computed(
     () => this.hasFilter() || this.pickerOpen() || this.personalOpen(),
   );
 
-  readonly canStartConversation = computed(
-    () => this.members().length > 0 || this.contactSections().length > 0,
-  );
+  readonly canStartConversation = computed(() => this.members().length > 0 || this.contactSections().length > 0);
 
   startConversation(): void {
     // A filter in place can hide the very section the picker sits in.
     this.filterQuery.set('');
     this.pickerOpen.set(true);
     queueMicrotask(() => {
-      // O ?. no metodo nao e paranoia: o jsdom nao implementa scrollIntoView,
-      // e a chamada corre fora do teste -- num microtask e num handler de
-      // tecla -- onde a excecao escapa e so aparece no fim da suite, como
-      // "unhandled error", com o aviso de que pode dar falso positivo.
+      // O ?. nao e paranoia: o jsdom nao implementa scrollIntoView, e aqui a
+      // excecao escaparia para fora do teste, num microtask.
       document
         .querySelector('[data-testid="group-dm-picker"]')
         ?.scrollIntoView?.({ block: 'nearest' });
@@ -496,12 +493,13 @@ export class SidebarNav {
   readonly renamingId = signal<string | null>(null);
   readonly renameValue = signal('');
   readonly confirmDeleteId = signal<string | null>(null);
-  /* A space name only tells you something when there is a choice of space.
-   * With one named space the labels are noise, and the rail reads as the
-   * screens draw it: a single "Conversas", channels and DMs together. */
-  readonly showSpaceLabels = computed(
-    () => this.filteredGroups().filter((group) => group.space).length > 1,
-  );
+  /* Um nome de grupo so diz alguma coisa quando ha grupo por onde escolher.
+   * Vale para os espacos e, abaixo, para as pessoas -- onde a unica seccao se
+   * chamava "Sem grupo", a nomear a falta de uma coisa que quem abre o seletor
+   * nem sabe que existe, logo debaixo de "Membros", que ja dizia o que e. */
+  readonly showSpaceLabels = computed(() => this.filteredGroups().filter((group) => group.space).length > 1);
+
+  readonly showSectionLabels = computed(() => this.filteredContactSections().some((s) => s.name?.trim()));
 
   readonly collapsed = signal<ReadonlySet<string>>(new Set());
   readonly peopleDraft = signal<Record<string, string[]>>({});
@@ -581,14 +579,12 @@ export class SidebarNav {
   }
 
   memberInitial(member: WorkspaceMember): string {
-    const trimmed = member.displayName.trim();
-    return trimmed ? trimmed.charAt(0) : '?';
+    return member.displayName.trim().charAt(0) || '?';
   }
 
-  /* O botao tem aria-label, e um elemento com aria-label faz o leitor de
-     tela ignorar o que esta dentro dele: o ponto de presenca aqui nao tem
-     como se anunciar por si. Entra no rotulo, que serve tambem de dica na
-     barra estreita -- ali a cor era a unica pista de quem estava la. */
+  /* O aria-label do botao faz o leitor de tela ignorar o que esta dentro:
+     o ponto de presenca nao se anuncia por si, e entra no rotulo -- que na
+     barra estreita e a unica pista de quem esta la, alem da cor. */
   memberLabel(member: WorkspaceMember): string {
     const nome = fillTemplate(ui.navMessageTo, { name: member.displayName });
     return `${nome}, ${presenceLabel(this.presenceOf(member.userId))}`;
@@ -599,7 +595,7 @@ export class SidebarNav {
   }
 
   sectionTitle(section: ContactSection): string {
-    return section.name?.trim() || ui.contactsUngrouped;
+    return section.name?.trim() || ui.navOthers;
   }
 
   sectionToggleLabel(section: ContactSection): string {

@@ -809,7 +809,6 @@ export const ui = {
   navGroupDmHint: $localize`:@@nav.groupDmHint:Selecione 2 ou mais para um grupo`,
   navOpenConversation: $localize`:@@nav.openConversation:Abrir conversa`,
   navMessageTo: $localize`:@@nav.messageTo:Mensagem para %name%`,
-  contactsUngrouped: $localize`:@@contacts.ungrouped:Sem grupo`,
   contactsDepartment: $localize`:@@contacts.department:Departamento`,
   contactsPersonal: $localize`:@@contacts.personal:Pessoal`,
   contactsNewPersonal: $localize`:@@contacts.newPersonal:Novo grupo pessoal`,
