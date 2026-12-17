@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VibeChat.BuildingBlocks;
 using VibeChat.Messaging;
+
 using VibeChat.Infrastructure;
 using VibeChat.SharedKernel;
 using VibeChat.TestHost;
@@ -35,6 +36,12 @@ public sealed class OutboxNaoPrendeAFilaTests(VibeChatApiFactory factory)
         var tenant = SeedData.DemoTenantId;
         var agora = DateTimeOffset.UtcNow;
 
+        // outbox_messages tem FORCE ROW LEVEL SECURITY: sem app.tenant_id na
+        // sessao, o INSERT leva 42501 e nem chega a haver o que processar.
+        var contexto = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+        contexto.SetTenant(tenant);
+        await RlsSession.EnsureAppliedAsync(db, contexto, CancellationToken.None);
+
         // Um evento de incidente como o modulo o escreve: sem tenantId e sem
         // channelId no payload, porque os seus ouvintes sao outros.
         var semCanal = new OutboxMessage
@@ -48,8 +55,7 @@ public sealed class OutboxNaoPrendeAFilaTests(VibeChatApiFactory factory)
         db.OutboxMessages.Add(semCanal);
         await db.SaveChangesAsync();
 
-        var processor = factory.Services.GetRequiredService<OutboxProcessor>();
-        await processor.ProcessBatchAsync(CancellationToken.None);
+        await EscoarAsync();
 
         var depois = await db.OutboxMessages.IgnoreQueryFilters()
             .AsNoTracking()
@@ -67,6 +73,12 @@ public sealed class OutboxNaoPrendeAFilaTests(VibeChatApiFactory factory)
         var tenant = SeedData.DemoTenantId;
         var agora = DateTimeOffset.UtcNow;
 
+        // outbox_messages tem FORCE ROW LEVEL SECURITY: sem app.tenant_id na
+        // sessao, o INSERT leva 42501 e nem chega a haver o que processar.
+        var contexto = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+        contexto.SetTenant(tenant);
+        await RlsSession.EnsureAppliedAsync(db, contexto, CancellationToken.None);
+
         // Um MessageCreatedEvent sem channelId e um defeito a serio, e por isso
         // continua a falhar -- mas com as tentativas ja gastas nao pode voltar
         // a ser reivindicado, ou leva a fila consigo.
@@ -83,8 +95,7 @@ public sealed class OutboxNaoPrendeAFilaTests(VibeChatApiFactory factory)
         db.OutboxMessages.Add(envenenada);
         await db.SaveChangesAsync();
 
-        var processor = factory.Services.GetRequiredService<OutboxProcessor>();
-        await processor.ProcessBatchAsync(CancellationToken.None);
+        await EscoarAsync();
 
         var depois = await db.OutboxMessages.IgnoreQueryFilters()
             .AsNoTracking()
@@ -93,5 +104,20 @@ public sealed class OutboxNaoPrendeAFilaTests(VibeChatApiFactory factory)
         depois.Attempts.Should().Be(20, "passado o teto ela nem chega a ser reivindicada");
         depois.ProcessedAt.Should().BeNull("nao se marca como entregue o que nunca foi entregue");
         depois.Error.Should().NotBeNull("o erro fica gravado para quem a for investigar");
+    }
+
+    /* Um ProcessBatchAsync so ve 20 linhas, e numa base partilhada entre
+       testes as 20 mais antigas podem nem ser as nossas. Escoar ate a fila
+       parar de andar e o que WebhookFanoutIntegrationTests ja faz. */
+    private async Task EscoarAsync()
+    {
+        var processor = factory.Services.GetRequiredService<OutboxProcessor>();
+        for (var i = 0; i < 12; i++)
+        {
+            if (await processor.ProcessBatchAsync(CancellationToken.None) == 0)
+            {
+                return;
+            }
+        }
     }
 }
