@@ -2450,3 +2450,13 @@ inteiro. Medido depois: 76px, uma linha, título 199px, busca 288px, ações
 `vc-shell-search` mede 0x0, e por isso uma soma das larguras dos filhos
 diretos do cabeçalho dava 637px — dentro dos 788 — enquanto o conteúdo real,
 contado através do host, eram 989.
+
+## Filtros de painel: três selects, três larguras
+
+Em "Decisões e ações": 123px, 139px e 138px — cada select do tamanho do seu
+rótulo mais comprido, num `flex-wrap`, com o terceiro a quebrar para a linha
+de baixo com uma largura que não batia com nenhuma das de cima.
+
+Numa grelha de colunas iguais (`repeat(auto-fit, minmax(7.5rem, 1fr))`) eles
+alinham e a fila enche. Medido depois: 166px cada, em duas colunas de 165,5.
+O mesmo valia para o painel de tarefas.

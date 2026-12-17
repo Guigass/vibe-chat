@@ -105,7 +105,16 @@ import { Checkbox } from '../../../shared/ui';
     .task-panel p { margin: 0; }
     .task-panel h2 { font-size: var(--vc-text-sm); }
     .task-panel__hint { color: var(--vc-ink-muted); font-size: var(--vc-text-sm); }
-    .task-panel__filters,
+    /* Tres filtros em flex ficavam com 123px, 139px e 138px -- cada select
+       do tamanho do seu rotulo mais comprido -- e o terceiro quebrava para a
+       linha de baixo com uma largura que nao batia com nenhum dos de cima.
+       Numa grelha de colunas iguais eles alinham, e a fila enche. */
+    .task-panel__filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+      gap: var(--vc-space-2);
+    }
+
     .task-panel__actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
     /* A regra que vivia aqui vestia select E button com a mesma borda e o
        mesmo raio, e dava aos filtros a altura de um botao pequeno — 32px —

@@ -116,7 +116,15 @@ import { Select } from '../../../shared/ui/select/select';
     .commitment-panel p { margin: 0; }
     .commitment-panel h2 { font-size: var(--vc-text-sm); }
     .commitment-panel__hint { color: var(--vc-ink-muted); font-size: var(--vc-text-sm); }
-    .commitment-panel__filters { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
+    /* Tres filtros em flex ficavam com 123px, 139px e 138px -- cada select
+       do tamanho do seu rotulo mais comprido -- e o terceiro quebrava para a
+       linha de baixo com uma largura que nao batia com nenhum dos de cima.
+       Numa grelha de colunas iguais eles alinham, e a fila enche. */
+    .commitment-panel__filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+      gap: var(--vc-space-2);
+    }
     /* Vestia select E button juntos: os tres filtros saiam com 32px, a
        altura de um botao pequeno, e nao a de um campo. */
     .commitment-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-2); }
