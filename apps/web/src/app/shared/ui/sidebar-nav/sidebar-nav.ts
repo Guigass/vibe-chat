@@ -222,29 +222,14 @@ function matchesFilter(text: string, query: string): boolean {
           >
             {{ pickerOpen() ? ui.navCancelConversation : ui.navNewConversation }}
           </button>
-          @if (pickerOpen()) {
-            <div class="vc-sidebar-nav__picker" data-testid="group-dm-picker">
-              @if (selectedIds().length) {
-                <div class="vc-sidebar-nav__chips">
-                  @for (member of selectedMembers(); track member.userId) {
-                    <button type="button" class="vc-sidebar-nav__chip" (click)="togglePick(member.userId)">
-                      {{ member.displayName }}
-                      <span aria-hidden="true">×</span>
-                    </button>
-                  }
-                </div>
+          @if (pickerOpen() && selectedIds().length) {
+            <div class="vc-sidebar-nav__chips" data-testid="group-dm-picked">
+              @for (member of selectedMembers(); track member.userId) {
+                <button type="button" class="vc-sidebar-nav__chip" (click)="togglePick(member.userId)">
+                  {{ member.displayName }}
+                  <span aria-hidden="true">×</span>
+                </button>
               }
-              <p class="vc-sidebar-nav__picker-hint">
-                {{ selectedIds().length >= 2 ? ui.navGroupDm : ui.navGroupDmHint }}
-              </p>
-              <vc-button
-                type="button"
-                testId="group-dm-open"
-                [disabled]="selectedIds().length === 0"
-                (click)="confirmPicker()"
-              >
-                {{ ui.navOpenConversation }}
-              </vc-button>
             </div>
           }
           @for (section of filteredContactSections(); track sectionKey(section)) {
@@ -333,6 +318,25 @@ function matchesFilter(text: string, query: string): boolean {
               }
             </div>
           }
+          <!-- A dica e o confirmar vivem DEPOIS da lista: estavam 94px acima
+               dela, de modo que se via um botao cinzento a pedir confirmacao
+               antes de haver o que confirmar. Quem escolhe le de cima para
+               baixo: primeiro as pessoas, depois o botao. -->
+          @if (pickerOpen()) {
+            <div class="vc-sidebar-nav__picker" data-testid="group-dm-picker">
+              <p class="vc-sidebar-nav__picker-hint">
+                {{ selectedIds().length >= 2 ? ui.navGroupDm : ui.navGroupDmHint }}
+              </p>
+              <vc-button
+                type="button"
+                testId="group-dm-open"
+                [disabled]="selectedIds().length === 0"
+                (click)="confirmPicker()"
+              >
+                {{ ui.navOpenConversation }}
+              </vc-button>
+            </div>
+          }
         </section>
       } @else if ((compact() || peopleOpen()) && filteredMembers().length) {
         <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navMembers">
@@ -346,29 +350,14 @@ function matchesFilter(text: string, query: string): boolean {
             >
               {{ pickerOpen() ? ui.navCancelConversation : ui.navNewConversation }}
             </button>
-            @if (pickerOpen()) {
-              <div class="vc-sidebar-nav__picker" data-testid="group-dm-picker">
-                @if (selectedIds().length) {
-                  <div class="vc-sidebar-nav__chips">
-                    @for (member of selectedMembers(); track member.userId) {
-                      <button type="button" class="vc-sidebar-nav__chip" (click)="togglePick(member.userId)">
-                        {{ member.displayName }}
-                        <span aria-hidden="true">×</span>
-                      </button>
-                    }
-                  </div>
+            @if (pickerOpen() && selectedIds().length) {
+              <div class="vc-sidebar-nav__chips" data-testid="group-dm-picked">
+                @for (member of selectedMembers(); track member.userId) {
+                  <button type="button" class="vc-sidebar-nav__chip" (click)="togglePick(member.userId)">
+                    {{ member.displayName }}
+                    <span aria-hidden="true">×</span>
+                  </button>
                 }
-                <p class="vc-sidebar-nav__picker-hint">
-                  {{ selectedIds().length >= 2 ? ui.navGroupDm : ui.navGroupDmHint }}
-                </p>
-                <vc-button
-                  type="button"
-                  testId="group-dm-open"
-                  [disabled]="selectedIds().length === 0"
-                  (click)="confirmPicker()"
-                >
-                  {{ ui.navOpenConversation }}
-                </vc-button>
               </div>
             }
           }
@@ -403,6 +392,23 @@ function matchesFilter(text: string, query: string): boolean {
               </li>
             }
           </ul>
+          <!-- Como no bloco de cima: confirmar depois de haver o que
+               confirmar, e nao antes da lista. -->
+          @if (pickerOpen() && !compact()) {
+            <div class="vc-sidebar-nav__picker" data-testid="group-dm-picker">
+              <p class="vc-sidebar-nav__picker-hint">
+                {{ selectedIds().length >= 2 ? ui.navGroupDm : ui.navGroupDmHint }}
+              </p>
+              <vc-button
+                type="button"
+                testId="group-dm-open"
+                [disabled]="selectedIds().length === 0"
+                (click)="confirmPicker()"
+              >
+                {{ ui.navOpenConversation }}
+              </vc-button>
+            </div>
+          }
         </section>
       }
     </nav>

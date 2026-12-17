@@ -64,6 +64,8 @@ import {
 } from './shell-viewport';
 import { LocaleService } from '../core/i18n/locale.service';
 import { ui, fillTemplate } from '../core/i18n/strings';
+import { PresenceStatus } from '../shared/models/chat.models';
+import { presenceLabel } from '../shared/status/user-status';
 import { pluralCount } from '../core/i18n/format';
 import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-banner'; import { FederationBanner } from './federation-banner'; import { E2eeBanner } from './e2ee-banner'; import { HuddleControl } from './huddle-control';
 @Component({
@@ -256,6 +258,17 @@ export class ShellPage implements OnInit, OnDestroy {
     return channel?.isDirect ? channel.peerUserId ?? null : null;
   });
   readonly peerStatusLine = computed(() => this.userStatus.lineOf(this.peerUserId()));
+  /* Quem esta do outro lado da conversa esta ou nao esta: a barra dizia-o em
+     palavras, do mesmo tamanho e da mesma cor do resto, e a palavra perdia-se
+     entre os outros rotulos. O ponto le-se de relance. */
+  readonly peerPresence = computed(() => {
+    const id = this.peerUserId();
+    return (id ? this.channels.presence()[id] : null) ?? 'offline';
+  });
+  readonly peerOnline = computed(() => this.peerPresence() === 'online');
+  /* As palavras ja estavam escritas e traduzidas: a presenceLabel resolve-as
+     nas nove linguas, e nao ha chave nova a inventar. */
+  readonly peerPresenceLabel = computed(() => presenceLabel(this.peerPresence() as PresenceStatus));
   readonly canModerateStatus = computed(() => {
     const role = this.channels.activeWorkspace()?.role;
     return role === 'Admin' || role === 'WorkspaceOwner' || role === 'PlatformOwner';

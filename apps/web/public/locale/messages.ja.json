@@ -785,8 +785,8 @@
     "capacity.users": "ユーザー",
     "capacity.window": "期間",
     "capacity.within": "目標内",
-    "catchup.aiFailed": "AIが失敗しました。決定的な一覧は残しています。",
-    "catchup.aiOff": "AI要約はオフです。下の一覧は決定的です。",
+    "catchup.aiFailed": "今回はAI要約が出ませんでした。一覧はそろっています。",
+    "catchup.aiOff": "AI要約はありません。一覧は会話からそのまま作られています。",
     "catchup.aiReady": "要約",
     "catchup.announcement": "アナウンス",
     "catchup.back": "チャットに戻る",
@@ -2153,7 +2153,7 @@
     "threadFollow.toastUndo": "元に戻す",
     "threadFollow.unfollow": "フォロー解除",
     "threadFollow.unreadCount": "未読 %n% 件",
-    "timeline.emptyBody": "最初のメッセージを送ってください。状態は送信中 → 送信済み／保存済みと表示され、偽の永続化はしません。",
+    "timeline.emptyBody": "最初の一通を書くと、ここにチャンネル全員に表示されます。",
     "timeline.emptyTitle": "静かなチャンネル",
     "timeline.jumpLatest": "最新へジャンプ",
     "timeline.jumpLatestCount": "最新へジャンプ · %count%",
@@ -2182,6 +2182,13 @@
     "topics.titlePh": "トピックのタイトル",
     "topics.unfollow": "フォロー解除",
     "typing.many": "%n%人が入力中…",
-    "typing.one": "%name%が入力中…"
+    "typing.one": "%name%が入力中…",
+    "timeline.emptyDmTitle": "ここではまだ話していません",
+    "timeline.emptyDmBody": "ここでのやり取りは二人だけのものです。",
+    "composer.placeholderDm": "へのメッセージ",
+    "admin.statWorkspaces": "ワークスペース",
+    "admin.statChannels": "チャンネル",
+    "admin.groupWorkspace": "ワークスペースの状況",
+    "admin.groupProcessing": "処理状況"
   }
 }

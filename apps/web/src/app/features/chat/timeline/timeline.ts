@@ -66,9 +66,11 @@ const NEAR_TOP_PX = 120;
           <vc-skeleton height="3.5rem" width="70%" />
         </div>
       } @else if (!messages.forActiveChannel().length) {
+        <!-- Uma conversa de duas pessoas nao e um canal, e o vazio dela
+             dizia "Canal em silencio". -->
         <vc-empty-state
-          [title]="ui.timelineEmptyTitle"
-          [description]="ui.timelineEmptyBody"
+          [title]="emptyTitle()"
+          [description]="emptyBody()"
         />
       } @else {
         @if (messages.paginationForActive().loadingOlder) {
@@ -389,6 +391,16 @@ export class Timeline {
   readonly ui = ui;
   readonly messages = inject(MessageStore);
   readonly channels = inject(ChannelStore);
+  private readonly isDm = computed(() => {
+    const canal = this.channels.activeChannel();
+    return !!canal?.isDirect && !canal?.isGroupDm;
+  });
+  readonly emptyTitle = computed(() =>
+    this.isDm() ? ui.timelineEmptyDmTitle : ui.timelineEmptyTitle,
+  );
+  readonly emptyBody = computed(() =>
+    this.isDm() ? ui.timelineEmptyDmBody : ui.timelineEmptyBody,
+  );
   private readonly pins = inject(PinStore);
   private readonly saved = inject(SavedStore);
   private readonly schedule = inject(ScheduleStore);

@@ -785,8 +785,8 @@
     "capacity.users": "Utenti",
     "capacity.window": "Finestra",
     "capacity.within": "Dentro l'obiettivo",
-    "catchup.aiFailed": "L'IA non è riuscita. L'elenco deterministico è stato conservato.",
-    "catchup.aiOff": "Il riepilogo IA è spento. L'elenco sotto è deterministico.",
+    "catchup.aiFailed": "Il riepilogo IA non è uscito questa volta. L'elenco è completo.",
+    "catchup.aiOff": "Nessun riepilogo IA: l'elenco arriva direttamente dalle conversazioni.",
     "catchup.aiReady": "Riepilogo",
     "catchup.announcement": "Annunci",
     "catchup.back": "Torna alla chat",
@@ -2153,7 +2153,7 @@
     "threadFollow.toastUndo": "Annulla",
     "threadFollow.unfollow": "Smetti di seguire",
     "threadFollow.unreadCount": "%n% non letti",
-    "timeline.emptyBody": "Invia il primo messaggio. Lo stato mostrerà invio → inviato/salvato senza fingere la persistenza.",
+    "timeline.emptyBody": "Scrivi il primo e comparirà qui per tutto il canale.",
     "timeline.emptyTitle": "Canale in silenzio",
     "timeline.jumpLatest": "Vai all'ultimo",
     "timeline.jumpLatestCount": "Vai all'ultimo · %count%",
@@ -2182,6 +2182,13 @@
     "topics.titlePh": "Titolo dell’argomento",
     "topics.unfollow": "Non seguire",
     "typing.many": "%n% persone stanno scrivendo…",
-    "typing.one": "%name% sta scrivendo…"
+    "typing.one": "%name% sta scrivendo…",
+    "timeline.emptyDmTitle": "Qui non vi siete ancora scritti",
+    "timeline.emptyDmBody": "Quello che scrivete qui resta solo tra voi due.",
+    "composer.placeholderDm": "Messaggio a",
+    "admin.statWorkspaces": "Workspace",
+    "admin.statChannels": "Canali",
+    "admin.groupWorkspace": "Nel workspace",
+    "admin.groupProcessing": "Elaborazione"
   }
 }

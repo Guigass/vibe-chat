@@ -4,7 +4,13 @@
 .shell__search {
   position: relative;
   // flex-grow 0: a base ja e o teto, e um max-width igual a ela nao faz nada
-  flex: 0 1 min(22rem, 42vw);
+  /* A base era 22rem. Com um painel de contexto aberto o cabecalho fica com
+     788px, e as bases somavam 789: as acoes caiam para uma segunda linha por
+     1px, e a barra engordava de 76px para 97px sempre que se abria a Caixa
+     de entrada. Baixar a base do titulo em vez desta espremia o nome do
+     canal a 135px e partia "4 membros" em duas linhas -- medido. Quem tem de
+     ceder e a caixa de busca, que a 18rem continua a caber um termo inteiro. */
+  flex: 0 1 min(18rem, 42vw);
   min-width: 10rem;
 }
 

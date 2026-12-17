@@ -785,8 +785,8 @@
     "capacity.users": "사용자",
     "capacity.window": "구간",
     "capacity.within": "목표 이내",
-    "catchup.aiFailed": "AI가 실패했습니다. 결정적 목록은 유지했습니다.",
-    "catchup.aiOff": "AI 요약이 꺼져 있습니다. 아래 목록은 결정적입니다.",
+    "catchup.aiFailed": "이번에는 AI 요약이 나오지 않았습니다. 목록은 그대로 다 있습니다.",
+    "catchup.aiOff": "AI 요약 없음 — 목록은 대화에서 그대로 가져옵니다.",
     "catchup.aiReady": "요약",
     "catchup.announcement": "공지",
     "catchup.back": "채팅으로 돌아가기",
@@ -2153,7 +2153,7 @@
     "threadFollow.toastUndo": "실행 취소",
     "threadFollow.unfollow": "팔로우 해제",
     "threadFollow.unreadCount": "읽지 않음 %n%개",
-    "timeline.emptyBody": "첫 메시지를 보내 보세요. 상태는 전송 중 → 전송됨/저장됨으로 표시되며, 저장을 가장하지 않습니다.",
+    "timeline.emptyBody": "첫 메시지를 보내면 채널 전체에 여기 표시됩니다.",
     "timeline.emptyTitle": "조용한 채널",
     "timeline.jumpLatest": "최신으로 이동",
     "timeline.jumpLatestCount": "최신으로 이동 · %count%",
@@ -2182,6 +2182,13 @@
     "topics.titlePh": "주제 제목",
     "topics.unfollow": "팔로우 해제",
     "typing.many": "%n%명이 입력 중…",
-    "typing.one": "%name% 님이 입력 중…"
+    "typing.one": "%name% 님이 입력 중…",
+    "timeline.emptyDmTitle": "여기서는 아직 대화하지 않았습니다",
+    "timeline.emptyDmBody": "여기에 쓴 내용은 두 사람만 봅니다.",
+    "composer.placeholderDm": "님에게 메시지",
+    "admin.statWorkspaces": "워크스페이스",
+    "admin.statChannels": "채널",
+    "admin.groupWorkspace": "워크스페이스 현황",
+    "admin.groupProcessing": "처리 상태"
   }
 }

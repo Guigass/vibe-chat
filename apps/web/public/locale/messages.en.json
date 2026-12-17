@@ -785,8 +785,8 @@
     "capacity.users": "Users",
     "capacity.window": "Window",
     "capacity.within": "Inside the objective",
-    "catchup.aiFailed": "AI failed. The deterministic list was kept.",
-    "catchup.aiOff": "AI summary is off. The list below is deterministic.",
+    "catchup.aiFailed": "The AI summary didn't come through this time. The list is complete.",
+    "catchup.aiOff": "No AI summary — the list comes straight from the conversations.",
     "catchup.aiReady": "Summary",
     "catchup.announcement": "Announcements",
     "catchup.back": "Back to chat",
@@ -2153,7 +2153,7 @@
     "threadFollow.toastUndo": "Undo",
     "threadFollow.unfollow": "Unfollow",
     "threadFollow.unreadCount": "%n% unread",
-    "timeline.emptyBody": "Send the first message. Status will show sending → sent/saved without faking persistence.",
+    "timeline.emptyBody": "Write the first one and it shows up here for the whole channel.",
     "timeline.emptyTitle": "Quiet channel",
     "timeline.jumpLatest": "Jump to latest",
     "timeline.jumpLatestCount": "Jump to latest · %count%",
@@ -2182,6 +2182,13 @@
     "topics.titlePh": "Topic title",
     "topics.unfollow": "Unfollow",
     "typing.many": "%n% people typing…",
-    "typing.one": "%name% is typing…"
+    "typing.one": "%name% is typing…",
+    "timeline.emptyDmTitle": "You haven't talked here yet",
+    "timeline.emptyDmBody": "What you write here stays between the two of you.",
+    "composer.placeholderDm": "Message",
+    "admin.statWorkspaces": "Workspaces",
+    "admin.statChannels": "Channels",
+    "admin.groupWorkspace": "In the workspace",
+    "admin.groupProcessing": "Processing"
   }
 }

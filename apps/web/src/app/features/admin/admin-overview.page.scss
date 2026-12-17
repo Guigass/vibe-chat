@@ -3,11 +3,32 @@
    para o app inteiro. Nomes como .stat, .meta e .health no escopo global
    esperam colisao. */
 
+.admin__stats {
+  margin-block-end: var(--vc-space-4);
+}
+
+.admin__stats-title {
+  margin: 0 0 var(--vc-space-2);
+  color: var(--vc-ink-muted);
+  font-family: var(--vc-font-display);
+  font-size: var(--vc-text-xs);
+  font-weight: 560;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .admin__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
   gap: var(--vc-space-3);
   margin-bottom: var(--vc-space-4);
+}
+
+/* Tres cartoes num auto-fill de cinco colunas deixavam duas vagas abertas a
+   direita. Com o seu proprio maximo eles enchem a fila. */
+.admin__grid--three {
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  max-inline-size: 42rem;
 }
 
 .stat {

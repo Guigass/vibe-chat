@@ -19,7 +19,19 @@ import { Checkbox } from '../../../shared/ui';
   template: `
     <main class="catch" data-testid="catch-up-page">
       <header class="catch__bar">
-        <a routerLink="/app" class="catch__back">{{ ui.catchUpBack }}</a>
+        <a routerLink="/app" class="catch__back">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path
+              d="M10 3.5 5.5 8 10 12.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          {{ ui.catchUpBack }}
+        </a>
         <h1>{{ ui.catchUpTitle }}</h1>
         <p class="catch__lead">{{ ui.catchUpLead }}</p>
       </header>
@@ -124,7 +136,22 @@ import { Checkbox } from '../../../shared/ui';
         <!-- Quando e como receber isto por conta propria e ajuste, nao e a
              tela: fica recolhido, depois do que se veio ler. -->
         <details class="catch__prefs">
-          <summary>{{ ui.catchUpSettings }}</summary>
+          <!-- O triangulo nativo e do navegador, nao do produto: muda de
+               forma entre Chrome, Firefox e Safari, nao segue a cor do tema e
+               fica colado ao texto. A seta e desenhada aqui, e roda ao abrir. -->
+          <summary>
+            <svg class="catch__chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path
+                d="M6 3.5 10.5 8 6 12.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            {{ ui.catchUpSettings }}
+          </summary>
           <form class="catch__settings" (submit)="save($event)">
             <vc-checkbox
               [checked]="enabled()"
@@ -185,14 +212,22 @@ import { Checkbox } from '../../../shared/ui';
     </main>
   `,
   styles: `
+    /* O fundo era da coluna de 44rem, nao da janela: numa tela de 1440 a
+       pagina aparecia como uma tira de papel mais clara no meio de um vazio
+       mais escuro. O fundo e da janela; a coluna so limita a medida do
+       texto, que e para se poder ler. */
+    :host {
+      display: block;
+      min-block-size: 100dvh;
+      color: var(--vc-ink);
+      background: var(--vc-surface);
+      font-family: var(--vc-font-body);
+    }
+
     .catch {
       max-width: 44rem;
       margin: 0 auto;
       padding: var(--vc-space-8) var(--vc-space-6);
-      color: var(--vc-ink);
-      background: var(--vc-surface);
-      min-height: 100dvh;
-      font-family: var(--vc-font-body);
     }
 
     .catch__bar {
@@ -202,10 +237,31 @@ import { Checkbox } from '../../../shared/ui';
       border-block-end: 1px solid var(--vc-border);
     }
 
+    /* Era um texto cinzento solto no canto, do tamanho de uma legenda, a
+       fazer de unica saida da pagina. Agora tem a seta que diz para onde vai
+       e o alvo de clique de um controlo. */
     .catch__back {
       justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--vc-space-1);
+      min-block-size: var(--vc-density-row);
+      margin-inline-start: calc(var(--vc-space-2) * -1);
+      padding-inline: var(--vc-space-2);
+      border-radius: var(--vc-radius-sm);
       color: var(--vc-ink-muted);
       font-size: var(--vc-text-sm);
+      text-decoration: none;
+    }
+
+    .catch__back:hover {
+      color: var(--vc-ink);
+      background: color-mix(in srgb, var(--vc-ink) 6%, transparent);
+    }
+
+    .catch__back:focus-visible {
+      outline: 2px solid var(--vc-brand);
+      outline-offset: 2px;
     }
 
     /* O titulo da pagina tinha 16px: o mesmo corpo do texto ao lado dele. */
@@ -297,9 +353,37 @@ import { Checkbox } from '../../../shared/ui';
     }
 
     .catch__prefs summary {
+      display: flex;
+      align-items: center;
+      gap: var(--vc-space-2);
+      min-block-size: var(--vc-density-row);
       cursor: pointer;
       color: var(--vc-ink-muted);
       font-family: var(--vc-font-display);
+      /* Os dois: um por navegador. Sem ambos o triangulo nativo fica ao lado
+         da seta desenhada, e sao duas setas a dizer o mesmo. */
+      list-style: none;
+    }
+
+    .catch__prefs summary::-webkit-details-marker { display: none; }
+
+    .catch__prefs summary:hover { color: var(--vc-ink); }
+
+    .catch__prefs summary:focus-visible {
+      outline: 2px solid var(--vc-brand);
+      outline-offset: 2px;
+      border-radius: var(--vc-radius-sm);
+    }
+
+    .catch__chevron {
+      flex: 0 0 auto;
+      transition: transform var(--vc-dur-fast) var(--vc-ease-out);
+    }
+
+    .catch__prefs[open] .catch__chevron { transform: rotate(90deg); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .catch__chevron { transition: none; }
     }
 
     .catch__prefs[open] summary { margin-block-end: var(--vc-space-4); }

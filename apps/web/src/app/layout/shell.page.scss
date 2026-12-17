@@ -250,15 +250,42 @@
   white-space: nowrap;
 }
 
+/* Estes dois estiveram num seletor so, e nao podiam: o xs vale no cartao de
+   conta do rodape, e nao vale na barra da conversa, onde ".shell__title p"
+   (classe + tipo) vence ".shell__peer-status" (classe so). O tamanho escrito
+   la foi lido no codigo e nunca medido na tela, onde dava 14px na mesma.
+   Juntos, so dava para ter razao num dos dois. */
 .shell__status-line,
 .shell__peer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vc-space-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--vc-ink-muted);
-  /* 0.8rem nao e tamanho desta escala, e ficava entre o xs e o sm. */
-  font-size: var(--vc-text-xs);
   line-height: 1.35;
+}
+
+.shell__status-line {
+  font-size: var(--vc-text-xs);
+}
+
+/* Sem font-size proprio: quem o da e ".shell__title p", com o mesmo sm dos
+   rotulos a volta. Declarar aqui seria escrever uma regra que perde. */
+
+/* O ponto e aria-hidden: a palavra ao lado e que o leitor de tela anuncia.
+   Quem nao separa um verde de um cinzento le a palavra na mesma. */
+.shell__peer-dot {
+  flex: 0 0 auto;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--vc-ink-muted);
+}
+
+.shell__peer-dot--online {
+  background: var(--vc-presence-online);
 }
 
 .shell__peer-status,
@@ -272,6 +299,9 @@
   gap: 0.5rem;
 }
 
+/* "Ver perfil" media 16px e tinha a cor dos rotulos de 14px a volta: uma
+   acao vestida de legenda, maior que o texto que a cercava, sem alvo de
+   clique e sem sinal nenhum de que se podia carregar nela. */
 .shell__peer-profile,
 .shell__peer-actions button {
   border: 0;
@@ -279,10 +309,24 @@
   color: var(--vc-ink-muted);
   cursor: pointer;
   font: inherit;
+  font-size: var(--vc-text-sm);
   padding: 0;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+  text-underline-offset: 3px;
 }
 
-@media (max-width: 960px) {
+.shell__peer-profile:hover,
+.shell__peer-actions button:hover {
+  color: var(--vc-ink);
+  text-decoration-color: currentcolor;
+}
+
+.shell__peer-profile:focus-visible,
+.shell__peer-actions button:focus-visible {
+  outline: 2px solid var(--vc-brand);
+  outline-offset: 3px;
+  border-radius: var(--vc-radius-sm);
 }
 
 .shell__status:hover,

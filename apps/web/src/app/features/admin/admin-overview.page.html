@@ -9,16 +9,30 @@
     }
   </div>
 } @else if (stats(); as s) {
-  <div class="admin__grid">
-    <article class="stat"><span>{{ ui.adminStatUsers }}</span><strong>{{ s.users }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatOnline }}</span><strong>{{ s.onlineUsers }}</strong></article>
-    <article class="stat"><span>Workspaces</span><strong>{{ s.workspaces }}</strong></article>
-    <article class="stat"><span>Channels</span><strong>{{ s.channels }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatMessages }}</span><strong>{{ s.messages }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatRealtime }}</span><strong>{{ s.realtimeConnections }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatOutbox }}</span><strong>{{ s.outboxPending }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatFailures }}</span><strong>{{ s.processingFailures }}</strong></article>
-  </div>
+  <!-- Eram oito cartoes numa grelha so: cinco na primeira fila, tres na
+       segunda e 489px de vazio a direita. E as duas filas nao diziam a mesma
+       coisa -- as de cima contam o que ha no workspace, as de baixo contam o
+       que a maquina esta a fazer. Cada grupo tem agora o seu titulo e a sua
+       grelha, e nenhum fica a boiar. -->
+  <section class="admin__stats">
+    <h2 class="admin__stats-title">{{ ui.adminGroupWorkspace }}</h2>
+    <div class="admin__grid">
+      <article class="stat"><span>{{ ui.adminStatUsers }}</span><strong>{{ s.users }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatOnline }}</span><strong>{{ s.onlineUsers }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatWorkspaces }}</span><strong>{{ s.workspaces }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatChannels }}</span><strong>{{ s.channels }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatMessages }}</span><strong>{{ s.messages }}</strong></article>
+    </div>
+  </section>
+
+  <section class="admin__stats">
+    <h2 class="admin__stats-title">{{ ui.adminGroupProcessing }}</h2>
+    <div class="admin__grid admin__grid--three">
+      <article class="stat"><span>{{ ui.adminStatRealtime }}</span><strong>{{ s.realtimeConnections }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatOutbox }}</span><strong>{{ s.outboxPending }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatFailures }}</span><strong>{{ s.processingFailures }}</strong></article>
+    </div>
+  </section>
 
   <div class="admin__lower">
     <article class="health admin-panel">

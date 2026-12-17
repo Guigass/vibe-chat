@@ -132,6 +132,9 @@ export const ui = {
   pinnedMessages: $localize`:@@shell.pinnedMessages:Mensagens fixadas`,
   composerEdit: $localize`:@@composer.edit:Editar mensagem`,
   composerPlaceholder: $localize`:@@composer.placeholder:Mensagem em`,
+  /* O # e de canal: numa conversa com uma pessoa a caixa pedia
+     "Mensagem em #Bob", como se o Bob fosse um canal. */
+  composerPlaceholderDm: $localize`:@@composer.placeholderDm:Mensagem para`,
   composerSend: $localize`:@@composer.send:Enviar`,
   composerSendAudio: $localize`:@@composer.sendAudio:Enviar áudio`,
   composerSave: $localize`:@@composer.save:Salvar`,
@@ -347,7 +350,13 @@ export const ui = {
   attachVideoMetaUnread: $localize`:@@attach.videoMetaUnread:Não foi possível ler metadados do vídeo`,
 
   timelineEmptyTitle: $localize`:@@timeline.emptyTitle:Canal em silêncio`,
-  timelineEmptyBody: $localize`:@@timeline.emptyBody:Envie a primeira mensagem. O status mostrará enviando → enviada/salva sem fingir persistência.`,
+  /* Dizia "O status mostrara enviando -> enviada/salva sem fingir
+     persistencia" a quem abria um canal vazio: nota de implementacao numa
+     tela de produto. E a conversa de duas pessoas levava a palavra
+     "canal", que ali nao quer dizer nada. */
+  timelineEmptyBody: $localize`:@@timeline.emptyBody:Escreva a primeira e ela aparece aqui para todo o canal.`,
+  timelineEmptyDmTitle: $localize`:@@timeline.emptyDmTitle:Ainda não falaram por aqui`,
+  timelineEmptyDmBody: $localize`:@@timeline.emptyDmBody:O que escrever aqui fica só entre vocês dois.`,
   timelineLoadRetry: $localize`:@@timeline.loadRetry:Não foi possível carregar — tentar novamente`,
   timelineStart: $localize`:@@timeline.start:Início da conversa`,
   timelineNewMessages: $localize`:@@timeline.newMessages:Novas mensagens`,
@@ -1393,6 +1402,12 @@ export const ui = {
   adminStatUsers: $localize`:@@admin.statUsers:Usuários`,
   adminStatOnline: $localize`:@@admin.statOnline:Online`,
   adminStatMessages: $localize`:@@admin.statMessages:Mensagens`,
+  /* "Workspaces" e "Channels" estavam escritos a mao no template, em
+     ingles, no meio de rotulos traduzidos. */
+  adminStatWorkspaces: $localize`:@@admin.statWorkspaces:Workspaces`,
+  adminStatChannels: $localize`:@@admin.statChannels:Canais`,
+  adminGroupWorkspace: $localize`:@@admin.groupWorkspace:No workspace`,
+  adminGroupProcessing: $localize`:@@admin.groupProcessing:Processamento`,
   adminStatRealtime: $localize`:@@admin.statRealtime:Conexões realtime`,
   adminStatOutbox: $localize`:@@admin.statOutbox:Outbox pendente`,
   adminStatFailures: $localize`:@@admin.statFailures:Falhas de processamento`,
@@ -1735,8 +1750,8 @@ export const ui = {
   catchUpEmpty: $localize`:@@catchup.empty:Nada novo neste período.`,
   catchUpDisabled: $localize`:@@catchup.disabled:Os resumos estão desligados nesta instalação.`,
   catchUpError: $localize`:@@catchup.error:Não foi possível gerar o resumo.`,
-  catchUpAiOff: $localize`:@@catchup.aiOff:Resumo por IA desligado. A lista abaixo é determinística.`,
-  catchUpAiFailed: $localize`:@@catchup.aiFailed:A IA falhou. A lista determinística foi preservada.`,
+  catchUpAiOff: $localize`:@@catchup.aiOff:Sem resumo por IA — a lista vem direto das conversas.`,
+  catchUpAiFailed: $localize`:@@catchup.aiFailed:O resumo por IA não saiu desta vez. A lista está completa.`,
   catchUpAiReady: $localize`:@@catchup.aiReady:Resumo`,
   catchUpPartial: $localize`:@@catchup.partial:Entrega externa adiada.`,
   catchUpOpen: $localize`:@@catchup.open:Abrir conversa`,

@@ -157,11 +157,19 @@
         } @else if (channels.activeChannel()?.description) {
           <p>{{ channels.activeChannel()?.description }}</p>
         } @else if (channels.activeChannel()?.isDirect) {
-          <p>{{ ui.directMessage }}</p>
+          <!-- "Mensagem direta" saiu daqui: o @ antes do nome ja o diz, e a
+               frase ocupava a linha com o mesmo peso dos outros rotulos.
+               Ficam o estado de quem esta do outro lado, com o ponto que se
+               le de relance, e a acao, que agora parece uma acao. -->
+          <p class="shell__peer-status" data-testid="dm-status">
+            <span
+              class="shell__peer-dot"
+              [class.shell__peer-dot--online]="peerOnline()"
+              aria-hidden="true"
+            ></span>
+            {{ peerStatusLine() || peerPresenceLabel() }}
+          </p>
           <button type="button" class="shell__peer-profile" data-testid="dm-profile-open" (click)="openPeerProfile()">{{ ui.profileView }}</button>
-          @if (peerStatusLine()) {
-            <p class="shell__peer-status" data-testid="dm-status">{{ peerStatusLine() }}</p>
-          }
           @if (peerHasStatus()) {
             <p class="shell__peer-actions">
               <button type="button" data-testid="dm-status-report" (click)="reportPeer()">

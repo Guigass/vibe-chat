@@ -609,8 +609,11 @@ describe('o cartao de conta no rodape do menu', () => {
     const nome = css.slice(css.indexOf('.shell__status-name {'));
     expect(nome.slice(0, nome.indexOf('}'))).toContain('var(--vc-text-sm)');
 
-    // 0.8rem nao e tamanho desta escala: ficava entre o xs e o sm.
-    const linha = css.slice(css.indexOf('.shell__status-line,'));
+    // 0.8rem nao e tamanho desta escala: ficava entre o xs e o sm. O bloco a
+    // olhar e o do rodape sozinho: enquanto ele partilhava seletor com o
+    // .shell__peer-status da barra da conversa, o xs valia aqui e nao valia
+    // la -- juntos, so dava para ter razao num dos dois.
+    const linha = css.slice(css.indexOf('\n.shell__status-line {'));
     const corpo = semComentarios(linha.slice(0, linha.indexOf('}')));
     expect(corpo).toContain('var(--vc-text-xs)');
     expect(corpo).not.toContain('0.8rem');

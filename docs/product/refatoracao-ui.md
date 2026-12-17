@@ -2325,3 +2325,128 @@ Vale anotar o que **não** se mexeu, para não voltar a ser investigado:
   `cdk-menu-trigger` da página e **não crescem** com o uso (abrir e fechar o
   mesmo menu cinco vezes deixa a contagem igual). Não interceptam cliques.
   Ruído, não defeito.
+
+## O Recuperar o dia aparecia como uma tira de papel
+
+A coluna de 44rem levava o `--vc-surface`, e o resto da janela ficava com o
+fundo do `body`. Numa tela de 1440 a página aparecia como uma faixa mais
+clara, de 704px, com um vazio mais escuro de cada lado. O fundo passou para o
+`:host`; a coluna só limita a medida do texto, que é para se poder ler.
+
+O "Voltar ao chat" era um texto cinzento do tamanho de uma legenda, solto no
+canto, a fazer de única saída da página. Ganhou a seta que diz para onde vai
+e o alvo de clique de um controlo.
+
+O `<details>` das preferências abria com o triângulo nativo do navegador —
+forma diferente em cada um, sem seguir a cor do tema, colado ao texto. A seta
+é agora desenhada e roda ao abrir (`list-style: none` **e**
+`::-webkit-details-marker`: um por navegador, porque com um só ficam duas
+setas a dizer o mesmo).
+
+E a legenda dizia, em dez idiomas, **"A lista abaixo é determinística"** — no
+estado vazio, onde não havia lista abaixo nenhuma. "Determinístico" é palavra
+de engenheiro em qualquer língua.
+
+## A barra da conversa privada: quatro coisas, nenhuma hierarquia
+
+Medido: `@Bob` (20px, peso 600), `Mensagem direta` (`<p>` 14px), `Ver perfil`
+(`<button>` **16px, com a cor dos rótulos**), `Offline` (`<p>` 14px). Uma ação
+disfarçada de legenda, maior que o texto à volta, entre dois rótulos
+indistinguíveis.
+
+- **"Mensagem direta" saiu**: o `@` antes do nome já o diz, dois centímetros
+  à esquerda.
+- **O estado ganhou um ponto** — verde ou cinzento, `aria-hidden`, com a
+  palavra ao lado para quem não separa as duas cores. As palavras já estavam
+  escritas e traduzidas: `presenceLabel()` resolve-as nas nove línguas, sem
+  chave nova.
+- **"Ver perfil" parece uma ação**: sublinhado discreto que firma no hover,
+  anel de foco, e o mesmo corpo de letra do estado ao lado. A hierarquia vem
+  da cor e do sublinhado, não do tamanho.
+
+### Uma correção escrita, lida e nunca medida
+
+`.shell__peer-status` pedia `var(--vc-text-xs)`, com um comentário a explicar
+que 0.8rem não era tamanho desta escala. Media **14px** na tela:
+`.shell__title p` (classe + tipo) vence `.shell__peer-status` (classe só), e
+o `xs` nunca chegou a valer nada. Quem o escreveu leu o código e deu o
+trabalho por feito.
+
+## "Canal em silêncio" numa conversa de duas pessoas
+
+O estado vazio dizia, a quem abria um DM: *"Envie a primeira mensagem. O
+status mostrará enviando → enviada/salva sem fingir persistência."* Nota de
+implementação numa tela de produto, e com a palavra "canal" no título de uma
+conversa entre duas pessoas.
+
+O composer, ao lado, pedia **"Mensagem em #Bob"** — o `#` é de canal.
+
+A timeline escolhe agora o texto conforme a conversa, e o composer larga o
+`#` num DM ou num grupo.
+
+## "Nova conversa": confirmar antes de haver o que confirmar
+
+Medido: o botão **"Abrir conversa"** (desativado, cinzento) em `y=555`; a
+primeira pessoa da lista em `y=649`. O botão de confirmar estava **94px acima
+da lista que se tem de escolher** — quem abria via um botão morto e não fazia
+a ligação com os nomes lá em baixo.
+
+No template, o bloco do picker — chips, dica e botão — vinha antes do `@for`
+que desenha as secções de contactos. Partiu-se em dois: as pessoas já
+escolhidas ficam em cima, junto do toggle, para se ver o que já se escolheu;
+a dica e o botão descem para depois da lista. Quem escolhe lê de cima para
+baixo: primeiro as pessoas, depois o botão.
+
+Verificado com um clique real: escolher o Bob põe a chip "Bob ×" no topo e o
+botão acende.
+
+## O teste que apanhou a regressão que eu tinha acabado de fazer
+
+`.shell__status-line` (cartão de conta no rodapé) e `.shell__peer-status`
+(barra da conversa) partilhavam seletor. Ao pôr `--vc-text-sm` para arranjar
+a barra, aumentei o texto do rodapé — onde o `xs` **valia**, porque ali não há
+`.shell__title p` a vencê-lo.
+
+Juntos, só dava para ter razão num dos dois. Separados: o rodapé declara o
+`xs`, e o da barra não declara tamanho nenhum — quem lho dá é `.shell__title p`,
+com o mesmo `sm` dos rótulos à volta. Declarar ali seria escrever outra regra
+que perde.
+
+Medido depois: rodapé "Disponível" a 12px, barra "Offline" a 14px.
+
+## A visão geral do admin: oito números, uma grelha, duas naturezas
+
+Medido: grelha de cinco colunas, oito cartões — cinco na primeira fila, três
+na segunda, **489px de vazio à direita**. E os dois grupos não diziam a mesma
+coisa: os cinco de cima contam o que há no workspace (utilizadores, canais,
+mensagens); os três de baixo contam o que a máquina está a fazer (conexões,
+outbox, falhas).
+
+Cada grupo tem agora o seu título e a sua grelha. O de três leva um máximo
+próprio, para encher a fila em vez de deixar duas vagas abertas. Medido
+depois: 5 cartões em 1104px de 1152, e 3 em 648px de 672.
+
+**"Workspaces" e "Channels" estavam escritos à mão no template, em inglês**,
+entre rótulos traduzidos — contra a regra de i18n do projeto, e difíceis de
+ver porque "Workspace" se escreve igual nas duas línguas. Passaram a chaves,
+traduzidas nas nove.
+
+## O cabeçalho que engordava 21px sempre que se abria um painel
+
+Com a Caixa de entrada aberta a conversa fica com 788px. As bases do título
+(12rem = 192), da busca (22rem = 352) e das ações (245) somavam **789** — as
+ações caíam para uma segunda linha **por 1px**, e a barra passava de 76px
+para 97px.
+
+A primeira tentativa foi baixar a base do título. Medida na tela: o nome do
+canal espremeu-se a 135px e o **"4 membros" partiu em duas linhas**. Pior do
+que o problema. Desfeita.
+
+Quem tem de ceder é a caixa de busca, que a 18rem continua a caber um termo
+inteiro. Medido depois: 76px, uma linha, título 199px, busca 288px, ações
+245px, "4 membros" inteiro.
+
+É o mesmo tipo de armadilha do `display: contents` deste ficheiro: o host
+`vc-shell-search` mede 0x0, e por isso uma soma das larguras dos filhos
+diretos do cabeçalho dava 637px — dentro dos 788 — enquanto o conteúdo real,
+contado através do host, eram 989.

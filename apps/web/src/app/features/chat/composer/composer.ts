@@ -270,7 +270,13 @@ export class Composer {
     if (this.announcementReadOnly()) return ui.composerAnnouncementReadonly;
     if (isConfidentialChannel(this.channels.activeChannel())) return ui.e2eeComposerPlaceholder;
     if (this.messages.editingMessage()) return ui.composerEdit;
-    return `${ui.composerPlaceholder} #${this.channels.activeChannel()?.name || 'channel'}`;
+    const canal = this.channels.activeChannel();
+    const nome = canal?.name || 'channel';
+    /* O # e de canal. Numa conversa com uma pessoa a caixa pedia "Mensagem
+       em #Bob", como se o Bob fosse um canal; num grupo sem nome de canal o
+       # tambem nao diz nada. */
+    if (canal?.isDirect || canal?.isGroupDm) return `${ui.composerPlaceholderDm} ${nome}`;
+    return `${ui.composerPlaceholder} #${nome}`;
   }
 
   cancelEdit(): void {

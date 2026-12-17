@@ -785,8 +785,8 @@
     "capacity.users": "用户",
     "capacity.window": "窗口",
     "capacity.within": "处于目标内",
-    "catchup.aiFailed": "AI 失败了。确定性列表已保留。",
-    "catchup.aiOff": "AI 摘要已关闭。下面的列表是确定性的。",
+    "catchup.aiFailed": "这次没有生成 AI 摘要。列表是完整的。",
+    "catchup.aiOff": "没有 AI 摘要 — 列表直接来自会话。",
     "catchup.aiReady": "摘要",
     "catchup.announcement": "公告",
     "catchup.back": "返回聊天",
@@ -2153,7 +2153,7 @@
     "threadFollow.toastUndo": "撤销",
     "threadFollow.unfollow": "取消关注",
     "threadFollow.unreadCount": "%n% 条未读",
-    "timeline.emptyBody": "发送第一条消息。状态会显示发送中 → 已发送/已保存，不会假装已持久化。",
+    "timeline.emptyBody": "写下第一条，它会出现在这里，频道里的人都能看到。",
     "timeline.emptyTitle": "安静的频道",
     "timeline.jumpLatest": "跳到最新",
     "timeline.jumpLatestCount": "跳到最新 · %count%",
@@ -2182,6 +2182,13 @@
     "topics.titlePh": "话题标题",
     "topics.unfollow": "取消关注",
     "typing.many": "%n% 人正在输入…",
-    "typing.one": "%name% 正在输入…"
+    "typing.one": "%name% 正在输入…",
+    "timeline.emptyDmTitle": "你们还没在这里聊过",
+    "timeline.emptyDmBody": "在这里写的内容只有你们两个看得到。",
+    "composer.placeholderDm": "发消息给",
+    "admin.statWorkspaces": "工作区",
+    "admin.statChannels": "频道",
+    "admin.groupWorkspace": "工作区概况",
+    "admin.groupProcessing": "处理情况"
   }
 }

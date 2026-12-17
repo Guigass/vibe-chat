@@ -785,8 +785,8 @@
     "capacity.users": "Пользователи",
     "capacity.window": "Окно",
     "capacity.within": "В пределах цели",
-    "catchup.aiFailed": "ИИ не справился. Детерминированный список сохранён.",
-    "catchup.aiOff": "Сводка ИИ выключена. Список ниже детерминированный.",
+    "catchup.aiFailed": "В этот раз сводка ИИ не вышла. Список полный.",
+    "catchup.aiOff": "Без сводки ИИ — список составлен прямо из переписок.",
     "catchup.aiReady": "Сводка",
     "catchup.announcement": "Объявления",
     "catchup.back": "Назад в чат",
@@ -2153,7 +2153,7 @@
     "threadFollow.toastUndo": "Отменить",
     "threadFollow.unfollow": "Не отслеживать",
     "threadFollow.unreadCount": "Непрочитано: %n%",
-    "timeline.emptyBody": "Отправьте первое сообщение. Статус покажет отправку → отправлено/сохранено без имитации сохранения.",
+    "timeline.emptyBody": "Напишите первое — оно появится здесь для всего канала.",
     "timeline.emptyTitle": "Тихий канал",
     "timeline.jumpLatest": "К последним",
     "timeline.jumpLatestCount": "К последним · %count%",
@@ -2182,6 +2182,13 @@
     "topics.titlePh": "Название темы",
     "topics.unfollow": "Не следить",
     "typing.many": "Печатают %n% человек…",
-    "typing.one": "%name% печатает…"
+    "typing.one": "%name% печатает…",
+    "timeline.emptyDmTitle": "Здесь вы ещё не переписывались",
+    "timeline.emptyDmBody": "Написанное здесь остаётся только между вами двумя.",
+    "composer.placeholderDm": "Сообщение для",
+    "admin.statWorkspaces": "Рабочие пространства",
+    "admin.statChannels": "Каналы",
+    "admin.groupWorkspace": "В рабочем пространстве",
+    "admin.groupProcessing": "Обработка"
   }
 }

@@ -785,8 +785,8 @@
     "capacity.users": "Utilisateurs",
     "capacity.window": "Fenêtre",
     "capacity.within": "Dans l'objectif",
-    "catchup.aiFailed": "L'IA a échoué. La liste déterministe a été conservée.",
-    "catchup.aiOff": "Le résumé IA est désactivé. La liste ci-dessous est déterministe.",
+    "catchup.aiFailed": "Le résumé IA n'est pas sorti cette fois. La liste est complète.",
+    "catchup.aiOff": "Pas de résumé IA — la liste vient directement des conversations.",
     "catchup.aiReady": "Résumé",
     "catchup.announcement": "Annonces",
     "catchup.back": "Retour au chat",
@@ -2153,7 +2153,7 @@
     "threadFollow.toastUndo": "Annuler",
     "threadFollow.unfollow": "Ne plus suivre",
     "threadFollow.unreadCount": "%n% non lus",
-    "timeline.emptyBody": "Envoyez le premier message. Le statut affichera envoi → envoyé/enregistré sans feindre la persistance.",
+    "timeline.emptyBody": "Écrivez le premier et il apparaîtra ici pour tout le canal.",
     "timeline.emptyTitle": "Canal silencieux",
     "timeline.jumpLatest": "Aller au plus récent",
     "timeline.jumpLatestCount": "Aller au plus récent · %count%",
@@ -2182,6 +2182,13 @@
     "topics.titlePh": "Titre du sujet",
     "topics.unfollow": "Ne plus suivre",
     "typing.many": "%n% personnes écrivent…",
-    "typing.one": "%name% est en train d’écrire…"
+    "typing.one": "%name% est en train d’écrire…",
+    "timeline.emptyDmTitle": "Vous n'avez pas encore échangé ici",
+    "timeline.emptyDmBody": "Ce que vous écrivez ici reste entre vous deux.",
+    "composer.placeholderDm": "Message à",
+    "admin.statWorkspaces": "Espaces de travail",
+    "admin.statChannels": "Canaux",
+    "admin.groupWorkspace": "Dans l'espace de travail",
+    "admin.groupProcessing": "Traitement"
   }
 }

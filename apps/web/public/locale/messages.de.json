@@ -785,8 +785,8 @@
     "capacity.users": "Benutzer",
     "capacity.window": "Fenster",
     "capacity.within": "Innerhalb des Ziels",
-    "catchup.aiFailed": "Die KI ist fehlgeschlagen. Die deterministische Liste blieb erhalten.",
-    "catchup.aiOff": "KI-Zusammenfassung ist aus. Die Liste darunter ist deterministisch.",
+    "catchup.aiFailed": "Die KI-Zusammenfassung kam diesmal nicht. Die Liste ist vollständig.",
+    "catchup.aiOff": "Keine KI-Zusammenfassung — die Liste kommt direkt aus den Unterhaltungen.",
     "catchup.aiReady": "Zusammenfassung",
     "catchup.announcement": "Ankündigungen",
     "catchup.back": "Zurück zum Chat",
@@ -2153,7 +2153,7 @@
     "threadFollow.toastUndo": "Rückgängig",
     "threadFollow.unfollow": "Nicht mehr folgen",
     "threadFollow.unreadCount": "%n% ungelesen",
-    "timeline.emptyBody": "Sende die erste Nachricht. Der Status zeigt Senden → gesendet/gespeichert, ohne Persistenz vorzutäuschen.",
+    "timeline.emptyBody": "Schreib die erste — sie erscheint hier für den ganzen Kanal.",
     "timeline.emptyTitle": "Ruhiger Kanal",
     "timeline.jumpLatest": "Zu den neuesten springen",
     "timeline.jumpLatestCount": "Zu den neuesten springen · %count%",
@@ -2182,6 +2182,13 @@
     "topics.titlePh": "Thementitel",
     "topics.unfollow": "Nicht mehr folgen",
     "typing.many": "%n% Personen schreiben…",
-    "typing.one": "%name% schreibt…"
+    "typing.one": "%name% schreibt…",
+    "timeline.emptyDmTitle": "Hier habt ihr noch nicht geschrieben",
+    "timeline.emptyDmBody": "Was ihr hier schreibt, bleibt unter euch beiden.",
+    "composer.placeholderDm": "Nachricht an",
+    "admin.statWorkspaces": "Workspaces",
+    "admin.statChannels": "Kanäle",
+    "admin.groupWorkspace": "Im Workspace",
+    "admin.groupProcessing": "Verarbeitung"
   }
 }
