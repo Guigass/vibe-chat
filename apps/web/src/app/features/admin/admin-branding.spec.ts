@@ -43,7 +43,10 @@ describe('a tela da Marca', () => {
     for (const campo of ['logoLightUrl', 'logoDarkUrl', 'faviconUrl']) {
       expect(ts, `${campo} continua sem chegar a tela`).toContain(campo);
     }
-    expect(html).toMatch(/<img[^>]*\[src\]="asset\.url"/);
+    // asset.src e o que esta carregado, e o logo padrao do VibeChat so
+    // quando nao ha nada carregado -- ver "mostra o logo padrao" abaixo.
+    expect(html).toMatch(/<img[^>]*\[src\]="asset\.src"/);
+    expect(ts, 'o que esta carregado tem de ganhar ao padrao').toMatch(/a\.url \?\?/);
   });
 
   it('busca a imagem com a sessao, e nao direto na <img>', () => {
@@ -74,5 +77,50 @@ describe('a tela da Marca', () => {
     expect(html.match(/class="brand-block"/g)?.length, 'os dois blocos voltaram a um')
       .toBeGreaterThanOrEqual(2);
     expect(scss).toContain('.brand-block__title');
+  });
+
+  /* "Está bem bobo, estranho, infantil" -- e estava. Medido na tela: a palavra
+     "Marca" escrita duas vezes, uma no <h1> do shell e outra num <h2> logo
+     por baixo; os dois campos de hex com 69px para um valor que precisa de 96,
+     a ler-se "#3FA(" e "#4FB/"; e ZERO imagens numa pagina que e sobre logos
+     -- a pre-visualizacao era o nome do produto escrito a cor da marca com a
+     legenda "E assim que a marca aparece para a equipe", que era precisamente
+     o que ela nao mostrava, e as tres molduras diziam "Usando o padrao" sem
+     mostrar padrao nenhum. */
+  it('nao escreve o nome da tela duas vezes', () => {
+    expect(semComentarios(html), 'o <h1> do shell do admin ja diz "Marca"')
+      .not.toMatch(/<h2>\s*\{\{\s*ui\.adminNavBranding/);
+  });
+
+  it('mostra o logo padrao, em vez de so dizer que o usa', () => {
+    // Os ficheiros sao os de apps/web/public, os mesmos que o resto do
+    // produto desenha -- nao um desenho feito so para esta tela.
+    expect(ts).toContain('/assets/images/logo/logo-black.png');
+    expect(ts).toContain('/assets/images/logo/logo-white.png');
+    expect(html).toContain('[src]="asset.src"');
+    // E a moldura tem de caber nos dois: a imagem e a legenda por baixo.
+    expect(scss, 'altura fixa cortava a legenda em 2px').not.toMatch(/\.brand-asset__frame[^}]*[^-]block-size: 6rem/s);
+    expect(scss).toMatch(/\.brand-asset__frame[^}]*min-block-size/s);
+  });
+
+  it('a pre-visualizacao mostra onde as cores caem, nos dois temas', () => {
+    expect(ts, 'um tema so nao justifica os dois logos acima').toMatch(/id: 'light'[\s\S]*id: 'dark'/);
+    expect(html).toContain('brand-preview__themes');
+    // A marca pinta o item ativo; o destaque pinta o ponto de estado.
+    expect(scss).toMatch(/\.brand-preview__row--active \{[^}]*background: var\(--vc-brand\)/s);
+    expect(scss).toMatch(/\.brand-preview__dot \{[^}]*background: var\(--vc-accent\)/s);
+  });
+
+  it('o campo do hex nao encolhe abaixo de um hex', () => {
+    const peca = readFileSync(
+      resolve(process.cwd(), 'src', 'app', 'shared', 'ui', 'color-input', 'color-input.ts'),
+      'utf8',
+    );
+    const regra = peca.match(/\.vc-color__hex \{[^}]*\}/s)?.[0] ?? '';
+    expect(regra, 'min-inline-size: 0 deixava "#3FA8B0" sair como "#3FA("')
+      .not.toMatch(/min-inline-size: 0/);
+    expect(regra).toMatch(/min-inline-size: 6rem/);
+    // E a grelha tem de dar essa largura: tres campos numa fila so nao davam.
+    expect(scss).toContain('.brand-grid__name');
   });
 });

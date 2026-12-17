@@ -79,6 +79,42 @@ export class AdminBrandingPage implements OnInit, OnDestroy {
     ];
   });
 
+  /* O logo que o VibeChat usa quando a organizacao nao carregou o seu. Sao os
+     arquivos de `apps/web/public/assets/images/logo/`, os mesmos que o resto
+     do produto desenha -- nao um desenho feito so para esta tela, que podia
+     divergir do que a equipa veria de verdade.
+
+     Antes, sem logo carregado, as tres molduras diziam "Usando o padrao" e
+     mostravam-no coisa nenhuma: tres retangulos cinzentos numa pagina que e
+     sobre logos. Quem queria ver o que ia substituir tinha de carregar um
+     ficheiro primeiro. */
+  private readonly padroes: Record<string, string> = {
+    'logo-light': '/assets/images/logo/logo-black.png',
+    'logo-dark': '/assets/images/logo/logo-white.png',
+    favicon: '/icons/icon-128x128.png',
+  };
+
+  readonly molduras = computed(() =>
+    this.assets().map((a) => ({ ...a, src: a.url ?? (a.tem ? null : this.padroes[a.kind] ?? null) })),
+  );
+
+  /* A pre-visualizacao mostrava um retangulo com o nome escrito a cor da
+     marca e a legenda "E assim que a marca aparece para a equipe" -- que era
+     precisamente o que ela nao mostrava. A marca aparece num logo sobre um
+     fundo, num item ativo da barra lateral e num ponto de estado; e aparece
+     nos dois temas, que e para o que servem os dois logos acima.
+
+     Entao desenha-se o produto em miniatura, uma vez por tema, com o logo que
+     cada fundo leva. Sem texto inventado: as formas sao as do shell, e as
+     cores caem nelas onde caem de verdade. */
+  readonly temas = computed(() => {
+    const porTipo = new Map(this.molduras().map((m) => [m.kind, m.src]));
+    return [
+      { id: 'light', claro: true, logo: porTipo.get('logo-light') ?? this.padroes['logo-light'] },
+      { id: 'dark', claro: false, logo: porTipo.get('logo-dark') ?? this.padroes['logo-dark'] },
+    ];
+  });
+
   ngOnDestroy(): void {
     this.soltarBlobs();
   }

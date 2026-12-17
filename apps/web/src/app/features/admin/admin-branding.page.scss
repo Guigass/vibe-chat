@@ -67,11 +67,18 @@
   font-weight: 500;
 }
 
+/* Os tres campos numa fila so davam 117px a cada cor -- 40 da amostra e 69
+   para o hex, que precisa de 96. O nome e texto livre e merece a linha
+   inteira; as duas cores partilham a de baixo e ficam com espaco de sobra. */
 .brand-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--vc-space-4);
   align-items: start;
+}
+
+.brand-grid__name {
+  grid-column: 1 / -1;
 }
 
 .brand-preview {
@@ -92,10 +99,88 @@
   letter-spacing: 0.06em;
 }
 
+/* Os dois temas lado a lado enquanto couberem; num ecra estreito, um
+   debaixo do outro. */
+.brand-preview__themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--vc-space-3);
+  margin-block: var(--vc-space-2);
+}
+
+/* Cada miniatura e o shell visto de longe: a barra em cima, as linhas de
+   conversa em baixo. As cores do formulario entram por --vc-brand e
+   --vc-accent, que o template poe no elemento acima; o resto e cinzento de
+   proposito, para nao competir com elas. */
+.brand-preview__theme {
+  --mini-fundo: #0b1f22;
+  --mini-barra: #10292d;
+  --mini-linha: #ffffff1f;
+  --mini-ink: #e8f2f3;
+  overflow: hidden;
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--mini-fundo);
+}
+
+.brand-preview__theme--light {
+  --mini-fundo: #ffffff;
+  --mini-barra: #f1f5f6;
+  --mini-linha: #0b1f221a;
+  --mini-ink: #0b2c31;
+}
+
+.brand-preview__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  padding: var(--vc-space-2) var(--vc-space-3);
+  background: var(--mini-barra);
+}
+
+.brand-preview__logo {
+  flex: 0 0 auto;
+  block-size: 1.25rem;
+  inline-size: auto;
+  max-inline-size: 5rem;
+  object-fit: contain;
+}
+
+.brand-preview__dot {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--vc-accent);
+}
+
+.brand-preview__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vc-space-2);
+  padding: var(--vc-space-3);
+}
+
+.brand-preview__row {
+  block-size: 0.5rem;
+  border-radius: var(--vc-radius-sm);
+  background: var(--mini-linha);
+}
+
+.brand-preview__row--active {
+  inline-size: 70%;
+  background: var(--vc-brand);
+}
+
+.brand-preview__row--short {
+  inline-size: 45%;
+}
+
 .brand-preview__name {
-  color: var(--vc-brand);
+  color: var(--mini-ink, var(--vc-brand));
   font-family: var(--vc-font-display);
-  font-size: var(--vc-text-lg);
+  font-size: var(--vc-text-sm);
   overflow-wrap: anywhere;
 }
 
@@ -127,7 +212,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  block-size: 6rem;
+  /* Altura minima, nao fixa: com o padrao a vista, o conteudo passou a ser a
+     imagem mais a legenda, e 6rem fixos cortavam-nos -- medido, o conteudo
+     pedia 123px numa moldura de 96, e a legenda saia 2px para fora. */
+  min-block-size: 6rem;
   padding: var(--vc-space-3);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
@@ -136,6 +224,22 @@
 
 .brand-asset__frame--light {
   background: var(--vc-preview-light);
+}
+
+/* Com o padrao a vista, a legenda deixa de ser o unico conteudo da moldura:
+   passa a correr por baixo da imagem, e o logo entra esbatido para se ler
+   como "isto ainda nao e teu". */
+.brand-asset__frame {
+  position: relative;
+  flex-direction: column;
+  gap: var(--vc-space-2);
+}
+
+.brand-asset__frame:has(.brand-asset__default) .brand-asset__img {
+  opacity: 0.45;
+  /* 3.5rem deixam lugar a legenda dentro da mesma moldura. Sem este teto o
+     logo ocupava-a toda e empurrava a legenda para fora. */
+  max-block-size: 3.5rem;
 }
 
 .brand-asset__img {
