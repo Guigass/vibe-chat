@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const pagina = readFileSync(
-  resolve(process.cwd(), 'src', 'app', 'features', 'chat', 'catch-up', 'catch-up.page.ts'),
-  'utf8',
-);
+const aqui = resolve(process.cwd(), 'src', 'app', 'features', 'chat', 'catch-up');
+/* O estilo saiu do `styles:` para o .scss ao lado: a pagina, para estes
+   testes, e o componente mais a folha que o veste. */
+const pagina =
+  readFileSync(resolve(aqui, 'catch-up.page.ts'), 'utf8') +
+  readFileSync(resolve(aqui, 'catch-up.page.scss'), 'utf8');
 const strings = readFileSync(resolve(process.cwd(), 'src', 'app', 'core', 'i18n', 'strings.ts'), 'utf8');
-const estilo = pagina.match(/styles: `[\s\S]*?\n  `,/)?.[0] ?? '';
+const estilo = readFileSync(resolve(aqui, 'catch-up.page.scss'), 'utf8');
 
 describe('o acabamento do Recuperar o dia', () => {
   it('poe o fundo na janela, nao numa tira de 44rem', () => {
@@ -17,7 +19,7 @@ describe('o acabamento do Recuperar o dia', () => {
     const host = estilo.match(/:host \{[^}]*\}/s)?.[0] ?? '';
     expect(host, 'sem :host, o fundo volta para a coluna').toContain('background');
     expect(host).toContain('100dvh');
-    const coluna = estilo.match(/\n    \.catch \{[^}]*\}/s)?.[0] ?? '';
+    const coluna = estilo.match(/\n\.catch \{[^}]*\}/s)?.[0] ?? '';
     expect(coluna, 'a coluna voltou a pintar o fundo').not.toContain('background');
     expect(coluna, 'a coluna so limita a medida do texto').toContain('max-width');
   });

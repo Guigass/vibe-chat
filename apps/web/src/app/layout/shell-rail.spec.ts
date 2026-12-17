@@ -9,7 +9,10 @@ const html = readFileSync(join(layoutDir, 'shell.page.html'), 'utf8');
 const uiDir = join(layoutDir, '..', 'shared', 'ui');
 const tokens = readFileSync(join(layoutDir, '..', '..', 'styles', '_tokens.scss'), 'utf8');
 const channelItem = readFileSync(join(uiDir, 'channel-item', 'channel-item.ts'), 'utf8');
-const sidebarNav = readFileSync(join(uiDir, 'sidebar-nav', 'sidebar-nav.ts'), 'utf8');
+/* O estilo saiu do `styles:` para o .scss ao lado. */
+const sidebarNav =
+  readFileSync(join(uiDir, 'sidebar-nav', 'sidebar-nav.ts'), 'utf8') +
+  readFileSync(join(uiDir, 'sidebar-nav', 'sidebar-nav.scss'), 'utf8');
 const chatDir = join(layoutDir, '..', 'features', 'chat', 'channel-list');
 const shortcuts = readFileSync(join(chatDir, 'nav-shortcuts.ts'), 'utf8');
 const channelList = readFileSync(join(chatDir, 'channel-list.ts'), 'utf8');

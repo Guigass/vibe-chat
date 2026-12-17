@@ -110,45 +110,7 @@ import { Button } from '../shared/ui/button/button';
       </div>
     }
   `,
-  styles: `
-    :host { display: contents; }
-    .huddle { position: relative; }
-    /* A altura saia do padding — 0.25rem de alto, 0.6rem de lado, nenhum dos
-       dois um token — e dava 27px: nem os 40 de um controle, nem os 36 da
-       barra onde este botao vive. Na barra superior do canal ele ficava mais
-       baixo e mais acima que os icones ao lado. */
-    /* .huddle__actions button saiu daqui: os botoes de dentro da sessao sao
-       vc-button. Ficam o gatilho e o fechar, que sao desta barra. */
-    .huddle__toggle, .huddle__close {
-      display: inline-flex; align-items: center;
-      height: var(--vc-control-height-sm);
-      margin: 0; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-md);
-      background: transparent; color: var(--vc-ink); font: inherit; font-size: var(--vc-text-sm);
-      line-height: 1.2; padding: 0 var(--vc-space-3); cursor: pointer;
-    }
-    .huddle__toggle[aria-expanded='true'] { background: color-mix(in srgb, var(--vc-accent) 16%, var(--vc-surface)); }
-    .huddle__panel {
-      position: absolute; top: calc(100% + 0.35rem); right: 0; z-index: var(--vc-z-overlay);
-      display: flex; flex-direction: column; align-items: stretch; gap: var(--vc-space-2);
-      width: min(20rem, 82vw); max-height: min(24rem, 70vh); overflow: auto; padding: var(--vc-space-3);
-      border: 1px solid var(--vc-border); border-radius: var(--vc-radius-md);
-      background: var(--vc-surface-elevated); box-shadow: var(--vc-shadow-soft); color: var(--vc-ink); text-align: left;
-    }
-    .huddle__title, .huddle__meta, .huddle__label, .huddle__error { margin: 0; font-size: var(--vc-text-sm); }
-    .huddle__meta, .huddle__label { color: var(--vc-ink-muted); }
-    .huddle__error { color: var(--vc-danger); }
-    .huddle__people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--vc-space-1); }
-    .huddle__people li { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); align-items: baseline; font-size: var(--vc-text-sm); }
-    .huddle__actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-1); }
-    .huddle__actions button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .huddle__close { align-self: flex-start; }
-    @media (max-width: 960px) {
-      .huddle__panel {
-        position: fixed; top: 11rem; left: var(--vc-space-3); right: var(--vc-space-3); width: auto;
-        max-height: min(18rem, 52vh);
-      }
-    }
-  `,
+  styleUrl: './huddle-control.scss',
 })
 export class HuddleControl implements OnDestroy {
   private readonly channels = inject(ChannelStore);

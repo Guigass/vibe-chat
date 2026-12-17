@@ -23,22 +23,25 @@ internal static class SourceLineLimits
 
     // Baseline 2026-10-05 (post W19-1…W19-5). Refactoring these files is out of
     // scope for B-183. Drop an entry once the file is at or under WebUnitMaxLines.
+    // Tetos herdados: nunca sobem. Quando um ficheiro encolhe, o teto desce
+    // com ele, e quando cabe nos 400 de toda a gente sai desta lista -- foi o
+    // que aconteceu ao shell.page.html quando a busca, a conversa privada e o
+    // perfil sairam de dentro do shell.
     internal static readonly IReadOnlyDictionary<string, int> GrandfatherCeilings =
         new Dictionary<string, int>(StringComparer.Ordinal)
         {
             ["apps/web/src/app/core/api/admin-api.service.ts"] = 435,
-            ["apps/web/src/app/core/api/directory-api.service.ts"] = 526,
-            ["apps/web/src/app/core/api/messaging-api.service.ts"] = 952,
+            ["apps/web/src/app/core/api/directory-api.service.ts"] = 524,
+            ["apps/web/src/app/core/api/messaging-api.service.ts"] = 950,
             ["apps/web/src/app/shared/ui/attachment-preview/attachment-preview.ts"] = 407,
-            ["apps/web/src/app/features/admin/admin-settings.page.ts"] = 545,
-            ["apps/web/src/app/features/chat/command-palette/command-palette.ts"] = 568,
-            ["apps/web/src/app/features/chat/notification-preferences-panel/notification-preferences-panel.ts"] = 613,
-            ["apps/web/src/app/features/chat/thread-panel/thread-panel.ts"] = 718,
-            ["apps/web/src/app/features/chat/timeline/timeline.ts"] = 863,
-            ["apps/web/src/app/shared/ui/sidebar-nav/sidebar-nav.ts"] = 893,
-            ["apps/web/src/app/layout/shell.page.ts"] = 1054,
-            ["apps/web/src/app/layout/shell.page.html"] = 600,
-            ["apps/web/src/app/features/admin/admin-settings.page.html"] = 992,
+            ["apps/web/src/app/features/admin/admin-settings.page.ts"] = 452,
+            ["apps/web/src/app/features/chat/command-palette/command-palette.ts"] = 552,
+            ["apps/web/src/app/features/chat/notification-preferences-panel/notification-preferences-panel.ts"] = 587,
+            ["apps/web/src/app/features/chat/thread-panel/thread-panel.ts"] = 707,
+            ["apps/web/src/app/features/chat/timeline/timeline.ts"] = 692,
+            ["apps/web/src/app/shared/ui/sidebar-nav/sidebar-nav.ts"] = 764,
+            ["apps/web/src/app/layout/shell.page.ts"] = 698,
+            ["apps/web/src/app/features/admin/admin-settings.page.html"] = 714,
         };
 
     internal static string Normalize(string relativePath) =>

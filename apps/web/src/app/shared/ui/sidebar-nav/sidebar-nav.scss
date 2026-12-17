@@ -1,0 +1,270 @@
+/* Vinha num `styles:` dentro do componente. O limite de linhas do
+   B-183 conta o .ts; o estilo mudou de casa para a casa que o
+   projeto ja usa, nao desapareceu. */
+
+.vc-sidebar-nav {
+  display: grid;
+  gap: var(--vc-space-2);
+  padding: 0 var(--vc-space-3);
+}
+.vc-sidebar-nav--compact {
+  padding-inline: var(--vc-space-2);
+  gap: var(--vc-space-2);
+}
+.vc-sidebar-nav__filter {
+  position: sticky;
+  top: 0;
+  z-index: var(--vc-z-raised);
+  display: flex;
+  gap: var(--vc-space-2);
+  align-items: stretch;
+  background: inherit;
+}
+.vc-sidebar-nav__filter vc-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Starting a conversation is the rail's primary action; it belongs beside
+   the filter, not at the bottom of the members section. */
+.vc-sidebar-nav__compose {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  border: 1px solid transparent;
+  border-radius: var(--vc-radius-sm);
+  /* Vinha com a mesma borda e o mesmo fundo do campo ao lado, entao lia-se
+     como um botao DO campo — limpar, buscar — e nao como a acao que abre
+     uma conversa. A acao primaria da rail se parece com uma. */
+  background: var(--vc-brand);
+  color: var(--vc-on-brand);
+  cursor: pointer;
+}
+.vc-sidebar-nav__compose:hover {
+  background: color-mix(in srgb, var(--vc-brand) 86%, var(--vc-ink));
+}
+.vc-sidebar-nav__compose:focus-visible {
+  outline: 2px solid var(--vc-accent);
+  outline-offset: 2px;
+}
+.vc-sidebar-nav__empty {
+  margin: 0;
+  padding: var(--vc-space-2);
+  font-size: 0.82rem;
+  color: var(--vc-ink-muted);
+  text-align: center;
+}
+.vc-sidebar-nav__block {
+  display: grid;
+  gap: var(--vc-space-1);
+  padding-bottom: var(--vc-space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--vc-border) 70%, transparent);
+}
+.vc-sidebar-nav__block:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.vc-sidebar-nav__space {
+  display: grid;
+  gap: var(--vc-space-1);
+}
+/* Without its own label the DM list is a continuation of the channels
+   above, not a new block: it should not open a gap. */
+.vc-sidebar-nav__block--tight:not(:has(.vc-sidebar-nav__label)) {
+  margin-top: calc(var(--vc-space-2) * -1);
+}
+.vc-sidebar-nav__label {
+  margin: 0;
+  padding: var(--vc-space-1) var(--vc-space-2) 0;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  /* A section label orients; it does not compete with the rows under it. */
+  color: var(--vc-ink-subtle);
+  font-weight: 600;
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--vc-space-1);
+}
+.vc-sidebar-nav__create {
+  margin-top: var(--vc-space-3);
+}
+
+.vc-sidebar-nav__create-toggle--acao {
+  gap: var(--vc-space-2);
+}
+
+.vc-sidebar-nav__create-mais {
+  display: inline-grid;
+  place-items: center;
+  /* Da escala, e nao um numero escolhido a olho: 1rem num item de 34px
+     deixa o sinal visivel sem competir com o nome ao lado. */
+  inline-size: var(--vc-space-4);
+  block-size: var(--vc-space-4);
+  border-radius: var(--vc-radius-sm);
+  background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
+  color: var(--vc-brand);
+  font-size: var(--vc-text-xs);
+  line-height: 1;
+}
+.vc-sidebar-nav__create-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--vc-ink-muted);
+  text-align: left;
+  /* E uma linha da mesma lista que esta acima dele, e o token dessa altura
+     ja existe: sem ele fechava em 29px entre linhas de 34. */
+  display: flex;
+  align-items: center;
+  min-height: var(--vc-density-row);
+  padding: var(--vc-space-1) var(--vc-space-3);
+  border-radius: var(--vc-radius-md);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.86rem;
+}
+.vc-sidebar-nav__create-toggle:hover {
+  background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+  color: var(--vc-ink);
+}
+.vc-sidebar-nav__form {
+  display: grid;
+  gap: var(--vc-space-2);
+  padding: var(--vc-space-2);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface);
+}
+.vc-sidebar-nav__select {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--vc-ink-muted);
+}
+.vc-sidebar-nav__select select { min-height: var(--vc-control-height); padding: 0.55rem 0.8rem; border-radius: var(--vc-radius-md); border: 1px solid var(--vc-border); background: var(--vc-surface-elevated); color: var(--vc-ink); font: inherit; }
+.vc-sidebar-nav__form-actions { display: flex; gap: var(--vc-space-2); flex-wrap: wrap; }
+.vc-sidebar-nav__error {
+  margin: 0;
+  color: var(--vc-danger);
+  font-size: var(--vc-text-sm);
+}
+.vc-sidebar-nav__member {
+  width: 100%;
+  display: flex;
+  gap: var(--vc-space-2);
+  align-items: center;
+  min-height: var(--vc-density-row);
+  padding: 0 var(--vc-space-2);
+  border: 0;
+  border-radius: var(--vc-radius-row);
+  font-size: var(--vc-text-sm);
+  line-height: 1.4;
+  background: transparent;
+  color: var(--vc-ink-muted);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.vc-sidebar-nav__member:hover {
+  background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+  color: var(--vc-ink);
+}
+.vc-sidebar-nav__member--compact {
+  width: 2.25rem;
+  padding: 0;
+  justify-content: center;
+  margin-inline: auto;
+}
+.vc-sidebar-nav__member-initial {
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--vc-radius-md);
+  background: color-mix(in srgb, var(--vc-brand) 14%, transparent);
+  color: var(--vc-brand-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.vc-presence {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--vc-presence-offline);
+  flex-shrink: 0;
+}
+.vc-presence[data-status='online'] {
+  background: var(--vc-presence-online);
+}
+.vc-presence[data-status='away'] {
+  background: var(--vc-presence-away);
+}
+.vc-sidebar-nav__picker {
+  display: grid;
+  gap: var(--vc-space-2);
+  padding: var(--vc-space-2);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+}
+.vc-sidebar-nav__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-1);
+}
+.vc-sidebar-nav__chip {
+  border: 1px solid var(--vc-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+  color: var(--vc-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  padding: var(--vc-space-1) var(--vc-space-2);
+  cursor: pointer;
+}
+.vc-sidebar-nav__picker-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--vc-ink-subtle);
+}
+.vc-sidebar-nav__section-toggle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--vc-space-2);
+  width: 100%;
+  margin: var(--vc-space-2) 0 var(--vc-space-1);
+  padding: var(--vc-space-1) var(--vc-space-1);
+  border: 0;
+  background: transparent;
+  color: var(--vc-ink-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+}
+.vc-sidebar-nav__section-kind {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--vc-ink-subtle);
+}
+.vc-sidebar-nav__people {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.25rem var(--vc-space-1) var(--vc-space-2);
+  font-size: 0.78rem;
+}
+.vc-sidebar-nav__check {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+}

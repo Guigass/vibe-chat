@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest';
 // O CSS do componente e o do shell nao carregam sob ng test, entao as regras
 // de desenho sao conferidas na fonte, como nos outros specs de layout.
 const here = dirname(fileURLToPath(import.meta.url));
-const panel = readFileSync(join(here, 'channel-members-panel.ts'), 'utf8');
+/* O estilo saiu do `styles:` para o .scss ao lado. */
+const panel =
+  readFileSync(join(here, 'channel-members-panel.ts'), 'utf8') +
+  readFileSync(join(here, 'channel-members-panel.scss'), 'utf8');
 const shell = readFileSync(join(here, '..', '..', '..', 'layout', 'shell.page.scss'), 'utf8');
 
 describe('painel de detalhes do canal', () => {

@@ -8,7 +8,6 @@ import {
   signal,
   computed,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { ApiService } from '../core/api/api.service';
 import { ChannelStore } from '../core/services/channel.store';
@@ -33,6 +32,7 @@ import {
   type SearchSort,
 } from '../shared/search/search-query';
 import { readRecentSearches, writeRecentSearch } from '../shared/search/search-recent';
+import { buildSearchSuggestions, groupSearchHits, montarPedidoDeBusca, navegarNosAcertos, optId } from './shell-search-hits';
 import { ui } from '../core/i18n/strings';
 import { pluralCount } from '../core/i18n/format';
 
@@ -62,7 +62,6 @@ export class ShellSearch implements OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly push = inject(PushNotificationService);
-  private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** O salto parou numa mensagem apagada ou que ja nao esta la. */
@@ -109,6 +108,9 @@ export class ShellSearch implements OnDestroy {
     return pluralCount(count, 'result');
   }
 
+  /* O template chama optId; a funcao vive em shell-search-hits.ts. */
+  readonly optId = optId;
+
   readonly search = signal('');
   /** A linha marcada no painel, pelo id. Vazia: nenhuma, e o Enter e da busca. */
   readonly activeHit = signal('');
@@ -146,9 +148,9 @@ export class ShellSearch implements OnDestroy {
 
   readonly searchChips = computed(() => this.parsedSearch().chips);
 
-  readonly searchSuggestions = computed(() => this.buildSearchSuggestions());
+  readonly searchSuggestions = computed(() => buildSearchSuggestions(this.parsedSearch(), this.channels.members(), this.channels.channels()));
 
-  readonly searchGroups = computed(() => this.groupSearchHits(this.searchResults()));
+  readonly searchGroups = computed(() => groupSearchHits(this.searchResults()));
 
   readonly searchHasHits = computed(
     () =>
@@ -237,9 +239,6 @@ export class ShellSearch implements OnDestroy {
   /** O id de uma linha do painel. O template chama-o tres vezes por linha --
    *  para o id, para a marca e para o aria-selected -- e por isso e um
    *  metodo e nao tres strings escritas a mao que se desencontram. */
-  optId(familia: string, indice: number): string {
-    return `vc-hit-${familia}-${indice}`;
-  }
 
   /* O painel tinha role="listbox" e nove resultados, e as setas nao faziam
    * nada: quem escrevia a busca e carregava para baixo via o cursor andar
@@ -252,42 +251,8 @@ export class ShellSearch implements OnDestroy {
    * blocos @for diferentes, e a ordem que a pessoa ve e a ordem em que estao
    * na tela. Uma copia computada teria de ser mantida a par do template e
    * divergiria no dia em que alguem acrescentasse um grupo. */
-  private linhas(): HTMLElement[] {
-    const painel = this.host.nativeElement.querySelector<HTMLElement>('.shell__search-panel');
-    return painel ? [...painel.querySelectorAll<HTMLElement>('.shell__search-hit')] : [];
-  }
-
   onSearchKey(event: KeyboardEvent): void {
-    const linhas = this.linhas();
-    if (!linhas.length) return;
-    const atual = linhas.findIndex((linha) => linha.id === this.activeHit());
-    let alvo: number;
-    switch (event.key) {
-      case 'ArrowDown':
-        alvo = atual + 1 >= linhas.length ? 0 : atual + 1;
-        break;
-      case 'ArrowUp':
-        alvo = atual <= 0 ? linhas.length - 1 : atual - 1;
-        break;
-      case 'Enter':
-        // Sem linha marcada, o Enter e da busca, nao de um resultado: deixa-se
-        // passar, que e o que faz a pessoa que escreveu e quer ver tudo.
-        if (atual < 0) return;
-        event.preventDefault();
-        // As linhas respondem a mousedown, e nao a click, porque o blur do
-        // campo fecharia o painel antes do clique chegar.
-        linhas[atual].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-        return;
-      default:
-        // Home e End movem o cursor no texto: num campo de busca sao da
-        // escrita, nao da lista.
-        return;
-    }
-    event.preventDefault();
-    this.activeHit.set(linhas[alvo].id);
-    // Ver a nota do sidebar-nav: o jsdom nao tem scrollIntoView, e aqui a
-    // chamada corre dentro de um handler de tecla.
-    linhas[alvo].scrollIntoView?.({ block: 'nearest' });
+    navegarNosAcertos(event, this.host.nativeElement, this.activeHit);
   }
 
   removeSearchChip(chip: SearchChip): void {
@@ -375,103 +340,11 @@ export class ShellSearch implements OnDestroy {
     this.searchRecent.set(userId ? readRecentSearches(userId) : []);
   }
 
-  private resolveAuthorId(token: string | undefined, members: WorkspaceMember[]): string | undefined {
-    if (!token) return undefined;
-    const needle = token.replace(/^@/, '').toLowerCase();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(needle)) {
-      return needle;
-    }
-    const exact = members.find((m) => m.displayName.toLowerCase() === needle);
-    if (exact) return exact.userId;
-    return members.find((m) => m.displayName.toLowerCase().startsWith(needle))?.userId;
-  }
 
-  private resolveChannelId(token: string | undefined): string | undefined {
-    if (!token) return undefined;
-    const needle = token.replace(/^#/, '').toLowerCase();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(needle)) {
-      return needle;
-    }
-    const channels = this.channels.channels();
-    const exact = channels.find((c) => c.name.toLowerCase() === needle);
-    if (exact) return exact.id;
-    return channels.find((c) => c.name.toLowerCase().startsWith(needle))?.id;
-  }
 
-  private buildSearchSuggestions(): Array<{ value: string; label: string }> {
-    const active = this.parsedSearch().activeOperator;
-    if (!active) {
-      return [];
-    }
-    const q = active.query.replace(/^[@#]/, '').toLowerCase();
-    if (active.op === 'de') {
-      return this.channels
-        .members()
-        .filter((m) => !q || m.displayName.toLowerCase().includes(q))
-        .slice(0, 8)
-        .map((m) => ({ value: m.displayName, label: m.displayName }));
-    }
-    if (active.op === 'em') {
-      return this.channels
-        .channels()
-        .filter((c) => !c.isDirect)
-        .filter((c) => !q || c.name.toLowerCase().includes(q))
-        .slice(0, 8)
-        .map((c) => ({ value: c.name, label: `#${c.name}` }));
-    }
-    if (active.op === 'tem') {
-      return [
-        { value: 'anexo', label: 'tem:anexo' },
-        { value: 'link', label: 'tem:link' },
-        { value: 'imagem', label: 'tem:imagem' },
-        { value: 'audio', label: 'tem:audio' },
-        { value: 'documento', label: 'tem:documento' },
-      ].filter((item) => !q || item.value.startsWith(q));
-    }
-    if (active.op === 'antes' || active.op === 'depois') {
-      const today = new Date().toISOString().slice(0, 10);
-      return [{ value: today, label: today }];
-    }
-    return [];
-  }
 
-  private groupSearchHits(items: SearchMessageHit[]): Array<{
-    channelId: string;
-    channelName: string;
-    count: number;
-    items: SearchMessageHit[];
-  }> {
-    const groups = new Map<string, { channelId: string; channelName: string; items: SearchMessageHit[] }>();
-    for (const hit of items) {
-      const current = groups.get(hit.channelId) ?? {
-        channelId: hit.channelId,
-        channelName: hit.channelName,
-        items: [],
-      };
-      current.items.push(hit);
-      groups.set(hit.channelId, current);
-    }
-    return [...groups.values()].map((group) => ({ ...group, count: group.items.length }));
-  }
 
-  private async applyPushDeepLink(): Promise<void> {
-    const params = this.route.snapshot.queryParamMap;
-    const channelId = params.get('channel');
-    const messageId = params.get('message');
-    const seqRaw = params.get('seq');
-    if (!channelId) return;
-    const seq = seqRaw ? Number(seqRaw) : NaN;
-    await this.jumpToPushTarget(channelId, messageId, Number.isFinite(seq) ? seq : undefined);
-  }
 
-  private async jumpToPushTarget(channelId: string, messageId: string | null, seq?: number): Promise<void> {
-    this.channels.selectChannel(channelId);
-    if (messageId && seq && seq > 0) {
-      await this.messages.jumpToSequence(channelId, seq, messageId);
-    } else if (messageId) {
-      this.messages.jumpToMessage(messageId);
-    }
-  }
 
   private async runSearch(
     workspaceId: string,
@@ -480,25 +353,17 @@ export class ShellSearch implements OnDestroy {
     cursor?: string,
   ): Promise<void> {
     try {
-      const authorId = this.resolveAuthorId(parsed.authorToken, this.channels.members());
-      const channelFromOp = this.resolveChannelId(parsed.channelToken);
-      const channelId =
-        channelFromOp ??
-        (this.searchScope() === 'channel' ? this.channels.activeChannelId() ?? undefined : undefined);
-      const result = await this.api.searchMessages({
-        workspaceId,
-        q: parsed.term,
-        channelId,
-        authorId,
-        from: parsed.from,
-        to: parsed.to,
-        hasAttachment: parsed.hasAttachment,
-        hasLink: parsed.hasLink,
-        attachmentKind: parsed.attachmentKind,
-        sort: this.searchSort(),
-        cursor,
-        limit: 20,
-      });
+      const result = await this.api.searchMessages(
+        montarPedidoDeBusca(parsed, {
+          workspaceId,
+          members: this.channels.members(),
+          channels: this.channels.channels(),
+          soNesteCanal: this.searchScope() === 'channel',
+          canalAtivo: this.channels.activeChannelId() ?? undefined,
+          sort: this.searchSort(),
+          cursor,
+        }),
+      );
       if (seq !== this.searchSeq) {
         return;
       }

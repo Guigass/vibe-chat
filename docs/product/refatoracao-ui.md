@@ -2460,3 +2460,45 @@ de baixo com uma largura que não batia com nenhuma das de cima.
 Numa grelha de colunas iguais (`repeat(auto-fit, minmax(7.5rem, 1fr))`) eles
 alinham e a fila enche. Medido depois: 166px cada, em duas colunas de 165,5.
 O mesmo valia para o painel de tarefas.
+
+## O limite de linhas, que eu nunca tinha rodado
+
+O CI apanhou o que a minha verificação não apanhava: eu rodava a suíte do
+Angular e o build, e nunca os testes de arquitetura .NET. **Onze ficheiros**
+tinham passado do limite do B-183 (400 linhas por componente web, com tetos
+herdados que não podem crescer) — todos por causa deste trabalho.
+
+Sete resolveram-se tirando o CSS de dentro do `styles:` para um `.scss` ao
+lado, que é o padrão que o projeto já usa e que o teste não conta. O estilo
+não desapareceu: mudou para a casa certa.
+
+Os outros quatro já usavam ficheiros externos, e o inchaço era TypeScript:
+
+- **shell-search.ts** (534): ao extrair a busca do shell eu tinha levado
+  cópias de `applyPushDeepLink` e `jumpToPushTarget` que **nunca eram
+  chamadas** — quem as chama é o `shell.page.ts`, com as suas próprias. Código
+  morto meu. O resto foi para `shell-search-hits.ts`: as funções que recebem
+  dados e devolvem dados, a navegação por teclado do painel, e a tradução da
+  consulta escrita em parâmetros da API.
+- **admin-settings.page.ts** (567): `onSettingsSubmit` tinha 152 linhas, das
+  quais ~125 eram ler cada campo do formulário e montar o pedido. Foram para
+  `admin-settings-form.ts`, onde se podem testar sem montar a tela do admin.
+- **composer.ts** (445): a memória da régua de formatação, a lista do menu de
+  mais ações e o despacho de teclas dos menus não são do composer. Foram para
+  `composer-more.ts`.
+- **compliance.page.ts** (549): template e estilo inline, extraídos.
+
+E o teste trouxe o reverso: o `shell.page.html` **encolheu de 600 para 303
+linhas** com a saída da busca, da conversa privada e do perfil, e o teste
+exigiu que saísse da lista de exceções — já cabe no limite de toda a gente.
+Aproveitei para **baixar** os outros tetos ao que os ficheiros medem hoje
+(shell.page.ts de 1054 para 698, timeline de 863 para 692, sidebar-nav de 893
+para 764, admin-settings.page.html de 992 para 714). Tetos que não sobem
+devem descer quando o ficheiro desce.
+
+Um efeito colateral: seis specs liam o CSS de dentro do `.ts`. O `leia()` do
+`camadas-e-foco.spec.ts` passou a juntar o `.scss` ao lado quando existe. E ao
+fazê-lo acrescentei I/O a uma suíte que já roçava os 5 s de limite — dois
+testes passaram a falhar uma corrida sim, outra não. As três varreduras da
+árvore e as 78 leituras avulsas passaram a sair de **uma varredura só**: três
+corridas seguidas limpas.

@@ -7,11 +7,38 @@ const RAIZ = join(import.meta.dirname, '../../../../..');
    tres varreduras do projeto inteiro — e cada it() refazia tudo. Com o projeto
    crescendo, tres testes passaram dos 5s de limite e a suite comecou a falhar
    por tempo, nao por defeito. Lido uma vez, guardado. */
+/* Uma varredura so, da qual sai tudo o resto: o disco e lido uma vez por
+   corrida, e nao tres vezes mais 78 leituras avulsas. Montado em Docker a
+   partir do Windows, o I/O de muitos ficheiros pequenos custa, e os testes
+   que varrem o projeto ja tinham chegado aos 5s de limite. */
+const TUDO = (() => {
+  const mapa = new Map<string, string>();
+  const pilha = ['apps/web/src'];
+  while (pilha.length) {
+    const dir = pilha.pop()!;
+    for (const entrada of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entrada.name}`;
+      if (entrada.isDirectory()) pilha.push(rel);
+      else if (/\.(ts|html|scss|css)$/.test(entrada.name)) {
+        mapa.set(rel, readFileSync(join(RAIZ, rel), 'utf8'));
+      }
+    }
+  }
+  return mapa;
+})();
+
+/* Um componente pode trazer o estilo num `styles:` ou numa folha ao lado, e
+   para quem procura uma regra isso e o mesmo componente: quando o .ts tem um
+   .scss com o seu nome, os dois vem juntos. */
 const cacheArquivos = new Map<string, string>();
 const leia = (rel: string) => {
   const guardado = cacheArquivos.get(rel);
   if (guardado !== undefined) return guardado;
-  const texto = readFileSync(join(RAIZ, rel), 'utf8');
+  let texto = TUDO.get(rel) ?? readFileSync(join(RAIZ, rel), 'utf8');
+  if (rel.endsWith('.ts')) {
+    const folha = TUDO.get(rel.replace(/\.ts$/, '.scss'));
+    if (folha !== undefined) texto += '\n' + folha;
+  }
   cacheArquivos.set(rel, texto);
   return texto;
 };
@@ -34,42 +61,20 @@ const semComentariosMarcando = (css: string) =>
 /* Os ficheiros que trazem template: .html, e os .ts que escrevem um. */
 let varreduraTemplates: { rel: string; texto: string }[] | null = null;
 function todosOsTemplates() {
-  if (varreduraTemplates) return varreduraTemplates;
-  const achados: { rel: string; texto: string }[] = [];
-  const ande = (dir: string) => {
-    for (const entrada of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
-      const nome = entrada.name;
-      const rel = `${dir}/${nome}`;
-      if (entrada.isDirectory()) {
-        ande(rel);
-      } else if (/\.(html|ts)$/.test(nome) && !/\.spec\.ts$/.test(nome)) {
-        achados.push({ rel, texto: readFileSync(join(RAIZ, rel), 'utf8') });
-      }
-    }
-  };
-  ande('apps/web/src/app');
-  varreduraTemplates = achados;
-  return achados;
+  varreduraTemplates ??= [...TUDO]
+    .filter(([rel]) => rel.startsWith('apps/web/src/app/'))
+    .filter(([rel]) => /\.(html|ts)$/.test(rel) && !rel.endsWith('.spec.ts'))
+    .map(([rel, texto]) => ({ rel, texto }));
+  return varreduraTemplates;
 }
 
 let varreduraFeita: { rel: string; texto: string }[] | null = null;
 
 function todosOsEstilos(): { rel: string; texto: string }[] {
-  if (varreduraFeita) return varreduraFeita;
-  const achados: { rel: string; texto: string }[] = [];
-  const pilha = ['apps/web/src'];
-  while (pilha.length) {
-    const dir = pilha.pop()!;
-    for (const entrada of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
-      const rel = `${dir}/${entrada.name}`;
-      if (entrada.isDirectory()) pilha.push(rel);
-      else if (/\.(ts|scss|css)$/.test(entrada.name) && !entrada.name.endsWith('.spec.ts')) {
-        achados.push({ rel, texto: readFileSync(join(RAIZ, rel), 'utf8') });
-      }
-    }
-  }
-  varreduraFeita = achados;
-  return achados;
+  varreduraFeita ??= [...TUDO]
+    .filter(([rel]) => /\.(ts|scss|css)$/.test(rel) && !rel.endsWith('.spec.ts'))
+    .map(([rel, texto]) => ({ rel, texto }));
+  return varreduraFeita;
 }
 
 describe('o que se desenha por cima', () => {

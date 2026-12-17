@@ -1,0 +1,125 @@
+/* Vinha num `styles:` dentro do componente. O limite de linhas do
+   B-183 conta o .ts; o estilo mudou de casa para a casa que o
+   projeto ja usa, nao desapareceu. */
+
+.form-panel {
+  display: grid;
+  gap: var(--vc-space-4);
+  align-content: start;
+  padding: var(--vc-space-3);
+  min-width: 0;
+}
+
+.form-panel h2, .form-panel h3, .form-panel p { margin: 0; }
+.form-panel h2 { font-size: var(--vc-text-sm); }
+
+.form-panel__bloco h3,
+.form-panel__bloco legend {
+  padding: 0;
+  color: var(--vc-ink-subtle);
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.form-panel__form {
+  display: grid;
+  gap: var(--vc-space-4);
+  min-width: 0;
+}
+
+.form-panel__bloco {
+  display: grid;
+  gap: var(--vc-space-3);
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.form-panel__bloco > * { width: 100%; }
+.form-panel__bloco > vc-button { width: auto; }
+
+/* Um campo do formulario em construcao: moldura propria, porque sao
+   quatro controles que pertencem um ao outro. */
+.form-panel__campo {
+  display: grid;
+  gap: var(--vc-space-3);
+  justify-items: start;
+  width: 100%;
+  padding: var(--vc-space-3);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+}
+
+.form-panel__campo > vc-input,
+.form-panel__campo > vc-select { width: 100%; }
+
+.form-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-2);
+  align-items: center;
+}
+
+.form-panel__hint { color: var(--vc-ink-muted); font-size: var(--vc-text-sm); }
+
+.form-panel__alert {
+  padding: var(--vc-space-3);
+  border: 1px solid var(--vc-danger);
+  border-radius: var(--vc-radius-md);
+  font-size: var(--vc-text-sm);
+}
+
+.form-panel ul, .form-panel ol { list-style: none; margin: 0; padding: 0; }
+.form-panel__lista { display: grid; gap: var(--vc-space-1); }
+
+/* A regra antiga vestia input, select E button com a mesma borda e o
+   mesmo raio, e nenhuma altura: os botoes saiam com 26px e os campos com
+   a cara deles. */
+.form-panel__item {
+  display: block;
+  width: 100%;
+  min-height: var(--vc-density-row);
+  padding: var(--vc-space-1) var(--vc-space-2);
+  border: 0;
+  border-radius: var(--vc-radius-row);
+  background: transparent;
+  color: var(--vc-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.form-panel__item:hover {
+  background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+}
+
+.form-panel__resposta {
+  display: grid;
+  gap: var(--vc-space-2);
+  padding-block: var(--vc-space-2);
+}
+
+.form-panel__resposta + .form-panel__resposta {
+  border-block-start: 1px solid var(--vc-border);
+}
+
+.form-panel__estado { font-size: var(--vc-text-sm); }
+
+.form-panel__decisoes {
+  display: grid;
+  gap: var(--vc-space-1);
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-xs);
+}
+
+.form-panel__titulo { display: grid; gap: var(--vc-space-1); }
+
+.form-panel__perigo {
+  padding-block-start: var(--vc-space-3);
+  border-block-start: 1px solid var(--vc-border);
+}

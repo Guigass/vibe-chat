@@ -8,8 +8,15 @@ const html = readFileSync(resolve(raiz, 'layout', 'shell.page.html'), 'utf8').re
    regex nao bate o \r\n do ficheiro e o teste passa a olhar para nada. */
 const scss = readFileSync(resolve(raiz, 'layout', 'shell.page.scss'), 'utf8').replace(/\r\n/g, '\n');
 const ts = readFileSync(resolve(raiz, 'layout', 'shell.page.ts'), 'utf8');
-const timeline = readFileSync(resolve(raiz, 'features', 'chat', 'timeline', 'timeline.ts'), 'utf8');
-const composer = readFileSync(resolve(raiz, 'features', 'chat', 'composer', 'composer.ts'), 'utf8');
+/* O estilo saiu do `styles:` para o .scss ao lado. */
+const timeline =
+  readFileSync(resolve(raiz, 'features', 'chat', 'timeline', 'timeline.ts'), 'utf8') +
+  readFileSync(resolve(raiz, 'features', 'chat', 'timeline', 'timeline.scss'), 'utf8');
+/* O texto da caixa saiu para composer-more.ts; para este teste o composer
+   sao os dois. */
+const composer =
+  readFileSync(resolve(raiz, 'features', 'chat', 'composer', 'composer.ts'), 'utf8') +
+  readFileSync(resolve(raiz, 'features', 'chat', 'composer', 'composer-more.ts'), 'utf8');
 const strings = readFileSync(resolve(raiz, 'core', 'i18n', 'strings.ts'), 'utf8');
 
 describe('a barra da conversa privada', () => {

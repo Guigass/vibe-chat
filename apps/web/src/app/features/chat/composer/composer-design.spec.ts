@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, 'composer.html'), 'utf8');
-const composer = readFileSync(join(here, 'composer.ts'), 'utf8');
+/* O menu de mais acoes, a regua e o texto da caixa foram para
+   composer-more.ts; para estes testes o composer sao os dois. */
+const composer =
+  readFileSync(join(here, 'composer.ts'), 'utf8') +
+  readFileSync(join(here, 'composer-more.ts'), 'utf8');
 const shellScss = readFileSync(join(here, 'composer.scss'), 'utf8');
 const toolbarScss = readFileSync(join(here, 'composer-format-toolbar.scss'), 'utf8');
 const iconButton = readFileSync(

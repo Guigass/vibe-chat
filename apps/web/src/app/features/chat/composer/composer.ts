@@ -44,19 +44,7 @@ import { ComposerSlashSession } from './composer-slash-session';
 import { ComposerState } from './composer-state';
 import { ComposerSubmit } from './composer-submit';
 import { ComposerDrawers } from './composer-drawers';
-
-/** Lembra se a regua de formatacao estava aberta, como o painel de contexto. */
-const FORMAT_BAR_KEY = 'vc.composerFormatBar';
-
-function readFormatBarOpen(): boolean {
-  if (typeof localStorage === 'undefined') return false;
-  return localStorage.getItem(FORMAT_BAR_KEY) === 'true';
-}
-
-function writeFormatBarOpen(open: boolean): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(FORMAT_BAR_KEY, open ? 'true' : 'false');
-}
+import { despacharTeclaDeMenu, montarAcoesDeMais, textoDaCaixa, readFormatBarOpen, writeFormatBarOpen } from './composer-more';
 
 @Component({
   selector: 'vc-composer',
@@ -133,34 +121,18 @@ export class Composer {
   readonly moreOpen = signal(false);
   private readonly drawers = inject(ComposerDrawers);
 
-  /** Enquete e agendamento: o que nao se usa a cada mensagem. */
-  readonly moreActions = computed(() => {
-    if (this.messages.editingMessage()) return [];
-    const actions: { key: string; label: string; pressed: boolean; run: () => void }[] = [];
-    if (!this.channels.activeChannel()?.isDirect && !this.confidential()) {
-      actions.push({
-        key: 'poll',
-        label: ui.composerPoll,
-        pressed: false,
-        run: () => this.openPollComposer(),
-      });
-    }
-    if (!this.confidential()) {
-      actions.push({
-        key: 'schedule',
-        label: this.scheduler.mode() ? ui.composerSendNow : ui.composerSchedule,
-        pressed: this.scheduler.mode(),
-        run: () => this.scheduler.toggle(),
-      });
-      actions.push({
-        key: 'schedule-list',
-        label: this.schedule.panelOpen() ? ui.scheduleCloseList : ui.scheduleOpenList,
-        pressed: this.schedule.panelOpen(),
-        run: () => this.toggleSchedulePanel(),
-      });
-    }
-    return actions;
-  });
+  readonly moreActions = computed(() =>
+    montarAcoesDeMais({
+      editando: !!this.messages.editingMessage(),
+      isDirect: !!this.channels.activeChannel()?.isDirect,
+      confidencial: this.confidential(),
+      agendando: this.scheduler.mode(),
+      listaAberta: this.schedule.panelOpen(),
+      abrirEnquete: () => this.openPollComposer(),
+      alternarAgenda: () => this.scheduler.toggle(),
+      alternarLista: () => this.toggleSchedulePanel(),
+    }),
+  );
 
   /* A agenda e aberta de dentro do menu de mais acoes, entao chega aqui com
    * 'mais' marcado como a gaveta da vez; o painel toma o lugar. O store de
@@ -268,15 +240,8 @@ export class Composer {
 
   composerPlaceholder(): string {
     if (this.announcementReadOnly()) return ui.composerAnnouncementReadonly;
-    if (isConfidentialChannel(this.channels.activeChannel())) return ui.e2eeComposerPlaceholder;
     if (this.messages.editingMessage()) return ui.composerEdit;
-    const canal = this.channels.activeChannel();
-    const nome = canal?.name || 'channel';
-    /* O # e de canal. Numa conversa com uma pessoa a caixa pedia "Mensagem
-       em #Bob", como se o Bob fosse um canal; num grupo sem nome de canal o
-       # tambem nao diz nada. */
-    if (canal?.isDirect || canal?.isGroupDm) return `${ui.composerPlaceholderDm} ${nome}`;
-    return `${ui.composerPlaceholder} #${nome}`;
+    return textoDaCaixa(this.channels.activeChannel());
   }
 
   cancelEdit(): void {
@@ -394,36 +359,20 @@ export class Composer {
   }
 
   private applyMenuKey(action: ComposerKeyAction): void {
-    switch (action.type) {
-      case 'slash-index':
-        this.slashSession.activeIndex.set(action.index);
-        return;
-      case 'slash-close':
-        this.slashSession.close();
-        return;
-      case 'slash-apply':
-        this.applySlash(this.slashItems()[this.slashActiveIndex()]);
-        return;
-      case 'mention-index':
-        this.mentions.activeIndex.set(action.index);
-        return;
-      case 'mention-close':
-        this.mentions.close();
-        return;
-      case 'mention-apply': {
+    despacharTeclaDeMenu(action, {
+      marcarSlash: (i) => this.slashSession.activeIndex.set(i),
+      fecharSlash: () => this.slashSession.close(),
+      aplicarSlash: () => this.applySlash(this.slashItems()[this.slashActiveIndex()]),
+      marcarMencao: (i) => this.mentions.activeIndex.set(i),
+      fecharMencao: () => this.mentions.close(),
+      aplicarMencao: () => {
         const items = this.mentionItems();
-        if (items.length) {
-          const index = Math.min(Math.max(this.mentionActiveIndex(), 0), items.length - 1);
-          this.applyMention(items[index]);
-        }
-        return;
-      }
-      case 'cancel-edit':
-        this.cancelEdit();
-        return;
-      default:
-        return;
-    }
+        if (!items.length) return;
+        const index = Math.min(Math.max(this.mentionActiveIndex(), 0), items.length - 1);
+        this.applyMention(items[index]);
+      },
+      cancelarEdicao: () => this.cancelEdit(),
+    });
   }
 
   private afterKeySync(): void {

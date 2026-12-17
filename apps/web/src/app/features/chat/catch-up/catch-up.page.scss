@@ -1,0 +1,191 @@
+/* Vinha num `styles:` dentro do componente. O limite de linhas do
+   B-183 conta o .ts; o estilo mudou de casa para a casa que o
+   projeto ja usa, nao desapareceu. */
+
+/* O fundo era da coluna de 44rem, nao da janela: numa tela de 1440 a
+   pagina aparecia como uma tira de papel mais clara no meio de um vazio
+   mais escuro. O fundo e da janela; a coluna so limita a medida do
+   texto, que e para se poder ler. */
+:host {
+  display: block;
+  min-block-size: 100dvh;
+  color: var(--vc-ink);
+  background: var(--vc-surface);
+  font-family: var(--vc-font-body);
+}
+
+.catch {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: var(--vc-space-8) var(--vc-space-6);
+}
+
+.catch__bar {
+  display: grid;
+  gap: var(--vc-space-2);
+  padding-block-end: var(--vc-space-4);
+  border-block-end: 1px solid var(--vc-border);
+}
+
+/* Era um texto cinzento solto no canto, do tamanho de uma legenda, a
+   fazer de unica saida da pagina. Agora tem a seta que diz para onde vai
+   e o alvo de clique de um controlo. */
+.catch__back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vc-space-1);
+  min-block-size: var(--vc-density-row);
+  margin-inline-start: calc(var(--vc-space-2) * -1);
+  padding-inline: var(--vc-space-2);
+  border-radius: var(--vc-radius-sm);
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  text-decoration: none;
+}
+
+.catch__back:hover {
+  color: var(--vc-ink);
+  background: color-mix(in srgb, var(--vc-ink) 6%, transparent);
+}
+
+.catch__back:focus-visible {
+  outline: 2px solid var(--vc-brand);
+  outline-offset: 2px;
+}
+
+/* O titulo da pagina tinha 16px: o mesmo corpo do texto ao lado dele. */
+h1 {
+  margin: 0;
+  font-family: var(--vc-font-display);
+  font-size: var(--vc-text-2xl);
+  font-weight: 560;
+}
+
+h2 {
+  margin: 0;
+  font-family: var(--vc-font-display);
+  font-size: var(--vc-text-md);
+  font-weight: 560;
+}
+
+.catch__lead {
+  margin: 0;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+}
+
+.catch__digest {
+  display: grid;
+  gap: var(--vc-space-4);
+  margin-block: var(--vc-space-6);
+  justify-items: start;
+}
+
+.catch__workspace { width: min(100%, 18rem); }
+
+.catch__summary { margin: 0; }
+
+/* O que a tela diz sobre si mesma — se a IA esta ligada, se o resumo veio
+   parcial, se as preferencias foram salvas — e nota de rodape, nao
+   conteudo: vinha do mesmo tamanho e da mesma cor do resumo. */
+.catch__note,
+.catch__loading {
+  margin: 0;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+}
+
+.catch__section {
+  width: 100%;
+  display: grid;
+  gap: var(--vc-space-2);
+  padding: var(--vc-space-4);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+}
+
+ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--vc-space-3);
+  padding-block: var(--vc-space-2);
+}
+
+li + li { border-block-start: 1px solid var(--vc-border); }
+
+.catch__channel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catch__open {
+  flex: none;
+  color: var(--vc-brand);
+  font-size: var(--vc-text-sm);
+}
+
+.catch__prefs {
+  padding-block-start: var(--vc-space-4);
+  border-block-start: 1px solid var(--vc-border);
+}
+
+.catch__prefs summary {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  min-block-size: var(--vc-density-row);
+  cursor: pointer;
+  color: var(--vc-ink-muted);
+  font-family: var(--vc-font-display);
+  /* Os dois: um por navegador. Sem ambos o triangulo nativo fica ao lado
+     da seta desenhada, e sao duas setas a dizer o mesmo. */
+  list-style: none;
+}
+
+.catch__prefs summary::-webkit-details-marker { display: none; }
+
+.catch__prefs summary:hover { color: var(--vc-ink); }
+
+.catch__prefs summary:focus-visible {
+  outline: 2px solid var(--vc-brand);
+  outline-offset: 2px;
+  border-radius: var(--vc-radius-sm);
+}
+
+.catch__chevron {
+  flex: 0 0 auto;
+  transition: transform var(--vc-dur-fast) var(--vc-ease-out);
+}
+
+.catch__prefs[open] .catch__chevron { transform: rotate(90deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .catch__chevron { transition: none; }
+}
+
+.catch__prefs[open] summary { margin-block-end: var(--vc-space-4); }
+
+.catch__settings {
+  display: grid;
+  gap: var(--vc-space-4);
+  max-width: 22rem;
+}
+
+.catch__save {
+  display: grid;
+  gap: var(--vc-space-2);
+  justify-items: start;
+}
