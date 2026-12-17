@@ -19,6 +19,14 @@ let proximoId = 0;
 @Component({
   selector: 'vc-input',
   standalone: true,
+  /* O <vc-input> nao e um campo: e um elemento a volta de um. Quem lhe chama
+     focus() -- e o cdkFocusInitial do CDK chama, ao abrir um dialogo -- nao
+     move foco nenhum, e o trap cai no primeiro focavel que houver, que no
+     "Encaminhar mensagem" era o x de fechar. Com tabindex -1 o host aceita
+     foco por codigo e passa-o adiante, e o cdkFocusInitial volta a querer
+     dizer o que diz. O -1 mantem-no fora da ordem de tabulacao: quem percorre
+     o formulario com Tab continua a cair so no campo. */
+  host: { tabindex: '-1', '(focus)': 'nativeElement()?.focus()' },
   template: `
     <div class="vc-field">
       @if (label()) {

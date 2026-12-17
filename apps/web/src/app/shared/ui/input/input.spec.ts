@@ -98,3 +98,22 @@ describe('o campo numerico leva o seu tecto', () => {
     expect(campo.hasAttribute('max')).toBe(false);
   });
 });
+
+describe('o foco que o dialogo lhe entrega', () => {
+  /* Um <vc-input> nao e um campo: e um elemento a volta de um. Quem lhe chama
+     focus() -- e o cdkFocusInitial do CDK chama, ao abrir um dialogo -- nao
+     movia foco nenhum. O CDK dizia-o no stderr, "Element matching
+     '[cdkFocusInitial]' is not focusable", e seguia: o trap caia no primeiro
+     focavel que houvesse, que no "Encaminhar mensagem" e o x de fechar,
+     porque esta no cabecalho, antes do campo. */
+  it('passa ao campo o foco que lhe derem', () => {
+    const { raiz, campo } = monta({ label: 'Nome' });
+    raiz.focus();
+    expect(document.activeElement).toBe(campo);
+  });
+
+  it('fica fora da ordem de tabulacao, para o Tab cair so no campo', () => {
+    const { raiz } = monta({ label: 'Nome' });
+    expect(raiz.getAttribute('tabindex')).toBe('-1');
+  });
+});

@@ -102,10 +102,10 @@ import { Input as VcInput } from '../input/input';
     /* O min-inline-size: 0 que aqui estava e o truque normal para deixar um
        filho de flex encolher -- so que este campo mostra um hex, e encolher
        abaixo de um hex e nao mostrar nada de util. Medido na pagina de Marca:
-       69px de largura para um valor que precisa de 96, e o que se lia era
-       "#3FA(" e "#4FB/". Seis rem sao os 96px que #3FA8B0 pede com o padding
-       e a borda do campo; daqui para cima ele cresce com o espaco que tiver,
-       daqui para baixo nao passa. */
+       69px de largura para um valor que precisa de 96, e o que se lia eram os
+       quatro primeiros caracteres e meio. Seis rem sao esses 96px, que sete
+       digitos pedem com o padding e a borda do campo; daqui para cima ele
+       cresce com o espaco que tiver, daqui para baixo nao passa. */
     .vc-color__hex {
       flex: 1 1 auto;
       min-inline-size: 6rem;

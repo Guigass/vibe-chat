@@ -2679,3 +2679,90 @@ paleta: o anel da moldura simplesmente não existe, e o do campo eu já tinha
 tirado. Quem liga o alto contraste escrevia sem ver onde estava o foco. O
 desenho novo fica; dentro de `@media (forced-colors: active)` o anel volta ao
 campo, com `Highlight`, que é a cor que o sistema reserva para isto.
+
+## A tela que devia mostrar a marca, e não mostrava nenhuma
+
+"Está bem bobo, estranho, infantil." Medido em `/admin/branding`, antes de tocar
+em nada:
+
+| O que | Antes |
+| --- | --- |
+| Títulos | `<h1>Marca</h1>` do shell **e** `<h2>Marca</h2>` logo abaixo |
+| Campo do hex | **69px** de largura para um valor que precisa de **96px** |
+| O que se lia nos campos | `#3FA(` e `#4FB/` |
+| Imagens na página | **0** |
+
+A pré-visualização era o nome do produto escrito na cor da marca, com a legenda
+"É assim que a marca aparece para a equipe" — que era exatamente o que ela não
+mostrava. E as três molduras diziam "Usando o padrão" sem mostrar padrão
+nenhum: três retângulos cinzentos. Quem quisesse ver o que ia substituir tinha
+de carregar um ficheiro primeiro, que é a ordem ao contrário.
+
+Agora a pré-visualização é o produto em miniatura, uma vez por tema claro e uma
+por escuro — que é para o que servem os dois logos da secção de baixo. As duas
+cores caem nas formas onde caem de verdade: a marca pinta o item ativo da
+barra, o destaque pinta o ponto de estado. Sem texto de mentira — as linhas de
+conversa são barras cinzentas, e por isso não entrou uma única chave de i18n
+nova. Verificado a clicar: escrever "Acme Corp" e `#E2574C` muda o nome nas
+duas miniaturas, pinta a barra ativa de vermelho, deixa o ponto no destaque, e
+os dois logos carregam (`naturalWidth > 0`).
+
+As molduras mostram o logo padrão de verdade, os ficheiros de
+`apps/web/public/assets/images/logo/` que o resto do produto já desenha. Entram
+esbatidos a 45%, para se lerem como "isto ainda não é teu". A moldura passou de
+`block-size: 6rem` a `min-block-size`: medido, o conteúdo pedia 123px numa de
+96, e a legenda saía 2px para fora.
+
+O hex corrige-se onde nasce. O `.vc-color__hex` tinha `min-inline-size: 0` — o
+truque normal para deixar um filho de flex encolher, só que este campo mostra
+um hex, e encolher abaixo de um hex é não mostrar nada de útil. Seis rem são os
+96px que `#3FA8B0` pede com o padding e a borda. E a grelha da página dá-lhe
+esse espaço: o nome é texto livre e leva a linha inteira, as duas cores
+partilham a de baixo. Medido depois: **194px** de campo para 96 de conteúdo.
+
+## "Sem grupo", um cabeçalho a nomear uma ausência
+
+No seletor de nova conversa, as pessoas vinham debaixo de dois títulos:
+"Membros" e, logo por baixo, "Sem grupo". O segundo nomeia a falta de uma coisa
+— grupos pessoais — que quem abre o seletor nem sabe que existe; e no caso por
+omissão, sem grupo nenhum criado, era o único cabeçalho que havia, a baptizar a
+lista inteira pelo que lhe falta.
+
+O projeto já tinha resolvido isto um nível acima: os canais sem espaço mostram
+"Outros" (`displaySpaceName`), e `showSpaceLabels` só desenha rótulos de espaço
+quando há mais do que um por onde escolher. As pessoas passam a seguir a mesma
+regra, com o mesmo nome. Sem grupo nomeado, não há cabeçalho — "Membros" já diz
+o que a lista é. Com grupos, cada um leva o seu, e o resto é "Outros".
+
+A chave `contacts.ungrouped` saiu de `strings.ts` e dos nove catálogos;
+`check-i18n` confirma a paridade (2188 ids, 9 catálogos completos).
+
+## O foco que ia para o botão de fechar
+
+Abrir "Encaminhar mensagem" punha o foco no `×` do cabeçalho, não no campo de
+busca. O `cdkFocusInitial` já lá estava, no `<vc-input>` — e não servia de
+nada: um `<vc-input>` não é um campo, é um elemento à volta de um, e chamar
+`focus()` nele não move foco nenhum. O CDK dizia-o em cada corrida da suíte,
+`Element matching '[cdkFocusInitial]' is not focusable`, no stderr, e seguia em
+frente. O trap caía então no primeiro focável que encontrasse, que ali é o
+botão de fechar, porque está no cabeçalho, antes do campo.
+
+A paleta de comandos funcionava — por acaso. Lá o `×` vem **depois** do campo,
+e por isso o primeiro focável já era o certo.
+
+A correção é no componente, não no diálogo: o host do `vc-input` passa a
+aceitar foco por código, com `tabindex="-1"`, e a passá-lo ao campo interno. O
+`-1` mantém-no fora da ordem de tabulação, de modo que quem percorre o
+formulário com Tab continua a cair só no campo. São 51 ficheiros a usar
+`vc-input`; todos os que marcarem um `cdkFocusInitial` passam a ser servidos.
+
+O teste que havia dava-se por satisfeito com o foco em qualquer sítio dentro do
+diálogo — e por isso passava com ele no botão de fechar. O novo verifica o que
+o antigo não via: que o elemento focado ao abrir é o `<input type="search">`.
+
+E um à parte, apanhado pela mesma corrida: `design-system.spec.ts` guarda a
+regra de não haver cores escritas à mão nos componentes, e reprovou o
+`color-input.ts` — por causa de um `#3FA8B0` que eu tinha escrito no
+*comentário* da correção acima. O teste não distingue comentário de código, e
+faz bem: o próximo a copiar aquela linha copia um hex. O comentário diz agora o
+mesmo sem escrever nenhum.
