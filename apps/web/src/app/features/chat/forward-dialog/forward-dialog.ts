@@ -31,7 +31,7 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
           [value]="query()"
           (valueChange)="query.set($event)"
           [placeholder]="ui.forwardSearchPh"
-          cdkFocusInitial
+          [focusInitial]="true"
         />
 
         @if (selected().length) {

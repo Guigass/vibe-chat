@@ -19,14 +19,6 @@ let proximoId = 0;
 @Component({
   selector: 'vc-input',
   standalone: true,
-  /* O <vc-input> nao e um campo: e um elemento a volta de um. Quem lhe chama
-     focus() -- e o cdkFocusInitial do CDK chama, ao abrir um dialogo -- nao
-     move foco nenhum, e o trap cai no primeiro focavel que houver, que no
-     "Encaminhar mensagem" era o x de fechar. Com tabindex -1 o host aceita
-     foco por codigo e passa-o adiante, e o cdkFocusInitial volta a querer
-     dizer o que diz. O -1 mantem-no fora da ordem de tabulacao: quem percorre
-     o formulario com Tab continua a cair so no campo. */
-  host: { tabindex: '-1', '(focus)': 'nativeElement()?.focus()' },
   template: `
     <div class="vc-field">
       @if (label()) {
@@ -41,6 +33,7 @@ let proximoId = 0;
       <input
         #control
         class="vc-field__control"
+        [attr.cdkFocusInitial]="focusInitial() ? '' : null"
         [class.vc-field__control--sm]="size() === 'sm'"
         [attr.id]="id()"
         [attr.type]="type()"
@@ -103,6 +96,12 @@ export class Input {
   readonly type = input('text');
   readonly disabled = input(false);
   readonly controlId = input('');
+  /* Marcar o <vc-input> com cdkFocusInitial nao servia de nada: o CDK procura
+     o atributo, encontra o host -- que nao e um campo -- e chamar focus() nele
+     nao move foco nenhum. O aviso ficava no stderr e o trap caia no primeiro
+     focavel que houvesse, que no "Encaminhar mensagem" e o x de fechar. Aqui o
+     atributo vai parar ao <input> de dentro, que e o que o CDK quer focar. */
+  readonly focusInitial = input(false);
   readonly ariaLabel = input('');
   /** Texto de apoio sob o campo. Some quando ha erro: dois textos embaixo do
    *  mesmo campo competem, e o erro e o que importa naquele momento. */

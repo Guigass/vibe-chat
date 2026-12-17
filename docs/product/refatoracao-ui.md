@@ -2750,15 +2750,36 @@ botão de fechar, porque está no cabeçalho, antes do campo.
 A paleta de comandos funcionava — por acaso. Lá o `×` vem **depois** do campo,
 e por isso o primeiro focável já era o certo.
 
-A correção é no componente, não no diálogo: o host do `vc-input` passa a
-aceitar foco por código, com `tabindex="-1"`, e a passá-lo ao campo interno. O
-`-1` mantém-no fora da ordem de tabulação, de modo que quem percorre o
-formulário com Tab continua a cair só no campo. São 51 ficheiros a usar
-`vc-input`; todos os que marcarem um `cdkFocusInitial` passam a ser servidos.
+A primeira correção que escrevi estava errada, e só o vi porque fui abrir o
+diálogo de verdade. Dei ao host `tabindex="-1"` e um ouvinte de `focus` que
+passava o foco adiante: o `cdkFocusInitial` deixava de avisar, mas o foco
+parava no `<vc-input>` — e quem abrisse o diálogo continuava sem poder
+escrever, agora com o foco num elemento mudo em vez de no botão de fechar.
+Troca de um defeito por outro.
+
+Pior: o jsdom dizia que funcionava. Ali o `focus()` do teste dispara o evento
+que aciona o reencaminhamento; no navegador, com a janela do painel sem foco,
+os eventos de foco não disparam de todo — um `<div tabindex="-1">` qualquer
+mostra o mesmo.
+
+A correção não devia depender de evento nenhum. O CDK procura
+`[cdkFocusInitial]` com um `querySelector` dentro do trap: basta que o atributo
+esteja no elemento certo. O `vc-input` passa a aceitar `[focusInitial]="true"`
+e põe o marcador no `<input>` de dentro — o campo verdadeiro, que aceita foco
+por si. Sem `tabindex` no host, sem ouvinte, sem truque.
 
 O teste que havia dava-se por satisfeito com o foco em qualquer sítio dentro do
-diálogo — e por isso passava com ele no botão de fechar. O novo verifica o que
-o antigo não via: que o elemento focado ao abrir é o `<input type="search">`.
+diálogo — e por isso passava com ele no botão de fechar. Escrevi um que o
+substituísse, repus a regressão para o ver falhar, e ele passou na mesma: não
+valia nada, e foi fora. Os que ficam não tentam simular foco, que é
+precisamente onde o jsdom mente; verificam que o marcador cai no campo e não no
+elemento à volta dele.
+
+Medido no navegador, com o web reconstruído: abrir "Encaminhar" põe o foco no
+`<input type="search" class="vc-field__control">`, escrever "geral" sem tocar
+no rato filtra para `#geral`. E o aviso que o CDK ainda dá na suíte mudou de
+alvo — era `HTMLElement`, o host, e é agora `HTMLInputElement`, um campo a
+sério que o jsdom só não considera visível por não ter layout.
 
 E um à parte, apanhado pela mesma corrida: `design-system.spec.ts` guarda a
 regra de não haver cores escritas à mão nos componentes, e reprovou o

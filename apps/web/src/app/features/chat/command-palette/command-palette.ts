@@ -49,7 +49,7 @@ import { Input as VcInput } from '../../../shared/ui/input/input';
           (keydown)="onQueryKeydown($event)"
           [placeholder]="ui.palettePlaceholder"
           autocomplete="off"
-          cdkFocusInitial
+          [focusInitial]="true"
           testId="command-palette-query"
         />
         <p class="cp__live vc-sr-only" aria-live="polite">{{ liveMessage() }}</p>

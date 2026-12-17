@@ -100,20 +100,26 @@ describe('o campo numerico leva o seu tecto', () => {
 });
 
 describe('o foco que o dialogo lhe entrega', () => {
-  /* Um <vc-input> nao e um campo: e um elemento a volta de um. Quem lhe chama
-     focus() -- e o cdkFocusInitial do CDK chama, ao abrir um dialogo -- nao
-     movia foco nenhum. O CDK dizia-o no stderr, "Element matching
-     '[cdkFocusInitial]' is not focusable", e seguia: o trap caia no primeiro
-     focavel que houvesse, que no "Encaminhar mensagem" e o x de fechar,
-     porque esta no cabecalho, antes do campo. */
-  it('passa ao campo o foco que lhe derem', () => {
-    const { raiz, campo } = monta({ label: 'Nome' });
-    raiz.focus();
-    expect(document.activeElement).toBe(campo);
+  /* Marcar o <vc-input> com cdkFocusInitial nao servia de nada: o CDK procura
+     o atributo com querySelector, encontra o host -- que nao e um campo, e um
+     elemento a volta de um -- e chamar focus() nele nao move foco nenhum. O
+     aviso "Element matching '[cdkFocusInitial]' is not focusable" ficava no
+     stderr e o trap caia no primeiro focavel que houvesse, que no "Encaminhar
+     mensagem" e o x de fechar, porque esta no cabecalho, antes do campo. */
+  it('poe o marcador no campo, e nao no elemento a volta dele', () => {
+    const { raiz, campo } = monta({ label: 'Nome', focusInitial: true });
+    expect(campo.hasAttribute('cdkFocusInitial')).toBe(true);
+    expect(raiz.hasAttribute('cdkFocusInitial')).toBe(false);
   });
 
-  it('fica fora da ordem de tabulacao, para o Tab cair so no campo', () => {
-    const { raiz } = monta({ label: 'Nome' });
-    expect(raiz.getAttribute('tabindex')).toBe('-1');
+  it('nao marca nada quando ninguem pediu', () => {
+    const { campo } = monta({ label: 'Nome' });
+    expect(campo.hasAttribute('cdkFocusInitial')).toBe(false);
+  });
+
+  it('o marcador cai num elemento que aceita foco', () => {
+    const { campo } = monta({ label: 'Nome', focusInitial: true });
+    campo.focus();
+    expect(document.activeElement).toBe(campo);
   });
 });
