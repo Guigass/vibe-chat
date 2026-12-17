@@ -5,7 +5,7 @@ import { Channel, SensitiveSettings, WebhookEndpointSettings } from '../../share
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 import { ContentAuditPanel } from './content-audit-panel';
-import { Select, Tabs, TabItem } from '../../shared/ui';
+import { Checkbox, Select, Tabs, TabItem } from '../../shared/ui';
 /* Caminho direto: o barril shared/ui fecha ciclo com o incident-banner. */
 import { Input as VcInput } from '../../shared/ui/input/input';
 
@@ -13,7 +13,7 @@ type CredentialKind = 'openrouter' | 'smtp' | 'webhook' | 'vapid';
 @Component({
   selector: 'vc-admin-settings',
   standalone: true,
-  imports: [ContentAuditPanel, Select, Tabs, VcInput],
+  imports: [Checkbox, ContentAuditPanel, Select, Tabs, VcInput],
   templateUrl: './admin-settings.page.html',
   styleUrls: ['./admin-shared.scss', './admin-settings.page.scss'],
 })

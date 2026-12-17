@@ -17,6 +17,7 @@ import { VcTooltip } from '../tooltip/tooltip';
 import { displaySpaceName } from '../../../core/i18n/display';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
 import { presenceLabel } from '../../status/user-status';
+import { Checkbox } from '../../../shared/ui';
 function matchesFilter(text: string, query: string): boolean {
   if (!query) return true;
   return text.toLowerCase().includes(query);
@@ -24,7 +25,7 @@ function matchesFilter(text: string, query: string): boolean {
 @Component({
   selector: 'vc-sidebar-nav',
   standalone: true,
-  imports: [ChannelItem, Button, Input, VcTooltip, Avatar, E2eeCreateFields],
+  imports: [Avatar, Button, ChannelItem, Checkbox, E2eeCreateFields, Input, VcTooltip],
   template: `
     <nav
       class="vc-sidebar-nav vc-anim-sidebar"
@@ -318,14 +319,11 @@ function matchesFilter(text: string, query: string): boolean {
                   <details class="vc-sidebar-nav__people">
                     <summary>{{ ui.contactsAddPeople }}</summary>
                     @for (person of directoryMembers(); track person.userId) {
-                      <label class="vc-sidebar-nav__check">
-                        <input
-                          type="checkbox"
-                          [checked]="draftHas(section.groupId, person.userId, section)"
-                          (change)="toggleDraft(section.groupId, person.userId, section, $any($event.target).checked)"
-                        />
-                        {{ person.displayName }}
-                      </label>
+                      <vc-checkbox
+                        [checked]="draftHas(section.groupId, person.userId, section)"
+                        (changed)="toggleDraft(section.groupId, person.userId, section, $any($event.target).checked)"
+                        [label]="person.displayName"
+                      />
                     }
                     <button type="button" class="vc-sidebar-nav__create-toggle" (click)="savePeople(section.groupId)">
                       {{ ui.contactsSavePeople }}

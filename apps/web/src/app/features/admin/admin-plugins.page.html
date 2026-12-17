@@ -10,21 +10,20 @@
     <p class="admin-error" role="alert">{{ ui.adminPluginLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); installBuiltin()">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBotAllowDms }}</span>
-        <input type="checkbox" [checked]="allowDms()" (change)="allowDms.set($any($event.target).checked)" />
-      </label>
+      <vc-checkbox
+        class="admin-filters__field"
+        [label]="ui.adminBotAllowDms"
+        [checked]="allowDms()"
+        (changed)="allowDms.set($any($event.target).checked)"
+      />
       <div class="admin-filters__field">
         <span>{{ ui.adminBotChannels }}</span>
         @for (channel of channels(); track channel.id) {
-          <label>
-            <input
-              type="checkbox"
-              [checked]="selectedChannelIds().includes(channel.id)"
-              (change)="toggleChannel(channel.id, $any($event.target).checked)"
-            />
-            {{ channel.name }}
-          </label>
+          <vc-checkbox
+            [checked]="selectedChannelIds().includes(channel.id)"
+            (changed)="toggleChannel(channel.id, $any($event.target).checked)"
+            [label]="channel.name"
+          />
         }
       </div>
       <button type="submit" class="admin-btn" [disabled]="busy()">
@@ -130,12 +129,11 @@
                     }
                   </td>
                   <td>
-                    <input
-                      type="checkbox"
+                    <vc-checkbox
                       [checked]="plugin.enabled"
                       [disabled]="busy()"
-                      [attr.aria-label]="ui.adminBotEnabled"
-                      (change)="setEnabled(plugin, $any($event.target).checked)"
+                      [ariaLabel]="ui.adminBotEnabled"
+                      (changed)="setEnabled(plugin, $any($event.target).checked)"
                     />
                   </td>
                   <td>{{ plugin.tokenConfigured ? plugin.tokenLast4 : '—' }}</td>

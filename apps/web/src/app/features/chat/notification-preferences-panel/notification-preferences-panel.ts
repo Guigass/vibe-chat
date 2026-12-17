@@ -9,7 +9,7 @@ import { PushNotificationService } from '../../../core/services/push-notificatio
 import { NotificationLevel, NotificationPreferences, WorkspaceMember } from '../../../shared/models/chat.models';
 import { AppearancePanel } from '../appearance-panel/appearance-panel';
 import { OfflineControl } from '../../../shared/ui/offline-control/offline-control';
-import { Button, IconButton, Input, LocaleControl, PushDevicesControl } from '../../../shared/ui';
+import { Button, Checkbox, IconButton, Input, LocaleControl, PushDevicesControl } from '../../../shared/ui';
 import { Select } from '../../../shared/ui/select/select';
 
 const PRIORITY_CONTACT_LIMIT = 50;
@@ -61,7 +61,7 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
 @Component({
   selector: 'vc-notification-preferences-panel',
   standalone: true,
-  imports: [AppearancePanel, Button, IconButton, Input, LocaleControl, PushDevicesControl, OfflineControl, Select],
+  imports: [AppearancePanel, Button, Checkbox, IconButton, Input, LocaleControl, OfflineControl, PushDevicesControl, Select],
   template: `
     <section class="notif-panel" data-testid="prefs-panel" [attr.aria-label]="ui.settings">
       <header class="notif-panel__header">
@@ -107,17 +107,19 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
             </label>
           }
 
-        <label class="notif-panel__choice">
-          <input type="checkbox" [checked]="hidePreview()" (change)="onChecked($event, hidePreview)" />
-          {{ ui.notifHidePreview }}
-        </label>
+        <vc-checkbox
+          [checked]="hidePreview()"
+          (changed)="onChecked($event, hidePreview)"
+          [label]="ui.notifHidePreview"
+        />
 
         <fieldset class="notif-panel__dnd-block">
           <legend>
-            <label class="notif-panel__choice notif-panel__choice--legend">
-              <input type="checkbox" [checked]="dndEnabled()" (change)="onChecked($event, dndEnabled)" />
-              {{ ui.notifDnd }}
-            </label>
+            <vc-checkbox
+              [checked]="dndEnabled()"
+              (changed)="onChecked($event, dndEnabled)"
+              [label]="ui.notifDnd"
+            />
           </legend>
           @if (dndEnabled()) {
             <div class="notif-panel__dnd">
@@ -190,13 +192,13 @@ function weekdayLabels(locale: string): Array<{ bit: number; label: string }> {
           }
         </fieldset>
 
-        <label class="notif-panel__choice notif-panel__choice--stack">
-          <span>
-            <input type="checkbox" [checked]="digestEnabled()" (change)="onChecked($event, digestEnabled)" />
-            {{ ui.notifDigest }}
-          </span>
-          <small class="notif-panel__hint">{{ ui.notifDigestSoon }}</small>
-        </label>
+        <vc-checkbox
+          class="notif-panel__choice"
+          [label]="ui.notifDigest"
+          [hint]="ui.notifDigestSoon"
+          [checked]="digestEnabled()"
+          (changed)="onChecked($event, digestEnabled)"
+        />
 
         <div class="notif-panel__actions">
           <vc-button type="button" variant="primary" [loading]="saving()" [disabled]="saving()" (click)="save()">

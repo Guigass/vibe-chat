@@ -85,24 +85,18 @@
         </p>
       </div>
       <fieldset class="settings__fields" [disabled]="settingsBusy()">
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="aiProcessEnabled"
-            [checked]="s.ai.processEnabled"
-          />
-          <span>{{ ui.adminAiKill }}</span>
-        </label>
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="aiWorkspaceEnabled"
-            [checked]="s.ai.workspaceEnabled"
-          />
-          <span>{{ ui.adminAiWorkspace }}</span>
-        </label>
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="aiProcessEnabled"
+          [checked]="s.ai.processEnabled"
+          [label]="ui.adminAiKill"
+        />
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="aiWorkspaceEnabled"
+          [checked]="s.ai.workspaceEnabled"
+          [label]="ui.adminAiWorkspace"
+        />
         <!-- O primeiro campo do admin a usar o componente: o atributo form o
              mantem ligado ao <form> la de cima, que e quem o envia. -->
         <vc-select
@@ -157,24 +151,18 @@
         </p>
       </div>
       <fieldset class="settings__fields" [disabled]="settingsBusy()">
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="emailProcessEnabled"
-            [checked]="s.email.processEnabled === true"
-          />
-          <span>{{ ui.adminEmailKill }}</span>
-        </label>
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="emailEnabled"
-            [checked]="s.email.enabled"
-          />
-          <span>{{ ui.adminEmailEnabled }}</span>
-        </label>
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="emailProcessEnabled"
+          [checked]="s.email.processEnabled === true"
+          [label]="ui.adminEmailKill"
+        />
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="emailEnabled"
+          [checked]="s.email.enabled"
+          [label]="ui.adminEmailEnabled"
+        />
         <div class="settings__row">
           <vc-input class="settings__field" [label]="ui.adminSmtpHostLabel"
             formId="admin-settings-form"
@@ -206,15 +194,12 @@
             autocomplete="off"
           />
         </div>
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="useStartTls"
-            [checked]="s.email.useStartTls"
-          />
-          <span>{{ ui.adminStartTls }}</span>
-        </label>
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="useStartTls"
+          [checked]="s.email.useStartTls"
+          [label]="ui.adminStartTls"
+        />
       </fieldset>
       <form class="settings__cred" (submit)="rotateCredential('smtp', $event)">
         <vc-input class="settings__field" [label]="ui.adminNewSmtpPassword"
@@ -263,35 +248,29 @@
             [value]="endpoint.url"
             autocomplete="off"
           />
-          <label class="settings__check">
-            <input type="checkbox" name="enabled" [checked]="endpoint.enabled" />
-            <span>{{ ui.adminWebhookActive }}</span>
-          </label>
+          <vc-checkbox
+            name="enabled"
+            [checked]="endpoint.enabled"
+            [label]="ui.adminWebhookActive"
+          />
           <fieldset class="settings__fields">
             <legend>{{ ui.adminWebhookEvents }}</legend>
             @for (eventId of webhookEventIds; track eventId) {
-              <label class="settings__check">
-                <input
-                  type="checkbox"
-                  [name]="'event' + eventId"
-                  [checked]="endpoint.subscribedEvents.includes(eventId)"
-                />
-                <span><code>{{ eventId }}</code></span>
-              </label>
+              <vc-checkbox
+                [name]="'event' + eventId"
+                [checked]="endpoint.subscribedEvents.includes(eventId)"
+              ><code>{{ eventId }}</code></vc-checkbox>
             }
           </fieldset>
           <fieldset class="settings__fields">
             <legend>{{ ui.adminWebhookChannels }}</legend>
             <p class="settings__meta">{{ ui.adminWebhookChannelsHint }}</p>
             @for (channel of channels(); track channel.id) {
-              <label class="settings__check">
-                <input
-                  type="checkbox"
-                  [name]="'channel' + channel.id"
-                  [checked]="endpoint.channelFilter.includes(channel.id)"
-                />
-                <span>{{ channel.name }}</span>
-              </label>
+              <vc-checkbox
+                [name]="'channel' + channel.id"
+                [checked]="endpoint.channelFilter.includes(channel.id)"
+                [label]="channel.name"
+              />
             }
           </fieldset>
           <p class="settings__meta">
@@ -359,21 +338,17 @@
           value=""
           autocomplete="new-password"
         />
-        <label class="settings__check">
-          <input type="checkbox" name="enabled" />
-          <span>{{ ui.adminWebhookActive }}</span>
-        </label>
+        <vc-checkbox
+          name="enabled"
+          [label]="ui.adminWebhookActive"
+        />
         <fieldset class="settings__fields">
           <legend>{{ ui.adminWebhookEvents }}</legend>
           @for (eventId of webhookEventIds; track eventId) {
-            <label class="settings__check">
-              <input
-                type="checkbox"
-                [name]="'event' + eventId"
-                [checked]="eventId === 'MessageCreated'"
-              />
-              <span><code>{{ eventId }}</code></span>
-            </label>
+            <vc-checkbox
+              [name]="'event' + eventId"
+              [checked]="eventId === 'MessageCreated'"
+            ><code>{{ eventId }}</code></vc-checkbox>
           }
         </fieldset>
         <button type="submit" class="admin-btn admin-btn--ghost" [disabled]="webhookBusy() !== null">
@@ -460,15 +435,12 @@
     </header>
     <div class="settings__block">
       <fieldset class="settings__fields" [disabled]="settingsBusy()">
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="editEnabled"
-            [checked]="s.messaging.editEnabled"
-          />
-          <span>{{ ui.adminMessagingEditEnabled }}</span>
-        </label>
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="editEnabled"
+          [checked]="s.messaging.editEnabled"
+          [label]="ui.adminMessagingEditEnabled"
+        />
         <vc-input class="settings__field" [label]="ui.adminMessagingEditWindow"
           formId="admin-settings-form"
           name="editWindowMinutes"
@@ -480,34 +452,25 @@
         <p class="settings__meta">{{ ui.adminMessagingWindowHint }}</p>
         <span class="settings__field">{{ ui.adminMessagingRoles }}</span>
         @for (role of messagingRoles; track role.id) {
-          <label class="settings__check">
-            <input
-              form="admin-settings-form"
-              type="checkbox"
-              [name]="'editRole' + role.id"
-              [checked]="s.messaging.editRoles.includes(role.id)"
-            />
-            <span>{{ role.label }}</span>
-          </label>
+          <vc-checkbox
+            formId="admin-settings-form"
+            [name]="'editRole' + role.id"
+            [checked]="s.messaging.editRoles.includes(role.id)"
+            [label]="role.label"
+          />
         }
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="editAllowModeratorOverride"
-            [checked]="s.messaging.editAllowModeratorOverride"
-          />
-          <span>{{ ui.adminMessagingEditOverride }}</span>
-        </label>
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="deleteEnabled"
-            [checked]="s.messaging.deleteEnabled"
-          />
-          <span>{{ ui.adminMessagingDeleteEnabled }}</span>
-        </label>
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="editAllowModeratorOverride"
+          [checked]="s.messaging.editAllowModeratorOverride"
+          [label]="ui.adminMessagingEditOverride"
+        />
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="deleteEnabled"
+          [checked]="s.messaging.deleteEnabled"
+          [label]="ui.adminMessagingDeleteEnabled"
+        />
         <vc-input class="settings__field" [label]="ui.adminMessagingDeleteWindow"
           formId="admin-settings-form"
           name="deleteWindowMinutes"
@@ -518,25 +481,19 @@
         />
         <span class="settings__field">{{ ui.adminMessagingRoles }}</span>
         @for (role of messagingRoles; track role.id) {
-          <label class="settings__check">
-            <input
-              form="admin-settings-form"
-              type="checkbox"
-              [name]="'deleteRole' + role.id"
-              [checked]="s.messaging.deleteRoles.includes(role.id)"
-            />
-            <span>{{ role.label }}</span>
-          </label>
-        }
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="deleteAllowModeratorOverride"
-            [checked]="s.messaging.deleteAllowModeratorOverride"
+          <vc-checkbox
+            formId="admin-settings-form"
+            [name]="'deleteRole' + role.id"
+            [checked]="s.messaging.deleteRoles.includes(role.id)"
+            [label]="role.label"
           />
-          <span>{{ ui.adminMessagingDeleteOverride }}</span>
-        </label>
+        }
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="deleteAllowModeratorOverride"
+          [checked]="s.messaging.deleteAllowModeratorOverride"
+          [label]="ui.adminMessagingDeleteOverride"
+        />
       </fieldset>
     </div>
   </section>
@@ -558,24 +515,18 @@
         </p>
       </div>
       <fieldset class="settings__fields" [disabled]="settingsBusy()">
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="retentionProcessEnabled"
-            [checked]="s.retention.processEnabled"
-          />
-          <span>{{ ui.adminPurgeKill }}</span>
-        </label>
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="retentionEnabled"
-            [checked]="s.retention.enabled"
-          />
-          <span>{{ ui.adminPurgeEnabled }}</span>
-        </label>
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="retentionProcessEnabled"
+          [checked]="s.retention.processEnabled"
+          [label]="ui.adminPurgeKill"
+        />
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="retentionEnabled"
+          [checked]="s.retention.enabled"
+          [label]="ui.adminPurgeEnabled"
+        />
         <vc-input class="settings__field" [label]="ui.adminRetentionDays"
           formId="admin-settings-form"
           name="retentionDays"
@@ -617,24 +568,18 @@
         <p class="settings__meta">{{ s.linkPreview.message }}</p>
       </div>
       <fieldset class="settings__fields" [disabled]="settingsBusy()">
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="linkPreviewProcessEnabled"
-            [checked]="s.linkPreview.processEnabled"
-          />
-          <span>{{ ui.adminPreviewKill }}</span>
-        </label>
-        <label class="settings__check">
-          <input
-            form="admin-settings-form"
-            type="checkbox"
-            name="linkPreviewEnabled"
-            [checked]="s.linkPreview.enabled"
-          />
-          <span>{{ ui.adminPreviewEnabled }}</span>
-        </label>
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="linkPreviewProcessEnabled"
+          [checked]="s.linkPreview.processEnabled"
+          [label]="ui.adminPreviewKill"
+        />
+        <vc-checkbox
+          formId="admin-settings-form"
+          name="linkPreviewEnabled"
+          [checked]="s.linkPreview.enabled"
+          [label]="ui.adminPreviewEnabled"
+        />
         <vc-input class="settings__field" [label]="ui.adminAuditTimeoutMs"
           formId="admin-settings-form"
           name="linkPreviewTimeoutMs"
@@ -658,15 +603,12 @@
           </p>
         </div>
         <fieldset class="settings__fields" [disabled]="settingsBusy()">
-          <label class="settings__check">
-            <input
-              form="admin-settings-form"
-              type="checkbox"
-              name="pushProcessEnabled"
-              [checked]="push.processEnabled"
-            />
-            <span>{{ ui.adminPushKill }}</span>
-          </label>
+          <vc-checkbox
+            formId="admin-settings-form"
+            name="pushProcessEnabled"
+            [checked]="push.processEnabled"
+            [label]="ui.adminPushKill"
+          />
         </fieldset>
         <form id="admin-vapid-form" class="settings__cred" (submit)="rotateVapid($event)">
           <!-- Base64 de ~87 caracteres: e o unico type=text longo da pagina. -->

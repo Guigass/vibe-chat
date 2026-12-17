@@ -3,15 +3,11 @@
         }
         @if (canPublishAnnouncement()) {
           <div class="composer__ack">
-            <label class="composer__ack-flag" for="vc-announcement-ack">
-              <input
-                id="vc-announcement-ack"
-                type="checkbox"
-                [checked]="requireAck()"
-                (change)="onRequireAckChange($event)"
-              />
-              <span>{{ ui.composerRequireAck }}</span>
-            </label>
+            <vc-checkbox
+              [checked]="requireAck()"
+              (changed)="onRequireAckChange($event)"
+              [label]="ui.composerRequireAck"
+            />
             @if (requireAck()) {
               <vc-input
                 class="composer__ack-by"

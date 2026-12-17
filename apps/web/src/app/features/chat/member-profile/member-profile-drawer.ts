@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import { Component, effect, inject, signal } from '@angular/core';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { MemberProfileStore } from '../../../core/services/member-profile.store';
@@ -13,17 +12,20 @@ import { FileInput } from '../../../shared/ui/file-input/file-input';
 @Component({
   selector: 'vc-member-profile-drawer',
   standalone: true,
-  imports: [A11yModule, Avatar, IconButton, Button, Input, Textarea, FileInput],
+  imports: [Avatar, IconButton, Button, Input, Textarea, FileInput],
   host: { '(document:keydown.escape)': 'onEscape($event)' },
   template: `
     @if (store.openUserId()) {
-      <div class="profile-drawer__backdrop" (click)="store.close()"></div>
+      <!-- Nem dialogo, nem modal: e um painel de informacao, como a Caixa de
+           entrada ou os Salvos, e abre na mesma faixa que eles. O veu que
+           aqui estava escurecia a janela inteira -- 1440x900 de scrim sobre
+           a conversa, a barra lateral e o cabecalho -- para mostrar o nome e
+           o cargo de alguem. Sem modal nao ha veu, nem trap de foco, nem
+           aria-modal a dizer ao leitor de tela que o resto do app deixou de
+           existir. -->
       <section
         class="profile-drawer"
-        role="dialog"
-        aria-modal="true"
-        cdkTrapFocus
-        [cdkTrapFocusAutoCapture]="true"
+        role="region"
         [attr.aria-labelledby]="titleId"
         data-testid="member-profile-drawer"
       >
@@ -67,15 +69,26 @@ import { FileInput } from '../../../shared/ui/file-input/file-input';
               [maxlength]="160"
               (valueChange)="highlight.set($event)"
             />
-            <vc-file-input
-              [label]="ui.profileAvatarChange"
-              testId="profile-avatar"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              (changed)="onFile($event)"
-            />
-            @if (card.avatarUrl) {
-              <vc-button variant="ghost" type="button" testId="profile-avatar-remove" (click)="store.removeAvatar()">{{ ui.profileAvatarRemove }}</vc-button>
-            }
+            <!-- A foto esta ali em cima, em 64px: dizer ao lado "Nenhum
+                 arquivo escolhido" so repete em palavras o que a imagem ja
+                 mostra. Trocar e remover ficam juntos, que e o par de acoes
+                 sobre a mesma coisa. -->
+            <div class="profile-drawer__photo">
+              <span class="profile-drawer__photo-label">{{ ui.profileAvatarChange }}</span>
+              <div class="profile-drawer__photo-actions">
+                <vc-file-input
+                  [label]="''"
+                  [chooseLabel]="card.avatarUrl ? ui.adminBrandReplace : ui.fileChoose"
+                  [hideName]="true"
+                  testId="profile-avatar"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  (changed)="onFile($event)"
+                />
+                @if (card.avatarUrl) {
+                  <vc-button variant="ghost" type="button" testId="profile-avatar-remove" (click)="store.removeAvatar()">{{ ui.profileAvatarRemove }}</vc-button>
+                }
+              </div>
+            </div>
             <div class="profile-drawer__actions">
               <vc-button type="button" testId="profile-save" [disabled]="store.loading()" (click)="save()">
                 {{ store.loading() ? ui.profileSaving : ui.profileSave }}
@@ -100,22 +113,13 @@ import { FileInput } from '../../../shared/ui/file-input/file-input';
     }
   `,
   styles: `
-    /* O host nao desenha nada (display: contents), e por isso position, inset
-       e z-index nele nao valiam nada: o painel abria ATRAS das mensagens, com
-       o fundo escuro sem escurecer coisa alguma. Quem se posiciona sao os dois
-       filhos, e e neles que a camada tem de estar. */
-    :host { display: contents; }
-    .profile-drawer__backdrop {
-      position: fixed; inset: 0; border: 0;
-      z-index: var(--vc-z-modal);
-      background: var(--vc-scrim);
-    }
+    /* O host preenche a faixa de contexto que o shell lhe da, em vez de se
+       prender a janela: a conversa encolhe e nada fica tapado. */
+    :host { display: flex; flex-direction: column; min-block-size: 0; block-size: 100%; }
     .profile-drawer {
-      position: fixed; top: 0; right: 0; bottom: 0; width: min(24rem, 100%);
-      z-index: calc(var(--vc-z-modal) + 1);
+      flex: 1 1 auto; min-block-size: 0;
       overflow: auto; display: grid; align-content: start; gap: var(--vc-space-3);
-      padding: var(--vc-space-4); border-left: 1px solid var(--vc-border);
-      background: var(--vc-surface-elevated); color: var(--vc-ink);
+      padding: var(--vc-space-4); color: var(--vc-ink);
     }
     .profile-drawer__head, .profile-drawer__actions {
       display: flex; justify-content: space-between; align-items: center; gap: var(--vc-space-2); min-width: 0;
@@ -131,6 +135,9 @@ import { FileInput } from '../../../shared/ui/file-input/file-input';
        dentro de um vc-input leva o _ngcontent do vc-input. A regra nunca o
        alcancou -- so parecia que sim, porque o campo tinha mesmo borda e
        fundo: os da peca. */
+    .profile-drawer__photo { display: grid; gap: var(--vc-space-1); min-width: 0; }
+    .profile-drawer__photo-label { color: var(--vc-ink-muted); font-size: var(--vc-text-sm); }
+    .profile-drawer__photo-actions { display: flex; gap: var(--vc-space-2); align-items: center; flex-wrap: wrap; }
     .profile-drawer__name { margin: 0; font-weight: 600; }
     .profile-drawer p { margin: 0; }
     .profile-drawer__error { color: var(--vc-danger); }

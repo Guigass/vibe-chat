@@ -5,11 +5,12 @@ import { MessageStore } from '../../../core/services/message.store';
 import { isAnnouncementReadOnly, isCanPublishAnnouncement } from './composer-announcement';
 import { ComposerState } from './composer-state';
 import { Input as VcInput } from '../../../shared/ui/input/input';
+import { Checkbox } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-composer-announcement-ack',
   standalone: true,
-  imports: [VcInput],
+  imports: [Checkbox, VcInput],
   templateUrl: './composer-announcement-ack.html',
   styleUrl: './composer-announcement-ack.scss',
 })

@@ -13,11 +13,12 @@ import { DelegatedAdminPanel } from './delegated-admin-panel';
 import { DirectoryApiService } from '../../core/api/directory-api.service';
 import { ui, translateErrorCode } from '../../core/i18n/strings';
 import { Workspace, WorkspaceMember } from '../../shared/models/chat.models';
+import { Checkbox } from '../../shared/ui';
 
 @Component({
   selector: 'vc-compliance-page',
   standalone: true,
-  imports: [RouterLink, Button, EmptyState, Select, Tabs, VcInput, DlpPanel, SiemPanel, PolicyPackPanel, DelegatedAdminPanel],
+  imports: [Button, Checkbox, DelegatedAdminPanel, DlpPanel, EmptyState, PolicyPackPanel, RouterLink, Select, SiemPanel, Tabs, VcInput],
   template: `
     <main class="compliance" data-testid="compliance-page">
       <header class="compliance__bar">
@@ -94,14 +95,18 @@ import { Workspace, WorkspaceMember } from '../../shared/models/chat.models';
                 />
                 <!-- As duas confirmacoes sao a parte seria deste formulario:
                      ficam juntas, logo acima do botao que elas destravam. -->
-                <label class="vc-choice">
-                  <input type="checkbox" data-testid="compliance-confirm" (change)="confirmed.set(checked($event))" />
-                  <span>{{ ui.complianceConfirmPreserve }}</span>
-                </label>
-                <label class="vc-choice">
-                  <input type="checkbox" data-testid="compliance-ack" (change)="acknowledged.set(checked($event))" />
-                  <span>{{ ui.complianceConfirmAudit }}</span>
-                </label>
+                <vc-checkbox
+                  [checked]="true"
+                  testId="compliance-confirm"
+                  (changed)="confirmed.set(checked($event))"
+                  [label]="ui.complianceConfirmPreserve"
+                />
+                <vc-checkbox
+                  [checked]="true"
+                  testId="compliance-ack"
+                  (changed)="acknowledged.set(checked($event))"
+                  [label]="ui.complianceConfirmAudit"
+                />
                 <vc-button type="submit" [disabled]="!confirmed() || !acknowledged()">
                   {{ ui.complianceRequest }}
                 </vc-button>

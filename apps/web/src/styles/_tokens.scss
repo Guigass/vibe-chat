@@ -27,6 +27,10 @@
      e CLARO no escuro, entao o veu clareava a tela em vez de escurece-la —
      um lencol quase branco a 40% sobre o app inteiro, em dez dialogos. O
      quase-preto abaixo tem a tonalidade das superficies da marca. */
+  /* A moldura onde se ve um logo feito para fundo claro. Nao segue o tema:
+     num fundo escuro o logo claro desaparecia, e quem o carregasse diria que
+     o arquivo nao subiu. */
+  --vc-preview-light: #F4F7F8;
   --vc-scrim: rgb(2 12 14 / 46%);
   --vc-scrim-strong: rgb(2 12 14 / 68%);
   --vc-split-side: 16rem;

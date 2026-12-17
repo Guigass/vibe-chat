@@ -22,11 +22,14 @@ import { NotificationPreferencesPanel } from '../features/chat/notification-pref
 import { PinsPanel } from '../features/chat/pins-panel/pins-panel';
 import { SavedPanel } from '../features/chat/saved-panel/saved-panel';
 import { ThreadPanel } from '../features/chat/thread-panel/thread-panel';
+import { MemberProfileDrawer } from '../features/chat/member-profile/member-profile-drawer';
+import { MemberProfileStore } from '../core/services/member-profile.store';
 
 @Component({
   selector: 'vc-shell-context',
   standalone: true,
   imports: [
+    MemberProfileDrawer,
     ThreadPanel,
     ChannelMembersPanel,
     InboxPanel,
@@ -40,7 +43,14 @@ import { ThreadPanel } from '../features/chat/thread-panel/thread-panel';
     KnowledgePanel,
   ],
   template: `
-    @if (threads.open()) {
+    <!-- O perfil vem primeiro porque e sempre o resultado de um clique
+         explicito num avatar ou num nome: quem o pede acabou de o pedir. O
+         painel que estava aberto volta assim que ele fecha. -->
+    @if (perfil.openUserId()) {
+      <aside class="shell__context vc-anim-sidebar" [attr.aria-label]="ui.profileTitle">
+        <vc-member-profile-drawer />
+      </aside>
+    } @else if (threads.open()) {
       <aside class="shell__context vc-anim-sidebar" [attr.aria-label]="ui.thread">
         <vc-thread-panel />
       </aside>
@@ -109,6 +119,7 @@ import { ThreadPanel } from '../features/chat/thread-panel/thread-panel';
       height: 100%;
       overflow: hidden;
     }
+    .shell__context > vc-member-profile-drawer,
     .shell__context > vc-thread-panel,
     .shell__context > vc-pins-panel,
     .shell__context > vc-saved-panel,
@@ -126,6 +137,7 @@ export class ShellContext {
   readonly membersClose = output<void>();
   readonly membersChanged = output<void>();
   readonly membersLeft = output<void>();
+  readonly perfil = inject(MemberProfileStore);
   readonly threads = inject(ThreadStore);
   readonly inbox = inject(InboxStore);
   readonly saved = inject(SavedStore);

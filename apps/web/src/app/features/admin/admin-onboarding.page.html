@@ -120,16 +120,12 @@
       <ul class="admin-choice">
         @for (item of state.items; track item.key) {
           <li>
-            <label [attr.for]="'check-' + item.key">
-              <input
-                type="checkbox"
-                [id]="'check-' + item.key"
-                [checked]="item.state === 'done'"
-                [disabled]="busy()"
-                (change)="toggleItem(item, $any($event.target).checked)"
-              />
-              {{ checklistLabel(item.key) }}
-            </label>
+            <vc-checkbox
+              [checked]="item.state === 'done'"
+              [disabled]="busy()"
+              (changed)="toggleItem(item, $any($event.target).checked)"
+              [label]="checklistLabel(item.key)"
+            />
           </li>
         }
       </ul>

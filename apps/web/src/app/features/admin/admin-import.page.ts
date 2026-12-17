@@ -9,11 +9,12 @@ import { FileInput } from '../../shared/ui/file-input/file-input';
 
 const storageKey = 'vibechat.import.job';
 import { Select } from '../../shared/ui/select/select';
+import { Checkbox } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-import',
   standalone: true,
-  imports: [FileInput, FormsModule, Select],
+  imports: [Checkbox, FileInput, FormsModule, Select],
   templateUrl: './admin-import.page.html',
   styleUrl: './admin-shared.scss',
 })

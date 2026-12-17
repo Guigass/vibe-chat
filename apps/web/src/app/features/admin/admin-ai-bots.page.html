@@ -63,10 +63,11 @@
         />
         <!-- A caixa vinha abaixo do rotulo, como se fosse um campo de
              texto. Numa escolha, o rotulo e o que esta ao lado da caixa. -->
-        <label class="vc-choice">
-          <input type="checkbox" [checked]="draft().allowDms" (change)="patch({ allowDms: checked($event) })" />
-          <span>{{ ui.aiBotAllowDms }}</span>
-        </label>
+        <vc-checkbox
+          [checked]="draft().allowDms"
+          (changed)="patch({ allowDms: checked($event) })"
+          [label]="ui.aiBotAllowDms"
+        />
       </section>
     } @else if (step() === 'personality') {
       <section class="admin-bloco admin-bloco--par" data-testid="ai-bot-step-personality">
@@ -96,10 +97,11 @@
       <section class="admin-bloco admin-bloco--par" data-testid="ai-bot-step-capabilities">
         <h2 class="admin-section">{{ ui.aiBotChannels }}</h2>
         @for (channel of channels(); track channel.id) {
-          <label class="vc-choice">
-            <input type="checkbox" [checked]="draft().channelIds.includes(channel.id)" (change)="toggleChannel(channel.id, checked($event))" />
-            <span>{{ channel.name }}</span>
-          </label>
+          <vc-checkbox
+            [checked]="draft().channelIds.includes(channel.id)"
+            (changed)="toggleChannel(channel.id, checked($event))"
+            [label]="channel.name"
+          />
         }
         <p class="admin-note">{{ ui.aiBotReferenceHint }}</p>
         <vc-input [label]="ui.aiBotSkills"

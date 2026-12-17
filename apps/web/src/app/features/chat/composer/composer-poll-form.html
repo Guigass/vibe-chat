@@ -21,14 +21,16 @@
               <button type="button" class="ghost" (click)="addPollOption()" [disabled]="pollOptions().length >= 10">
                 {{ ui.composerPollAddOption }}
               </button>
-              <label class="composer__poll-toggle">
-                <input type="checkbox" [checked]="pollAllowMultiple()" (change)="pollAllowMultiple.set($any($event.target).checked)" />
-                {{ ui.composerPollMultiple }}
-              </label>
-              <label class="composer__poll-toggle">
-                <input type="checkbox" [checked]="pollAnonymous()" (change)="pollAnonymous.set($any($event.target).checked)" />
-                {{ ui.composerPollAnonymous }}
-              </label>
+              <vc-checkbox
+                [checked]="pollAllowMultiple()"
+                (changed)="pollAllowMultiple.set($any($event.target).checked)"
+                [label]="ui.composerPollMultiple"
+              />
+              <vc-checkbox
+                [checked]="pollAnonymous()"
+                (changed)="pollAnonymous.set($any($event.target).checked)"
+                [label]="ui.composerPollAnonymous"
+              />
             </div>
             <vc-input
               class="composer__poll-deadline"

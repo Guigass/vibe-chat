@@ -34,10 +34,11 @@
       </label>
       <p class="settings__meta">{{ ui.adminContentAuditWarning }}</p>
       @if (needsConfirm()) {
-        <label class="settings__check">
-          <input type="checkbox" [checked]="confirm()" (change)="onConfirm($event)" />
-          <span>{{ ui.adminContentAuditConfirm }}</span>
-        </label>
+        <vc-checkbox
+          [checked]="confirm()"
+          (changed)="onConfirm($event)"
+          [label]="ui.adminContentAuditConfirm"
+        />
       }
       <button type="submit" class="admin-btn" [disabled]="busy()">
         {{ busy() ? ui.adminSaving : ui.adminContentAuditSave }}

@@ -2212,3 +2212,116 @@ O do SCIM tem consequência: o token aparece uma vez só, e o aviso ao lado diz
 isso. Copiar sem resposta deixava a pessoa fechar a tela convencida de que o
 tinha. Um segredo perdido por falta de uma palavra.
 
+
+## O foco do composer: dois anéis a dizer a mesma coisa
+
+Quem escreve no composer vê uma caixa: a barra de formatação em cima, o campo
+no meio, os botões em baixo. É um controlo só. Ao clicar no campo, acendiam-se
+**dois** anéis: o `box-shadow` da caixa inteira e, dentro dele, o `outline`
+de 2px que o `vc-field__control` traz. Um anel dentro do outro, a cercar a
+mesma coisa com dois traços.
+
+A caixa ficou com o anel e o campo largou o seu. O `!important` não é
+capricho: o `:focus-visible` global em `styles.scss` também o usa, e sem ele
+a regra do composer perdia.
+
+**Armadilha de medição:** `getComputedStyle(el).outlineWidth` continua a
+reportar `3px` mesmo com `outline-style: none`. Medir só a largura dizia que
+o anel ainda lá estava. É o `outlineStyle` que conta.
+
+## A busca reabria com o cursor encostado ao fim
+
+Ctrl+Shift+F com uma busca anterior na caixa punha o cursor no fim do texto
+antigo. Escrever "a" depois de buscar "mensagem" dava "mensagema", e era
+preciso apagar à mão antes de buscar outra coisa. Agora o termo reabre
+selecionado: escrever substitui, e quem quiser continuar a editar carrega
+numa seta.
+
+(O anel da barra de busca, que parecia cortado do lado esquerdo, não estava:
+pintado de magenta fecha nos quatro lados. A 2px+2px sobra folga; só a
+6px+6px é que o corte apareceria.)
+
+## A tela da Marca pedia cores sem mostrar nenhuma
+
+Era uma secção única com três campos de texto em linha, o botão Salvar
+encostado a eles como se fosse um quarto campo, e dois dos campos pediam uma
+cor **escrita em hexadecimal**. Pedir `#7A5200` a alguém é pedir-lhe que
+imagine a cor. Não havia amostra, não havia seletor, e a página nunca mostrou
+o logo que já estava carregado — a API devolvia `logoLightUrl`, `logoDarkUrl`
+e `faviconUrl`, e o template ignorava as três. O `clear(kind)` existia no
+`.ts` e nenhum botão o chamava: carregar um logo era irreversível pela UI.
+
+Agora são dois blocos. **Nome e cores** traz o `vc-color-input`, peça nova do
+design system: a amostra mostra a cor em uso, tocada abre o seletor do
+sistema, e o campo ao lado continua a aceitar o hex colado de outro sítio. A
+pré-visualização acompanha enquanto se escreve. **Imagens** mostra cada
+asset na sua moldura, com Trocar e Remover.
+
+A confirmação "Marca salva." aparecia **364px abaixo** do botão que a tinha
+provocado, no fim da página: quem clicasse em Salvar não a via. Agora cada
+bloco mostra a sua, na linha dos seus botões.
+
+### `<img>` não leva header de autenticação
+
+`/api/v1/branding/assets/{kind}` exige sessão. Uma `<img src="...">` aponta
+para lá sem o header e recebe **401**: `naturalWidth = 0`, moldura vazia, e
+quem carregou o logo conclui que o upload falhou. O caminho é o mesmo que o
+`BrandingService.paintShellLogo` já usava — `fetchAsset` + `createObjectURL`
+— e os blobs soltam-se no `ngOnDestroy`.
+
+## Faltava um checkbox ao design system
+
+Havia `vc-input`, `vc-select`, `vc-textarea`, `vc-file-input`. Não havia
+checkbox. O resultado: **54 `<input type="checkbox">` crus** em 25 ficheiros,
+21 deles só nas Configurações — caixas de 16px desenhadas pelo sistema
+operativo no meio de campos vestidos, com o alvo de clique do tamanho da
+caixa e não da linha.
+
+O `vc-checkbox` mantém o input no formulário (sr-only, nunca `display: none`,
+que o tiraria do `FormData`) e desenha a caixa num `<span>` ao lado. O anel
+de foco é da caixa, não do input invisível. A linha inteira é clicável.
+
+### O conversor marcou tudo, e ninguém reparou
+
+A migração foi por script, e o script acrescentava `[checked]="true"` sempre
+que via a palavra `checked` — inclusive a que estava **dentro** de um
+`[checked]="expr"` que já lá morava. Ficaram 26 elementos com o atributo
+escrito duas vezes. O Angular fica com o último: todas as caixas apareceriam
+marcadas, em 20 ficheiros.
+
+O build passou. A suíte passou. A tela mentia. Nenhum dos dois olhava para
+atributos repetidos — agora o `checkbox.spec.ts` olha, e nomeia o ficheiro.
+
+## O perfil escurecia a app inteira para mostrar um nome
+
+"O perfil buga a página inteira" era isto: clicar em **Meu perfil** punha um
+`profile-drawer__backdrop` de 1440x900 sobre a conversa, a barra lateral e o
+cabeçalho, com `aria-modal="true"` e trap de foco — tudo para mostrar o nome,
+o cargo e a foto de alguém.
+
+Os outros painéis de contexto (Caixa de entrada, Salvos, Threads seguidas)
+abrem ao lado e encolhem a conversa. O perfil é a mesma coisa, e passou a
+viver na mesma faixa: `shell-context` em vez de `shell-dialogs`, sem véu, sem
+modal, sem trap. Medido depois: conversa com 788px e 23 mensagens à vista, o
+composer continua a receber cliques com o perfil aberto.
+
+O painel vem primeiro na cadeia da faixa porque é sempre o resultado de um
+clique explícito num avatar ou num nome; o painel que estava aberto volta
+assim que ele fecha.
+
+A troca de foto repetia o defeito da Marca: o avatar de 64px no topo e, ao
+lado, "Nenhum arquivo escolhido". Trocar e Remover ficaram juntos.
+
+## O que foi medido e não era defeito
+
+Vale anotar o que **não** se mexeu, para não voltar a ser investigado:
+
+- **O menu do perfil** (canto inferior da barra lateral): 176x212, itens de
+  166x32. Bem dimensionado — a suspeita de "gigante" não se confirmou.
+- **O anel da barra de busca**: fecha nos quatro lados (provado a magenta).
+- **O `<select>` das Configurações**: 40px, mesma borda, raio e fundo do
+  campo de texto ao lado. A seta é a do sistema, e isso é intencional.
+- **Os 28 `.cdk-overlay-pane` de 0x0** no DOM: nascem com os 21
+  `cdk-menu-trigger` da página e **não crescem** com o uso (abrir e fechar o
+  mesmo menu cinco vezes deixa a contagem igual). Não interceptam cliques.
+  Ruído, não defeito.

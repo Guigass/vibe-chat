@@ -33,9 +33,16 @@
         border-color var(--vc-dur-fast) var(--vc-ease-out),
         box-shadow var(--vc-dur-fast) var(--vc-ease-out);
     }
+    /* O anel de foco e UM, e e o desta caixa: a barra de formatacao, o campo
+       e os botoes sao um controlo so para quem escreve, e ver um retangulo
+       aceso la dentro, dentro de outro apagado, e ver duas caixas onde ha
+       uma. O de dentro sai na regra a seguir; este tem de se ver, e nao uma
+       sombra de 1px a 22% que mal se distingue do estado parado. */
     .composer__shell:focus-within {
-      border-color: color-mix(in srgb, var(--vc-brand) 55%, var(--vc-border));
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--vc-brand) 22%, transparent);
+      border-color: var(--vc-brand);
+      box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--vc-brand) 24%, transparent),
+        0 1px 2px color-mix(in srgb, var(--vc-ink) 8%, transparent);
     }
     .composer__input-wrap {
       position: relative;
@@ -54,9 +61,13 @@
       border-radius: 0;
       box-shadow: none;
     }
+    /* O !important nao e capricho: o :focus-visible global em styles.scss
+       tambem o usa, e sem ele o anel de 2px do campo desenhava-se na mesma,
+       por dentro da caixa. Medido na tela: outline 2px no textarea E a
+       sombra da caixa, ao mesmo tempo. */
     .composer__input-wrap ::ng-deep .vc-field__control:focus,
     .composer__input-wrap ::ng-deep .vc-field__control:focus-visible {
-      outline: none;
+      outline: none !important;
       border: 0;
       box-shadow: none;
     }

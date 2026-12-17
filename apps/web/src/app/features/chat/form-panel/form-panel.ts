@@ -8,11 +8,12 @@ import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Button } from '../../../shared/ui/button/button';
 import { Input } from '../../../shared/ui/input/input';
 import { Select } from '../../../shared/ui/select/select';
+import { Checkbox } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-form-panel',
   standalone: true,
-  imports: [IconButton, EmptyState, Button, Input, Select],
+  imports: [Button, Checkbox, EmptyState, IconButton, Input, Select],
   template: `
     <section class="form-panel" [attr.aria-label]="ui.formPanel" data-testid="form-panel">
       <header class="vc-panel__head">
@@ -68,14 +69,11 @@ import { Select } from '../../../shared/ui/select/select';
                     (valueChange)="patch($index, { options: split($event) })"
                   />
                 }
-                <label class="vc-choice">
-                  <input
-                    type="checkbox"
-                    [checked]="field.hidden"
-                    (change)="patch($index, { hidden: checkedOf($event), required: !checkedOf($event) })"
-                  />
-                  {{ ui.formFieldHidden }}
-                </label>
+                <vc-checkbox
+                  [checked]="field.hidden"
+                  (changed)="patch($index, { hidden: checkedOf($event), required: !checkedOf($event) })"
+                  [label]="ui.formFieldHidden"
+                />
                 <button type="button" class="vc-row-action vc-row-action--danger" (click)="remove($index)">
                   {{ ui.formRemoveField }}
                 </button>
@@ -92,15 +90,11 @@ import { Select } from '../../../shared/ui/select/select';
               <p class="form-panel__hint">{{ ui.formReviewersEmpty }}</p>
             }
             @for (member of channels.members(); track member.userId) {
-              <label class="vc-choice">
-                <input
-                  type="checkbox"
-                  [checked]="reviewers().includes(member.userId)"
-                  (change)="toggleReviewer(member.userId, checkedOf($event))"
-                  [attr.data-testid]="'form-reviewer'"
-                />
-                {{ member.displayName }}
-              </label>
+              <vc-checkbox
+                [checked]="reviewers().includes(member.userId)"
+                (changed)="toggleReviewer(member.userId, checkedOf($event))"
+                [label]="member.displayName"
+              />
             }
           </fieldset>
 

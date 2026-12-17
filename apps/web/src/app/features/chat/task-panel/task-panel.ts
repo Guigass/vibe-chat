@@ -6,11 +6,12 @@ import { IconButton } from '../../../shared/ui/icon-button/icon-button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Select } from '../../../shared/ui/select/select';
 import { Button } from '../../../shared/ui/button/button';
+import { Checkbox } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-task-panel',
   standalone: true,
-  imports: [IconButton, EmptyState, Select, Button],
+  imports: [Button, Checkbox, EmptyState, IconButton, Select],
   template: `
     <section class="task-panel" [attr.aria-label]="ui.taskPanel" data-testid="task-panel">
       <header class="vc-panel__head">
@@ -65,15 +66,11 @@ import { Button } from '../../../shared/ui/button/button';
                 <ul>
                   @for (row of item.checklist; track row.position) {
                     <li>
-                      <label>
-                        <input
-                          type="checkbox"
-                          [checked]="row.done"
-                          [attr.aria-label]="row.text"
-                          (change)="tasks.toggleChecklist(item, row.position)"
-                        />
-                        {{ row.text }}
-                      </label>
+                      <vc-checkbox
+                        [checked]="row.done"
+                        (changed)="tasks.toggleChecklist(item, row.position)"
+                        [label]="row.text"
+                      />
                     </li>
                   }
                 </ul>

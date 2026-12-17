@@ -49,10 +49,11 @@
 
     @if (canRepair()) {
       <form (submit)="$event.preventDefault()">
-        <label>
-          <input type="checkbox" [checked]="confirm()" (change)="confirm.set($any($event.target).checked)" />
-          {{ ui.adminDiagnosticsConfirm }}
-        </label>
+        <vc-checkbox
+          [checked]="confirm()"
+          (changed)="confirm.set($any($event.target).checked)"
+          [label]="ui.adminDiagnosticsConfirm"
+        />
         <div class="admin-onboarding__actions">
           <button type="button" class="admin-btn admin-btn--ghost" [disabled]="busy()" (click)="dryRun()">{{ ui.adminDiagnosticsDryRun }}</button>
           <button type="button" class="admin-btn" [disabled]="busy()" (click)="apply()">{{ ui.adminDiagnosticsApply }}</button>

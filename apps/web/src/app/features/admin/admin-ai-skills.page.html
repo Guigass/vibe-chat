@@ -164,10 +164,11 @@
       @for (skill of skills(); track skill.id) {
         @if (skill.activeVersionId) {
           <p class="admin-filters__field">
-            <label>
-              <input type="checkbox" [checked]="picked().includes(skill.activeVersionId)" (change)="togglePick(skill.activeVersionId, checked($event))" />
-              <span>{{ skill.name }}</span>
-            </label>
+            <vc-checkbox
+              [checked]="picked().includes(skill.activeVersionId)"
+              (changed)="togglePick(skill.activeVersionId, checked($event))"
+              [label]="skill.name"
+            />
             <button type="button" class="admin-btn admin-btn--ghost" [attr.aria-label]="ui.aiSkillMoveUp" (click)="movePick(skill.activeVersionId, -1)">{{ ui.aiSkillMoveUp }}</button>
             <button type="button" class="admin-btn admin-btn--ghost" [attr.aria-label]="ui.aiSkillMoveDown" (click)="movePick(skill.activeVersionId, 1)">{{ ui.aiSkillMoveDown }}</button>
           </p>

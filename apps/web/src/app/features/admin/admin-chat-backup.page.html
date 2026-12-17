@@ -100,10 +100,12 @@
           }
         
       </vc-select>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupIncludeFiles }}</span>
-        <input type="checkbox" [checked]="includeFiles()" (change)="includeFiles.set(asChecked($event))" />
-      </label>
+      <vc-checkbox
+        class="admin-filters__field"
+        [label]="ui.chatBackupIncludeFiles"
+        [checked]="includeFiles()"
+        (changed)="includeFiles.set(asChecked($event))"
+      />
       <button type="submit" class="admin-btn">{{ ui.chatBackupCreateJob }}</button>
     </form>
 

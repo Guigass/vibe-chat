@@ -2,10 +2,12 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ApiService } from '../../core/api/api.service';
 import { translateErrorCode, ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
+import { Checkbox } from '../../shared/ui';
 
 type AuditMode = 'compliance' | 'confidential';
 
 @Component({
+  imports: [Checkbox],
   selector: 'vc-content-audit-panel',
   standalone: true,
   templateUrl: './content-audit-panel.html',

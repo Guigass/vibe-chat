@@ -14,10 +14,11 @@
         [value]="indexText()"
         (valueChange)="indexText.set($event)"
       />
-      <label class="registry__grant">
-        <input type="checkbox" [checked]="grant()" (change)="grant.set($any($event.target).checked)" />
-        <span>{{ ui.adminPluginRegistryGrant }}</span>
-      </label>
+      <vc-checkbox
+        [checked]="grant()"
+        (changed)="grant.set($any($event.target).checked)"
+        [label]="ui.adminPluginRegistryGrant"
+      />
       <div class="registry__actions">
         <button type="submit" class="admin-btn" [disabled]="busy() || !indexText().trim()">
           {{ ui.adminPluginRegistryPreview }}

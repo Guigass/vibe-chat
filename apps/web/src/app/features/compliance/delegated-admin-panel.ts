@@ -12,11 +12,12 @@ import {
 import { DirectoryApiService } from '../../core/api/directory-api.service';
 import { translateErrorCode, ui } from '../../core/i18n/strings';
 import { Space, WorkspaceMember } from '../../shared/models/chat.models';
+import { Checkbox } from '../../shared/ui';
 
 @Component({
   selector: 'vc-delegated-admin-panel',
   standalone: true,
-  imports: [Button, EmptyState, Select, VcInput],
+  imports: [Button, Checkbox, EmptyState, Select, VcInput],
   template: `
     <div class="delegado" data-testid="delegated-admin-panel">
       @if (loading()) {
@@ -73,10 +74,11 @@ import { Space, WorkspaceMember } from '../../shared/models/chat.models';
               />
               <!-- O break-glass e uma excecao deliberada, nao mais um campo:
                    fica como escolha, com o nome ao lado da caixa. -->
-              <label class="vc-choice">
-                <input type="checkbox" [checked]="breakGlass()" (change)="breakGlass.set(checked($event))" />
-                <span>{{ ui.delegatedAdminBreakGlass }}</span>
-              </label>
+              <vc-checkbox
+                [checked]="breakGlass()"
+                (changed)="breakGlass.set(checked($event))"
+                [label]="ui.delegatedAdminBreakGlass"
+              />
               <vc-button type="submit" testId="delegated-admin-grant">{{ ui.delegatedAdminGrant }}</vc-button>
             </form>
           </section>

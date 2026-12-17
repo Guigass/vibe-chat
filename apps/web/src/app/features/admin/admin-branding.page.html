@@ -13,67 +13,96 @@
   } @else {
     <p class="admin-meta">{{ fillTemplate(ui.adminBrandProduct, { version: view()?.productVersion || '' }) }}</p>
     @if (view()?.fallback) {
-      <p>{{ ui.adminBrandEmpty }}</p>
+      <p class="admin-meta">{{ ui.adminBrandEmpty }}</p>
     }
 
-    <form class="admin-filters" (submit)="save($event)">
-      <vc-input
-        class="admin-filters__field"
-        [label]="ui.adminBrandName"
-        [maxlength]="40"
-        (input)="name.set(read($event))"
-        [(value)]="name"
-      />
-      <vc-input
-        class="admin-filters__field"
-        [label]="ui.adminBrandColor"
-        [maxlength]="7"
-        (input)="brandColor.set(read($event))"
-        [(value)]="brandColor"
-      />
-      <vc-input
-        class="admin-filters__field"
-        [label]="ui.adminBrandAccent"
-        [maxlength]="7"
-        (input)="accentColor.set(read($event))"
-        [(value)]="accentColor"
-      />
-      <vc-button type="submit" variant="primary" [disabled]="busy()">{{ ui.adminBrandSave }}</vc-button>
-      <vc-button type="button" variant="ghost" [disabled]="busy() || !view()?.hasRollback" (click)="rollback()">{{ ui.adminBrandRollback }}</vc-button>
+    <!-- Dois blocos, e nao uma fila so: o nome e as cores salvam juntos, num
+         formulario com a sua barra de acoes; cada logo salva sozinho, assim
+         que se escolhe o arquivo. Juntar os dois numa barra de filtros era o
+         que punha o botao Salvar alinhado com os campos, como se fosse mais
+         um deles. -->
+    <form class="brand-block" (submit)="save($event)">
+      <h3 class="brand-block__title">{{ ui.adminBrandSectionName }}</h3>
+
+      <div class="brand-grid">
+        <vc-input
+          class="brand-grid__name"
+          [label]="ui.adminBrandName"
+          [maxlength]="40"
+          (input)="name.set(read($event))"
+          [(value)]="name"
+        />
+
+        @for (campo of cores(); track campo.id) {
+          <vc-color-input
+            [label]="campo.label"
+            [value]="campo.value"
+            [fallbackToken]="campo.token"
+            [swatchLabel]="ui.adminBrandPickColor + ': ' + campo.label"
+            (changed)="campo.set($event)"
+          />
+        }
+      </div>
+
+      <div class="brand-preview" [style.--vc-brand]="brandColor() || null" [style.--vc-accent]="accentColor() || null">
+        <p class="brand-preview__label">{{ ui.adminBrandPreview }}</p>
+        <strong class="brand-preview__name">{{ name() || view()?.productName }}</strong>
+        <p class="brand-preview__lead">{{ ui.adminBrandPreviewLead }}</p>
+      </div>
+
+      <div class="brand-block__actions">
+        <vc-button type="submit" variant="primary" [disabled]="busy()">{{ ui.adminBrandSave }}</vc-button>
+        <vc-button type="button" variant="ghost" [disabled]="busy() || !view()?.hasRollback" (click)="rollback()">{{ ui.adminBrandRollback }}</vc-button>
+        @if (origem() === 'form' && feedback()) {
+          <p class="brand-note" role="status">{{ feedback() }}</p>
+        }
+        @if (origem() === 'form' && errorMessage()) {
+          <p class="brand-note brand-note--erro" role="alert">{{ errorMessage() }}</p>
+        }
+      </div>
     </form>
 
-    <div
-      class="brand-preview"
-      [style.--vc-brand]="brandColor() || null"
-      [style.--vc-accent]="accentColor() || null"
-    >
-      <p>{{ ui.adminBrandPreview }}</p>
-      <strong>{{ name() || view()?.productName }}</strong>
+    <div class="brand-block">
+      <h3 class="brand-block__title">{{ ui.adminBrandSectionAssets }}</h3>
+      <p class="brand-block__lead">{{ ui.adminBrandAssetsLead }}</p>
+
+      <ul class="brand-assets">
+        @for (asset of assets(); track asset.kind) {
+          <li class="brand-asset" [class.brand-asset--icon]="asset.kind === 'favicon'">
+            <!-- A API sempre devolveu a URL do que esta la; a tela nunca a
+                 mostrava, e quem salvava um logo nao tinha como ver qual. -->
+            <div class="brand-asset__frame" [class.brand-asset__frame--light]="asset.kind === 'logo-light'">
+              @if (asset.tem) {
+                @if (asset.url) {
+                  <img class="brand-asset__img" [src]="asset.url" [alt]="asset.label" />
+                }
+              } @else {
+                <span class="brand-asset__default">{{ ui.adminBrandUsingDefault }}</span>
+              }
+            </div>
+            <p class="brand-asset__label">{{ asset.label }}</p>
+            <div class="brand-asset__actions">
+              <vc-file-input
+                [label]="''"
+                [chooseLabel]="asset.tem ? ui.adminBrandReplace : ui.fileChoose"
+                [hideName]="true"
+                accept="image/png,image/jpeg"
+                (changed)="onFile(asset.kind, $event)"
+              />
+              @if (asset.tem) {
+                <vc-button type="button" variant="ghost" [disabled]="busy()" (click)="clear(asset.kind)">{{ ui.adminBrandRemove }}</vc-button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+      @if (origem() === 'assets' && feedback()) {
+        <p class="brand-note" role="status">{{ feedback() }}</p>
+      }
+      @if (origem() === 'assets' && errorMessage()) {
+        <p class="brand-note brand-note--erro" role="alert">{{ errorMessage() }}</p>
+      }
     </div>
 
-    <div class="admin-filters">
-      <vc-file-input
-        [label]="ui.adminBrandLogoLight"
-        accept="image/png,image/jpeg"
-        (changed)="onFile('logo-light', $event)"
-      />
-      <vc-file-input
-        [label]="ui.adminBrandLogoDark"
-        accept="image/png,image/jpeg"
-        (changed)="onFile('logo-dark', $event)"
-      />
-      <vc-file-input
-        [label]="ui.adminBrandFavicon"
-        accept="image/png,image/jpeg"
-        (changed)="onFile('favicon', $event)"
-      />
-    </div>
-    <p>{{ ui.adminBrandFallback }}</p>
-    @if (feedback()) {
-      <p role="status">{{ feedback() }}</p>
-    }
-    @if (errorMessage()) {
-      <p class="admin-error" role="alert">{{ errorMessage() }}</p>
-    }
   }
 </section>

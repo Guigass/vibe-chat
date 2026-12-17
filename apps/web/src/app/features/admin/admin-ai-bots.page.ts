@@ -5,7 +5,7 @@ import { fillTemplate, ui } from '../../core/i18n/strings';
 import { Channel } from '../../shared/models/chat.models';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
-import { EmptyState } from '../../shared/ui';
+import { Checkbox, EmptyState } from '../../shared/ui';
 /* Caminhos diretos: o barril shared/ui fecha ciclo com o incident-banner. */
 import { Input as VcInput } from '../../shared/ui/input/input';
 import { Select } from '../../shared/ui/select/select';
@@ -18,7 +18,7 @@ const STEPS: readonly Step[] = ['identity', 'personality', 'capabilities', 'limi
 @Component({
   selector: 'vc-admin-ai-bots',
   standalone: true,
-  imports: [EmptyState, Select, Textarea, VcInput],
+  imports: [Checkbox, EmptyState, Select, Textarea, VcInput],
   templateUrl: './admin-ai-bots.page.html',
   styleUrl: './admin-shared.scss',
 })

@@ -8,14 +8,14 @@ import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 import { AdminPluginRegistry } from './admin-plugin-registry';
 import { filterInstalledPlugins } from './plugin-list';
-import { EmptyState } from '../../shared/ui';
+import { Checkbox, EmptyState } from '../../shared/ui';
 import { Input as VcInput } from '../../shared/ui/input/input';
 import { Textarea } from '../../shared/ui/textarea/textarea';
 
 @Component({
   selector: 'vc-admin-plugins',
   standalone: true,
-  imports: [AdminPluginRegistry, DatePipe, EmptyState, RouterLink, Textarea, VcInput],
+  imports: [AdminPluginRegistry, Checkbox, DatePipe, EmptyState, RouterLink, Textarea, VcInput],
   templateUrl: './admin-plugins.page.html',
   styleUrl: './admin-shared.scss',
 })

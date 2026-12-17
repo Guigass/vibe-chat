@@ -20,14 +20,11 @@
       <div class="admin-filters__field">
         <span>{{ ui.adminAutomationsChannels }}</span>
         @for (channel of channels(); track channel.id) {
-          <label>
-            <input
-              type="checkbox"
-              [checked]="selectedChannelIds().includes(channel.id)"
-              (change)="toggleChannel(channel.id, $any($event.target).checked)"
-            />
-            {{ channel.name }}
-          </label>
+          <vc-checkbox
+            [checked]="selectedChannelIds().includes(channel.id)"
+            (changed)="toggleChannel(channel.id, $any($event.target).checked)"
+            [label]="channel.name"
+          />
         }
       </div>
       <button type="submit" class="admin-btn" [disabled]="busy()">{{ ui.adminAutomationsCreate }}</button>

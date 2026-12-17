@@ -10,11 +10,12 @@ import { Button } from '../../../shared/ui/button/button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Input } from '../../../shared/ui/input/input';
 import { Select } from '../../../shared/ui/select/select';
+import { Checkbox } from '../../../shared/ui';
 
 @Component({
   selector: 'vc-catch-up-page',
   standalone: true,
-  imports: [RouterLink, Button, EmptyState, Input, Select],
+  imports: [Button, Checkbox, EmptyState, Input, RouterLink, Select],
   template: `
     <main class="catch" data-testid="catch-up-page">
       <header class="catch__bar">
@@ -125,10 +126,11 @@ import { Select } from '../../../shared/ui/select/select';
         <details class="catch__prefs">
           <summary>{{ ui.catchUpSettings }}</summary>
           <form class="catch__settings" (submit)="save($event)">
-            <label class="vc-choice">
-              <input type="checkbox" [checked]="enabled()" (change)="enabled.set(checked($event))" />
-              {{ ui.catchUpEnabled }}
-            </label>
+            <vc-checkbox
+              [checked]="enabled()"
+              (changed)="enabled.set(checked($event))"
+              [label]="ui.catchUpEnabled"
+            />
             <vc-select
               [label]="ui.catchUpCadence"
               testId="catch-up-cadence"
@@ -164,10 +166,11 @@ import { Select } from '../../../shared/ui/select/select';
               <option value="email">{{ ui.catchUpEmail }}</option>
               <option value="push">{{ ui.catchUpPush }}</option>
             </vc-select>
-            <label class="vc-choice">
-              <input type="checkbox" [checked]="includeAi()" (change)="includeAi.set(checked($event))" />
-              {{ ui.catchUpIncludeAi }}
-            </label>
+            <vc-checkbox
+              [checked]="includeAi()"
+              (changed)="includeAi.set(checked($event))"
+              [label]="ui.catchUpIncludeAi"
+            />
             <div class="catch__save">
               <vc-button type="submit" testId="catch-up-save" [disabled]="saving()">
                 {{ ui.catchUpSave }}

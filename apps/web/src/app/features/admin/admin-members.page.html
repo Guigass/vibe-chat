@@ -85,15 +85,12 @@
           <fieldset class="dept__people">
             <legend>{{ ui.adminAssignMembers }}</legend>
             @for (member of members(); track member.userId) {
-              <label class="dept__check">
-                <input
-                  type="checkbox"
-                  [checked]="departmentChecked(group, member.userId)"
-                  [disabled]="departmentBusy()"
-                  (change)="toggleDepartmentMember(group, member.userId, $any($event.target).checked)"
-                />
-                {{ member.displayName }}
-              </label>
+              <vc-checkbox
+                [checked]="departmentChecked(group, member.userId)"
+                [disabled]="departmentBusy()"
+                (changed)="toggleDepartmentMember(group, member.userId, $any($event.target).checked)"
+                [label]="member.displayName"
+              />
             }
           </fieldset>
           <div class="invite__row">

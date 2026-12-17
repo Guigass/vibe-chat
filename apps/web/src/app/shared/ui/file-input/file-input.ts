@@ -60,9 +60,11 @@ let proximoId = 0;
           [disabled]="disabled()"
           (click)="abrir()"
         >
-          {{ ui.fileChoose }}
+          {{ chooseLabel() || ui.fileChoose }}
         </vc-button>
-        <span class="vc-file__name">{{ escolhido() || ui.fileNone }}</span>
+        @if (!hideName()) {
+          <span class="vc-file__name">{{ escolhido() || ui.fileNone }}</span>
+        }
       </div>
       @if (hint() && !error()) {
         <p class="vc-field__hint" [attr.id]="id() + '-ajuda'">{{ hint() }}</p>
@@ -93,6 +95,13 @@ export class FileInput {
   readonly name = input('');
   readonly formId = input('');
   readonly testId = input('');
+
+  /* Dois ajustes para quem ja mostra o arquivo de outra maneira -- a tela da
+     Marca poe a propria imagem numa moldura, e ao lado dela um "Escolher
+     arquivo / Nenhum arquivo escolhido" so repete em palavras o que a imagem
+     ja diz. */
+  readonly chooseLabel = input('');
+  readonly hideName = input(false);
 
   /* O evento sai como chegou, e nao o File ja extraido: os sete chamadores
      leem `$event.target.files` do seu jeito — um pega o primeiro, outro checa

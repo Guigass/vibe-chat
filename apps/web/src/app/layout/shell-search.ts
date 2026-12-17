@@ -174,7 +174,17 @@ export class ShellSearch implements OnDestroy {
     this.refreshRecentSearches();
     // Recolhida, a busca so entra no DOM depois deste ciclo: o foco espera por
     // ela, senao quem toca na lupa abre o campo e fica sem poder digitar.
-    const focar = () => (document.getElementById('vc-search') as HTMLInputElement | null)?.focus();
+    // Voltar a busca com o termo anterior la dentro e util -- repetir uma
+    // procura e a coisa mais comum que se faz aqui. O que nao serve e o cursor
+    // ficar no fim: quem reabre e escreve quer OUTRA procura, e acaba a ler
+    // "mensagema" porque o atalho juntou a nova letra a antiga. Selecionar e o
+    // que Slack, Linear e o proprio browser fazem: escrever substitui, e as
+    // setas ou um clique ainda deixam continuar o termo de antes.
+    const focar = () => {
+      const campo = document.getElementById('vc-search') as HTMLInputElement | null;
+      campo?.focus();
+      if (campo?.value) campo.select();
+    };
     focar();
     setTimeout(focar);
   }

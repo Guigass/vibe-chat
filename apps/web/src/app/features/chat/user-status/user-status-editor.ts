@@ -3,7 +3,7 @@ import { Component, effect, inject, output, signal } from '@angular/core';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { UserStatusStore } from '../../../core/services/user-status.store';
 import { UserStatusStateName } from '../../../shared/status/user-status';
-import { IconButton, Input } from '../../../shared/ui';
+import { Checkbox, IconButton, Input } from '../../../shared/ui';
 
 const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom'];
 import { Button } from '../../../shared/ui/button/button';
@@ -11,7 +11,7 @@ import { Button } from '../../../shared/ui/button/button';
 @Component({
   selector: 'vc-user-status-editor',
   standalone: true,
-  imports: [A11yModule, Button, IconButton, Input],
+  imports: [A11yModule, Button, Checkbox, IconButton, Input],
   template: `
     <div class="status-editor__backdrop" (click)="closed.emit()"></div>
     <section
@@ -67,15 +67,12 @@ import { Button } from '../../../shared/ui/button/button';
         (valueChange)="text.set($event)"
       />
 
-      <label class="status-editor__check">
-        <input
-          type="checkbox"
-          data-testid="user-status-end-of-day"
-          [checked]="clearAtEndOfDay()"
-          (change)="onEndOfDay($event)"
-        />
-        <span>{{ ui.statusClearEndOfDay }}</span>
-      </label>
+      <vc-checkbox
+        [checked]="clearAtEndOfDay()"
+        testId="user-status-end-of-day"
+        (changed)="onEndOfDay($event)"
+        [label]="ui.statusClearEndOfDay"
+      />
 
       <fieldset class="status-editor__expires">
         <legend>{{ ui.statusExpires }}</legend>

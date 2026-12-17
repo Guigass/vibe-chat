@@ -44,10 +44,11 @@
       @if (current.report.warnings.length) {
         <p>{{ ui.adminImportWarnings }}: {{ current.report.warnings.join(', ') }}</p>
       }
-      <label>
-        <input type="checkbox" [checked]="confirm()" (change)="confirm.set($any($event.target).checked)" />
-        {{ ui.adminImportConfirm }}
-      </label>
+      <vc-checkbox
+        [checked]="confirm()"
+        (changed)="confirm.set($any($event.target).checked)"
+        [label]="ui.adminImportConfirm"
+      />
       <button type="button" class="admin-btn admin-btn--ghost" [disabled]="busy() || (current.status === 'published' && !confirm())" (click)="rollback()">
         {{ ui.adminImportRollback }}
       </button>

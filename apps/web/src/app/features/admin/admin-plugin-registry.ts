@@ -2,13 +2,13 @@ import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { ApiService } from '../../core/api/api.service';
 import { PluginRegistryEntry, PluginRegistryInstallView } from '../../core/api/plugin-api.service';
 import { translateErrorCode, ui } from '../../core/i18n/strings';
-import { EmptyState } from '../../shared/ui';
+import { Checkbox, EmptyState } from '../../shared/ui';
 import { Textarea } from '../../shared/ui/textarea/textarea';
 
 @Component({
   selector: 'vc-admin-plugin-registry',
   standalone: true,
-  imports: [EmptyState, Textarea],
+  imports: [Checkbox, EmptyState, Textarea],
   templateUrl: './admin-plugin-registry.html',
   styleUrl: './admin-plugin-registry.scss',
 })

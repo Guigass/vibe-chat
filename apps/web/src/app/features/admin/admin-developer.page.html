@@ -48,21 +48,20 @@
         [label]="ui.developerName"
         [(value)]="name"
       />
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBotAllowDms }}</span>
-        <input type="checkbox" [checked]="allowDms()" (change)="allowDms.set($any($event.target).checked)" />
-      </label>
+      <vc-checkbox
+        class="admin-filters__field"
+        [label]="ui.adminBotAllowDms"
+        [checked]="allowDms()"
+        (changed)="allowDms.set($any($event.target).checked)"
+      />
       <div class="admin-filters__field">
         <span>{{ ui.adminBotChannels }}</span>
         @for (channel of channels(); track channel.id) {
-          <label>
-            <input
-              type="checkbox"
-              [checked]="selectedChannelIds().includes(channel.id)"
-              (change)="toggleChannel(channel.id, $any($event.target).checked)"
-            />
-            {{ channel.name }}
-          </label>
+          <vc-checkbox
+            [checked]="selectedChannelIds().includes(channel.id)"
+            (changed)="toggleChannel(channel.id, $any($event.target).checked)"
+            [label]="channel.name"
+          />
         }
       </div>
       <button type="submit" class="admin-btn" [disabled]="busy()">{{ ui.developerCreate }}</button>

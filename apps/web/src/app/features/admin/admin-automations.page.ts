@@ -5,13 +5,13 @@ import { ui } from '../../core/i18n/strings';
 import { Channel } from '../../shared/models/chat.models';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
-import { EmptyState } from '../../shared/ui';
+import { Checkbox, EmptyState } from '../../shared/ui';
 import { Input as VcInput } from '../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-admin-automations',
   standalone: true,
-  imports: [EmptyState, VcInput],
+  imports: [Checkbox, EmptyState, VcInput],
   templateUrl: './admin-automations.page.html',
   styleUrl: './admin-shared.scss',
 })

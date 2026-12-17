@@ -9,11 +9,15 @@ import { describe, expect, it } from 'vitest';
 const raiz = join(import.meta.dirname, '../../../../../..');
 const ler = (p: string) => readFileSync(join(raiz, 'apps/web/src/app', p), 'utf8');
 
+/* O perfil esteve aqui, e saiu: deixou de ser dialogo. Punha um veu de
+   1440x900 sobre a app inteira para mostrar o nome e o cargo de alguem, e
+   agora abre na faixa de contexto, ao lado da conversa, como a Caixa de
+   entrada e os Salvos. Quem nao e modal nao prende o foco: prender o Tab num
+   painel que nao tapa nada seria pior que nao o prender. */
 const DIALOGOS = [
   'features/chat/command-palette/command-palette.ts',
   'features/chat/commitment-dialog/commitment-dialog.ts',
   'features/chat/forward-dialog/forward-dialog.ts',
-  'features/chat/member-profile/member-profile-drawer.ts',
   'features/chat/task-dialog/task-dialog.ts',
   'features/chat/user-status/user-status-editor.ts',
   'layout/huddle-control.ts',
