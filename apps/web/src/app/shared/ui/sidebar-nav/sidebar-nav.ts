@@ -65,7 +65,8 @@ function matchesFilter(text: string, query: string): boolean {
         <p class="vc-sidebar-nav__empty" role="status">{{ fillTemplate(ui.navFilterEmpty, { query: filterQuery().trim() }) }}</p>
       }
       @if (filteredGroups().length) {
-        <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navChannels">
+        <!-- Um nome so: o aria-label dizia "Canais" e o rotulo "Conversas". -->
+        <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navConversations">
           @if (!compact() && !showSpaceLabels()) {
             <p class="vc-sidebar-nav__label">{{ ui.navConversations }}</p>
           }
@@ -465,11 +466,9 @@ export class SidebarNav {
 
   /* The picker lives inside the members section, which only renders when there
      is someone to pick. Without this guard the button would open nothing. */
-  /* Em repouso a rail e Conversas e Ferramentas, como no desenho. O diretorio
-   * de pessoas nao fica aberto competindo com as conversas: ele vem quando se
-   * pede, pelo filtro ou pelo botao de compor ao lado dele. */
-  /* Na rail estreita nao ha filtro nem botao de compor: as caras continuam
-   * sendo o unico caminho para uma conversa nova, e por isso ficam. */
+  /* Em repouso a rail e Conversas e Ferramentas, como no desenho: o diretorio
+   * de pessoas vem quando se pede, pelo filtro ou pelo botao de compor. Na
+   * rail estreita nao ha nem um nem outro, e por isso as caras ficam. */
   readonly peopleOpen = computed(
     () => this.hasFilter() || this.pickerOpen() || this.personalOpen(),
   );

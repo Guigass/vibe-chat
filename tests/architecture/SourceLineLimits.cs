@@ -39,7 +39,7 @@ internal static class SourceLineLimits
             ["apps/web/src/app/features/chat/notification-preferences-panel/notification-preferences-panel.ts"] = 587,
             ["apps/web/src/app/features/chat/thread-panel/thread-panel.ts"] = 707,
             ["apps/web/src/app/features/chat/timeline/timeline.ts"] = 692,
-            ["apps/web/src/app/shared/ui/sidebar-nav/sidebar-nav.ts"] = 764,
+            ["apps/web/src/app/shared/ui/sidebar-nav/sidebar-nav.ts"] = 763,
             ["apps/web/src/app/layout/shell.page.ts"] = 698,
             ["apps/web/src/app/features/admin/admin-settings.page.html"] = 714,
         };

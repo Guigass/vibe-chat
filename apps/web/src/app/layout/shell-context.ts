@@ -151,12 +151,18 @@ export class ShellContext {
   private readonly channels = inject(ChannelStore);
 
   constructor() {
+    /* So cabe um painel de cada vez nesta coluna, e quem o pede por ultimo
+       ganha. Os Detalhes do canal eram a excecao: vivem num signal do shell,
+       nao num store, e por isso os dez metodos do nav-shortcuts -- cada um a
+       fechar os outros nove a mao -- esqueciam-se sempre deste. Com os
+       Detalhes abertos, clicar em Conhecimento na barra lateral nao fazia
+       nada: a cadeia de @else if poe os Detalhes primeiro, e a regra antiga
+       ainda mandava fechar o Conhecimento por haver "outro aberto". Era o
+       contrario do que o utilizador pediu. Aqui ve-se os dois lados, e por
+       isso e aqui que se resolve: abriu-se uma ferramenta, os Detalhes
+       saem. */
     effect(() => {
-      if (this.inbox.panelOpen() && this.membersOpen()) {
-        this.membersClose.emit();
-      }
-      const otherOpen = this.threads.open()
-        || this.membersOpen()
+      const ferramentaAberta = this.threads.open()
         || this.inbox.panelOpen()
         || this.saved.panelOpen()
         || this.followed.panelOpen()
@@ -164,9 +170,10 @@ export class ShellContext {
         || this.commitments.panelOpen()
         || this.tasks.panelOpen()
         || this.forms.panelOpen()
-        || this.prefs.panelOpen();
-      if (otherOpen && this.knowledge.panelOpen()) {
-        this.knowledge.closePanel();
+        || this.prefs.panelOpen()
+        || this.knowledge.panelOpen();
+      if (ferramentaAberta && this.membersOpen()) {
+        this.membersClose.emit();
       }
     });
   }

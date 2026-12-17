@@ -65,6 +65,8 @@ let proximoId = 0;
       min-block-size: var(--vc-density-row);
       padding-block: var(--vc-space-1);
       cursor: pointer;
+      /* ancora o input, que fica por cima desta area inteira */
+      position: relative;
     }
 
     .vc-check--disabled {
@@ -74,16 +76,25 @@ let proximoId = 0;
 
     /* O input fica, porque o FormData le dele; e nao se ve, porque quem se ve
        e a caixa ao lado. display:none tirava-o do formulario. */
+    /* O input esteve escondido num quadrado de 1px com clip-path, o truque
+       classico de "visually hidden". Ele continuava a receber o clique pelo
+       label, mas nada mais: o ponteiro nunca lhe acertava, e nem o teclado de
+       quem aponta mal nem uma ferramenta que clique no controle real o
+       alcancavam -- o que esta por cima do centro desse 1px e o proprio
+       label. Em vez de o encolher, poe-se por cima: ocupa o rotulo todo, que
+       ja era a area de clique, e some-se com opacity em vez de clip. O
+       desenho continua a ser o do span ao lado, que os seletores `+` abaixo
+       pintam a partir do :checked e do :focus-visible deste input. */
     .vc-check__input {
       position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      margin: -1px;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      margin: 0;
       padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
       border: 0;
+      opacity: 0;
+      cursor: inherit;
     }
 
     .vc-check__box {

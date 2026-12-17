@@ -80,4 +80,23 @@ describe('a caixa de marcar', () => {
     visita(raiz);
     expect(repetidos).toEqual([]);
   });
+
+  /* O input esteve escondido num quadrado de 1px com clip-path. Recebia o
+     clique pelo label, mas o ponteiro nunca lhe acertava: no centro desse 1px
+     esta o proprio label. Quem aponta mal, e qualquer ferramenta que clique no
+     controle real, ficava de fora. Agora ele cobre o rotulo inteiro -- que ja
+     era a area de clique -- e some-se com opacity em vez de clip. */
+  it('a caixa real cobre a area de clique, em vez de encolher a 1px', () => {
+    const estilo = peca.slice(peca.indexOf('.vc-check__input {'));
+    const regra = estilo.slice(0, estilo.indexOf('}'));
+
+    expect(regra).toContain('inset: 0');
+    expect(regra).toContain('opacity: 0');
+    expect(regra).not.toContain('clip-path');
+    expect(regra).not.toContain('1px');
+
+    // E o label ancora-o, senao o inset: 0 sobe ate a pagina.
+    const caixa = peca.slice(peca.indexOf('.vc-check {'));
+    expect(caixa.slice(0, caixa.indexOf('}'))).toContain('position: relative');
+  });
 });

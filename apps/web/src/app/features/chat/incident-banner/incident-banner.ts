@@ -15,7 +15,14 @@ import { Select } from '../../../shared/ui/select/select';
   standalone: true,
   imports: [Button, EmptyState, Input, Select],
   template: `
+    <!-- Este banner nasce em dois sitios: no aviso do topo e dentro do
+         painel de membros, que e onde se declara um incidente. Quando ha
+         um incidente aberto, os dois caiam neste ramo e desenhavam o mesmo
+         cartao duas vezes, com dois pares de botoes de mitigar e resolver
+         no mesmo ecra. Agora cada um tem o seu papel: o topo avisa e
+         conduz o incidente, o painel so abre um novo. -->
     @if (incident(); as room) {
+      @if (!permiteDeclarar()) {
       <section class="incident" [attr.data-severity]="room.severity" data-testid="incident-banner" [attr.aria-label]="ui.incidentBanner">
         <div class="incident__row">
           <p>
@@ -94,6 +101,7 @@ import { Select } from '../../../shared/ui/select/select';
           </div>
         }
       </section>
+      }
     } @else if (canManage() && permiteDeclarar()) {
       <section class="incident incident--declare" [attr.aria-label]="ui.incidentDeclare">
         <vc-button type="button" testId="incident-declare" (click)="declaring.set(!declaring())">{{ ui.incidentDeclare }}</vc-button>

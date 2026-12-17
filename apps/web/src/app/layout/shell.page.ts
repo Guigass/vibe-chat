@@ -500,6 +500,9 @@ export class ShellPage implements OnInit, OnDestroy {
       if (narrow) {
         // Entering (or starting in) narrow: collapse so timeline has room.
         this.sidebarOpen.set(defaultSidebarOpen(true));
+        // Num ecra estreito o painel de contexto fica com a largura toda e
+        // por cima do veu da barra lateral; quem estreita quer a conversa.
+        this.closeContextPanels();
       } else if (wasNarrow) {
         // Leaving narrow: restore desktop rail.
         this.sidebarOpen.set(defaultSidebarOpen(false));
@@ -537,12 +540,9 @@ export class ShellPage implements OnInit, OnDestroy {
     });
   }
 
-  /* A terceira coluna mostra um painel de cada vez: shell-context escolhe por
-   * uma cadeia de @else if. Quem abre um painel tem de fechar os outros, ou o
-   * botao parece morto — o painel abre no estado, mas outro mais acima na
-   * cadeia continua desenhado. Era o que acontecia com Configuracoes enquanto
-   * os detalhes do canal estivessem abertos. Fechar fica num lugar so, para
-   * nenhum abridor novo precisar lembrar dos dez vizinhos. */
+  /* A terceira coluna mostra um painel de cada vez, escolhido por uma cadeia
+   * de @else if em shell-context: quem abre um fecha os outros, ou o botao
+   * parece morto. Fechar fica num lugar so, e o resto esta la explicado. */
   private closeContextPanels(): void {
     this.threads.close();
     this.pins.closePanel();
