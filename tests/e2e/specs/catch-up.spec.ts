@@ -7,6 +7,8 @@ test.describe(`catch-up (${AUTH_MODE})`, () => {
   test('alice opens catch-up and keeps the deterministic empty or listed state', async ({ browser }) => {
     const alice = await openUserSession(browser, 'alice');
     await selectChannelGeral(alice.page);
+    // O catch-up mora no menu da conta, no rodape da barra lateral.
+    await alice.page.locator('.shell__status').click();
     await alice.page.getByTestId('catch-up-open').click();
     await expect(alice.page.getByTestId('catch-up-page')).toBeVisible();
     await expect(alice.page.getByRole('heading', { level: 1 })).toBeVisible();

@@ -15,14 +15,18 @@ test.describe(`schedule message (${AUTH_MODE})`, () => {
 
     const composer = session.page.locator('textarea').first();
     await composer.fill(body);
-    await session.page.getByTestId('schedule-toggle').click();
+    // Agendar e listar agendados sairam da fila de botoes do composer para
+    // o menu de mais acoes, que e onde moram agora as acoes raras.
+    await session.page.getByTestId('composer-more').click();
+    await session.page.getByTestId('composer-more-schedule').click();
     await session.page.getByTestId('schedule-at').fill('2027-06-01T09:00');
     await expect(composer).toHaveValue(body);
 
     await session.page.getByRole('button', { name: /Agendar envio|Schedule message/ }).click();
     await expect(composer).toHaveValue('', { timeout: 15_000 });
 
-    await session.page.getByTestId('schedule-list').click();
+    await session.page.getByTestId('composer-more').click();
+    await session.page.getByTestId('composer-more-schedule-list').click();
     const item = session.page.locator('.schedule-panel__item', { hasText: body });
     await expect(item).toBeVisible({ timeout: 15_000 });
 

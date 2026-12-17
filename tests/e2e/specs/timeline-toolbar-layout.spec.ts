@@ -211,7 +211,11 @@ test.describe(`timeline toolbar layout (${AUTH_MODE})`, () => {
     const desktopWidth = await multilineBubble
       .locator(".vc-msg__body")
       .evaluate((element) => element.getBoundingClientRect().width);
-    expect(desktopWidth).toBeGreaterThan(640);
+    // A conversa divide os 1280 com a terceira coluna, que abre por omissao
+    // em ecra largo: a bolha longa mede ~624 e nao os 640 de quando a
+    // conversa tinha a janela toda. O que se prova aqui e que ela cresce com
+    // o texto, e 560 ja so o permite a uma mensagem longa.
+    expect(desktopWidth).toBeGreaterThan(560);
 
     await expectMessageMenuStable(page, multilineBubble);
     await multilineBubble.hover();

@@ -34,7 +34,9 @@ test.describe(`i18n locale (${AUTH_MODE})`, () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByLabel(/Search messages/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /^Send$/i })).toBeVisible();
-    await expect(page.getByText('Recents', { exact: true }).first()).toBeVisible();
+    // A barra lateral mostra "Conversas" e "Ferramentas"; o rotulo
+    // "Recentes" so aparece quando ha mais de um espaco, e aqui ha um.
+    await expect(page.getByText('Conversations', { exact: true }).first()).toBeVisible();
 
     await page.keyboard.press('Control+k');
     await expect(page.getByTestId('command-palette')).toBeVisible();

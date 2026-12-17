@@ -44,7 +44,13 @@ for (const viewport of viewports) {
     await selectChannelGeral(page);
     await expect(page.locator('.shell__header h1')).toBeVisible();
     await expect(page.locator('vc-composer textarea').first()).toBeVisible();
-    await expect(page.locator('#vc-search')).toBeVisible();
+    // Num telefone a caixa de busca encolhe a zero e fica a lupa no lugar
+    // dela: o que tem de estar a vista e o caminho para a busca, nao a caixa.
+    if (viewport.name === 'mobile') {
+      await expect(page.getByTestId('search-open')).toBeVisible();
+    } else {
+      await expect(page.locator('#vc-search')).toBeVisible();
+    }
     await expectNoHorizontalOverflow(page);
     await expectBoxInside(page, '.shell__header');
 
@@ -67,6 +73,11 @@ for (const viewport of viewports) {
       await expectNoHorizontalOverflow(page);
     }
 
+    // Em ecra estreito a caixa de busca encolhe a zero e quem a abre e a
+    // lupa ao lado do titulo.
+    if (viewport.name === 'mobile') {
+      await page.getByTestId('search-open').click();
+    }
     await page.locator('#vc-search').click();
     await page.locator('#vc-search').fill('ola');
     await expect(page.locator('.shell__search-panel')).toBeVisible();
@@ -83,6 +94,9 @@ for (const viewport of viewports) {
     if (viewport.name === 'mobile') {
       await page.getByRole('button', { name: /Mostrar barra/i }).click();
     }
+    // O proprio perfil passou a morar no menu da conta, no rodape da barra
+    // lateral, com o estado e a saida; antes era um botao solto.
+    await page.locator('.shell__status').click();
     await page.getByTestId('own-profile-open').click();
     await expect(page.getByTestId('member-profile-drawer')).toBeVisible();
     await expectBoxInside(page, '.profile-drawer');

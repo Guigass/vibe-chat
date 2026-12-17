@@ -2518,3 +2518,164 @@ Ancorada em `bottom: calc(var(--vc-space-4) * -1)`, a barra sela o fundo
 (0px de sobra; o último pixel da janela é o rodapé). E ganhou o
 `padding-bottom` que não tinha: antes eram 16px de folga por cima do botão e
 **zero** por baixo.
+
+## O E2E vermelho, e os quatro defeitos que ele guardava
+
+O CI ficou vermelho em onze specs do Playwright. O log do job não ajudava: ele
+foi **cancelado aos 35 minutos**, antes de o Playwright imprimir os erros e
+antes de carregar o relatório. Montei a suíte num container contra a stack
+local — e aí apanhei uma armadilha minha: a app abria em `http://web/`, que
+não é contexto seguro, `crypto.randomUUID` não existe e o Angular rebentava no
+arranque, deixando a página em branco. Uma ponte TCP dentro do container
+(`localhost:4200` → `web:80`) repôs as condições do CI.
+
+Com erros a sério à frente, os onze separaram-se em dois montes.
+
+### Quatro eram defeitos de produto
+
+**O botão que não fazia nada.** Com os Detalhes do canal abertos, clicar em
+Conhecimento, Tarefas ou Formulários na barra lateral não mudava nada. A
+terceira coluna escolhe o painel por uma cadeia de `@else if` que põe os
+Detalhes primeiro; e os Detalhes vivem num `signal` do shell, não num store,
+por isso os dez métodos do `nav-shortcuts` — cada um a fechar os outros nove à
+mão — esqueciam-se sempre deste. Pior: a regra que lá estava mandava **fechar
+o Conhecimento** sempre que houvesse "outro aberto", o contrário do que a
+pessoa acabara de pedir. O `shell-context` é o único sítio que vê o signal e
+os stores todos; é lá que agora o último pedido ganha a coluna.
+
+**O painel que engolia o telefone.** Ao estreitar a janela, a barra lateral
+colapsava e o painel de contexto não: a 320px ele fica com a largura toda e
+por cima do véu da barra lateral. Abria-se o menu e o que aparecia eram os
+Detalhes do canal, com a conversa escondida atrás. Agora entrar em estreito
+fecha os painéis de contexto.
+
+**A caixa de verificação de 1×1 pixel.** O `vc-checkbox` escondia o `<input>`
+num quadrado de 1px com `clip-path: inset(50%)` — o truque clássico de
+*visually hidden*. Ele recebia o clique pelo label, mas o ponteiro nunca lhe
+acertava: no centro desse 1px está o próprio label. Quem aponta mal ficava de
+fora, e qualquer ferramenta que clique no controlo real também. Agora o input
+cobre o rótulo inteiro, que já era a área de clique, e some-se com `opacity`
+em vez de `clip`. Medido depois: as 29 caixas das Configurações continuam 29,
+16 marcadas, caixa visual de 18×18 e o visto intacto — e o clique no centro
+atinge o próprio input.
+
+**Dois nomes para a mesma secção.** A secção da barra lateral dizia
+"Conversas" a quem olha e "Canais" a quem ouve a página.
+
+E um que não chegou a sair daqui: um comentário `/* … */` que escrevi **dentro
+de um template** do Angular. Ali aquilo não é comentário, é texto — e saiu
+impresso por cima da conversa e dentro do painel de detalhes. Só o vi porque
+tirei a captura. `comentario-nao-e-conteudo.spec.ts` lê o que está entre a
+crase de abertura e a de fecho do `template:` e recusa qualquer linha que
+comece por `/*` ou `//`; num `.ts`, a mesma linha logo depois da crase é um
+comentário normal, e a diferença é só o lado da crase.
+
+### Sete eram testes que ficaram para trás
+
+Decisões de desenho desta branch que os specs ainda não conheciam: a lista de
+pessoas deixou de se despejar na barra lateral e vem quando se pede (filtro ou
+botão de compor); agendar e listar agendados mudaram para o menu de mais
+ações; o próprio perfil passou a morar no menu da conta; os chips de quem já
+foi escolhido saíram de dentro do seletor de grupo para um bloco próprio; num
+telefone a caixa de busca encolhe a zero e quem a abre é a lupa; a bolha de
+uma mensagem longa mede ~624px e não >640 porque a conversa divide os 1280
+com a terceira coluna; e o rótulo "Recentes" só aparece quando há mais de um
+espaço.
+
+Um décimo-segundo caso não era nem uma coisa nem outra: `timeline-anchor`
+falhava por **dados**, não por código. Mensagens que eu próprio enviei a
+investigar ficaram por ler, e a timeline ancorou no divisor de não lidas em
+vez do fundo — que é o comportamento certo. Verificado à mão: ao abrir um
+canal faltam 0px para o fundo, e ao enviar fica 132px atrás durante ~1s antes
+de assentar em 0.
+
+## O defeito que estava atrás dos cinco testes de duas sessões
+
+Cinco specs falhavam a dizer a mesma coisa, da forma mais inútil possível: *bob
+não vê o que alice escreveu*. `two-sessions-chat`, `realtime-events`,
+`reply-citing`, `timeline-history-scroll` e `timeline-toolbar-layout`. Nenhum
+deles toca o código que eu mudei, e o sintoma — a segunda sessão não recebe —
+fica a uma distância enorme da causa.
+
+A causa estava no log da API, repetida 568 vezes: `Outbox payload missing
+tenantId`. E na base:
+
+| tipo | presas | tentativas |
+|---|---|---|
+| MessageCreatedEvent | 32 | **0** |
+| incident.declared | 4 | **10.119** |
+| incident.transitioned | 4 | 10.118 |
+| incident.resolved | 4 | 10.117 |
+| form.published | 3 | 7.145 |
+| form.submitted | 3 | 7.144 |
+
+Trinta e duas mensagens por entregar com **zero** tentativas, atrás de vinte e
+cinco que já tinham tentado dez mil vezes cada. O processador reivindica assim:
+
+```sql
+SELECT "Id" FROM building_blocks.outbox_messages
+WHERE "ProcessedAt" IS NULL
+ORDER BY "OccurredAt"
+LIMIT 20
+FOR UPDATE SKIP LOCKED
+```
+
+Vinte linhas por ciclo, da mais antiga para a mais nova, e **nada limitava as
+tentativas**. Um punhado de linhas que falhem sempre ocupa a página inteira
+enquanto o processo viver. Tudo o que chega depois fica por entregar, sem um
+único erro a apontar para a causa — o log só repete o erro das envenenadas.
+
+Os eventos `incident.*` e `form.*` não trazem `tenantId` nem `channelId` no
+payload, porque os seus ouvintes são outros. O caminho de fan-out por canal
+exige os dois e rebenta. E o mais revelador: o código já tinha este comentário,
+três linhas acima de onde rebenta:
+
+> Bot catalog events have no channel. Leaving them pending fills the outbox
+> page and hides later message triggers.
+
+Alguém já tinha passado por isto e arranjou-o — com uma lista de nomes. A lista
+ficou atrás duas vezes: primeiro os eventos de bot, agora os de incidente e de
+formulário. Por isso a correção não acrescenta o vigésimo-primeiro nome: quem
+não traz `channelId` não tem para onde ser emitido por aqui, e é marcado como
+processado. Os eventos de mensagem continuam a exigir os dois campos — ali, um
+payload incompleto é um defeito que tem mesmo de gritar.
+
+E um teto de vinte tentativas na reivindicação, para que nenhuma linha volte a
+calar a fila: passado o teto ela sai da página, fica pendente com o erro
+gravado, e deixa passar quem vem atrás.
+
+Depois de reconstruir a API: os 32 `MessageCreatedEvent` saíram todos, e os
+dez testes que corri a seguir deram **9 passed**.
+
+## O que a varredura de acessibilidade apanhou
+
+Três coisas, e duas delas só apareceram porque as correções acima passaram a
+abrir o painel de membros por omissão — o axe nunca as tinha visto.
+
+**`aria-prohibited-attr`, 24 nós.** O anel de presença de quem está offline era
+um `<span>` com `aria-label="Offline"`, e um `aria-label` num span sem `role`
+é proibido. A assimetria contava a história: no grupo de cima, o estado é texto
+visível com um ponto `aria-hidden` ao lado; em baixo, era só o anel com um
+rótulo invisível. O cabeçalho do grupo já diz "OFFLINE · 3" a quem ouve a
+página, por isso o anel passou a decorativo.
+
+**`nested-interactive`.** O botão de mais ações do composer levava o
+`cdkMenuTriggerFor` no host de um `<vc-icon-button>`, e a diretiva do CDK põe
+`role="button"` e `tabindex` onde está — um botão dentro de outro. Os outros
+três menus do projeto já usam um `<button>` nativo; este passou a usar também.
+
+**`color-contrast`, 14 nós.** O item ativo do menu do admin pintava a cor da
+marca sobre 14% da própria marca: 4.22 no tema escuro, abaixo dos 4.5. Nenhum
+token servia nos dois temas — `--vc-brand` falha no escuro, `--vc-brand-ink`
+falha no claro (4.46 sobre o surface real). `--vc-brand-hover` é a mesma cor um
+passo mais afastada do fundo em cada tema: **9.28** no claro, **8.21** no
+escuro.
+
+E um quarto, que foi culpa minha e da correção que o utilizador pediu. "Deixe
+um só na borda do quadrado inteiro" levou-me a tirar o `outline` do campo com
+`!important` e a desenhar o anel na moldura, com `box-shadow`. Em alto
+contraste o sistema deita fora `box-shadow` e as cores que não são da sua
+paleta: o anel da moldura simplesmente não existe, e o do campo eu já tinha
+tirado. Quem liga o alto contraste escrevia sem ver onde estava o foco. O
+desenho novo fica; dentro de `@media (forced-colors: active)` o anel volta ao
+campo, com `Highlight`, que é a cor que o sistema reserva para isto.
