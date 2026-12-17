@@ -46,7 +46,7 @@ e entram na **safety lane** do Build (antes de novas features de wave).
 | B-071 | Typing: ocultar indicador do próprio usuário | **Done (Wave 6)** — filtro no client + E2E; autor não vê o próprio “digitando…” |
 | B-072 | Scroll só no bloco da conversa | **Done (Wave 6)** — shell sem scroll da página; timeline com overflow interno + composer fixo |
 | BUG-001 | Mensagens duplicadas no envio | **Done** — lock composer + dedupe store + `clientMessageId` no hub |
-| BUG-002 | Unread/badges após reload | Aberto (Média) — alívio cursor; fecha em **B-094** (W9-7) |
+| BUG-002 | Unread/badges após reload | **Done** — B-094 (W9-7); cursor de leitura persistente |
 | BUG-020 | Sem painel de membros / add no canal / PV | **Done** — B-186 (W10-15) |
 | BUG-021 | Convidado para DM em grupo: front não atualiza | Aberto (Média) — sidebar/hub do convidado só após F5 |
 | BUG-022 | Busca do header: painel desalinhado / fecha ao selecionar | Aberto (Média) — 1ª abertura fora do campo; opção fecha a barra |
@@ -233,6 +233,7 @@ Os itens abaixo estão catalogados e ordenados no roadmap executável
 | B-152 | Canvas colaborativo | **Done** — W17; flag `Features:CanvasRealtime:Enabled` off; ADR-068; [spec](../product/specs/B-152-canvas-colaborativo.md) |
 | B-155 | Catálogo e versionamento de bots com IA | **Done** — W18; flag `Features:AiBots:Enabled` off; versão imutável e rollback; [spec](../product/specs/B-155-catalogo-versionamento-bots-ia.md) |
 | B-156 | Skills personalizadas e declarativas para bots | **Done** — W18; mesma flag off; manifesto `vibechat.bot.skill.v1`; [spec](../product/specs/B-156-skills-personalizadas-bots.md) |
+| B-157 | Fontes de conhecimento para bots | **Done** — W18; flag `Features:BotKnowledge:Enabled` off; Qdrant opcional (ADR-019); [spec](../product/specs/B-157-fontes-conhecimento-qdrant.md) |
 | B-158 | Servidores MCP e grants de tools | **Done** — W18; flag `Features:Mcp:Enabled` off; ADR-069; [spec](../product/specs/B-158-servidores-mcp-grants.md) |
 | B-159 | Auditoria, custos e observabilidade de bots | **Done** — W18; flag `Features:BotAudit:Enabled` off; ADR-070; [spec](../product/specs/B-159-auditoria-observabilidade-bots.md) |
 
@@ -244,7 +245,7 @@ deps `Done`, ausência de PR concorrente e gates R0–R3 de
 
 Sempre esvaziar **P0** antes de P1. Em P1, preferir: editar/delete → DMs → anexos → busca → threads → rate-limit → dashboards → backup → spaces → presence → reações → PWA. (B-020…B-031 já Done na Wave 4.)
 
-Pós-MVP: **P1.5** (B-070…B-072 Done; safety lane: BUG-006 Alta; BUG-002 aliviado —
+Pós-MVP: **P1.5** (B-070…B-072 Done; safety lane: BUG-006 Done; BUG-002 Done em B-094 —
 ver `docs/product/bug-findings.md`), Wave 6, B-048, B-045, B-046, B-047 e B-075 Done.
 
 Ordem daqui para frente: **safety lane** (`BUG-*` Alta) antes de inventar ou

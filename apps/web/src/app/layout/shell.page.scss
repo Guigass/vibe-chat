@@ -14,10 +14,10 @@
   background: var(--vc-bg-atmosphere);
 }
 
-// BUG-031: qualquer painel de contexto renderizado abre a terceira coluna.
-// Antes a classe vinha de uma lista de stores no template do shell, e todo
-// painel novo (knowledge, decisions, tasks, forms) caia fora do grid.
-// Mesmo predicado de `vc-shell-context:has(aside)` usado mais abaixo.
+/* BUG-031: qualquer painel de contexto renderizado abre a terceira coluna.
+   Antes a classe vinha de uma lista de stores no template do shell, e todo
+   painel novo (knowledge, decisions, tasks, forms) caia fora do grid.
+   Mesmo predicado de `vc-shell-context:has(aside)` usado mais abaixo. */
 .shell:has(vc-shell-context aside) {
   grid-template-columns: var(--vc-sidebar-width) 1fr var(--vc-context-width);
 }
