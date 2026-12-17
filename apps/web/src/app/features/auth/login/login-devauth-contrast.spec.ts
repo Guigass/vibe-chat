@@ -53,28 +53,19 @@ describe('LoginPage DevAuth contrast (UX-001)', () => {
     }).compileComponents();
   });
 
-  it('exposes light ink tokens on the dark hero and labeled DevAuth actions', async () => {
+  it('opts the hero into the dark surface and labels the DevAuth actions', async () => {
     const fixture = TestBed.createComponent(LoginPage);
     fixture.componentInstance.enableDevAuth = true;
     const host = fixture.nativeElement as HTMLElement;
-    // Global light-theme tokens that previously made ghost ink invisible on the hero.
-    document.documentElement.style.setProperty('--vc-ink', '#1c1917');
-    document.documentElement.style.setProperty('--vc-ink-muted', '#57534e');
-    document.documentElement.style.setProperty('--vc-border', '#e7e5e4');
     fixture.detectChanges();
     await fixture.whenStable();
 
     const hero = host.querySelector('.login-hero') as HTMLElement | null;
     expect(hero).toBeTruthy();
-    expect(getComputedStyle(hero!).getPropertyValue('--vc-ink').trim().toLowerCase()).toBe(
-      '#e8eef4',
-    );
-    expect(getComputedStyle(hero!).getPropertyValue('--vc-ink-muted').trim().toLowerCase()).toBe(
-      '#8b9cb3',
-    );
-    expect(getComputedStyle(hero!).getPropertyValue('--vc-border').trim().toLowerCase()).toBe(
-      'rgba(232, 238, 244, 0.35)',
-    );
+    // UX-001: the hero is dark under any data-theme, so ghost DevAuth ink stays
+    // legible. It asks for the dark palette by attribute rather than restating
+    // colors; _tokens.scss resolves it, and design-system.spec.ts guards that end.
+    expect(hero!.getAttribute('data-surface')).toBe('dark');
 
     const labels = [...host.querySelectorAll('.login-hero__dev-actions .vc-btn--ghost')].map(
       (el) => el.textContent?.trim(),

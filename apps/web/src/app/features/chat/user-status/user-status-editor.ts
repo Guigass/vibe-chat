@@ -3,13 +3,15 @@ import { Component, effect, inject, output, signal } from '@angular/core';
 import { translateErrorCode, ui } from '../../../core/i18n/strings';
 import { UserStatusStore } from '../../../core/services/user-status.store';
 import { UserStatusStateName } from '../../../shared/status/user-status';
+import { Checkbox, IconButton, Input } from '../../../shared/ui';
 
 const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom'];
+import { Button } from '../../../shared/ui/button/button';
 
 @Component({
   selector: 'vc-user-status-editor',
   standalone: true,
-  imports: [A11yModule],
+  imports: [A11yModule, Button, Checkbox, IconButton, Input],
   template: `
     <div class="status-editor__backdrop" (click)="closed.emit()"></div>
     <section
@@ -20,10 +22,15 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       [cdkTrapFocusAutoCapture]="true"
       [attr.aria-labelledby]="titleId"
       data-testid="user-status-editor"
+      (keydown.escape)="$event.stopPropagation(); closed.emit()"
     >
-      <header class="status-editor__head">
+      <header class="vc-dialog__head">
         <h2 [id]="titleId">{{ ui.statusEditorTitle }}</h2>
-        <button type="button" class="status-editor__close" (click)="closed.emit()">{{ ui.closePanel }}</button>
+        <!-- Chamava a si mesmo de "painel" e fechava escrito, enquanto os
+             paineis de verdade fecham no x. -->
+        <vc-icon-button [label]="ui.close" (click)="closed.emit()">
+          <span aria-hidden="true">&times;</span>
+        </vc-icon-button>
       </header>
       <p class="status-editor__lead">{{ ui.statusEditorLead }}</p>
 
@@ -42,37 +49,30 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
         }
       </div>
 
-      <label class="status-editor__field">
-        <span>{{ ui.statusEmoji }}</span>
-        <input
-          [value]="emoji()"
-          maxlength="16"
-          autocomplete="off"
-          data-testid="user-status-emoji"
-          (input)="emoji.set(readValue($event))"
-        />
-      </label>
+      <vc-input
+        [label]="ui.statusEmoji"
+        [maxlength]="16"
+        autocomplete="off"
+        testId="user-status-emoji"
+        [value]="emoji()"
+        (valueChange)="emoji.set($event)"
+      />
 
-      <label class="status-editor__field">
-        <span>{{ ui.statusText }}</span>
-        <input
-          [value]="text()"
-          maxlength="80"
-          autocomplete="off"
-          data-testid="user-status-text"
-          (input)="text.set(readValue($event))"
-        />
-      </label>
+      <vc-input
+        [label]="ui.statusText"
+        [maxlength]="80"
+        autocomplete="off"
+        testId="user-status-text"
+        [value]="text()"
+        (valueChange)="text.set($event)"
+      />
 
-      <label class="status-editor__check">
-        <input
-          type="checkbox"
-          data-testid="user-status-end-of-day"
-          [checked]="clearAtEndOfDay()"
-          (change)="onEndOfDay($event)"
-        />
-        <span>{{ ui.statusClearEndOfDay }}</span>
-      </label>
+      <vc-checkbox
+        [checked]="clearAtEndOfDay()"
+        testId="user-status-end-of-day"
+        (changed)="onEndOfDay($event)"
+        [label]="ui.statusClearEndOfDay"
+      />
 
       <fieldset class="status-editor__expires">
         <legend>{{ ui.statusExpires }}</legend>
@@ -103,13 +103,13 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       }
 
       <div class="status-editor__actions">
-        <button type="button" data-testid="user-status-save" [disabled]="store.loading()" (click)="save()">
+        <vc-button size="sm" testId="user-status-save" [disabled]="store.loading()" (click)="save()">
           {{ ui.statusSave }}
-        </button>
-        <button type="button" data-testid="user-status-clear" [disabled]="store.loading()" (click)="askClear()">
+        </vc-button>
+        <vc-button variant="ghost" size="sm" testId="user-status-clear" [disabled]="store.loading()" (click)="askClear()">
           {{ confirmingClear() ? ui.statusConfirmClear : ui.statusClear }}
-        </button>
-        <button type="button" (click)="closed.emit()">{{ ui.statusCancel }}</button>
+        </vc-button>
+        <vc-button variant="ghost" size="sm" (click)="closed.emit()">{{ ui.statusCancel }}</vc-button>
       </div>
     </section>
   `,
@@ -117,7 +117,7 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
     :host {
       position: fixed;
       inset: 0;
-      z-index: 40;
+      z-index: var(--vc-z-modal);
       display: grid;
       place-items: end center;
       padding: var(--vc-space-4);
@@ -126,11 +126,11 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       position: absolute;
       inset: 0;
       border: 0;
-      background: color-mix(in srgb, var(--vc-ink) 35%, transparent);
+      background: var(--vc-scrim);
     }
     .status-editor {
       position: relative;
-      width: min(28rem, 100%);
+      width: min(28rem, calc(100vw - 2rem));
       max-height: min(90dvh, 40rem);
       overflow: auto;
       display: grid;
@@ -153,14 +153,21 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
       font-size: 1.15rem;
     }
     .status-editor__close,
-    .status-editor__actions button,
+    /* Os tres botoes de acao sairam daqui: sao vc-button, e um deles e o
+       primario -- Guardar --, coisa que esta regra nao sabia dizer. Fica o
+       seletor de estado, que e um radiogroup desenhado como segmentos e nao
+       uma fila de botoes de acao. */
+    /* nao-peca: isto e um radiogroup desenhado como segmentos -- quatro
+       estados colados, um deles activo -- e nao uma fila de botoes de acao.
+       O vc-button nao cobre segmento, e fingir que cobre daria quatro botoes
+       soltos onde a pessoa espera um so controlo. */
     .status-editor__states button {
       border: 1px solid var(--vc-border);
       background: transparent;
       color: var(--vc-ink);
       border-radius: var(--vc-radius-sm);
-      min-height: 2.25rem;
-      padding: 0.35rem 0.7rem;
+      min-height: var(--vc-control-height-sm);
+      padding: var(--vc-space-1) var(--vc-space-3);
       font: inherit;
       cursor: pointer;
     }
@@ -172,38 +179,27 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
     .status-editor__states {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.4rem;
+      gap: var(--vc-space-2);
     }
     .status-editor__states button.is-active {
       border-color: var(--vc-brand);
       color: var(--vc-brand-ink);
       background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
     }
-    .status-editor__field {
-      display: grid;
-      gap: 0.25rem;
-    }
-    .status-editor__field input {
-      min-height: 2.5rem;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      background: var(--vc-surface);
-      color: var(--vc-ink);
-      padding: 0 0.6rem;
-      font: inherit;
-    }
+    /* .status-editor__field saiu: a classe nao existe no template desde que
+       o campo virou vc-input, e as duas regras ficaram a vestir ninguem. */
     .status-editor__check,
     .status-editor__expires label {
       display: flex;
       align-items: center;
-      gap: 0.45rem;
+      gap: var(--vc-space-2);
     }
     .status-editor__expires {
       border: 0;
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .status-editor__preview-line {
       display: block;
@@ -215,12 +211,12 @@ const STATES: UserStatusStateName[] = ['focus', 'meeting', 'vacation', 'custom']
     }
     .status-editor__error {
       margin: 0;
-      color: var(--vc-danger, #b42318);
+      color: var(--vc-danger);
     }
     .status-editor__actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.4rem;
+      gap: var(--vc-space-2);
     }
   `,
 })

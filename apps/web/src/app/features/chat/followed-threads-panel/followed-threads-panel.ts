@@ -3,14 +3,15 @@ import { FollowedThreadsStore } from '../../../core/services/followed-threads.st
 import { FollowedThreadItem } from '../../../shared/models/chat.models';
 import { IconButton, Badge } from '../../../shared/ui';
 import { ui } from '../../../core/i18n/strings';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-followed-threads-panel',
   standalone: true,
-  imports: [IconButton, Badge],
+  imports: [IconButton, Badge, EmptyState],
   template: `
     <section class="followed-threads-panel" [attr.aria-label]="ui.channelFollowedThreads">
-      <header class="followed-threads-panel__header">
+      <header class="vc-panel__head">
         <h2>{{ ui.channelFollowedThreads }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="followed.closePanel()">
           <span aria-hidden="true">×</span>
@@ -22,8 +23,10 @@ import { ui } from '../../../core/i18n/strings';
       } @else if (followed.error()) {
         <p class="followed-threads-panel__status" role="alert">{{ followed.error() }}</p>
       } @else if (!followed.items().length) {
-        <p class="followed-threads-panel__status">{{ ui.threadFollowEmpty }}</p>
-        <p class="followed-threads-panel__hint">{{ ui.threadFollowEmptyHint }}</p>
+        <vc-empty-state
+          [title]="ui.threadFollowEmpty"
+          [description]="ui.threadFollowEmptyHint"
+        />
       } @else {
         <ul class="followed-threads-panel__list">
           @for (item of followed.items(); track item.threadId) {
@@ -36,8 +39,8 @@ import { ui } from '../../../core/i18n/strings';
                 <vc-badge tone="accent">{{ item.unreadCount }}</vc-badge>
               }
               <div class="followed-threads-panel__actions">
-                <button type="button" (click)="followed.jumpToThread(item)">{{ ui.threadFollowJump }}</button>
-                <button type="button" (click)="followed.unfollow(item.threadId)">{{ ui.threadFollowUnfollow }}</button>
+                <button type="button" class="vc-row-action" (click)="followed.jumpToThread(item)">{{ ui.threadFollowJump }}</button>
+                <button type="button" class="vc-row-action" (click)="followed.unfollow(item.threadId)">{{ ui.threadFollowUnfollow }}</button>
               </div>
             </li>
           }
@@ -55,28 +58,12 @@ import { ui } from '../../../core/i18n/strings';
       padding: var(--vc-space-4);
     }
 
-    .followed-threads-panel__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--vc-space-2);
-    }
 
-    .followed-threads-panel__header h2 {
-      margin: 0;
-      font-size: var(--vc-text-sm);
-      font-weight: 600;
-    }
 
-    .followed-threads-panel__status,
-    .followed-threads-panel__hint {
+    .followed-threads-panel__status {
       margin: 0;
       color: var(--vc-text-muted);
       font-size: var(--vc-text-sm);
-    }
-
-    .followed-threads-panel__hint {
-      font-size: var(--vc-text-xs);
     }
 
     .followed-threads-panel__list {
@@ -116,16 +103,10 @@ import { ui } from '../../../core/i18n/strings';
       gap: var(--vc-space-2);
     }
 
-    .followed-threads-panel__actions button {
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: var(--vc-surface-raised);
-      color: var(--vc-text);
-      cursor: pointer;
-    }
+    /* Aqui vivia uma copia local do botao de linha -- borda, raio, fundo
+       proprio -- repetida nos tres paineis. Os botoes ja levavam a classe
+       .vc-row-action, que o app inteiro usa; a regra local ganhava-lhe por
+       especificidade e dava-lhes borda onde o resto do app nao tem. */
   `,
 })
 export class FollowedThreadsPanel {

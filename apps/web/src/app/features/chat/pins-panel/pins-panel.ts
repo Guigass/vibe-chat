@@ -3,11 +3,12 @@ import { PinStore } from '../../../core/services/pin.store';
 import { PinnedMessageItem } from '../../../shared/models/chat.models';
 import { IconButton } from '../../../shared/ui';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 
 @Component({
   selector: 'vc-pins-panel',
   standalone: true,
-  imports: [IconButton],
+  imports: [IconButton, EmptyState],
   template: `
     <section class="pins-panel" [attr.aria-label]="ui.pinnedMessages">
       <header class="pins-panel__header">
@@ -22,7 +23,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       } @else if (error()) {
         <p class="pins-panel__status" role="alert">{{ error() }}</p>
       } @else if (!pins().length) {
-        <p class="pins-panel__status">{{ ui.pinsEmpty }}</p>
+        <vc-empty-state [title]="ui.pinsEmpty" [inline]="true" />
       } @else {
         <ul class="pins-panel__list">
           @for (pin of pins(); track pin.messageId) {
@@ -33,9 +34,9 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
                 <small>{{ fillTemplate(ui.pinsBy, { name: pin.pinnedByName }) }}</small>
               </div>
               <div class="pins-panel__actions">
-                <button type="button" (click)="jump.emit(pin)">{{ ui.savedJump }}</button>
+                <button type="button" class="vc-row-action" (click)="jump.emit(pin)">{{ ui.savedJump }}</button>
                 @if (canUnpin()) {
-                  <button type="button" (click)="unpin.emit(pin)">{{ ui.menuUnpin }}</button>
+                  <button type="button" class="vc-row-action" (click)="unpin.emit(pin)">{{ ui.menuUnpin }}</button>
                 }
               </div>
             </li>
@@ -115,16 +116,10 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       gap: var(--vc-space-2);
     }
 
-    .pins-panel__actions button {
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: var(--vc-surface-raised);
-      color: var(--vc-text);
-      cursor: pointer;
-    }
+    /* Aqui vivia uma copia local do botao de linha -- borda, raio, fundo
+       proprio -- repetida nos tres paineis. Os botoes ja levavam a classe
+       .vc-row-action, que o app inteiro usa; a regra local ganhava-lhe por
+       especificidade e dava-lhes borda onde o resto do app nao tem. */
   `,
 })
 export class PinsPanel {

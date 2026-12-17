@@ -2,9 +2,9 @@
   <p class="admin-panel__lead">{{ ui.storageLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty" role="status">{{ ui.storageLoading }}</p>
+    <p class="admin-loading" role="status">{{ ui.storageLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="storage-disabled">{{ ui.storageDisabled }}</p>
+    <vc-empty-state data-testid="storage-disabled" role="status" [title]="ui.storageDisabled" [level]="2" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="storage-denied">{{ ui.storageDenied }}</p>
   } @else if (loadError() || !usage()) {
@@ -12,12 +12,12 @@
   } @else {
     @if (usage(); as model) {
       @if (model.largest) {
-        <p class="admin-empty" data-testid="storage-largest">{{ largestLabel(model.largest) }}</p>
+        <p class="admin-note" data-testid="storage-largest">{{ largestLabel(model.largest) }}</p>
       }
       @if (model.kinds.length === 0) {
-        <p class="admin-empty">{{ ui.storageEmpty }}</p>
+        <vc-empty-state [inline]="true" [title]="ui.storageEmpty" />
       } @else {
-        <div class="admin-table-wrap">
+        <div class="admin-table-wrap admin-table-wrap--scroll">
           <table class="admin-table">
             <thead>
               <tr>
@@ -51,7 +51,7 @@
         <button type="button" class="admin-btn admin-btn--ghost" data-testid="storage-gc" (click)="collect()">{{ ui.storageGc }}</button>
       </p>
       @if (notice()) {
-        <p class="admin-empty" role="status">{{ notice() }}</p>
+        <p class="admin-note">{{ notice() }}</p>
       }
     }
   }

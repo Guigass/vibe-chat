@@ -62,7 +62,6 @@ a:hover {
 :focus-visible {
   outline: 2px solid var(--vc-brand) !important;
   outline-offset: 2px;
-  box-shadow: var(--vc-focus-ring);
 }
 
 .vc-skip-link {
@@ -78,9 +77,29 @@ a:hover {
 .vc-skip-link:focus { transform: none; }
 
 /* Include compact controls; inline links in message prose retain text layout. */
-button, input:not([type='hidden']), select, textarea, [role='button'] {
+button, input:not([type='hidden']):not([type='checkbox']):not([type='radio']),
+select, textarea, [role='button'] {
   min-width: 24px;
   min-height: 24px;
+}
+
+/* A caixinha de um checkbox nao e o alvo: o alvo e o rotulo inteiro, que e
+   onde a pessoa clica. Forcar 24px na caixa so a inchava — 1,7 vez a altura
+   do texto ao lado — sem aumentar area clicavel nenhuma. A caixa acompanha o
+   texto, e o rotulo garante o alvo. */
+input[type='checkbox'], input[type='radio'] {
+  inline-size: var(--vc-space-4);
+  block-size: var(--vc-space-4);
+  flex: none;
+}
+
+/* Todo label com um controle de escolha dentro e uma opcao, e a aparencia de
+   uma opcao esta em .vc-choice, no fim deste arquivo: um lugar so. Esta regra
+   existia em paralelo, com `display: flex`, e vencia .vc-choice na cascata
+   (um :has leva a especificidade do que esta dentro dele), de modo que marcar
+   a classe nao mudava nada. */
+label:has(> input[type='checkbox']), label:has(> input[type='radio']) {
+  min-height: var(--vc-space-6);
 }
 input::placeholder, textarea::placeholder {
   color: var(--vc-ink-muted);
@@ -145,16 +164,22 @@ h3,
   --muted-foreground: var(--vc-ink-muted);
 }
 
+html {
+  /* Native controls (range, checkbox, radio, progress) otherwise paint in the
+     browser's own accent, which lands as a pale beige on the dark theme. */
+  accent-color: var(--vc-accent);
+}
+
 html:not([data-theme='dark']) {
   color-scheme: light;
-  --primary-foreground: #ffffff;
+  --primary-foreground: var(--vc-on-brand);
   --secondary: color-mix(in srgb, var(--vc-ink) 8%, var(--vc-surface));
   --muted: color-mix(in srgb, var(--vc-ink) 6%, var(--vc-surface));
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --primary-foreground: #042f2e;
+  --primary-foreground: var(--vc-on-brand);
   --secondary: color-mix(in srgb, var(--vc-ink) 10%, var(--vc-surface));
   --muted: color-mix(in srgb, var(--vc-ink) 8%, var(--vc-surface));
 }
@@ -176,7 +201,7 @@ html[data-theme='dark'] {
   display: flex;
   flex-direction: column;
   min-width: 10.5rem;
-  padding: 0.3rem;
+  padding: var(--vc-space-1);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
   background: var(--vc-surface);
@@ -190,7 +215,7 @@ html[data-theme='dark'] {
   font: inherit;
   font-size: 0.84rem;
   text-align: left;
-  padding: 0.45rem 0.65rem;
+  padding: var(--vc-space-2) var(--vc-space-3);
   border-radius: var(--vc-radius-sm);
   cursor: pointer;
 }
@@ -208,9 +233,9 @@ html[data-theme='dark'] {
 /* Compact-rail tooltips (BrnTooltip overlay; lives outside encapsulation). */
 .vc-tooltip {
   position: relative;
-  z-index: 50;
+  z-index: var(--vc-z-toast);
   max-width: 16rem;
-  padding: 0.4rem 0.65rem;
+  padding: var(--vc-space-2) var(--vc-space-3);
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
   background: var(--vc-surface-elevated);
@@ -290,4 +315,402 @@ html[data-theme='dark'] {
   .vc-tooltip[data-state='closed'] {
     animation: none;
   }
+}
+
+/* Um campo de 1137px e uma linha que ninguem le: o olho perde a volta e o que
+   foi digitado se perde na faixa vazia. Metade dos campos das Configuracoes do
+   admin passava de 700px. Formulario tem largura de leitura, nao largura de
+   tela. Mora aqui, e nao em admin-shared.scss, porque .admin-shell__content e
+   do componente pai: de dentro do estilo encapsulado de cada pagina o seletor
+   nunca casaria. */
+.admin-shell__content input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+.admin-shell__content select,
+.admin-shell__content textarea {
+  max-width: 40rem;
+}
+
+/* O menu que ate agora cada tela reinventava: o composer tinha o seu, o item de
+   canal o seu, a mensagem o seu. Um so, aqui, e todo cdkMenu do app o usa. */
+.vc-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vc-space-1);
+  min-width: 11rem;
+  padding: var(--vc-space-1);
+  border: 1px solid var(--vc-border-subtle);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-color-surface);
+  box-shadow: var(--vc-shadow-overlay);
+}
+
+.vc-menu a,
+.vc-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
+  min-height: var(--vc-space-8);
+  padding: var(--vc-space-1) var(--vc-space-2);
+  border: 0;
+  border-radius: var(--vc-radius-sm);
+  background: transparent;
+  color: var(--vc-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.vc-menu a:hover,
+.vc-menu button:hover,
+.vc-menu a.is-active {
+  background: var(--vc-surface-sunken);
+  color: var(--vc-brand);
+}
+
+.vc-menu hr {
+  margin: var(--vc-space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--vc-border-subtle);
+}
+
+/* O cabecalho de um painel da terceira coluna. Os sete painéis escreviam o
+   seu — tres com classe propria, quatro com <header> nu — e todos com as
+   mesmas quatro linhas de flex copiadas. So que o da caixa de entrada esquecia
+   o font-size do h2, e por isso vinha com 16px onde os outros tinham 14; o de
+   conhecimento fechava em 34px onde os outros tinham 36. Tres alturas e duas
+   fontes para a mesma peca. Daqui em diante e uma. */
+.vc-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vc-space-2);
+  /* a altura de um controle: o cabecalho tem o botao de fechar dentro */
+  min-height: var(--vc-control-height);
+}
+
+.vc-panel__head h2 {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  font-weight: 600;
+}
+
+.vc-panel__head p {
+  margin: 0;
+  color: var(--vc-ink-muted);
+}
+
+/* As barras de rolagem eram as do sistema em todo lugar menos num textarea:
+   grossas e claras sobre o tema escuro, puxando a atencao de listas que sao o
+   proprio conteudo. Sao herdadas, entao basta pedir uma vez na raiz, e a cor
+   acompanha o tema porque vem de um token. */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vc-border) transparent;
+}
+
+/* A caixa de um dialogo. Onze deles escreviam a sua: cinco jeitos de dizer
+   "nao encoste na borda" (calc(100vw - 2rem), 100%, calc(100vw - 2.5rem),
+   82vw, calc(100vw - var(--vc-space-8))) e seis paddings diferentes, metade
+   em valores crus. A largura continua sendo escolha de cada um — uma paleta
+   de comandos nao tem a largura de uma confirmacao —, o resto vem daqui. */
+/* O campo: rotulo, controle, ajuda e erro.
+
+   As classes .vc-field eram tres, uma dentro de cada componente — vc-input,
+   vc-textarea e vc-select —, com o mesmo nome e valores diferentes: o rotulo
+   em 0.85rem num e 0.875rem noutro, o fundo do controle em --vc-composer-bg
+   num e --vc-surface-elevated noutro, a altura em 2.75rem num e
+   --vc-control-height noutro. Lado a lado nao casavam, e quem migrasse um
+   formulario amanha herdaria a divergencia sem saber. Aqui e uma definicao so,
+   global, que tambem alcanca os textarea e select ainda escritos a mao. */
+.vc-field {
+  display: grid;
+  gap: var(--vc-space-1);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.vc-field__label {
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+  color: var(--vc-ink-muted);
+}
+
+/* A unica marca de obrigatorio do app. A estrela e decorativa; quem le com
+   leitor de tela ouve a palavra. */
+.vc-field__required {
+  margin-inline-start: 0.125rem;
+  color: var(--vc-danger);
+}
+
+.vc-field__control {
+  inline-size: 100%;
+  min-inline-size: 0;
+  /* height, nao min-height: com min-height a conta de cada lugar vencia o
+     token — entrelinha 24 + padding 16 + bordas 2 davam 42. A caixa fecha na
+     altura pedida, e o que estiver dentro se acomoda nela. */
+  height: var(--vc-control-height);
+  padding: var(--vc-space-2) var(--vc-space-3);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  /* O design system ja dizia: --vc-surface-elevated e "paineis e cartoes",
+     --vc-surface-sunken e "fundo de controle". Os tres componentes usavam
+     elevated, o fundo de painel, e o admin usava --vc-surface: o campo
+     levantava no app e afundava no admin, duas metaforas opostas para a mesma
+     coisa, e nenhuma das duas era a do documento. */
+  background: var(--vc-surface-sunken);
+  color: var(--vc-ink);
+  font: inherit;
+  line-height: 1.25;
+}
+
+/* Depois do bloco acima, e nao antes: as duas regras tem a mesma
+   especificidade, entao quem vence e a que vem por ultimo — posta antes, a
+   altura compacta era aplicada e ignorada, e a classe aparecia no elemento
+   sem mudar nada.
+
+   Numa barra de ferramentas o campo divide a linha com botoes de icone, que
+   usam a altura compacta: um campo de 40 ao lado de icones de 36 deixa os dois
+   fora de prumo. */
+.vc-field__control--sm {
+  height: var(--vc-control-height-sm);
+}
+
+/* O campo de arquivo. O input de verdade fica escondido e o rotulo ao lado faz
+   as suas vezes, porque o controle que o navegador desenha para type=file e do
+   sistema operacional: outra fonte, outro botao, e o texto "Nenhum arquivo
+   escolhido" no idioma do SO, nao no do app. */
+/* A acao que mora dentro de uma linha de lista — "Marcar lido", "Abrir
+   origem", "Concluir", "Remover". Nao e um vc-button: numa lista densa, cinco
+   botoes de 40px por item afogam o item. Cada painel vinha inventando o seu,
+   e em dois deles a mesma regra vestia o <select> do filtro junto, o que dava
+   aos filtros a altura de um botao pequeno — 32px — em vez da de um campo. */
+.vc-row-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--vc-density-row);
+  padding: 0 var(--vc-space-2);
+  border: 0;
+  border-radius: var(--vc-radius-row);
+  background: transparent;
+  color: var(--vc-ink-muted);
+  font: inherit;
+  font-size: var(--vc-text-xs);
+  cursor: pointer;
+  transition:
+    color var(--vc-dur-fast) var(--vc-ease-out),
+    background var(--vc-dur-fast) var(--vc-ease-out);
+}
+
+.vc-row-action:hover:not(:disabled) {
+  color: var(--vc-ink);
+  background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+}
+
+.vc-row-action--danger:hover:not(:disabled) {
+  color: var(--vc-danger);
+  background: color-mix(in srgb, var(--vc-danger) 10%, transparent);
+}
+
+.vc-file {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-3);
+  min-inline-size: 0;
+}
+
+/* Escondido do olho, nao do teclado nem do leitor de tela: display:none o
+   tiraria da ordem de tabulacao e do envio do formulario. */
+.vc-file__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.vc-file__button {
+  flex: none;
+}
+
+
+.vc-file__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O textarea cresce com o texto: para ele a altura e piso, nao medida. */
+textarea.vc-field__control {
+  height: auto;
+  min-block-size: var(--vc-control-height);
+  max-block-size: 12rem;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+/* Um select de multipla escolha mostra varias linhas de uma vez: quem manda
+   na altura e a lista, nao o token de uma linha so. */
+select[multiple].vc-field__control {
+  height: auto;
+  padding-inline-start: 0;
+}
+
+.vc-field__control::placeholder {
+  color: var(--vc-ink-subtle);
+}
+
+.vc-field__control:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Um campo invalido tambem se mostra invalido, nao so se anuncia. */
+.vc-field__control[aria-invalid='true'] {
+  border-color: var(--vc-danger);
+}
+
+.vc-field__hint {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  color: var(--vc-ink-muted);
+}
+
+.vc-field__error {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  color: var(--vc-danger);
+}
+
+.vc-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--vc-z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--vc-space-4);
+  background: var(--vc-scrim);
+}
+
+.vc-dialog {
+  max-width: 100%;
+  max-height: calc(100dvh - var(--vc-space-8));
+  overflow: auto;
+  padding: var(--vc-space-4);
+  border: 1px solid var(--vc-border-subtle);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+  box-shadow: var(--vc-shadow-overlay);
+}
+
+.vc-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vc-space-2);
+  min-height: var(--vc-control-height);
+  margin-bottom: var(--vc-space-3);
+}
+
+.vc-dialog__head h2 {
+  margin: 0;
+  font-size: var(--vc-text-md);
+  font-weight: 600;
+}
+
+/* Uma opcao: o controle, o nome e, quando houver, a explicacao. Escrita com
+   `display: grid` de uma coluna so, uma opcao vira tres coisas soltas — a
+   bolinha numa linha, o nome embaixo, a explicacao embaixo dela — e deixa de
+   parecer uma escolha. Duas colunas resolvem: o controle a esquerda, e tudo o
+   mais alinhado a direita dele. */
+.vc-choice,
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--vc-space-2);
+  row-gap: var(--vc-space-1);
+}
+
+.vc-choice > input,
+label:has(> input[type='checkbox']) > input,
+label:has(> input[type='radio']) > input {
+  grid-row: 1;
+  margin: 0;
+  accent-color: var(--vc-brand);
+}
+
+/* O nome fica na linha do controle; a explicacao desce, mas alinhada ao nome
+   e nao ao controle, para a opcao ler como um bloco so. */
+.vc-choice > :not(input),
+label:has(> input[type='checkbox']) > :not(input),
+label:has(> input[type='radio']) > :not(input) {
+  grid-column: 2;
+}
+
+/* ---- Compliance: a moldura partilhada pela pagina e pelos seus paineis ----
+   Estas classes estavam dentro do componente da pagina, encapsuladas. Os
+   quatro paineis filhos — DLP, SIEM, policy packs, delegacao — nao as
+   alcancavam, e por isso apareciam sem estilo nenhum: selects de 24px ao
+   lado de outros de 40, na mesma tela. */
+/* Um bloco por assunto, com o nome em cima — o mesmo registo do resto do
+   app, onde COLECOES e PAGINAS anunciam o que esta na moldura. */
+.compliance__bloco {
+  display: grid;
+  gap: var(--vc-space-3);
+  padding: var(--vc-space-4);
+  border: 1px solid var(--vc-border-subtle);
+  border-radius: var(--vc-radius-lg);
+  background: var(--vc-surface);
+  min-width: 0;
+}
+.compliance__bloco h2 {
+  margin: 0;
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vc-ink-muted);
+}
+
+.compliance__form { display: grid; gap: var(--vc-space-3); min-width: 0; }
+.compliance__par { display: grid; grid-template-columns: 1fr 1fr; gap: var(--vc-space-3); }
+.compliance__escolhas {
+  display: grid;
+  gap: var(--vc-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.compliance__escolhas legend {
+  padding: 0;
+  font-size: var(--vc-text-sm);
+  color: var(--vc-ink-muted);
+}
+
+.compliance__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-1); }
+.compliance__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vc-space-2);
+  min-height: var(--vc-density-row);
+  min-width: 0;
+  font-size: var(--vc-text-sm);
+}
+.compliance__nome { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.compliance__meta { color: var(--vc-ink-muted); font-size: var(--vc-text-xs); }
+.compliance__hash { font-family: var(--vc-font-mono); overflow-wrap: anywhere; }
+.compliance__estado {
+  padding: 0 var(--vc-space-2);
+  border-radius: var(--vc-radius-full);
+  background: color-mix(in srgb, var(--vc-brand) 14%, transparent);
+  color: var(--vc-brand);
+  font-size: var(--vc-text-xs);
 }

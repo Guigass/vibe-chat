@@ -2,22 +2,28 @@
   <p class="admin-panel__lead">{{ ui.adminImportLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingConsole }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingConsole }}</p>
   } @else {
     <form (submit)="$event.preventDefault()">
-      <label>
-        {{ ui.adminImportAdapter }}
-        <select [value]="adapter()" (change)="adapter.set($any($event.target).value)">
+      <!-- Sem classe nenhuma, nenhuma regra do admin alcancava este select: ele
+           ficava com a altura padrao do navegador, 24px, ao lado de campos de
+           40. -->
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.adminImportAdapter"
+        [(value)]="adapter"
+      >
           <option value="vibechat">vibechat</option>
           <option value="slack">slack</option>
           <option value="mattermost">mattermost</option>
           <option value="discord">discord</option>
-        </select>
-      </label>
-      <label>
-        {{ ui.adminImportFile }}
-        <input type="file" accept="application/json,.json" (change)="onFile($event)" />
-      </label>
+        
+      </vc-select>
+      <vc-file-input
+        [label]="ui.adminImportFile"
+        accept="application/json,.json"
+        (changed)="onFile($event)"
+      />
       <div class="admin-onboarding__actions">
         <button type="button" class="admin-btn" [disabled]="busy()" (click)="validate()">{{ ui.adminImportValidate }}</button>
         <button type="button" class="admin-btn admin-btn--ghost" [disabled]="busy() || !job()" (click)="plan()">{{ ui.adminImportPlan }}</button>
@@ -38,10 +44,11 @@
       @if (current.report.warnings.length) {
         <p>{{ ui.adminImportWarnings }}: {{ current.report.warnings.join(', ') }}</p>
       }
-      <label>
-        <input type="checkbox" [checked]="confirm()" (change)="confirm.set($any($event.target).checked)" />
-        {{ ui.adminImportConfirm }}
-      </label>
+      <vc-checkbox
+        [checked]="confirm()"
+        (changed)="confirm.set($any($event.target).checked)"
+        [label]="ui.adminImportConfirm"
+      />
       <button type="button" class="admin-btn admin-btn--ghost" [disabled]="busy() || (current.status === 'published' && !confirm())" (click)="rollback()">
         {{ ui.adminImportRollback }}
       </button>

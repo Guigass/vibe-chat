@@ -18,10 +18,11 @@ export const ACCENT_PALETTE: readonly AccentPaletteEntry[] = [
   { id: 'slate', lightBubble: '#f5f5f4', darkBubble: '#44403c' },
 ];
 
-export const LIGHT_INK = '#1c1917';
-export const LIGHT_MUTED = '#57534e';
-export const DARK_INK = '#f5f5f4';
-export const DARK_MUTED = '#e7e5e4';
+/* Mirrors --vc-ink and --vc-msg-mine-muted per theme in styles/_tokens.scss. */
+export const LIGHT_INK = '#0b2a2e';
+export const LIGHT_MUTED = '#4c6a6e';
+export const DARK_INK = '#e4efef';
+export const DARK_MUTED = '#c5d9db';
 export const MIN_CONTRAST = 4.5;
 
 export interface VisualChoice {

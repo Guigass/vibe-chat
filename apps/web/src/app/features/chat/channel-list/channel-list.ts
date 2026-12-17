@@ -27,10 +27,6 @@ import { ui } from '../../../core/i18n/strings';
           <vc-skeleton height="2rem" />
         </div>
       } @else {
-        @if (!channels.isGuest()) {
-          <vc-nav-shortcuts [navCompact]="navCompact()" />
-        }
-
         @if (channels.pendingAnnouncements().length) {
           <section class="channel-list__inbox" [attr.aria-label]="ui.inboxAnnouncements">
             @if (!navCompact()) {
@@ -80,6 +76,12 @@ import { ui } from '../../../core/i18n/strings';
           (savePersonalMembers)="onSavePersonal($event)"
           (channelMuteAction)="onChannelMuteAction($event)"
         />
+
+        <!-- Conversas primeiro: as ferramentas sao navegacao, e nao devem
+             empurrar o conteudo do espaco para fora da primeira vista. -->
+        @if (!channels.isGuest()) {
+          <vc-nav-shortcuts [navCompact]="navCompact()" />
+        }
       }
     </div>
   `,
@@ -120,10 +122,12 @@ import { ui } from '../../../core/i18n/strings';
     .channel-list__inbox-item {
       width: 100%;
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
       text-align: start;
-      min-height: 2.75rem;
-      padding: 0.35rem 0.55rem;
+      /* --vc-touch, nao 2.75rem: o app ja decidiu que o alvo de toque sao
+         40px, e este 44 vinha de antes do token existir. */
+      min-height: var(--vc-touch);
+      padding: var(--vc-space-1) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: transparent;

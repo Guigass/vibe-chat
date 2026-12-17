@@ -18,6 +18,9 @@ import { Badge, VcTooltip } from '../../../shared/ui';
   imports: [Badge, VcTooltip],
   template: `
     <div class="channel-list__shortcuts" [class.channel-list__shortcuts--compact]="navCompact()">
+      @if (!navCompact()) {
+        <p class="channel-list__shortcuts-label">{{ ui.navTools }}</p>
+      }
       <button
         type="button"
         class="channel-list__saved"
@@ -25,8 +28,8 @@ import { Badge, VcTooltip } from '../../../shared/ui';
         [class.channel-list__saved--active]="inbox.panelOpen()"
         data-testid="inbox-nav"
         [attr.aria-label]="navCompact() ? ui.inboxTitle : null"
-        [vcTooltip]="navCompact() ? ui.inboxTitle : null"
-        [tooltipDisabled]="!navCompact()"
+        [vcTooltip]="navCompact() ? ui.inboxTitle : ui.inboxHint"
+        [tooltipDisabled]="false"
         position="right"
         (click)="openInbox()"
       >
@@ -37,10 +40,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
           </svg>
         </span>
         @if (!navCompact()) {
-          <span class="channel-list__saved-copy">
-            <span class="channel-list__saved-label">{{ ui.inboxTitle }}</span>
-            <span class="channel-list__saved-hint">{{ ui.inboxHint }}</span>
-          </span>
+          <span class="channel-list__saved-label">{{ ui.inboxTitle }}</span>
         }
         @if (inbox.openCount() > 0) {
           @if (navCompact()) {
@@ -58,8 +58,8 @@ import { Badge, VcTooltip } from '../../../shared/ui';
         [class.channel-list__saved--active]="saved.panelOpen()"
         data-testid="saved-nav"
         [attr.aria-label]="navCompact() ? ui.savedMessages : null"
-        [vcTooltip]="navCompact() ? ui.savedMessages : null"
-        [tooltipDisabled]="!navCompact()"
+        [vcTooltip]="navCompact() ? ui.savedMessages : ui.channelPersonalView"
+        [tooltipDisabled]="false"
         position="right"
         (click)="openSaved()"
       >
@@ -69,10 +69,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
           </svg>
         </span>
         @if (!navCompact()) {
-          <span class="channel-list__saved-copy">
-            <span class="channel-list__saved-label">{{ ui.channelSaved }}</span>
-            <span class="channel-list__saved-hint">{{ ui.channelPersonalView }}</span>
-          </span>
+          <span class="channel-list__saved-label">{{ ui.channelSaved }}</span>
         }
         @if (saved.pendingCount() > 0) {
           @if (navCompact()) {
@@ -90,8 +87,8 @@ import { Badge, VcTooltip } from '../../../shared/ui';
         [class.channel-list__saved--active]="followedThreads.panelOpen()"
         data-testid="followed-threads-nav"
         [attr.aria-label]="navCompact() ? ui.channelFollowedThreads : null"
-        [vcTooltip]="navCompact() ? ui.channelFollowedThreads : null"
-        [tooltipDisabled]="!navCompact()"
+        [vcTooltip]="navCompact() ? ui.channelFollowedThreads : ui.channelPersonalView"
+        [tooltipDisabled]="false"
         position="right"
         (click)="openFollowedThreads()"
       >
@@ -101,10 +98,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
           </svg>
         </span>
         @if (!navCompact()) {
-          <span class="channel-list__saved-copy">
-            <span class="channel-list__saved-label">{{ ui.channelFollowedThreads }}</span>
-            <span class="channel-list__saved-hint">{{ ui.channelPersonalView }}</span>
-          </span>
+          <span class="channel-list__saved-label">{{ ui.channelFollowedThreads }}</span>
         }
         @if (followedThreads.unreadTotal() > 0) {
           @if (navCompact()) {
@@ -122,8 +116,8 @@ import { Badge, VcTooltip } from '../../../shared/ui';
         [class.channel-list__saved--active]="commitments.panelOpen()"
         data-testid="commitments-nav"
         [attr.aria-label]="navCompact() ? ui.commitmentNav : null"
-        [vcTooltip]="navCompact() ? ui.commitmentNav : null"
-        [tooltipDisabled]="!navCompact()"
+        [vcTooltip]="navCompact() ? ui.commitmentNav : ui.commitmentNavHint"
+        [tooltipDisabled]="false"
         position="right"
         (click)="openCommitments()"
       >
@@ -134,10 +128,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
           </svg>
         </span>
         @if (!navCompact()) {
-          <span class="channel-list__saved-copy">
-            <span class="channel-list__saved-label">{{ ui.commitmentNav }}</span>
-            <span class="channel-list__saved-hint">{{ ui.commitmentNavHint }}</span>
-          </span>
+          <span class="channel-list__saved-label">{{ ui.commitmentNav }}</span>
         }
       </button>
 
@@ -148,8 +139,8 @@ import { Badge, VcTooltip } from '../../../shared/ui';
         [class.channel-list__saved--active]="tasks.panelOpen()"
         data-testid="tasks-nav"
         [attr.aria-label]="navCompact() ? ui.taskNav : null"
-        [vcTooltip]="navCompact() ? ui.taskNav : null"
-        [tooltipDisabled]="!navCompact()"
+        [vcTooltip]="navCompact() ? ui.taskNav : ui.taskNavHint"
+        [tooltipDisabled]="false"
         position="right"
         (click)="openTasks()"
       >
@@ -160,10 +151,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
           </svg>
         </span>
         @if (!navCompact()) {
-          <span class="channel-list__saved-copy">
-            <span class="channel-list__saved-label">{{ ui.taskNav }}</span>
-            <span class="channel-list__saved-hint">{{ ui.taskNavHint }}</span>
-          </span>
+          <span class="channel-list__saved-label">{{ ui.taskNav }}</span>
         }
       </button>
 
@@ -174,8 +162,8 @@ import { Badge, VcTooltip } from '../../../shared/ui';
         [class.channel-list__saved--active]="forms.panelOpen()"
         data-testid="forms-nav"
         [attr.aria-label]="navCompact() ? ui.formNav : null"
-        [vcTooltip]="navCompact() ? ui.formNav : null"
-        [tooltipDisabled]="!navCompact()"
+        [vcTooltip]="navCompact() ? ui.formNav : ui.formNavHint"
+        [tooltipDisabled]="false"
         position="right"
         (click)="openForms()"
       >
@@ -186,10 +174,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
           </svg>
         </span>
         @if (!navCompact()) {
-          <span class="channel-list__saved-copy">
-            <span class="channel-list__saved-label">{{ ui.formNav }}</span>
-            <span class="channel-list__saved-hint">{{ ui.formNavHint }}</span>
-          </span>
+          <span class="channel-list__saved-label">{{ ui.formNav }}</span>
         }
       </button>
 
@@ -200,8 +185,8 @@ import { Badge, VcTooltip } from '../../../shared/ui';
         [class.channel-list__saved--active]="knowledge.panelOpen()"
         data-testid="knowledge-nav"
         [attr.aria-label]="navCompact() ? ui.knowledgeNav : null"
-        [vcTooltip]="navCompact() ? ui.knowledgeNav : null"
-        [tooltipDisabled]="!navCompact()"
+        [vcTooltip]="navCompact() ? ui.knowledgeNav : ui.knowledgeNavHint"
+        [tooltipDisabled]="false"
         position="right"
         (click)="openKnowledge()"
       >
@@ -212,10 +197,7 @@ import { Badge, VcTooltip } from '../../../shared/ui';
           </svg>
         </span>
         @if (!navCompact()) {
-          <span class="channel-list__saved-copy">
-            <span class="channel-list__saved-label">{{ ui.knowledgeNav }}</span>
-            <span class="channel-list__saved-hint">{{ ui.knowledgeNavHint }}</span>
-          </span>
+          <span class="channel-list__saved-label">{{ ui.knowledgeNav }}</span>
         }
       </button>
     </div>
@@ -223,48 +205,60 @@ import { Badge, VcTooltip } from '../../../shared/ui';
   styles: `
     .channel-list__shortcuts {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       padding: 0 var(--vc-space-3) var(--vc-space-2);
     }
     .channel-list__shortcuts--compact { padding-inline: var(--vc-space-2); }
+    /* Same label as the nav's own sections: below the conversations these
+       buttons need to read as a section, not as more channels. */
+    .channel-list__shortcuts-label {
+      margin: 0;
+      padding: var(--vc-space-1) var(--vc-space-2) 0;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--vc-ink-subtle);
+      font-weight: 600;
+    }
+    /* No border and no fill at rest: a tool is a row in the nav, not a card.
+       Seven outlined boxes made the rail read as a dashboard. */
     .channel-list__saved {
       width: 100%;
       display: grid;
       grid-template-columns: auto 1fr auto;
       align-items: center;
       gap: var(--vc-space-2);
-      min-height: calc(var(--vc-density-row) + 0.25rem);
-      padding: 0.4rem 0.65rem;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-md);
+      min-height: var(--vc-density-row);
+      padding: 0 var(--vc-space-2);
+      border: 0;
+      border-radius: var(--vc-radius-row);
       background: transparent;
-      color: var(--vc-ink);
+      color: var(--vc-ink-muted);
       text-align: left;
       cursor: pointer;
       position: relative;
       font: inherit;
+      font-size: var(--vc-text-sm);
+      line-height: 1.4;
     }
     .channel-list__saved:hover {
-      border-color: color-mix(in srgb, var(--vc-brand) 45%, var(--vc-border));
-      background: color-mix(in srgb, var(--vc-brand) 8%, transparent);
+      background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+      color: var(--vc-ink);
     }
     .channel-list__saved--active {
-      border-color: color-mix(in srgb, var(--vc-brand) 55%, var(--vc-border));
-      background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
+      background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
+      color: var(--vc-ink);
     }
     .channel-list__saved:focus-visible { outline: 2px solid var(--vc-brand); outline-offset: 2px; }
-    .channel-list__saved-icon { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; color: var(--vc-brand); }
-    .channel-list__saved-copy { display: grid; min-width: 0; gap: 0.05rem; }
-    .channel-list__saved-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .channel-list__saved-hint { font-size: 0.7rem; color: var(--vc-ink-subtle); font-weight: 400; }
+    .channel-list__saved-icon { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; color: currentcolor; opacity: 0.85; }
+    .channel-list__saved-label { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .channel-list__saved--compact {
       grid-template-columns: 1fr;
       width: 2.25rem;
-      min-height: 2.25rem;
+      min-height: var(--vc-control-height-sm);
       margin-inline: auto;
       padding: 0;
       justify-items: center;
-      border-color: transparent;
       background: transparent;
     }
     .channel-list__saved-dot {

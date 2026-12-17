@@ -1,5 +1,9 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Button } from '../../../shared/ui/button/button';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Input as VcInput } from '../../../shared/ui/input/input';
+import { Select } from '../../../shared/ui/select/select';
+import { Textarea } from '../../../shared/ui/textarea/textarea';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TopicApiService, TopicItem, TopicMessage } from '../../../core/api/topic-api.service';
 import { ChannelStore } from '../../../core/services/channel.store';
@@ -11,7 +15,7 @@ import { idsEqual } from '../../../core/services/message-sync';
 @Component({
   selector: 'vc-topic-board',
   standalone: true,
-  imports: [FormsModule],
+  imports: [Button, EmptyState, Select, Textarea, VcInput],
   templateUrl: './topic-board.html',
   styleUrl: './topic-board.css',
 })
@@ -27,6 +31,12 @@ export class TopicBoard {
   readonly items = signal<TopicItem[]>([]);
   readonly canManage = signal(false);
   readonly filter = signal('recent');
+  readonly opcoesFiltro = [
+    { value: 'recent', label: ui.topicsFilterAll },
+    { value: 'open', label: ui.topicsFilterOpen },
+    { value: 'closed', label: ui.topicsFilterClosed },
+    { value: 'unread', label: ui.topicsFilterUnread },
+  ];
   readonly active = signal<TopicItem | null>(null);
   readonly messages = signal<TopicMessage[]>([]);
   readonly loading = signal(false);

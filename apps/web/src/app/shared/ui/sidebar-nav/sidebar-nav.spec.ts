@@ -71,12 +71,65 @@ describe('SidebarNav (B-184)', () => {
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
+
+    // Em repouso a rail e so Conversas e Ferramentas: o diretorio vem quando
+    // se pede. Aqui o pedido e o botao de compor ao lado do filtro.
+    expect(root.querySelector('[data-testid="contact-sections"]')).toBeNull();
+    fixture.componentInstance.startConversation();
+    fixture.detectChanges();
+
     expect(root.querySelector('[data-testid="contact-sections"]')).toBeTruthy();
     expect(root.textContent).toContain('Vendas');
     expect(root.textContent).toContain('TI');
-    expect(root.textContent).toContain('Sem grupo');
+    // Com grupo por onde escolher o cabecalho serve; o nome e o mesmo que os
+    // canais sem espaco ja levavam, e nao a falta de um grupo.
+    expect(root.textContent).toContain('Outros');
+    expect(root.textContent).not.toContain('Sem grupo');
     expect(root.textContent).toContain('Carol');
     expect(root.querySelectorAll('.vc-sidebar-nav__member').length).toBe(3);
+  });
+
+  it('nao poe cabecalho quando nao ha grupo nenhum por onde escolher', () => {
+    fixture.componentRef.setInput('contactSections', [
+      {
+        groupId: null,
+        name: null,
+        kind: null,
+        members: [{ userId: 'u-1', displayName: 'Alice', role: 'Member', email: 'alice@example.com' }],
+      },
+    ] as ContactSection[]);
+    fixture.detectChanges();
+    fixture.componentInstance.startConversation();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    // "Membros" ja diz o que a lista e; por baixo nao fica um segundo titulo.
+    expect(root.querySelector('[data-testid="contact-sections"]')).toBeTruthy();
+    expect(root.querySelector('.vc-sidebar-nav__section-toggle')).toBeNull();
+    expect(root.textContent).toContain('Alice');
+  });
+
+  it('traz o diretorio de volta quando se filtra', () => {
+    const sections: ContactSection[] = [
+      {
+        groupId: 'g-sales',
+        name: 'Vendas',
+        kind: 'department',
+        members: [
+          { userId: 'u-2', displayName: 'Bob', role: 'Member', email: 'bob@example.com' },
+        ],
+      },
+    ];
+    fixture.componentRef.setInput('contactSections', sections);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="contact-sections"]')).toBeNull();
+
+    // Procurar alguem e o outro pedido: o resultado nao pode ficar escondido.
+    fixture.componentInstance.filterQuery.set('bob');
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="contact-sections"]')).toBeTruthy();
+    expect(root.textContent).toContain('Bob');
   });
 
   it('filters channels, DMs and members client-side', () => {
@@ -149,24 +202,46 @@ describe('SidebarNav (B-184)', () => {
     expect(memberBtn.getAttribute('aria-label')).toContain('Bob');
   });
 
-  it('renders the seeded Geral space through i18n', () => {
-    expect(fixture.nativeElement.querySelector('.vc-sidebar-nav__label')?.textContent?.trim()).toBe('Geral');
+  it('chama tudo de Conversas quando ha um espaco so', () => {
+    // O nome do espaco so informa quando ha escolha de espaco. Com um unico
+    // espaco, "Geral" e "Recentes" sao ruido sobre uma lista que e uma so.
+    const labels = [...fixture.nativeElement.querySelectorAll('.vc-sidebar-nav__label')]
+      .map((el: Element) => el.textContent?.trim());
+    expect(labels[0]).toBe('Conversas');
+    expect(labels).not.toContain('Geral');
+    expect(labels).not.toContain('Recentes');
   });
 
-  it('labels the DM block as Recentes', () => {
+  it('volta a nomear os espacos quando ha mais de um', () => {
+    fixture.componentRef.setInput('groups', [
+      ...groups,
+      {
+        space: { id: 'sp-2', name: 'Engenharia', workspaceId: 'ws-1', order: 1 },
+        channels: [
+          { id: 'ch-3', name: 'infra', workspaceId: 'ws-1', unreadCount: 0, isDirect: false, isPrivate: false },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const labels = [...fixture.nativeElement.querySelectorAll('.vc-sidebar-nav__label')]
+      .map((el: Element) => el.textContent?.trim());
+    expect(labels).toContain('Geral');
+    expect(labels).toContain('Recentes');
+    expect(labels).not.toContain('Conversas');
+    // O nome da semente continua passando pelo i18n, e DM segue sendo Recentes.
     expect(fixture.nativeElement.querySelector('[aria-label="Recentes"]')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Recentes');
     expect(fixture.nativeElement.textContent).not.toContain('Mensagens diretas');
   });
 
   it('hides new-channel control in compact mode', () => {
     fixture.componentRef.setInput('canCreate', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Novo channel');
+    expect(fixture.nativeElement.textContent).toContain('Novo canal');
 
     fixture.componentRef.setInput('compact', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('Novo channel');
-    expect(fixture.nativeElement.querySelector('[aria-label="Novo channel"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Novo canal');
+    expect(fixture.nativeElement.querySelector('[aria-label="Novo canal"]')).toBeNull();
   });
 });

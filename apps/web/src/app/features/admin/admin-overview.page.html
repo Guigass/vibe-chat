@@ -9,16 +9,30 @@
     }
   </div>
 } @else if (stats(); as s) {
-  <div class="admin__grid">
-    <article class="stat"><span>{{ ui.adminStatUsers }}</span><strong>{{ s.users }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatOnline }}</span><strong>{{ s.onlineUsers }}</strong></article>
-    <article class="stat"><span>Workspaces</span><strong>{{ s.workspaces }}</strong></article>
-    <article class="stat"><span>Channels</span><strong>{{ s.channels }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatMessages }}</span><strong>{{ s.messages }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatRealtime }}</span><strong>{{ s.realtimeConnections }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatOutbox }}</span><strong>{{ s.outboxPending }}</strong></article>
-    <article class="stat"><span>{{ ui.adminStatFailures }}</span><strong>{{ s.processingFailures }}</strong></article>
-  </div>
+  <!-- Eram oito cartoes numa grelha so: cinco na primeira fila, tres na
+       segunda e 489px de vazio a direita. E as duas filas nao diziam a mesma
+       coisa -- as de cima contam o que ha no workspace, as de baixo contam o
+       que a maquina esta a fazer. Cada grupo tem agora o seu titulo e a sua
+       grelha, e nenhum fica a boiar. -->
+  <section class="admin__stats">
+    <h2 class="admin__stats-title">{{ ui.adminGroupWorkspace }}</h2>
+    <div class="admin__grid">
+      <article class="stat"><span>{{ ui.adminStatUsers }}</span><strong>{{ s.users }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatOnline }}</span><strong>{{ s.onlineUsers }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatWorkspaces }}</span><strong>{{ s.workspaces }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatChannels }}</span><strong>{{ s.channels }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatMessages }}</span><strong>{{ s.messages }}</strong></article>
+    </div>
+  </section>
+
+  <section class="admin__stats">
+    <h2 class="admin__stats-title">{{ ui.adminGroupProcessing }}</h2>
+    <div class="admin__grid admin__grid--three">
+      <article class="stat"><span>{{ ui.adminStatRealtime }}</span><strong>{{ s.realtimeConnections }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatOutbox }}</span><strong>{{ s.outboxPending }}</strong></article>
+      <article class="stat"><span>{{ ui.adminStatFailures }}</span><strong>{{ s.processingFailures }}</strong></article>
+    </div>
+  </section>
 
   <div class="admin__lower">
     <article class="health admin-panel">
@@ -47,90 +61,3 @@
     </article>
   </div>
 }
-
-<style>
-  .admin__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
-    gap: 0.85rem;
-    margin-bottom: 1.25rem;
-  }
-
-  .stat {
-    padding: 1rem 1.1rem;
-    border: 1px solid var(--vc-border);
-    border-radius: var(--vc-radius-md);
-    background: var(--vc-surface-elevated);
-    display: grid;
-    gap: 0.45rem;
-  }
-
-  .stat span {
-    color: var(--vc-ink-muted);
-    font-size: 0.82rem;
-    font-weight: 500;
-  }
-
-  .stat strong {
-    font-family: var(--vc-font-display);
-    font-size: 1.65rem;
-    letter-spacing: -0.03em;
-  }
-
-  .admin__lower {
-    display: grid;
-    grid-template-columns: 1.4fr 1fr;
-    gap: 0.85rem;
-  }
-
-  .health h2,
-  .meta h2 {
-    margin: 0 0 0.85rem;
-    font-size: 1rem;
-  }
-
-  .health ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.65rem;
-  }
-
-  .health li {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .health em {
-    font-style: normal;
-    font-family: var(--vc-font-mono);
-    font-size: 0.85rem;
-    text-transform: uppercase;
-  }
-
-  .health em[data-state='up'] {
-    color: var(--vc-success);
-  }
-
-  .health em[data-state='degraded'] {
-    color: var(--vc-warning);
-  }
-
-  .health em[data-state='down'] {
-    color: var(--vc-danger);
-  }
-
-  .admin-build-id {
-    margin: 0.35rem 0 0.85rem;
-    color: var(--vc-ink-muted);
-    font-size: 0.8rem;
-  }
-
-  @media (max-width: 720px) {
-    .admin__lower {
-      grid-template-columns: 1fr;
-    }
-  }
-</style>

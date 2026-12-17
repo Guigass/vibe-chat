@@ -5,11 +5,14 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
 import { A11yModule } from '@angular/cdk/a11y';
 
 const MAX_TARGETS = 5;
+import { Button } from '../../../shared/ui/button/button';
+import { Input as VcInput } from '../../../shared/ui/input/input';
+import { Textarea } from '../../../shared/ui/textarea/textarea';
 
 @Component({
   selector: 'vc-forward-dialog',
   standalone: true,
-  imports: [A11yModule],
+  imports: [A11yModule, Button, Textarea, VcInput],
   template: `
     @if (open()) {
       <div class="fwd-backdrop" (click)="cancel.emit()"></div>
@@ -18,19 +21,18 @@ const MAX_TARGETS = 5;
         (keydown.escape)="$event.stopPropagation(); cancel.emit()">
         <header class="fwd__header">
           <h2 id="fwd-title">{{ ui.forwardTitle }}</h2>
-          <button type="button" class="ghost" (click)="cancel.emit()" [attr.aria-label]="ui.close">×</button>
+          <vc-button variant="ghost" size="sm" (click)="cancel.emit()" [ariaLabel]="ui.close">×</vc-button>
         </header>
 
-        <label class="fwd__search">
-          <span class="sr-only">{{ ui.forwardSearchAria }}</span>
-          <input
-            type="search"
-            [value]="query()"
-            (input)="query.set(($any($event.target).value))"
-            [placeholder]="ui.forwardSearchPh"
-            cdkFocusInitial
-          />
-        </label>
+        <vc-input
+          class="fwd__search"
+          type="search"
+          [ariaLabel]="ui.forwardSearchAria"
+          [value]="query()"
+          (valueChange)="query.set($event)"
+          [placeholder]="ui.forwardSearchPh"
+          [focusInitial]="true"
+        />
 
         @if (selected().length) {
           <ul class="fwd__chips" [attr.aria-label]="ui.forwardSelected">
@@ -71,25 +73,23 @@ const MAX_TARGETS = 5;
           </p>
         }
 
-        <label class="fwd__comment">
-          <span>{{ ui.forwardComment }}</span>
-          <textarea
-            rows="2"
-            [value]="comment()"
-            (input)="comment.set(($any($event.target).value))"
-            maxlength="8000"
-          ></textarea>
-        </label>
+        <vc-textarea
+          class="fwd__comment"
+          [label]="ui.forwardComment"
+          [rows]="2"
+          [value]="comment()"
+          (valueChange)="comment.set($event)"
+          [maxlength]="8000"
+        />
 
         <footer class="fwd__footer">
-          <button type="button" class="ghost" (click)="cancel.emit()">{{ ui.cancel }}</button>
-          <button
-            type="button"
+          <vc-button variant="ghost" (click)="cancel.emit()">{{ ui.cancel }}</vc-button>
+          <vc-button
             [disabled]="selected().length === 0 || submitting()"
             (click)="submit()"
           >
             {{ ui.forwardSubmit }}{{ selected().length ? ' (' + selected().length + ')' : '' }}
-          </button>
+          </vc-button>
         </footer>
       </div>
     }
@@ -98,12 +98,12 @@ const MAX_TARGETS = 5;
     .fwd-backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 40%, transparent);
-      z-index: 40;
+      background: var(--vc-scrim);
+      z-index: var(--vc-z-modal);
     }
     .fwd {
       position: fixed;
-      z-index: 41;
+      z-index: calc(var(--vc-z-modal) + 1);
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
@@ -112,11 +112,11 @@ const MAX_TARGETS = 5;
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
-      padding: 1rem 1.1rem;
+      padding: var(--vc-space-4);
       border-radius: var(--vc-radius-md);
-      background: var(--vc-surface);
+      background: var(--vc-surface-elevated);
       border: 1px solid var(--vc-border);
-      box-shadow: var(--vc-shadow-md, 0 12px 40px color-mix(in srgb, var(--vc-ink) 25%, transparent));
+      box-shadow: var(--vc-shadow-overlay);
     }
     .fwd__header {
       display: flex;
@@ -129,16 +129,12 @@ const MAX_TARGETS = 5;
       font-size: 1.05rem;
       font-family: var(--vc-font-display);
     }
-    .fwd__search input,
-    .fwd__comment textarea {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 0.5rem 0.65rem;
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border);
-      background: var(--vc-bg);
-      color: inherit;
-      font: inherit;
+    /* O campo de busca e o comentario eram refeitos a mao. Sao as pecas:
+       a borda, o fundo e a altura vem de la, e o dialogo so diz a largura. */
+    .fwd__search,
+    .fwd__comment {
+      display: block;
+      inline-size: 100%;
     }
     .fwd__chips {
       list-style: none;
@@ -146,13 +142,16 @@ const MAX_TARGETS = 5;
       padding: 0;
       display: flex;
       flex-wrap: wrap;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
+    /* nao-peca: cada chip e um destino ja escolhido, que se tira clicando
+       no proprio chip. E uma pilula removivel, nao um botao de acao: o
+       vc-button daria-lhe altura de controlo e desfazia a fila. */
     .fwd__chips button {
       border: 1px solid var(--vc-border);
       background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
       border-radius: var(--vc-radius-sm);
-      padding: 0.2rem 0.45rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       font-size: 0.85rem;
       cursor: pointer;
       color: inherit;
@@ -173,7 +172,7 @@ const MAX_TARGETS = 5;
       display: flex;
       justify-content: space-between;
       gap: 0.5rem;
-      padding: 0.55rem 0.7rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border: 0;
       background: transparent;
       color: inherit;
@@ -192,17 +191,17 @@ const MAX_TARGETS = 5;
       font-size: 0.78rem;
     }
     .fwd__empty {
-      padding: 0.85rem;
+      padding: var(--vc-space-3);
       color: var(--vc-text-muted);
     }
     .fwd__warn {
       margin: 0;
       font-size: 0.85rem;
-      color: var(--vc-warning, #b45309);
+      color: var(--vc-warning);
     }
     .fwd__comment {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       font-size: 0.9rem;
     }
     .fwd__footer {
@@ -210,25 +209,11 @@ const MAX_TARGETS = 5;
       justify-content: flex-end;
       gap: 0.5rem;
     }
-    .fwd__footer button,
-    .fwd__header button {
-      border: 1px solid var(--vc-border);
-      background: var(--vc-brand);
-      color: var(--vc-on-brand, #fff);
-      border-radius: var(--vc-radius-sm);
-      padding: 0.45rem 0.85rem;
-      cursor: pointer;
-      font: inherit;
-    }
-    .fwd__footer button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-    .fwd__footer .ghost,
-    .fwd__header .ghost {
-      background: transparent;
-      color: inherit;
-    }
+    /* Aqui a hierarquia era feita por duas regras a brigar: uma pintava
+       TODO botao do rodape e do cabecalho de brand, e a seguinte despintava
+       os que tivessem .ghost. A peca ja sabe a diferenca entre primario e
+       discreto -- e o X de fechar, que era "primario" por acidente, deixa de
+       o ser. */
     .sr-only {
       position: absolute;
       width: 1px;

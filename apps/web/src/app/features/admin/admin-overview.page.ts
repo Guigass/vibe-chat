@@ -12,7 +12,7 @@ import { AdminAreaId } from './admin-permissions';
   standalone: true,
   imports: [Skeleton],
   templateUrl: './admin-overview.page.html',
-  styleUrl: './admin-shared.scss',
+  styleUrls: ['./admin-shared.scss', './admin-overview.page.scss'],
 })
 export class AdminOverviewPage implements OnInit {
   readonly areaId: AdminAreaId = 'overview';

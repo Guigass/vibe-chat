@@ -3,171 +3,234 @@ import { ui } from '../../../core/i18n/strings';
 import { KnowledgeStore } from '../../../core/services/knowledge.store';
 import { CanvasEditor } from './canvas-editor';
 import { CanvasSession } from './canvas-session';
+import { Button } from '../../../shared/ui/button/button';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { IconButton } from '../../../shared/ui';
+import { Input } from '../../../shared/ui/input/input';
+import { Select } from '../../../shared/ui/select/select';
+import { Textarea } from '../../../shared/ui/textarea/textarea';
 
 @Component({
   selector: 'vc-knowledge-panel',
   standalone: true,
-  imports: [CanvasEditor],
+  imports: [CanvasEditor, Button, EmptyState, IconButton, Input, Select, Textarea],
   template: `
     <section class="knowledge-panel" [attr.aria-label]="ui.knowledgePanel" data-testid="knowledge-panel">
-      <header>
+      <header class="vc-panel__head">
         <h2>{{ ui.knowledgePanel }}</h2>
-        <button type="button" (click)="knowledge.closePanel()">{{ ui.knowledgeClose }}</button>
+        <!-- Os outros seis paineis da coluna fecham no "x"; so este fechava
+             numa palavra, com rotulo proprio. -->
+        <vc-icon-button [label]="ui.closePanel" (click)="knowledge.closePanel()">
+          <span aria-hidden="true">×</span>
+        </vc-icon-button>
       </header>
+
       @if (knowledge.error(); as error) {
-        <p role="alert">{{ error }}</p>
+        <p class="knowledge__alert" role="alert">{{ error }}</p>
       }
       @if (knowledge.conflict()) {
-        <p role="alert" data-testid="knowledge-conflict">{{ ui.knowledgeConflict }}</p>
-        <button type="button" (click)="knowledge.reloadPage()">{{ ui.knowledgeReload }}</button>
+        <div class="knowledge__alert" role="alert" data-testid="knowledge-conflict">
+          <p>{{ ui.knowledgeConflict }}</p>
+          <vc-button variant="ghost" type="button" (click)="knowledge.reloadPage()">
+            {{ ui.knowledgeReload }}
+          </vc-button>
+        </div>
       }
-      <label>
-        <span class="vc-sr">{{ ui.knowledgeSearch }}</span>
-        <input
-          type="search"
-          [placeholder]="ui.knowledgeSearch"
-          [attr.aria-label]="ui.knowledgeSearch"
-          data-testid="knowledge-search"
-          (input)="onSearch($event)"
-        />
-      </label>
-      @if (knowledge.canEdit()) {
-        <form (submit)="createCollection($event)">
-          <label>
-            {{ ui.knowledgeCollectionTitle }}
-            <input data-testid="knowledge-collection-title" [value]="collectionTitle()" (input)="collectionTitle.set(inputValue($event))" required />
-          </label>
-          <label>
-            {{ ui.knowledgeScopeWorkspace }}
-            <select data-testid="knowledge-scope" [value]="scope()" (change)="scope.set(selectValue($event))">
+
+      <vc-input
+        type="search"
+        [ariaLabel]="ui.knowledgeSearch"
+        [placeholder]="ui.knowledgeSearch"
+        testId="knowledge-search"
+        (valueChange)="onSearch($event)"
+      />
+
+      <!-- Onze assuntos desciam numa coluna so, sem titulo nem moldura: a
+           busca, o formulario de colecao, a lista de colecoes, os resultados,
+           o formulario de pagina, a lista de paginas, o editor, a previa, as
+           referencias, o historico e o apagar. Cada um no seu bloco, agora. -->
+      <section class="knowledge__bloco">
+        <h3>{{ ui.knowledgeCollections }}</h3>
+        @if (knowledge.canEdit()) {
+          <form class="knowledge__form" (submit)="createCollection($event)">
+            <vc-input
+              [label]="ui.knowledgeCollectionTitle"
+              testId="knowledge-collection-title"
+              [required]="true"
+              [value]="collectionTitle()"
+              (valueChange)="collectionTitle.set($event)"
+            />
+            <vc-select
+              [label]="ui.knowledgeScope"
+              testId="knowledge-scope"
+              [value]="scope()"
+              (valueChange)="scope.set($any($event))"
+            >
               <option value="workspace">{{ ui.knowledgeScopeWorkspace }}</option>
               <option value="channel">{{ ui.knowledgeScopeChannel }}</option>
-            </select>
-          </label>
-          <button type="submit" data-testid="knowledge-create-collection" [disabled]="knowledge.saving()">{{ ui.knowledgeCreateCollection }}</button>
-        </form>
-      }
-      <ul>
-        @for (collection of knowledge.collections(); track collection.id) {
-          <li [style.padding-inline-start]="collection.parentId ? 'var(--vc-space-3)' : '0'">
-            <button type="button" (click)="knowledge.selectCollection(collection.id)">{{ collection.title }}</button>
-          </li>
-        }
-      </ul>
-      @if (knowledge.results(); as results) {
-        <ul>
-          @for (item of results; track item.id) {
-            <li><button type="button" (click)="knowledge.selectPage(item.id)">{{ item.title }}</button></li>
-          } @empty {
-            <li>{{ ui.knowledgeEmpty }}</li>
-          }
-        </ul>
-      }
-      @if (knowledge.selectedCollectionId()) {
-        @if (knowledge.canEdit()) {
-          <form (submit)="createPage($event)">
-            <label>
-              {{ ui.knowledgeTitleLabel }}
-              <input data-testid="knowledge-page-title" [value]="pageTitle()" (input)="pageTitle.set(inputValue($event))" required />
-            </label>
-            <button type="submit" data-testid="knowledge-create-page" [disabled]="knowledge.saving()">{{ ui.knowledgeCreatePage }}</button>
+            </vc-select>
+            <vc-button
+              type="submit"
+              testId="knowledge-create-collection"
+              [disabled]="knowledge.saving()"
+            >{{ ui.knowledgeCreateCollection }}</vc-button>
           </form>
         }
-        <ul>
-          @for (item of knowledge.pages(); track item.id) {
-            <li><button type="button" (click)="knowledge.selectPage(item.id)">{{ item.title }}</button></li>
-          } @empty {
-            <li>{{ ui.knowledgeEmpty }}</li>
-          }
-        </ul>
-      }
-      @if (knowledge.page(); as page) {
-        <form (submit)="save($event)">
-          @if (knowledge.draftLocal()) {
-            <p>{{ ui.knowledgeDraft }}</p>
-          }
-          <label>
-            {{ ui.knowledgeTitleLabel }}
-            <input data-testid="knowledge-edit-title" [value]="knowledge.title()" (input)="knowledge.setTitle(inputValue($event))" />
-          </label>
-          @if (canvas.active()) {
-            <vc-canvas-editor [canEdit]="knowledge.canEdit()" [canManage]="knowledge.canManage()" />
-          } @else {
-            <label>
-              {{ ui.knowledgeBodyLabel }}
-              <textarea data-testid="knowledge-body" rows="8" [value]="knowledge.body()" (input)="knowledge.setBody(inputValue($event))"></textarea>
-            </label>
-          }
-          <h3>{{ ui.knowledgePreview }}</h3>
-          <pre data-testid="knowledge-preview">{{ knowledge.body() }}</pre>
-          @if (knowledge.canEdit()) {
-            <button type="submit" data-testid="knowledge-save" [disabled]="knowledge.saving()">{{ ui.knowledgeSave }}</button>
-          }
-        </form>
-        <ul>
-          @for (ref of page.references; track ref.kind + ref.targetId) {
-            <li>{{ ref.state === 'visible' ? (ref.label || ref.kind) : ui.knowledgeRedacted }}</li>
-          }
-        </ul>
-        <h3>{{ ui.knowledgeHistory }}</h3>
-        <ul>
-          @for (version of knowledge.history(); track version.version) {
-            <li>
-              <span>v{{ version.version }}</span>
-              @if (knowledge.canManage() && version.version !== page.version) {
-                <button type="button" (click)="knowledge.restore(version.version)">{{ ui.knowledgeRestore }}</button>
+        <!-- Sem colecao nenhuma a lista nao entra: uma <ul> vazia nao mostra
+             nada e mesmo assim o leitor de tela anuncia "lista, 0 itens". -->
+        @if (knowledge.collections().length) {
+          <ul class="knowledge__lista">
+            @for (collection of knowledge.collections(); track collection.id) {
+              <li [class.knowledge__filho]="collection.parentId">
+                <button
+                  type="button"
+                  class="knowledge__item"
+                  [class.is-on]="collection.id === knowledge.selectedCollectionId()"
+                  (click)="knowledge.selectCollection(collection.id)"
+                >{{ collection.title }}</button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <vc-empty-state [title]="ui.knowledgeCollectionsEmpty" [inline]="true" />
+        }
+      </section>
+
+      @if (knowledge.results(); as results) {
+        <section class="knowledge__bloco">
+          <h3>{{ ui.knowledgeResults }}</h3>
+          @if (results.length) {
+            <ul class="knowledge__lista">
+              @for (item of results; track item.id) {
+                <li>
+                  <button type="button" class="knowledge__item" (click)="knowledge.selectPage(item.id)">
+                    {{ item.title }}
+                  </button>
+                </li>
               }
-            </li>
+            </ul>
+          } @else {
+            <vc-empty-state [title]="ui.knowledgeEmpty" [inline]="true" />
           }
-        </ul>
+        </section>
+      }
+
+      @if (knowledge.selectedCollectionId()) {
+        <section class="knowledge__bloco">
+          <h3>{{ ui.knowledgePages }}</h3>
+          @if (knowledge.canEdit()) {
+            <form class="knowledge__form" (submit)="createPage($event)">
+              <vc-input
+                [label]="ui.knowledgeTitleLabel"
+                testId="knowledge-page-title"
+                [required]="true"
+                [value]="pageTitle()"
+                (valueChange)="pageTitle.set($event)"
+              />
+              <vc-button
+                type="submit"
+                testId="knowledge-create-page"
+                [disabled]="knowledge.saving()"
+              >{{ ui.knowledgeCreatePage }}</vc-button>
+            </form>
+          }
+          @if (knowledge.pages().length) {
+            <ul class="knowledge__lista">
+              @for (item of knowledge.pages(); track item.id) {
+                <li>
+                  <button type="button" class="knowledge__item" (click)="knowledge.selectPage(item.id)">
+                    {{ item.title }}
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <vc-empty-state [title]="ui.knowledgeEmpty" [inline]="true" />
+          }
+        </section>
+      }
+
+      @if (knowledge.page(); as page) {
+        <section class="knowledge__bloco">
+          <!-- O unico bloco sem h3 era este. Os outros seis anunciam-se —
+               COLECOES, PAGINAS, PREVIA — e a moldura mudava de sentido a
+               meio da coluna: ora a seguir a um titulo, ora a nada. -->
+          <h3>{{ ui.knowledgeEdit }}</h3>
+          <form class="knowledge__form" (submit)="save($event)">
+            @if (knowledge.draftLocal()) {
+              <p class="knowledge__nota">{{ ui.knowledgeDraft }}</p>
+            }
+            <vc-input
+              [label]="ui.knowledgeTitleLabel"
+              testId="knowledge-edit-title"
+              [value]="knowledge.title()"
+              (valueChange)="knowledge.setTitle($event)"
+            />
+            @if (canvas.active()) {
+              <vc-canvas-editor [canEdit]="knowledge.canEdit()" [canManage]="knowledge.canManage()" />
+            } @else {
+              <vc-textarea
+                [label]="ui.knowledgeBodyLabel"
+                testId="knowledge-body"
+                [rows]="8"
+                [value]="knowledge.body()"
+                (valueChange)="knowledge.setBody($event)"
+              />
+            }
+            @if (knowledge.canEdit()) {
+              <vc-button type="submit" testId="knowledge-save" [disabled]="knowledge.saving()">
+                {{ ui.knowledgeSave }}
+              </vc-button>
+            }
+          </form>
+        </section>
+
+        <section class="knowledge__bloco">
+          <h3>{{ ui.knowledgePreview }}</h3>
+          <pre class="knowledge__previa" data-testid="knowledge-preview">{{ knowledge.body() }}</pre>
+        </section>
+
+        @if (page.references.length) {
+          <section class="knowledge__bloco">
+            <h3>{{ ui.knowledgeReferences }}</h3>
+            <ul class="knowledge__lista">
+              @for (ref of page.references; track ref.kind + ref.targetId) {
+                <li class="knowledge__linha">
+                  {{ ref.state === 'visible' ? (ref.label || ref.kind) : ui.knowledgeRedacted }}
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        <section class="knowledge__bloco">
+          <h3>{{ ui.knowledgeHistory }}</h3>
+          <ul class="knowledge__lista">
+            @for (version of knowledge.history(); track version.version) {
+              <li class="knowledge__versao">
+                <span>v{{ version.version }}</span>
+                @if (knowledge.canManage() && version.version !== page.version) {
+                  <vc-button variant="subtle" type="button" (click)="knowledge.restore(version.version)">
+                    {{ ui.knowledgeRestore }}
+                  </vc-button>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+
         @if (knowledge.canManage()) {
-          <button type="button" data-testid="knowledge-delete" (click)="knowledge.removePage()">{{ ui.knowledgeDelete }}</button>
+          <!-- Apagar e o fim da coluna, separado do que se faz todo dia. -->
+          <div class="knowledge__perigo">
+            <vc-button variant="ghost" type="button" testId="knowledge-delete" (click)="knowledge.removePage()">
+              {{ ui.knowledgeDelete }}
+            </vc-button>
+          </div>
         }
       }
     </section>
   `,
-  styles: `
-    .knowledge-panel {
-      display: grid;
-      gap: var(--vc-space-2);
-      padding: var(--vc-space-3);
-      min-width: 0;
-    }
-    .knowledge-panel header { display: flex; justify-content: space-between; align-items: center; gap: var(--vc-space-2); }
-    .knowledge-panel h2, .knowledge-panel h3, .knowledge-panel p { margin: 0; }
-    .knowledge-panel h2 { font-size: var(--vc-text-sm); }
-    .knowledge-panel form, .knowledge-panel label { display: grid; gap: var(--vc-space-1); }
-    .knowledge-panel input, .knowledge-panel textarea, .knowledge-panel select, .knowledge-panel button {
-      font: inherit;
-      color: var(--vc-ink);
-      background: transparent;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-md);
-      padding: 0.35rem 0.5rem;
-    }
-    .knowledge-panel button { cursor: pointer; text-align: left; }
-    .knowledge-panel button:focus-visible, .knowledge-panel input:focus-visible, .knowledge-panel textarea:focus-visible {
-      outline: 2px solid var(--vc-brand);
-      outline-offset: 2px;
-    }
-    .knowledge-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-1); }
-    .knowledge-panel pre {
-      margin: 0;
-      white-space: pre-wrap;
-      font: inherit;
-      color: var(--vc-ink-muted);
-    }
-    .vc-sr {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      border: 0;
-    }
-  `,
+  styleUrl: './knowledge-panel.scss',
 })
 export class KnowledgePanel {
   readonly ui = ui;
@@ -197,8 +260,8 @@ export class KnowledgePanel {
     return (event.target as HTMLSelectElement).value === 'channel' ? 'channel' : 'workspace';
   }
 
-  onSearch(event: Event): void {
-    void this.knowledge.search(this.inputValue(event));
+  onSearch(texto: string): void {
+    void this.knowledge.search(texto);
   }
 
   createCollection(event: Event): void {

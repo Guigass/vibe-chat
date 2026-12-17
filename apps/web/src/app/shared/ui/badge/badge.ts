@@ -24,7 +24,7 @@ export type BadgeTone = 'accent' | 'muted' | 'success' | 'warn' | 'danger';
       justify-content: center;
       min-width: 1.25rem;
       height: 1.25rem;
-      padding: 0 0.4rem;
+      padding: 0 var(--vc-space-2);
       border-radius: var(--vc-radius-sm);
       font-size: 0.7rem;
       font-weight: 700;

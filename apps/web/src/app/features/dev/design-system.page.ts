@@ -11,6 +11,7 @@ import {
   Modal,
   PageShell,
   Select,
+  Textarea,
   Split,
   Stack,
   Tabs,
@@ -32,6 +33,7 @@ import {
     Modal,
     PageShell,
     Select,
+  Textarea,
     Split,
     Stack,
     Tabs,
@@ -46,6 +48,7 @@ export class DesignSystemPage {
   readonly modalOpen = signal(false);
   readonly tab = signal('general');
   readonly channel = signal('geral');
+  readonly note = signal('');
   readonly name = signal('');
   readonly channelOptions = [
     { value: 'geral', label: ui.dsOptionGeneral },

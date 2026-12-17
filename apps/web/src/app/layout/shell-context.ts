@@ -22,11 +22,14 @@ import { NotificationPreferencesPanel } from '../features/chat/notification-pref
 import { PinsPanel } from '../features/chat/pins-panel/pins-panel';
 import { SavedPanel } from '../features/chat/saved-panel/saved-panel';
 import { ThreadPanel } from '../features/chat/thread-panel/thread-panel';
+import { MemberProfileDrawer } from '../features/chat/member-profile/member-profile-drawer';
+import { MemberProfileStore } from '../core/services/member-profile.store';
 
 @Component({
   selector: 'vc-shell-context',
   standalone: true,
   imports: [
+    MemberProfileDrawer,
     ThreadPanel,
     ChannelMembersPanel,
     InboxPanel,
@@ -40,7 +43,14 @@ import { ThreadPanel } from '../features/chat/thread-panel/thread-panel';
     KnowledgePanel,
   ],
   template: `
-    @if (threads.open()) {
+    <!-- O perfil vem primeiro porque e sempre o resultado de um clique
+         explicito num avatar ou num nome: quem o pede acabou de o pedir. O
+         painel que estava aberto volta assim que ele fecha. -->
+    @if (perfil.openUserId()) {
+      <aside class="shell__context vc-anim-sidebar" [attr.aria-label]="ui.profileTitle">
+        <vc-member-profile-drawer />
+      </aside>
+    } @else if (threads.open()) {
       <aside class="shell__context vc-anim-sidebar" [attr.aria-label]="ui.thread">
         <vc-thread-panel />
       </aside>
@@ -94,6 +104,32 @@ import { ThreadPanel } from '../features/chat/thread-panel/thread-panel';
       </aside>
     }
   `,
+  /* Este estilo estava no shell.page.scss, e a aside nasce aqui: a regra
+     nunca lhe chegou. Medido na tela, o painel de contexto estava em
+     display:block, sem borda esquerda e sem fundo proprio -- encostado a
+     conversa, sem nada a separa-los. */
+  styles: `
+    .shell__context {
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--vc-border);
+      background: var(--vc-surface-elevated);
+      min-height: 0;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    .shell__context > vc-member-profile-drawer,
+    .shell__context > vc-thread-panel,
+    .shell__context > vc-pins-panel,
+    .shell__context > vc-saved-panel,
+    .shell__context > vc-channel-members-panel,
+    .shell__context > vc-notification-preferences-panel {
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+    }
+  `,
 })
 export class ShellContext {
   readonly ui = ui;
@@ -101,6 +137,7 @@ export class ShellContext {
   readonly membersClose = output<void>();
   readonly membersChanged = output<void>();
   readonly membersLeft = output<void>();
+  readonly perfil = inject(MemberProfileStore);
   readonly threads = inject(ThreadStore);
   readonly inbox = inject(InboxStore);
   readonly saved = inject(SavedStore);
@@ -114,12 +151,18 @@ export class ShellContext {
   private readonly channels = inject(ChannelStore);
 
   constructor() {
+    /* So cabe um painel de cada vez nesta coluna, e quem o pede por ultimo
+       ganha. Os Detalhes do canal eram a excecao: vivem num signal do shell,
+       nao num store, e por isso os dez metodos do nav-shortcuts -- cada um a
+       fechar os outros nove a mao -- esqueciam-se sempre deste. Com os
+       Detalhes abertos, clicar em Conhecimento na barra lateral nao fazia
+       nada: a cadeia de @else if poe os Detalhes primeiro, e a regra antiga
+       ainda mandava fechar o Conhecimento por haver "outro aberto". Era o
+       contrario do que o utilizador pediu. Aqui ve-se os dois lados, e por
+       isso e aqui que se resolve: abriu-se uma ferramenta, os Detalhes
+       saem. */
     effect(() => {
-      if (this.inbox.panelOpen() && this.membersOpen()) {
-        this.membersClose.emit();
-      }
-      const otherOpen = this.threads.open()
-        || this.membersOpen()
+      const ferramentaAberta = this.threads.open()
         || this.inbox.panelOpen()
         || this.saved.panelOpen()
         || this.followed.panelOpen()
@@ -127,9 +170,10 @@ export class ShellContext {
         || this.commitments.panelOpen()
         || this.tasks.panelOpen()
         || this.forms.panelOpen()
-        || this.prefs.panelOpen();
-      if (otherOpen && this.knowledge.panelOpen()) {
-        this.knowledge.closePanel();
+        || this.prefs.panelOpen()
+        || this.knowledge.panelOpen();
+      if (ferramentaAberta && this.membersOpen()) {
+        this.membersClose.emit();
       }
     });
   }

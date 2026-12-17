@@ -6,14 +6,14 @@
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
     }
     .composer__attachment {
       display: grid;
       grid-template-columns: auto 1fr auto;
-      gap: 0.45rem;
+      gap: var(--vc-space-2);
       align-items: center;
-      padding: 0.35rem 0.45rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: color-mix(in srgb, var(--vc-surface) 92%, transparent);
@@ -33,13 +33,13 @@
       width: 120px;
       max-height: 72px;
       border-radius: var(--vc-radius-sm);
-      background: #000;
+      background: var(--vc-media-backdrop);
       object-fit: contain;
       flex-shrink: 0;
     }
     .composer__attachment-meta {
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
       min-width: 0;
     }
     .composer__attachment-name {
@@ -64,7 +64,7 @@
     }
     .composer__attachment-actions {
       display: flex;
-      gap: 0.3rem;
+      gap: var(--vc-space-1);
       align-items: center;
     }
     .composer__attachment-remove {

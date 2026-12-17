@@ -3,10 +3,17 @@ import { BotKnowledgeAnswer, BotKnowledgeApiService, BotKnowledgeDetail, BotKnow
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
+/* Caminhos diretos: o barril shared/ui fecha ciclo com o incident-banner. */
+import { Button } from '../../shared/ui/button/button';
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
+import { Textarea } from '../../shared/ui/textarea/textarea';
 
 @Component({
   selector: 'vc-admin-ai-knowledge',
   standalone: true,
+  imports: [Button, EmptyState, Select, Textarea, VcInput],
   templateUrl: './admin-ai-knowledge.page.html',
   styleUrl: './admin-shared.scss',
 })
@@ -14,7 +21,14 @@ export class AdminAiKnowledgePage implements OnInit {
   readonly areaId: AdminAreaId = 'aiKnowledge';
   readonly ui = ui;
   readonly classifications = ['public', 'internal', 'confidential', 'restricted'];
+  readonly opcoesClassificacao = [
+    { value: 'public', label: ui.dlpPublic },
+    { value: 'internal', label: ui.dlpInternal },
+    { value: 'confidential', label: ui.dlpConfidential },
+    { value: 'restricted', label: ui.dlpRestricted },
+  ];
   readonly kinds = ['file', 'page', 'url'] as const;
+  readonly opcoesTipo = this.kinds.map((k) => ({ value: k, label: this.kindLabel(k) }));
 
   private readonly api = inject(BotKnowledgeApiService);
   readonly ctx = inject(AdminContextService);
@@ -171,14 +185,9 @@ export class AdminAiKnowledgePage implements OnInit {
     this.draft.set({ ...this.draft(), ...partial });
   }
 
-  setKind(event: Event): void {
-    const value = this.inputValue(event);
+  setKind(value: string): void {
     const kind = value === 'page' || value === 'url' ? value : 'file';
     this.patch({ kind });
-  }
-
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
   }
 
   kindLabel(kind: string): string {

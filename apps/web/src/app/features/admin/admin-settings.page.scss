@@ -1,0 +1,186 @@
+/* ---- Pagina de Configuracoes ----
+   Estas 171 linhas viviam num <style> dentro do template. Um <style> num
+   template HTML nao e encapsulado: o Angular deixa-o ir para o documento,
+   e .settings__status, .settings__block e .settings__row valiam para o app
+   inteiro, nao so para esta pagina. Aqui ficam no SCSS proprio desta
+   pagina, onde o encapsulamento as prende a ela. Pelo caminho, doze medidas a mao
+   viraram token: 0.72rem, 0.78rem, 0.8rem, 0.82rem, 0.85rem, 0.9rem e
+   0.92rem eram sete tamanhos de letra para dizer "pequeno" e "normal". */
+
+.settings__form-anchor {
+  display: none;
+}
+
+.settings__tabs {
+  margin-block: var(--vc-space-4) var(--vc-space-3);
+}
+
+.settings__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-3) var(--vc-space-4);
+  margin: 0 0 var(--vc-space-6);
+  padding: var(--vc-space-3) 0;
+  border-bottom: 1px solid var(--vc-border);
+}
+
+.settings__status-item {
+  display: grid;
+  gap: var(--vc-space-1);
+  min-width: 9rem;
+}
+
+.settings__status-label {
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vc-ink-subtle);
+}
+
+.settings__status-item strong {
+  font-size: var(--vc-text-sm);
+  font-weight: 600;
+}
+
+.settings__status-on {
+  color: var(--vc-success);
+}
+
+.settings__status-off {
+  color: var(--vc-ink-muted);
+}
+
+.settings__status-src {
+  font-size: var(--vc-text-xs);
+  color: var(--vc-ink-muted);
+  font-family: var(--vc-font-mono);
+}
+
+.settings__section-desc {
+  margin: 0;
+  max-width: 58ch;
+  font-size: var(--vc-text-sm);
+  color: var(--vc-ink-muted);
+}
+
+.settings__block {
+  display: grid;
+  gap: var(--vc-space-3);
+  padding: var(--vc-space-3) 0 var(--vc-space-1);
+  border-top: 1px dashed color-mix(in srgb, var(--vc-border) 85%, transparent);
+}
+
+.settings__block:first-of-type {
+  border-top: 0;
+  padding-top: var(--vc-space-1);
+}
+
+.settings__block-head {
+  display: grid;
+  gap: var(--vc-space-1);
+}
+
+.settings__meta {
+  margin: 0;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-xs);
+  line-height: 1.4;
+}
+
+.settings__meta code {
+  font-family: var(--vc-font-mono);
+  font-size: var(--vc-text-xs);
+}
+
+.settings__fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: var(--vc-space-3);
+  min-inline-size: 0;
+}
+
+.settings__check {
+  /* Como a opcao se monta — a caixa, o alinhamento, o espaco ate o texto —
+     esta em .vc-choice, no styles.scss, e vale para todo label com checkbox
+     dentro. Aqui ficava uma segunda definicao da mesma coisa; sobrou o que e
+     so desta pagina.
+
+     E o label se esticava pelos 977px da coluna: um clique no vazio, a
+     centenas de pixels do texto, alternava a opcao, e o cursor dizia que ali
+     nao havia nada para clicar. O alvo passa a ser do tamanho do que se ve. */
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  cursor: pointer;
+  font-size: var(--vc-text-sm);
+}
+
+.settings__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-3);
+}
+
+.settings__field {
+  display: grid;
+  gap: var(--vc-space-1);
+  min-width: 11rem;
+  flex: 1 1 11rem;
+}
+
+/* A regra --narrow saiu com a classe: a largura de um campo vem do que ele
+   guarda — admin-shared.scss decide pelo type do input — e nao de quem se
+   lembrou de escrever a classe. Eram treze campos com um atributo que nao
+   fazia nada. */
+
+.settings__field span {
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+  color: var(--vc-ink-muted);
+}
+
+.settings__cred {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-3);
+  align-items: end;
+  padding: var(--vc-space-3);
+  border-left: 3px solid var(--vc-brand);
+  background: color-mix(in srgb, var(--vc-brand) 6%, transparent);
+  border-radius: 0 var(--vc-radius-sm) var(--vc-radius-sm) 0;
+}
+
+.settings__block--actions {
+  align-items: start;
+}
+
+.settings__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vc-space-3);
+  margin-top: var(--vc-space-1);
+  padding-top: var(--vc-space-4);
+  border-top: 1px solid var(--vc-border);
+  position: sticky;
+  /* Nao 0: quem rola aqui tem 16px de padding em baixo, e o sticky ancorado
+     em zero parava nesses 16px -- por baixo da barra passava conteudo
+     nitido, sem o blur, e o botao de salvar lia-se como um cartao solto com
+     coisas a escapar debaixo dele. Ancorada 16px mais abaixo, a barra sela o
+     fundo. */
+  bottom: calc(var(--vc-space-4) * -1);
+  background: color-mix(in srgb, var(--vc-surface-elevated) 92%, transparent);
+  backdrop-filter: blur(6px);
+  z-index: 1;
+
+  /* E o padding devolve ao botao o respiro que ele perdia contra o fundo. */
+  padding-bottom: var(--vc-space-4);
+}
+
+.settings__footer-hint {
+  margin: 0;
+  font-size: var(--vc-text-xs);
+  color: var(--vc-ink-muted);
+}

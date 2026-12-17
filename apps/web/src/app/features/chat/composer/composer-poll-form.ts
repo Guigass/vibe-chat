@@ -1,12 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
-import { Button, Input } from '../../../shared/ui';
+import { Button, Checkbox, Input } from '../../../shared/ui';
 import { ComposerPoll } from './composer-poll';
 
 @Component({
   selector: 'vc-composer-poll-form',
   standalone: true,
-  imports: [Button, Input],
+  imports: [Button, Checkbox, Input],
   templateUrl: './composer-poll-form.html',
   styleUrl: './composer-poll-form.scss',
 })

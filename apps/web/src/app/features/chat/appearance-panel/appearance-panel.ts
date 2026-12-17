@@ -100,11 +100,11 @@ interface ChoiceOption {
     .appearance__hint,
     .appearance__error {
       margin: 0;
-      color: var(--vc-ink-muted);
-      font-size: 0.8rem;
-    }
-    .appearance__error {
+      /* Eram duas regras com este mesmo seletor, e a primeira pedia
+         ink-muted: um erro mais apagado que o texto em volta, vencido pela
+         segunda. */
       color: var(--vc-danger);
+      font-size: var(--vc-text-sm);
     }
     .appearance__choices {
       display: flex;
@@ -114,9 +114,9 @@ interface ChoiceOption {
     .appearance__choice {
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       min-height: var(--vc-touch);
-      padding: 0.2rem 0.55rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
       background: var(--vc-surface-elevated);
@@ -133,7 +133,6 @@ interface ChoiceOption {
     }
     .appearance__choice:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .appearance__swatch {
       width: 0.85rem;
@@ -158,7 +157,7 @@ interface ChoiceOption {
     }
     .appearance__bubble {
       max-width: 70%;
-      padding: 0.45rem 0.7rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       background: var(--vc-msg-mine);
       color: var(--vc-ink);

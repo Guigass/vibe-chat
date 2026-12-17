@@ -3,10 +3,15 @@ import { ChatBackupApiService, ChatBackupList } from '../../core/api/chat-backup
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { Checkbox, EmptyState } from '../../shared/ui';
+import { FileInput } from '../../shared/ui/file-input/file-input';
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-admin-chat-backup',
   standalone: true,
+  imports: [Checkbox, EmptyState, FileInput, Select, VcInput],
   templateUrl: './admin-chat-backup.page.html',
   styleUrl: './admin-shared.scss',
 })

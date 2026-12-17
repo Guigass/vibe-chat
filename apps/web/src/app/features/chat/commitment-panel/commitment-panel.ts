@@ -4,14 +4,16 @@ import { ui } from '../../../core/i18n/strings';
 import { CommitmentStore } from '../../../core/services/commitment.store';
 import { IconButton } from '../../../shared/ui';
 import { CommitmentKind } from '../../../core/api/commitment-api.service';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Select } from '../../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-commitment-panel',
   standalone: true,
-  imports: [IconButton, DatePipe],
+  imports: [IconButton, DatePipe, EmptyState, Select],
   template: `
     <section class="commitment-panel" [attr.aria-label]="ui.commitmentPanel" data-testid="commitment-panel">
-      <header>
+      <header class="vc-panel__head">
         <h2>{{ ui.commitmentPanel }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="commitments.closePanel()">
           <span aria-hidden="true">×</span>
@@ -19,28 +21,43 @@ import { CommitmentKind } from '../../../core/api/commitment-api.service';
       </header>
       <p class="commitment-panel__hint">{{ ui.commitmentCommentsHint }}</p>
       <div class="commitment-panel__filters" role="group" [attr.aria-label]="ui.commitmentPanel">
-        <select [value]="commitments.kindFilter()" (change)="onKind($event)" [attr.aria-label]="ui.commitmentFilterAll">
+        <vc-select
+          size="sm"
+          [ariaLabel]="ui.commitmentFilterAll"
+          [value]="commitments.kindFilter()"
+          (valueChange)="onKind($event)"
+        >
           <option value="all">{{ ui.commitmentFilterAll }}</option>
           <option value="decision">{{ ui.commitmentFilterDecisions }}</option>
           <option value="action_item">{{ ui.commitmentFilterActions }}</option>
-        </select>
-        <select [value]="commitments.stateFilter()" (change)="onState($event)" [attr.aria-label]="ui.commitmentFilterOpen">
+        </vc-select>
+        <vc-select
+          size="sm"
+          [ariaLabel]="ui.commitmentFilterOpen"
+          [value]="commitments.stateFilter()"
+          (valueChange)="onState($event)"
+        >
           <option value="open">{{ ui.commitmentFilterOpen }}</option>
           <option value="closed">{{ ui.commitmentFilterClosed }}</option>
           <option value="all">{{ ui.commitmentFilterAll }}</option>
-        </select>
-        <select [value]="commitments.scopeFilter()" (change)="onScope($event)" [attr.aria-label]="ui.commitmentFilterWorkspace">
+        </vc-select>
+        <vc-select
+          size="sm"
+          [ariaLabel]="ui.commitmentFilterWorkspace"
+          [value]="commitments.scopeFilter()"
+          (valueChange)="onScope($event)"
+        >
           <option value="workspace">{{ ui.commitmentFilterWorkspace }}</option>
           <option value="channel">{{ ui.commitmentFilterChannel }}</option>
           <option value="mine">{{ ui.commitmentFilterMine }}</option>
-        </select>
+        </vc-select>
       </div>
       @if (commitments.loading()) {
         <p>{{ ui.loading }}</p>
       } @else if (commitments.error()) {
         <p role="alert">{{ commitments.error() }}</p>
       } @else if (!commitments.items().length) {
-        <p>{{ ui.commitmentEmpty }}</p>
+        <vc-empty-state [title]="ui.commitmentEmpty" [inline]="true" />
       } @else {
         <ul>
           @for (item of commitments.items(); track item.id) {
@@ -94,30 +111,43 @@ import { CommitmentKind } from '../../../core/api/commitment-api.service';
       padding: var(--vc-space-4);
       overflow: auto;
     }
-    .commitment-panel header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--vc-space-2);
-    }
     .commitment-panel h2,
     .commitment-panel h3,
     .commitment-panel p { margin: 0; }
     .commitment-panel h2 { font-size: var(--vc-text-sm); }
     .commitment-panel__hint { color: var(--vc-ink-muted); font-size: var(--vc-text-sm); }
-    .commitment-panel__filters { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
-    .commitment-panel select,
-    .commitment-panel button {
-      font: inherit;
-      color: var(--vc-ink);
+    /* Tres filtros em flex ficavam com 123px, 139px e 138px -- cada select
+       do tamanho do seu rotulo mais comprido -- e o terceiro quebrava para a
+       linha de baixo com uma largura que nao batia com nenhum dos de cima.
+       Numa grelha de colunas iguais eles alinham, e a fila enche. */
+    .commitment-panel__filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+      gap: var(--vc-space-2);
+    }
+    /* Vestia select E button juntos: os tres filtros saiam com 32px, a
+       altura de um botao pequeno, e nao a de um campo. */
+    .commitment-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-2); }
+    /* A linha inteira do item e clicavel. Vinha com a borda e o fundo de um
+       campo, herdados da regra acima: uma lista de decisoes parecia uma lista
+       de caixas de texto. */
+    .commitment-panel li > button {
+      display: grid;
+      gap: var(--vc-space-1);
+      width: 100%;
+      padding: var(--vc-space-2);
+      border: 0;
+      border-radius: var(--vc-radius-row);
       background: transparent;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      padding: 0.3rem 0.5rem;
+      color: var(--vc-ink);
+      font: inherit;
+      text-align: left;
       cursor: pointer;
     }
-    .commitment-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-2); }
-    .commitment-panel li > button { width: 100%; text-align: left; display: grid; gap: 0.15rem; }
+
+    .commitment-panel li > button:hover {
+      background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
+    }
     .commitment-panel__detail { display: grid; gap: var(--vc-space-2); padding: var(--vc-space-2) 0; }
   `,
 })
@@ -125,18 +155,15 @@ export class CommitmentPanel {
   readonly ui = ui;
   readonly commitments = inject(CommitmentStore);
 
-  onKind(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  onKind(value: string): void {
     this.commitments.setKind(value === 'decision' || value === 'action_item' ? value as CommitmentKind : 'all');
   }
 
-  onState(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  onState(value: string): void {
     this.commitments.setState(value === 'open' || value === 'closed' ? value : 'all');
   }
 
-  onScope(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  onScope(value: string): void {
     this.commitments.setScope(value === 'channel' || value === 'mine' ? value : 'workspace');
   }
 

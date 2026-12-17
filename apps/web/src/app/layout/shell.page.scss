@@ -7,7 +7,7 @@
   --shell-gap: 0;
   display: grid;
   grid-template-columns: var(--vc-sidebar-width) 1fr;
-  /* B-072: lock shell to viewport — page must not scroll */
+  // B-072: lock shell to viewport — page must not scroll
   height: 100dvh;
   max-height: 100dvh;
   overflow: hidden;
@@ -20,6 +20,13 @@
    Mesmo predicado de `vc-shell-context:has(aside)` usado mais abaixo. */
 .shell:has(vc-shell-context aside) {
   grid-template-columns: var(--vc-sidebar-width) 1fr var(--vc-context-width);
+}
+
+// Os detalhes do canal sao nomes e trechos curtos, nao mensagens inteiras: a
+// coluna e mais estreita que a da thread, como nos dois desenhos (300 contra
+// 380). O painel que sabe do que precisa ajusta a sua coluna.
+.shell:has(vc-channel-members-panel) {
+  --vc-context-width: 300px;
 }
 
 .shell--sidebar-collapsed {
@@ -43,18 +50,14 @@
 
 .shell__sidebar {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
   gap: var(--vc-space-3);
-  padding: var(--vc-space-3) 0;
+  padding: 0 0 var(--vc-space-3);
   border-right: 1px solid var(--vc-border);
   background: color-mix(in srgb, var(--vc-surface-elevated) 92%, transparent);
   min-height: 0;
   height: 100%;
   overflow: hidden;
-}
-
-.shell__sidebar--no-workspace {
-  grid-template-rows: auto 1fr auto;
 }
 
 .shell--sidebar-collapsed .shell__sidebar {
@@ -71,16 +74,9 @@
   gap: var(--vc-space-1);
 }
 
-.shell__wordmark-short {
+.shell--nav-compact .shell__space-copy,
+.shell--nav-compact .shell__space-chevron {
   display: none;
-}
-
-.shell--nav-compact .shell__wordmark-full {
-  display: none;
-}
-
-.shell--nav-compact .shell__wordmark-short {
-  display: inline;
 }
 
 .shell--nav-compact .shell__brand {
@@ -101,97 +97,112 @@
   font-size: var(--vc-text-xs);
 }
 
-.shell__link-mark {
-  display: none;
-}
-
-.shell--nav-compact .shell__sidebar-links {
-  flex-direction: column;
-  align-items: center;
-}
-
-.shell--nav-compact .shell__link-mark {
-  display: inline;
-}
-
-.shell--nav-compact .shell__link-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.shell--nav-compact .shell__sidebar-links a,
-.shell--nav-compact .shell__sidebar-links button {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: var(--vc-touch);
-  height: var(--vc-touch);
-  padding: 0;
-}
-
+// The top of the rail says which workspace you are in, not which product.
+// data-surface="dark" in the markup keeps the ink legible on the brand fill
+// under a light theme; the invisible border matches the header's, so the two
+// bars end on the same line.
 .shell__brand {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--vc-space-4);
+  gap: var(--vc-space-2);
+  min-height: var(--vc-topbar);
+  padding: 0 var(--vc-space-3);
+  background: var(--vc-surface-brand);
+  border-bottom: 1px solid var(--vc-surface-brand);
 }
 
-.shell__wordmark {
+.shell__space {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--vc-space-2);
   min-width: 0;
-  font-family: var(--vc-font-display);
-  font-weight: 700;
-  font-size: 1.35rem;
-  letter-spacing: -0.03em;
-  color: var(--vc-brand);
+  flex: 1 1 auto;
+  padding: var(--vc-space-1);
+  border-radius: var(--vc-radius-md);
 }
 
+.shell__space-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-brand-raised);
+  font-family: var(--vc-font-body);
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--vc-ink-on-brand);
+  overflow: hidden;
+}
+
+.shell__space-copy {
+  display: grid;
+  min-width: 0;
+}
+
+.shell__space-name {
+  font-family: var(--vc-font-body);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  color: var(--vc-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell__space-current {
+  font-size: var(--vc-text-xs);
+  line-height: 1.35;
+  color: var(--vc-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell__space-chevron {
+  flex: none;
+  color: var(--vc-ink-muted);
+}
+
+// The native select stays the real control — it keeps focus, keyboard and the
+// screen-reader name; the block above is only what the eye reads.
+.shell__space-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.shell__space:focus-within {
+  outline: 2px solid var(--vc-accent);
+  outline-offset: 1px;
+}
+
+// A tenant logo fills the square; without one the initial stands in.
 .shell__brand-logo {
   display: block;
-  height: 1.75rem;
-  width: auto;
-  max-width: 7.5rem;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  padding: 0.15rem;
 }
 
 .shell__brand-logo[hidden] {
   display: none;
 }
 
-.shell__wordmark-full {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.shell__brand-logo:not([hidden]) + .shell__space-initial {
+  display: none;
 }
 
 .shell--nav-compact .shell__brand-logo {
   display: none;
-}
-
-.shell__workspace {
-  display: block;
-  padding: 0 var(--vc-space-4);
-}
-
-.shell__workspace select {
-  width: 100%;
-  min-height: 2.5rem;
-  border-radius: var(--vc-radius-md);
-  border: 1px solid var(--vc-border);
-  background: var(--vc-surface);
-  color: var(--vc-ink);
-  padding: 0 0.75rem;
-  font-weight: 600;
 }
 
 .shell__sidebar-footer {
@@ -201,14 +212,22 @@
   border-top: 1px solid var(--vc-border);
 }
 
+/* 51px num canto onde um item de canal tem 34. A altura nao vinha do
+   min-height de 2.5rem, que o conteudo ja passava: vinha das duas linhas de
+   texto — o nome herdava o corpo da pagina (16px com entrelinha 1.5 = 24) e o
+   status somava 19. Com o corpo do proprio canto — sm para o nome, xs para o
+   status — o cartao desce a 42: nao os 40 de um controle, que duas linhas
+   mais o respiro nao alcancam, mas perto deles e longe dos 51. O min-height
+   serve de piso para quem nao tem status, que so tem a linha do nome. Os
+   quatro valores aqui eram soltos; a escala tem todos. */
 .shell__status {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 0.55rem;
+  gap: var(--vc-space-2);
   width: 100%;
-  min-height: 2.5rem;
-  padding: 0.25rem;
+  min-height: var(--vc-control-height);
+  padding: var(--vc-space-1);
   border: 0;
   background: transparent;
   color: var(--vc-ink);
@@ -223,16 +242,50 @@
 }
 
 .shell__status-name {
+  overflow: hidden;
+  font-size: var(--vc-text-sm);
   font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* Estes dois estiveram num seletor so, e nao podiam: o xs vale no cartao de
+   conta do rodape, e nao vale na barra da conversa, onde ".shell__title p"
+   (classe + tipo) vence ".shell__peer-status" (classe so). O tamanho escrito
+   la foi lido no codigo e nunca medido na tela, onde dava 14px na mesma.
+   Juntos, so dava para ter razao num dos dois. */
 .shell__status-line,
 .shell__peer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vc-space-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--vc-ink-muted);
-  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.shell__status-line {
+  font-size: var(--vc-text-xs);
+}
+
+/* Sem font-size proprio: quem o da e ".shell__title p", com o mesmo sm dos
+   rotulos a volta. Declarar aqui seria escrever uma regra que perde. */
+
+/* O ponto e aria-hidden: a palavra ao lado e que o leitor de tela anuncia.
+   Quem nao separa um verde de um cinzento le a palavra na mesma. */
+.shell__peer-dot {
+  flex: 0 0 auto;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--vc-ink-muted);
+}
+
+.shell__peer-dot--online {
+  background: var(--vc-presence-online);
 }
 
 .shell__peer-status,
@@ -246,6 +299,9 @@
   gap: 0.5rem;
 }
 
+/* "Ver perfil" media 16px e tinha a cor dos rotulos de 14px a volta: uma
+   acao vestida de legenda, maior que o texto que a cercava, sem alvo de
+   clique e sem sinal nenhum de que se podia carregar nela. */
 .shell__peer-profile,
 .shell__peer-actions button {
   border: 0;
@@ -253,50 +309,26 @@
   color: var(--vc-ink-muted);
   cursor: pointer;
   font: inherit;
+  font-size: var(--vc-text-sm);
   padding: 0;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+  text-underline-offset: 3px;
 }
 
-.shell__sidebar-links {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--vc-space-1);
-  min-width: 0;
+.shell__peer-profile:hover,
+.shell__peer-actions button:hover {
+  color: var(--vc-ink);
+  text-decoration-color: currentcolor;
 }
 
-.shell__sidebar-links a,
-.shell__sidebar-links button {
-  display: flex;
-  align-items: center;
-  min-height: 2rem;
-  min-width: 0;
-  border: 0;
+.shell__peer-profile:focus-visible,
+.shell__peer-actions button:focus-visible {
+  outline: 2px solid var(--vc-brand);
+  outline-offset: 3px;
   border-radius: var(--vc-radius-sm);
-  background: transparent;
-  color: var(--vc-ink-muted);
-  cursor: pointer;
-  font-weight: 500;
-  padding: var(--vc-space-1) var(--vc-space-2);
-  text-align: start;
 }
 
-.shell__link-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 960px) {
-  .shell__sidebar-links a,
-  .shell__sidebar-links button {
-    min-height: var(--vc-touch);
-  }
-}
-
-.shell__sidebar-links a.is-active,
-.shell__sidebar-links a:hover,
-.shell__sidebar-links button:hover,
 .shell__status:hover,
 .shell__peer-actions button:hover {
   color: var(--vc-brand);
@@ -312,7 +344,7 @@
   background: color-mix(in srgb, var(--vc-surface) 88%, transparent);
 }
 
-/* Angular hosts between flex children — keep header/banner fixed, timeline fills */
+// Angular hosts between flex children — keep header/banner fixed, timeline fills
 .shell__main > vc-connection-banner,
 .shell__main > vc-update-banner,
 .shell__main > .shell__header,
@@ -333,6 +365,35 @@
     var(--vc-chat-wallpaper, none);
   background-size: cover;
   background-position: center;
+}
+
+// Brand watermark: the symbol once, out of the reading path, at 3%. It is the
+// default texture of the conversation; a chosen wallpaper replaces it.
+.shell__conversation::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.03;
+  background-image: url('/assets/images/logo/logo-moblie-white.png');
+  background-repeat: no-repeat;
+  background-position: right -5rem top -3rem;
+  background-size: 20rem auto;
+}
+
+html:not([data-theme='dark']) .shell__conversation::after {
+  background-image: url('/assets/images/logo/logo-mobile-black.png');
+  opacity: 0.04;
+}
+
+html[data-wallpaper] .shell__conversation::after {
+  content: none;
+}
+
+.shell__conversation > * {
+  position: relative;
+  z-index: 1;
 }
 
 .shell__conversation > vc-timeline {
@@ -367,21 +428,28 @@
   position: relative;
   z-index: var(--vc-z-dropdown);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--vc-space-2) var(--vc-space-3);
-  padding: var(--vc-space-3) var(--vc-space-4);
+  // Eight, not twelve: the title and its member count then fit inside
+  // --vc-topbar, so this bar and the rail's brand block end on one line.
+  padding: var(--vc-space-2) var(--vc-space-4);
   border-bottom: 1px solid var(--vc-border);
-  min-height: 4rem;
+  min-height: var(--vc-topbar);
   min-width: 0;
 }
 
+// Nome, tipo e estado sao a mesma informacao: quem e esta conversa. Em coluna,
+// a barra de uma conversa privada chegava a 127px — "@Bob", "Mensagem direta",
+// "Ver perfil" e "Offline" um debaixo do outro, cada um numa linha, enquanto a
+// busca e as acoes ao lado mediam 38. Em linha cabem nos mesmos 56px de um
+// canal, e so quebram quando a descricao e longa demais para caber.
 .shell__title {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--vc-space-1);
-  /* OPS-E2E-B098: never collapse to 0 — Playwright treats a 0×n h1 as hidden. */
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--vc-space-1) var(--vc-space-3);
+  // OPS-E2E-B098: never collapse to 0 — Playwright treats a 0×n h1 as hidden.
   min-width: 6.5rem;
   flex: 1 1 12rem;
 }
@@ -391,10 +459,13 @@
   max-width: 100%;
 }
 
+// The channel name is the page's headline: display face, 20px, as drawn.
 .shell__title h1 {
   margin: 0;
-  font-size: var(--vc-text-lg);
-  line-height: var(--vc-leading-tight);
+  font-family: var(--vc-font-display);
+  font-size: var(--vc-text-xl);
+  letter-spacing: -0.01em;
+  line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -409,295 +480,9 @@
   text-overflow: ellipsis;
 }
 
-.shell__dm-menu {
-  display: flex;
-  align-items: center;
-  gap: 0.1rem;
-}
+/* Encolhia o botao do sistema a mao: 29.6px de altura e 13.1px de corpo,
+   nenhum dos dois da escala. O size="sm" do proprio botao faz isso agora. */
 
-.shell__dm-slot {
-  position: relative;
-}
-
-.shell__dm-popover {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  right: 0;
-  z-index: var(--vc-z-dropdown);
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  width: min(20rem, 82vw);
-  max-height: min(22rem, 56vh);
-  overflow: hidden;
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-elevated);
-  box-shadow: var(--vc-shadow-soft);
-  padding: 0.55rem;
-  animation: shell-search-in 160ms ease-out;
-}
-
-.shell__dm-popover-title {
-  margin: 0.1rem 0.15rem 0;
-  color: var(--vc-ink);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.shell__dm-popover-warn {
-  margin: 0 0.15rem;
-  color: var(--vc-ink-muted);
-  font-size: 0.78rem;
-  line-height: 1.4;
-}
-
-.shell__dm-popover-list {
-  min-height: 0;
-  overflow: auto;
-}
-
-.shell__dm-popover-empty {
-  margin: 0;
-  padding: 0.5rem 0.7rem;
-  color: var(--vc-ink-muted);
-  font-size: 0.82rem;
-}
-
-.shell__dm-popover-item {
-  display: block;
-  width: 100%;
-  border: 0;
-  border-radius: var(--vc-radius-sm);
-  background: transparent;
-  color: var(--vc-ink);
-  text-align: left;
-  padding: 0.5rem 0.7rem;
-  cursor: pointer;
-  font: inherit;
-}
-
-.shell__dm-popover-item:hover,
-.shell__dm-popover-item:focus-visible {
-  background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
-  outline: none;
-}
-
-.shell__dm-popover--form {
-  width: min(16.5rem, 82vw);
-  padding: 0.7rem 0.75rem;
-  gap: 0.55rem;
-}
-
-.shell__dm-popover form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  margin: 0;
-}
-
-.shell__dm-popover form vc-input {
-  display: block;
-}
-
-.shell__dm-popover form ::ng-deep .vc-field__control {
-  min-height: 2.1rem;
-  padding: 0.4rem 0.7rem;
-  background: var(--vc-surface);
-}
-
-.shell__dm-popover-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.35rem;
-}
-
-.shell__dm-popover-footer ::ng-deep .vc-btn {
-  min-height: 1.85rem;
-  padding: 0.25rem 0.75rem;
-  font-size: 0.82rem;
-}
-
-.shell__dm-danger {
-  min-height: 1.85rem;
-  padding: 0.25rem 0.75rem;
-  border: 0;
-  border-radius: var(--vc-radius-md);
-  background: color-mix(in srgb, var(--vc-danger) 16%, var(--vc-surface-elevated));
-  color: var(--vc-danger);
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.shell__dm-danger:hover,
-.shell__dm-danger:focus-visible {
-  background: color-mix(in srgb, var(--vc-danger) 24%, var(--vc-surface-elevated));
-  outline: none;
-}
-
-.shell__search {
-  position: relative;
-  flex: 0 1 min(22rem, 42vw);
-  width: min(22rem, 42vw);
-  min-width: 10rem;
-  max-width: min(22rem, 42vw);
-}
-
-.shell__search[hidden] {
-  display: none !important;
-}
-
-.shell__search.is-open .shell__search-panel,
-.shell__search.is-focused .shell__search-panel {
-  animation: shell-search-in 160ms ease-out;
-}
-
-.shell__search-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.35rem;
-}
-
-.shell__search-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  border: 1px solid var(--vc-border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--vc-brand) 10%, var(--vc-surface));
-  color: var(--vc-ink);
-  font-size: 0.75rem;
-  padding: 0.15rem 0.5rem;
-  cursor: pointer;
-}
-
-.shell__search-panel {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  right: 0;
-  z-index: var(--vc-z-dropdown);
-  width: min(28rem, 86vw);
-  max-height: min(28rem, 62vh);
-  overflow: auto;
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-elevated);
-  box-shadow: var(--vc-shadow-soft);
-  padding: 0.35rem;
-}
-
-.shell__search-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.35rem;
-  padding: 0.25rem 0.35rem 0.45rem;
-}
-
-.shell__search-toggles {
-  display: flex;
-  gap: 0.2rem;
-}
-
-.shell__search-toggle {
-  border: 1px solid var(--vc-border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--vc-ink-muted);
-  font-size: 0.72rem;
-  padding: 0.15rem 0.5rem;
-  cursor: pointer;
-}
-
-.shell__search-toggle.is-active {
-  background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
-  color: var(--vc-ink);
-}
-
-.shell__search-hint,
-.shell__search-group {
-  margin: 0.15rem 0.4rem;
-  color: var(--vc-ink-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.shell__search-more {
-  display: block;
-  width: calc(100% - 0.7rem);
-  margin: 0.35rem;
-  border: 0;
-  border-radius: var(--vc-radius-sm);
-  background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
-  color: var(--vc-ink);
-  padding: 0.45rem 0.7rem;
-  cursor: pointer;
-}
-
-.shell__search-hit-body mark {
-  background: color-mix(in srgb, var(--vc-brand) 28%, transparent);
-  color: inherit;
-  padding: 0 0.1em;
-}
-
-.shell__search-status {
-  margin: 0;
-  padding: 0.65rem 0.75rem;
-  color: var(--vc-ink-muted);
-  font-size: 0.86rem;
-}
-
-.shell__search-hit {
-  display: grid;
-  gap: 0.2rem;
-  width: 100%;
-  border: 0;
-  border-radius: var(--vc-radius-sm);
-  background: transparent;
-  color: var(--vc-ink);
-  text-align: left;
-  padding: 0.55rem 0.7rem;
-  cursor: pointer;
-}
-
-.shell__search-hit:hover,
-.shell__search-hit:focus-visible {
-  background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
-  outline: none;
-}
-
-.shell__search-hit-meta {
-  font-size: 0.75rem;
-  color: var(--vc-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.shell__search-hit-body {
-  font-size: 0.9rem;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-@keyframes shell-search-in {
-  from {
-    opacity: 0;
-    transform: translateY(-0.2rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 
 .shell__actions {
   display: flex;
@@ -712,20 +497,19 @@
 .shell__dnd-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
   background: color-mix(in srgb, var(--vc-ink) 8%, var(--vc-surface));
   color: var(--vc-ink-muted);
   font: inherit;
   font-size: 0.76rem;
-  padding: 0.25rem 0.6rem;
+  padding: 0.25rem 0.5rem;
   cursor: pointer;
 }
 
 .shell__dnd-pill:focus-visible {
   outline: none;
-  box-shadow: var(--vc-focus-ring);
 }
 
 .shell__dnd-pill span {
@@ -739,8 +523,8 @@
 
 .shell__hint {
   margin: 0;
-  padding: 0.45rem var(--vc-space-4);
-  font-size: 0.82rem;
+  padding: 0.5rem var(--vc-space-4);
+  font-size: var(--vc-text-sm);
   color: var(--vc-warning);
   border-bottom: 1px solid var(--vc-border);
 }
@@ -755,7 +539,7 @@
   font: inherit;
   font-size: 0.82rem;
   text-align: left;
-  padding: 0.45rem var(--vc-space-4);
+  padding: 0.5rem var(--vc-space-4);
   cursor: pointer;
 }
 
@@ -764,6 +548,9 @@
 }
 
 .shell__member-count {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-2);
   margin: 0;
   padding: 0;
   border: 0;
@@ -775,42 +562,24 @@
   text-align: start;
 }
 
+// Who is in here, as faces first and a number second: the overlap says
+// "a group" at a glance, which a count alone never does.
+.shell__member-faces {
+  display: flex;
+}
+
+.shell__member-faces vc-avatar + vc-avatar {
+  margin-left: -0.5rem;
+}
+
+.shell__member-faces vc-avatar {
+  border-radius: var(--vc-radius-full);
+  box-shadow: 0 0 0 1px var(--vc-surface);
+}
+
 .shell__member-count:hover,
 .shell__member-count:focus-visible {
   color: var(--vc-brand);
-}
-
-.shell__context {
-  display: flex;
-  flex-direction: column;
-  border-left: 1px solid var(--vc-border);
-  background: var(--vc-surface-elevated);
-  min-height: 0;
-  min-width: 0;
-  height: 100%;
-  overflow: hidden;
-}
-
-.shell__context--scroll {
-  padding: var(--vc-space-4);
-  overflow: auto;
-}
-
-.shell__context > vc-thread-panel,
-.shell__context > vc-pins-panel,
-.shell__context > vc-saved-panel,
-.shell__context > vc-channel-members-panel,
-.shell__context > vc-notification-preferences-panel {
-  flex: 1 1 auto;
-  min-height: 0;
-  min-width: 0;
-}
-
-.shell__context header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--vc-space-4);
 }
 
 vc-shell-context:not(:has(aside)) { display: none; }
@@ -822,22 +591,7 @@ vc-shell-context:has(aside) {
   height: 100%;
 }
 
-.shell__context h2 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.shell__context p {
-  margin: 0 0 0.75rem;
-  line-height: 1.45;
-}
-
-.shell__context .muted {
-  color: var(--vc-ink-muted);
-  font-size: 0.88rem;
-}
-
-/* UX-003: overlay rail on narrow viewports (aligned with SHELL_NARROW_MEDIA_QUERY). */
+// UX-003: overlay rail on narrow viewports (aligned with SHELL_NARROW_MEDIA_QUERY).
 @media (max-width: 960px) {
   .shell,
   .shell:has(vc-shell-context aside),
@@ -869,21 +623,7 @@ vc-shell-context:has(aside) {
     box-shadow: var(--vc-shadow-soft);
   }
 
-  .shell__search {
-    order: 5;
-    flex: 1 1 100%;
-    width: 100%;
-    max-width: none;
-    min-width: 0;
-  }
-
-  .shell__search-panel {
-    left: 0;
-    right: 0;
-    width: 100%;
-  }
-
-  /* Keep channel title readable; AI actions are secondary on narrow. */
+  // Keep channel title readable; AI actions are secondary on narrow.
   .shell__actions > vc-summarize-button,
   .shell__actions > vc-suggest-reply-button {
     display: none;

@@ -28,13 +28,19 @@ export class ComposerSchedule {
   readonly mode = signal(false);
   readonly at = signal('');
   readonly zone = signal(browserTimeZone());
+  /* Sem data escolhida nao ha nada a dizer sobre quando a mensagem sai. O
+     fallback era ui.composerTimeZone — o nome de um campo, nao uma frase de
+     ajuda —, e enquanto isso vivia num <p> solto ninguem reparava. Ligado ao
+     campo, virou "Fuso horario" escrito duas vezes seguidas: uma como ajuda
+     do campo de data, outra como rotulo do campo de baixo. O mesmo computed
+     existe no thread-panel, e la o fallback sempre foi outro. */
   readonly hint = computed(() =>
     this.at()
       ? fillTemplate(ui.composerScheduleDelay, {
           when: this.at().replace('T', ' '),
           zone: this.zone(),
         })
-      : ui.composerTimeZone,
+      : '',
   );
   private scheduleKey: string | null = null;
 

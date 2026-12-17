@@ -19,11 +19,13 @@ import {
 import { SlashCommandsService } from '../composer/slash-commands.service';
 import { ui } from '../../../core/i18n/strings';
 import { pluralCount } from '../../../core/i18n/format';
+import { Button } from '../../../shared/ui/button/button';
+import { Input as VcInput } from '../../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-command-palette',
   standalone: true,
-  imports: [CdkTrapFocus],
+  imports: [Button, CdkTrapFocus, VcInput],
   template: `
     @if (palette.paletteOpen()) {
       <div class="cp-backdrop" (click)="closePalette()"></div>
@@ -37,21 +39,19 @@ import { pluralCount } from '../../../core/i18n/format';
         [cdkTrapFocusAutoCapture]="true"
       >
         <h2 id="cp-title" class="cp__title">{{ ui.paletteTitle }}</h2>
-        <label class="cp__search">
-          <span class="vc-sr-only">{{ ui.paletteFilter }}</span>
-          <input
-            #queryInput
-            type="search"
-            [value]="query()"
-            (input)="onQuery($event)"
-            (keydown)="onQueryKeydown($event)"
-            [placeholder]="ui.palettePlaceholder"
-            autocomplete="off"
-            autofocus
-            cdkFocusInitial
-            data-testid="command-palette-query"
-          />
-        </label>
+        <vc-input
+          #queryInput
+          class="cp__search"
+          type="search"
+          [ariaLabel]="ui.paletteFilter"
+          [value]="query()"
+          (valueChange)="query.set($event)"
+          (keydown)="onQueryKeydown($event)"
+          [placeholder]="ui.palettePlaceholder"
+          autocomplete="off"
+          [focusInitial]="true"
+          testId="command-palette-query"
+        />
         <p class="cp__live vc-sr-only" aria-live="polite">{{ liveMessage() }}</p>
         <div class="cp__results" role="listbox" [attr.aria-label]="ui.paletteResults">
           @for (group of groups(); track group.kind) {
@@ -102,7 +102,7 @@ import { pluralCount } from '../../../core/i18n/format';
       >
         <header class="cp__sheet-head">
           <h2 id="cp-sheet-title">{{ ui.paletteShortcutsTitle }}</h2>
-          <button type="button" class="cp__ghost" (click)="closeSheet()" [attr.aria-label]="ui.close">×</button>
+          <vc-button variant="ghost" size="sm" (click)="closeSheet()" [ariaLabel]="ui.close">×</vc-button>
         </header>
         <ul class="cp__sheet-list">
           @for (row of shortcuts; track row.combo) {
@@ -119,12 +119,12 @@ import { pluralCount } from '../../../core/i18n/format';
     .cp-backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 45%, transparent);
-      z-index: 60;
+      background: var(--vc-scrim);
+      z-index: var(--vc-z-modal);
     }
     .cp {
       position: fixed;
-      z-index: 61;
+      z-index: calc(var(--vc-z-modal) + 1);
       top: 14vh;
       left: 50%;
       transform: translateX(-50%);
@@ -132,12 +132,12 @@ import { pluralCount } from '../../../core/i18n/format';
       max-height: min(32rem, 72vh);
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
-      padding: 0.9rem 1rem 0.75rem;
+      gap: var(--vc-space-3);
+      padding: var(--vc-space-4) 1rem 0.75rem;
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
       border: 1px solid var(--vc-border);
-      box-shadow: 0 16px 48px color-mix(in srgb, var(--vc-ink) 22%, transparent);
+      box-shadow: var(--vc-shadow-overlay);
       animation: cp-in var(--vc-dur-fast) var(--vc-ease-out);
     }
     .cp--sheet {
@@ -173,16 +173,11 @@ import { pluralCount } from '../../../core/i18n/format';
       justify-content: space-between;
       gap: 0.5rem;
     }
-    .cp__search input {
-      width: 100%;
-      box-sizing: border-box;
-      min-height: 2.5rem;
-      padding: 0.55rem 0.8rem;
-      border-radius: var(--vc-radius-md);
-      border: 1px solid var(--vc-border);
-      background: var(--vc-surface);
-      color: var(--vc-ink);
-      font: inherit;
+    /* O campo da paleta era refeito a mao. E a peca: a borda, o fundo e a
+       altura vem de la, e a paleta so diz que ele ocupa a linha. */
+    .cp__search {
+      display: block;
+      inline-size: 100%;
     }
     .cp__results {
       overflow: auto;
@@ -190,7 +185,7 @@ import { pluralCount } from '../../../core/i18n/format';
       max-height: 20rem;
     }
     .cp__group {
-      margin: 0.55rem 0 0.25rem;
+      margin: var(--vc-space-2) 0 0.25rem;
       font-size: 0.75rem;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -202,7 +197,7 @@ import { pluralCount } from '../../../core/i18n/format';
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.5rem 0.6rem;
+      padding: 0.5rem var(--vc-space-2);
       border: 0;
       border-radius: var(--vc-radius-sm);
       background: transparent;
@@ -217,7 +212,7 @@ import { pluralCount } from '../../../core/i18n/format';
     }
     .cp__item-main {
       display: grid;
-      gap: 0.1rem;
+      gap: var(--vc-space-1);
     }
     .cp__item-hint {
       font-size: 0.8rem;
@@ -226,7 +221,7 @@ import { pluralCount } from '../../../core/i18n/format';
     .cp__kbd {
       font-family: var(--vc-font-mono);
       font-size: 0.72rem;
-      padding: 0.1rem 0.35rem;
+      padding: var(--vc-space-1) var(--vc-space-1);
       border: 1px solid var(--vc-border);
       border-radius: 4px;
       color: var(--vc-ink-muted);
@@ -243,7 +238,7 @@ import { pluralCount } from '../../../core/i18n/format';
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.55rem;
+      gap: var(--vc-space-2);
       overflow: auto;
     }
     .cp__sheet-list li {
@@ -251,13 +246,6 @@ import { pluralCount } from '../../../core/i18n/format';
       justify-content: space-between;
       gap: 1rem;
       align-items: baseline;
-    }
-    .cp__ghost {
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font-size: 1.25rem;
-      cursor: pointer;
     }
   `,
 })
@@ -276,7 +264,7 @@ export class CommandPalette {
   readonly query = signal('');
   readonly activeId = signal<string | null>(null);
   readonly shortcuts = SHORTCUT_SHEET;
-  private readonly queryInput = viewChild<ElementRef<HTMLInputElement>>('queryInput');
+  private readonly queryInput = viewChild<VcInput>('queryInput');
   private slashItems = signal<PaletteItem[]>([]);
 
   readonly sourceItems = computed(() => this.buildItems());
@@ -296,7 +284,7 @@ export class CommandPalette {
 
     effect(() => {
       if (!this.palette.paletteOpen()) return;
-      const input = this.queryInput()?.nativeElement;
+      const input = this.queryInput()?.nativeElement();
       if (!input) return;
       queueMicrotask(() => input.focus());
     });
@@ -308,10 +296,6 @@ export class CommandPalette {
         this.activeId.set(first?.id ?? null);
       }
     });
-  }
-
-  onQuery(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
   }
 
   setActive(id: string): void {

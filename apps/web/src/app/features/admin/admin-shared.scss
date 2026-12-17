@@ -1,45 +1,109 @@
-.admin-table-wrap {
-  overflow-x: auto;
+/* .admin-table e .admin-table-wrap mudaram-se para styles/_controls.scss,
+   onde moram as regras da tabela do sistema: eram duas definicoes quase
+   iguais da mesma coisa, e agora as duas classes apontam para o mesmo
+   conjunto. O que o admin tinha a mais — thead pegajoso, zebra, realce ao
+   passar o rato, e a altura maxima com rolagem propria — foi junto. */
+/* A saude do workspace, linha a linha: o nome a esquerda, o resultado a
+   direita, e a explicacao — quando ha — embaixo do nome. */
+.diag__checks {
+  display: grid;
+  gap: 0;
+  margin: var(--vc-space-2) 0 0;
+  padding: 0;
+  list-style: none;
   border: 1px solid var(--vc-border);
   border-radius: var(--vc-radius-md);
-  background: var(--vc-surface-elevated);
+  overflow: hidden;
 }
 
-.admin-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.88rem;
-}
-
-.admin-table thead {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--vc-surface-elevated);
-}
-
-.admin-table th,
-.admin-table td {
-  text-align: left;
+.diag__check {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 var(--vc-space-3);
   padding: var(--vc-space-2) var(--vc-space-3);
-  border-bottom: 1px solid var(--vc-border);
-  vertical-align: middle;
 }
 
-.admin-table tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--vc-ink) 2%, transparent);
+.diag__check + .diag__check {
+  border-block-start: 1px solid var(--vc-border);
 }
 
-.admin-table tbody tr:hover {
-  background: color-mix(in srgb, var(--vc-brand) 6%, transparent);
+.diag__code {
+  font-family: var(--vc-font-mono);
+  font-size: var(--vc-text-sm);
+  color: var(--vc-ink);
 }
 
-.admin-table th {
+.diag__status {
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
   color: var(--vc-ink-muted);
-  font-weight: 600;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+}
+
+/* Um resultado que pede acao nao pode ler igual a um que nao pede. */
+.diag__check[data-status='Fail'] .diag__status {
+  color: var(--vc-danger);
+}
+
+.diag__check[data-status='Warn'] .diag__status {
+  color: var(--vc-warning);
+}
+
+.diag__note {
+  grid-column: 1 / -1;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-xs);
+}
+
+/* A tela em que se confere um bot antes de publica-lo. */
+.admin-review__label {
+  margin: var(--vc-space-4) 0 var(--vc-space-1);
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+}
+
+.admin-review__prompt {
+  margin: 0;
+  padding: var(--vc-space-3);
+  max-block-size: 18rem;
+  overflow: auto;
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-sunken);
+  color: var(--vc-ink);
+  font: inherit;
+  /* As quebras que a pessoa escreveu continuam onde ela as pos; as linhas
+     longas dobram, em vez de fugirem para a direita. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-review__specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-1) var(--vc-space-6);
+  margin: var(--vc-space-3) 0 0;
+}
+
+.admin-review__specs div {
+  display: flex;
+  gap: var(--vc-space-2);
+}
+
+.admin-review__specs dt {
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+}
+
+.admin-review__specs dd {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+}
+
+.developer__tabs {
+  margin-block: var(--vc-space-3) var(--vc-space-2);
 }
 
 .admin-filters {
@@ -52,60 +116,91 @@
 
 .admin-filters__field {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--vc-space-1);
   min-width: 10rem;
 }
 
+/* O rotulo de um campo e o mesmo no app e no admin: 14px e peso 500, como em
+   .vc-field. Aqui vinha 0.78rem e peso 600 — menor e mais pesado —, e o mesmo
+   produto falava com duas vozes conforme a pagina. */
 .admin-filters__field span {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
   color: var(--vc-ink-muted);
 }
 
-.admin-filters__field input,
-.admin-filters__field select {
-  min-height: var(--vc-control-height);
-  padding: var(--vc-space-2) var(--vc-space-3);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-sm);
-  background: var(--vc-surface);
-  color: var(--vc-ink);
-  font: inherit;
-}
+/* Aqui viviam tres regras a vestir campos crus, e tres comentarios a contar
+   as voltas que elas custaram: a exclusao de checkbox e radio, que sem ela
+   saiam esticados a 40px; o textarea esquecido pelo seletor, que ficava sem
+   borda ao lado de campos vestidos; o raio e o fundo que divergiam do
+   .vc-field. Nenhuma dessas perguntas se faz a uma peca: ela sabe o que e um
+   checkbox, o que e um textarea, e de onde vem o seu raio. Os campos destes
+   filtros sao agora vc-input, vc-select e vc-textarea, e esta classe so diz
+   onde cada um fica. */
 
 .admin-form {
   display: grid;
-  gap: var(--vc-space-3);
-  max-width: 36rem;
+  gap: var(--vc-space-4);
+  max-width: 48rem;
   margin: 0;
 }
 
 .admin-form label {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--vc-space-1);
   min-width: 0;
   color: var(--vc-ink-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
 }
 
-.admin-form input,
-.admin-form select,
-.admin-form textarea {
-  width: 100%;
-  min-height: var(--vc-control-height);
-  padding: var(--vc-space-2) var(--vc-space-3);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-sm);
+/* E aqui o mesmo, com a sua propria historia: a aparencia valia so para o
+   textarea, e nove campos de "Fontes de bots" e "Servidores MCP" apareciam
+   como caixas cruas do navegador -- ninguem reparava, porque as duas paginas
+   vivem atras de uma flag desligada. Um campo que se veste sozinho nao tem
+   paginas onde se esqueceram dele. */
+
+/* Um bloco dentro de um formulario: diz de que trata o grupo de campos que
+   se segue. Seis a oito campos empilhados numa coluna so sao uma parede, e
+   quem a le nao sabe onde um assunto acaba e outro comeca. */
+.admin-bloco {
+  /* E um fieldset: o h3 dentro dele nomeia o grupo, e o navegador nao lhe
+     da moldura nenhuma por conta propria. Zerar e preciso porque o default
+     de um fieldset traz borda e margem laterais que ninguem pediu. */
+  margin: 0;
+  display: grid;
+  gap: var(--vc-space-3);
+  min-width: 0;
+  padding: var(--vc-space-4);
+  border: 1px solid var(--vc-border-subtle);
+  border-radius: var(--vc-radius-lg);
   background: var(--vc-surface);
-  color: var(--vc-ink);
-  font: inherit;
-  font-weight: 400;
 }
 
-.admin-form textarea {
-  min-height: 6rem;
-  resize: vertical;
+.admin-bloco > h3 {
+  margin: 0;
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vc-ink-muted);
+}
+
+/* Dois campos por linha quando ha espaco: um campo de 36rem para guardar
+   "Audience" promete uma resposta que nunca vem. */
+.admin-bloco--par {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  align-items: start;
+}
+
+/* O titulo, uma escolha e um textarea ocupam a linha toda: uma caixa de
+   marcar a disputar coluna com dois campos quebra o rotulo em duas linhas e
+   fica alinhada pelo topo, longe do texto a que pertence. */
+.admin-bloco--par > h3,
+.admin-bloco--par > .vc-choice,
+.admin-bloco--par > p,
+.admin-bloco--par > vc-textarea {
+  grid-column: 1 / -1;
 }
 
 .admin-panel {
@@ -126,15 +221,52 @@
 }
 
 .admin-panel__lead {
-  margin: 0.35rem 0 0.9rem;
+  margin: var(--vc-space-1) 0 var(--vc-space-4);
   color: var(--vc-ink-muted);
   font-size: 0.9rem;
   max-width: 62ch;
 }
 
-.admin-empty {
+/* "Nao tem nada aqui" tem de soar igual nos dois lados do produto: estes
+   valores sao os do modo discreto de vc-empty-state, que e a referencia. O
+   admin diz isso em 25 paginas por esta classe, e troca-las por componente
+   nao mudaria um pixel do resultado. */
+/* A classe .admin-empty marcava cinco coisas diferentes nas 24 paginas do
+   admin: o vazio de uma lista, o "carregando", o erro de carga, uma dica de
+   formulario e — em tres lugares — o titulo de uma secao. Quem lia com leitor
+   de tela nao tinha cabecalho naquelas secoes, e o erro de carga chegava com o
+   mesmo peso de "ainda nao ha nada". Cada uma tem agora o seu lugar: o vazio
+   usa o vc-empty-state, o erro usa .admin-error, o sucesso .admin-feedback, o
+   titulo .admin-section, e o que sobra — dica, aviso, conteudo — mora aqui. */
+.admin-note {
   margin: 0;
   color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+}
+
+/* Carregar nao e estar vazio: o texto se anuncia a quem usa leitor de tela, e
+   pisca de leve para dizer que a tela ainda esta trabalhando. */
+.admin-loading {
+  margin: 0;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  animation: admin-loading-pulse 1.4s var(--vc-ease-out) infinite;
+}
+
+@keyframes admin-loading-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-loading {
+    animation: none;
+  }
 }
 
 .admin-feedback {
@@ -157,10 +289,23 @@
 }
 
 .admin-btn {
-  min-height: var(--vc-control-height);
-  padding: var(--vc-space-2) var(--vc-space-3);
+  /* Media 42px: a entrelinha de 24, mais 16 de padding e 2 de borda, ja
+     passava do min-height de 40 e o token nunca entrava em acao. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vc-space-2);
+  height: var(--vc-control-height);
+  padding: 0 var(--vc-space-3);
   border: 1px solid var(--vc-brand);
-  border-radius: var(--vc-radius-sm);
+  /* Lado a lado com os campos na barra de filtros, e o vc-button do app ja usa
+     este raio. */
+  border-radius: var(--vc-radius-md);
+  /* Num grid de uma coluna o botao esticava ate a borda: "Re-encriptar para
+     versao ativa" com 992px de largura, e "Salvar rascunho" com 576. A largura
+     de um botao vem do seu rotulo, nao da coluna em que ele caiu. Em flex esta
+     linha nao faz nada; so impede o esticamento onde ele acontecia. */
+  justify-self: start;
   background: var(--vc-brand);
   color: var(--vc-on-brand);
   font-weight: 600;
@@ -175,8 +320,8 @@
 
 .admin-chip {
   display: inline-block;
-  margin: 0 0.35rem 0.2rem 0;
-  padding: 0.1rem 0.45rem;
+  margin: 0 var(--vc-space-1) var(--vc-space-1) 0;
+  padding: var(--vc-space-1) var(--vc-space-2);
   border-radius: var(--vc-radius-md);
   background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
   color: var(--vc-ink);
@@ -216,3 +361,113 @@
     max-width: none;
   }
 }
+
+/* Configuracoes tem 4.600px de altura e 15 secoes, e nenhuma delas tinha
+   estilo: .settings__section, .settings__section-title e .settings__block-title
+   estavam escritas no HTML mas so definidas em content-audit-panel.scss, que o
+   Angular encapsula noutro componente. Os titulos cairam no padrao do
+   navegador — H2 com 16,8px e H3 com 14,72px, mesmo peso, mesma cor — entao um
+   grupo e um subgrupo dele diferiam por dois pixels, e as secoes nao tinham
+   separacao alguma. Daqui sai a hierarquia que a pagina sempre descreveu. */
+.settings__section {
+  display: grid;
+  gap: var(--vc-space-3);
+  margin-top: var(--vc-space-8);
+  padding-top: var(--vc-space-6);
+  border-top: 1px solid var(--vc-border-subtle);
+}
+
+.settings__section:first-of-type {
+  margin-top: var(--vc-space-4);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.settings__section-head {
+  display: grid;
+  gap: var(--vc-space-1);
+}
+
+.settings__section-title {
+  margin: 0;
+  font-family: var(--vc-font-display);
+  font-size: var(--vc-text-xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Um bloco e parte de uma secao, e tem de parecer: menor que o titulo dela,
+   discreto, e nao do tamanho do texto corrido ao lado. */
+.settings__block-title {
+  margin: var(--vc-space-4) 0 0;
+  color: var(--vc-ink-muted);
+  font-family: var(--vc-font-body);
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.settings__block-head {
+  display: grid;
+  gap: var(--vc-space-1);
+}
+
+.settings__section-desc {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  line-height: 1.5;
+}
+
+.settings__fields {
+  display: grid;
+  gap: var(--vc-space-3);
+}
+
+.settings__field {
+  display: grid;
+  gap: var(--vc-space-1);
+  min-inline-size: 0;
+}
+
+/* Aqui estava a aparencia dos campos desta pagina, escrita a mao por seletor
+   de elemento: altura, padding, borda, raio, fundo. Vinte e seis campos
+   passaram a vc-input, que ja traz tudo isso e mais o que faltava — hint,
+   erro, required, o id que liga o rotulo ao controle. A pagina fica so com
+   a largura, que e decisao sua. */
+
+/* A largura de um campo vinha do container em que o autor o pos, nao do que o
+   campo guarda. .settings__fields e um grid de uma coluna, entao tudo que cai
+   dentro dele estica: "Dias de retencao", cujo maior valor e 3650, ficava com
+   640px, enquanto "Anexos / mensagem", cujo maior valor e 10, ficava com 120 —
+   na mesma pagina, um ao lado do outro. Um campo largo promete uma resposta
+   longa, e oito campos numericos atravessavam a tela para caber quatro
+   digitos. Agora a largura vem do tipo: o maior numero da pagina (10485760)
+   cabe folgado em 9rem. */
+vc-input.settings__field:has(input[type='number']) {
+  flex: 0 1 9rem;
+  /* O min-width de 11rem da regra base vence qualquer max-width — e por CSS,
+     nao por especificidade — entao sem zera-lo o campo nunca encolhe. Era o
+     que mantinha "Tamanho max. (bytes)" em 176px ao lado de irmaos de 144.
+     Com isso a largura vem do tipo, e a classe --narrow do HTML fica a mais. */
+  min-inline-size: 0;
+  max-inline-size: 9rem;
+}
+
+vc-input.settings__field:has(input[type='text']):not(.settings__field--longo),
+vc-input.settings__field:has(input[type='email']) {
+  max-inline-size: 24rem;
+}
+
+/* Enderecos, chaves e segredos sao longos de verdade e ficam com a linha. */
+vc-input.settings__field:has(input[type='url']),
+vc-input.settings__field:has(input[type='password']),
+vc-input.settings__field--longo {
+  flex: 1 1 100%;
+  max-inline-size: none;
+}
+
+/* O textarea desta pagina tinha a mesma aparencia a mao. Nao ha nenhum
+   aqui agora; quando voltar, e vc-textarea. */

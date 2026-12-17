@@ -5,9 +5,9 @@
   </header>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminSettingsLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminSettingsLoadError }}</p>
   } @else {
     @if (!savedEnabled()) {
       <p class="admin-error" role="status">{{ ui.adminContentAuditIndicator }}</p>
@@ -34,13 +34,14 @@
       </label>
       <p class="settings__meta">{{ ui.adminContentAuditWarning }}</p>
       @if (needsConfirm()) {
-        <label class="settings__check">
-          <input type="checkbox" [checked]="confirm()" (change)="onConfirm($event)" />
-          <span>{{ ui.adminContentAuditConfirm }}</span>
-        </label>
+        <vc-checkbox
+          [checked]="confirm()"
+          (changed)="onConfirm($event)"
+          [label]="ui.adminContentAuditConfirm"
+        />
       }
       <button type="submit" class="admin-btn" [disabled]="busy()">
-        {{ busy() ? ui.adminSaving : ui.adminSaveSettings }}
+        {{ busy() ? ui.adminSaving : ui.adminContentAuditSave }}
       </button>
     </form>
 

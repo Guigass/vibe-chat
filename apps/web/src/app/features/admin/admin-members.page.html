@@ -9,22 +9,28 @@
       {{ ui.adminInviteHint }}
     </p>
     <div class="invite__row">
-      <label class="invite__field">
-        <span>{{ ui.adminEmail }}</span>
-        <input name="email" type="email" required autocomplete="email" [disabled]="inviteBusy()" />
-      </label>
-      <label class="invite__field">
-        <span>{{ ui.adminNameOptional }}</span>
-        <input name="displayName" type="text" maxlength="160" autocomplete="name" [disabled]="inviteBusy()" />
-      </label>
-      <label class="invite__field">
-        <span>{{ ui.adminRole }}</span>
-        <select name="role" class="roles__select" [disabled]="inviteBusy()">
-          @for (role of assignableRoles(); track role) {
-            <option [value]="role" [selected]="role === 'Member'">{{ role }}</option>
-          }
-        </select>
-      </label>
+      <vc-input
+        class="invite__field"
+        name="email"
+        type="email"
+        [required]="true"
+        autocomplete="email"
+        [label]="ui.adminEmail"
+        [disabled]="inviteBusy()"
+      />
+      <vc-input
+        class="invite__field"
+        name="displayName"
+        [maxlength]="160"
+        autocomplete="name"
+        [label]="ui.adminNameOptional"
+        [disabled]="inviteBusy()"
+      />
+      <vc-select class="invite__field" name="role" [label]="ui.adminRole" [disabled]="inviteBusy()">
+        @for (role of assignableRoles(); track role) {
+          <option [value]="role" [selected]="role === 'Member'">{{ role }}</option>
+        }
+      </vc-select>
       <button type="submit" class="admin-btn" [disabled]="inviteBusy()">
         {{ inviteBusy() ? ui.adminInviting : ui.adminInvite }}
       </button>
@@ -47,10 +53,14 @@
     <h2 id="departments-heading" class="invite__title">{{ ui.adminDepartments }}</h2>
     <p class="invite__hint">{{ ui.adminDepartmentsLead }}</p>
     <form class="invite__row" (submit)="onDepartmentSubmit($event)">
-      <label class="invite__field">
-        <span>{{ ui.adminDepartmentName }}</span>
-        <input name="name" type="text" maxlength="80" [placeholder]="ui.adminDepartmentNamePh" [disabled]="departmentBusy()" />
-      </label>
+      <vc-input
+        class="invite__field"
+        name="name"
+        [maxlength]="80"
+        [label]="ui.adminDepartmentName"
+        [placeholder]="ui.adminDepartmentNamePh"
+        [disabled]="departmentBusy()"
+      />
       <button type="submit" class="admin-btn" [disabled]="departmentBusy()">{{ ui.adminNewDepartment }}</button>
     </form>
     @if (departmentFeedback(); as feedback) {
@@ -60,32 +70,27 @@
       <p class="admin-error" role="alert">{{ err }}</p>
     }
     @if (departments().length === 0) {
-      <p class="admin-empty">{{ ui.adminDepartmentEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminDepartmentEmpty" />
     } @else {
       @for (group of departments(); track group.id) {
         <article class="dept">
-          <label class="invite__field">
-            <span>{{ ui.adminDepartmentName }}</span>
-            <input
-              type="text"
-              maxlength="80"
-              [value]="group.name"
-              [disabled]="departmentBusy()"
-              (change)="renameDepartment(group, $any($event.target).value)"
-            />
-          </label>
+          <vc-input
+            class="invite__field"
+            [maxlength]="80"
+            [label]="ui.adminDepartmentName"
+            [value]="group.name"
+            [disabled]="departmentBusy()"
+            (changed)="renameDepartment(group, $event)"
+          />
           <fieldset class="dept__people">
             <legend>{{ ui.adminAssignMembers }}</legend>
             @for (member of members(); track member.userId) {
-              <label class="dept__check">
-                <input
-                  type="checkbox"
-                  [checked]="departmentChecked(group, member.userId)"
-                  [disabled]="departmentBusy()"
-                  (change)="toggleDepartmentMember(group, member.userId, $any($event.target).checked)"
-                />
-                {{ member.displayName }}
-              </label>
+              <vc-checkbox
+                [checked]="departmentChecked(group, member.userId)"
+                [disabled]="departmentBusy()"
+                (changed)="toggleDepartmentMember(group, member.userId, $any($event.target).checked)"
+                [label]="member.displayName"
+              />
             }
           </fieldset>
           <div class="invite__row">
@@ -109,42 +114,44 @@
 }
 
 @if (loading()) {
-  <p class="admin-empty">{{ ui.adminLoadingMembers }}</p>
+  <p class="admin-loading" role="status">{{ ui.adminLoadingMembers }}</p>
 } @else if (loadError()) {
-  <p class="admin-empty">{{ ui.adminMembersLoadError }}</p>
+  <p class="admin-error" role="alert">{{ ui.adminMembersLoadError }}</p>
 } @else {
   <div class="admin-filters" [attr.aria-label]="ui.adminMembersFilters">
-    <label class="admin-filters__field">
-      <span>{{ ui.adminSearch }}</span>
-      <input
-        type="search"
-        [placeholder]="ui.adminSearchMemberPh"
-        [value]="searchQuery()"
-        (input)="searchQuery.set($any($event.target).value)"
-      />
-    </label>
-    <label class="admin-filters__field">
-      <span>{{ ui.adminRole }}</span>
-      <select [value]="roleFilter()" (change)="roleFilter.set($any($event.target).value)">
+    <vc-input
+      class="admin-filters__field"
+      [label]="ui.adminSearch"
+      type="search"
+      [placeholder]="ui.adminSearchMemberPh"
+      [(value)]="searchQuery"
+    />
+    <vc-select
+      class="admin-filters__field"
+      [label]="ui.adminRole"
+      [(value)]="roleFilter"
+    >
         @for (role of roleOptions(); track role) {
           <option [value]="role">{{ role === 'all' ? ui.all : role }}</option>
         }
-      </select>
-    </label>
-    <label class="admin-filters__field">
-      <span>{{ ui.adminStatus }}</span>
-      <select [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+      
+    </vc-select>
+    <vc-select
+      class="admin-filters__field"
+      [label]="ui.adminStatus"
+      [(value)]="statusFilter"
+    >
         <option value="all">{{ ui.all }}</option>
         <option value="active">{{ ui.adminActive }}</option>
         <option value="pending">Pending</option>
-      </select>
-    </label>
+      
+    </vc-select>
   </div>
 
   @if (filteredMembers().length === 0) {
-    <p class="admin-empty">{{ ui.adminMembersEmpty }}</p>
+    <vc-empty-state [inline]="true" [title]="ui.adminMembersEmpty" />
   } @else {
-    <div class="admin-table-wrap">
+    <div class="admin-table-wrap admin-table-wrap--scroll">
       <table class="admin-table" style="min-width: 36rem">
         <thead>
           <tr>
@@ -160,7 +167,7 @@
               <td class="mono">{{ member.email }}</td>
               <td>
                 @if (canEditRole(member)) {
-                  <label class="sr-only" [attr.for]="'role-' + member.userId"
+                  <label class="vc-sr-only" [attr.for]="'role-' + member.userId"
                     >{{ fillTemplate(ui.adminRoleOf, { name: member.displayName }) }}</label
                   >
                   <hlm-select
@@ -193,74 +200,3 @@
     </div>
   }
 }
-
-<style>
-  .invite {
-    margin: 0 0 1.1rem;
-    padding: 1rem;
-  }
-
-  .invite__title {
-    margin: 0;
-    font-size: 0.95rem;
-  }
-
-  .invite__hint {
-    margin: 0.3rem 0 0.75rem;
-    color: var(--vc-ink-muted);
-    font-size: 0.85rem;
-    max-width: 62ch;
-  }
-
-  .dept {
-    display: grid;
-    gap: 0.6rem;
-    margin-top: 0.9rem;
-  }
-
-  .dept__people {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 0.9rem;
-    border: 0;
-    margin: 0;
-    padding: 0;
-  }
-
-  .dept__check {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.85rem;
-  }
-
-  .invite__row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    align-items: flex-end;
-  }
-
-  .invite__field {
-    display: grid;
-    gap: 0.3rem;
-    min-width: 11rem;
-    flex: 1 1 11rem;
-  }
-
-  .invite__field span {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--vc-ink-muted);
-  }
-
-  .invite__field input,
-  .roles__select {
-    padding: 0.4rem 0.55rem;
-    border: 1px solid var(--vc-border);
-    border-radius: var(--vc-radius-sm);
-    background: var(--vc-surface);
-    color: var(--vc-ink);
-    font: inherit;
-  }
-</style>

@@ -1,0 +1,110 @@
+/* ---- Visao geral do admin ----
+   Vinham de um <style> dentro do template, logo sem encapsulamento: valiam
+   para o app inteiro. Nomes como .stat, .meta e .health no escopo global
+   esperam colisao. */
+
+.admin__stats {
+  margin-block-end: var(--vc-space-4);
+}
+
+.admin__stats-title {
+  margin: 0 0 var(--vc-space-2);
+  color: var(--vc-ink-muted);
+  font-family: var(--vc-font-display);
+  font-size: var(--vc-text-xs);
+  font-weight: 560;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.admin__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: var(--vc-space-3);
+  margin-bottom: var(--vc-space-4);
+}
+
+/* Tres cartoes num auto-fill de cinco colunas deixavam duas vagas abertas a
+   direita. Com o seu proprio maximo eles enchem a fila. */
+.admin__grid--three {
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  max-inline-size: 42rem;
+}
+
+.stat {
+  padding: 1rem var(--vc-space-4);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+  display: grid;
+  gap: var(--vc-space-2);
+}
+
+.stat span {
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-xs);
+  font-weight: 500;
+}
+
+.stat strong {
+  font-family: var(--vc-font-display);
+  font-size: 1.65rem;
+  letter-spacing: -0.03em;
+}
+
+.admin__lower {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: var(--vc-space-3);
+}
+
+.health h2,
+.meta h2 {
+  margin: 0 0 var(--vc-space-3);
+  font-size: var(--vc-text-md);
+}
+
+.health ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--vc-space-3);
+}
+
+.health li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.health em {
+  font-style: normal;
+  font-family: var(--vc-font-mono);
+  font-size: var(--vc-text-sm);
+  text-transform: uppercase;
+}
+
+.health em[data-state='up'] {
+  color: var(--vc-success);
+}
+
+.health em[data-state='degraded'] {
+  color: var(--vc-warning);
+}
+
+.health em[data-state='down'] {
+  color: var(--vc-danger);
+}
+
+.admin-build-id {
+  margin: var(--vc-space-1) 0 var(--vc-space-3);
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-xs);
+}
+
+@media (max-width: 720px) {
+  .admin__lower {
+    grid-template-columns: 1fr;
+  }
+}

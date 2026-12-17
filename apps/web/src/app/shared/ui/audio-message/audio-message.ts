@@ -68,10 +68,10 @@ const PLAYBACK_RATES = [1, 1.5, 2] as const;
     .vc-audio {
       display: grid;
       grid-template-columns: auto 1fr auto;
-      gap: 0.55rem;
+      gap: var(--vc-space-2);
       align-items: center;
-      margin-top: 0.35rem;
-      padding: 0.45rem 0.55rem;
+      margin-top: var(--vc-space-1);
+      padding: var(--vc-space-2) var(--vc-space-2);
       border-radius: var(--vc-radius-sm);
       background: color-mix(in srgb, var(--vc-surface) 90%, var(--vc-brand));
       border: 1px solid var(--vc-border);
@@ -85,7 +85,7 @@ const PLAYBACK_RATES = [1, 1.5, 2] as const;
       cursor: pointer;
       font: inherit;
       font-size: 0.82rem;
-      padding: 0.15rem 0.25rem;
+      padding: var(--vc-space-1) 0.25rem;
     }
     .vc-audio__play:disabled,
     .vc-audio__speed:disabled,
@@ -95,7 +95,7 @@ const PLAYBACK_RATES = [1, 1.5, 2] as const;
     }
     .vc-audio__body {
       display: grid;
-      gap: 0.2rem;
+      gap: var(--vc-space-1);
     }
     .vc-audio__wave {
       width: 100%;

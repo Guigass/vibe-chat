@@ -11,11 +11,12 @@ interface SsoProviderView {
   label: string;
   domains: string[];
 }
+import { Input as VcInput } from '../../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-login-page',
   standalone: true,
-  imports: [Button, ThemeToggle, LocaleControl],
+  imports: [Button, LocaleControl, ThemeToggle, VcInput],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })
@@ -30,7 +31,6 @@ export class LoginPage implements OnInit {
   enableDevAuth = environment.enableDevAuth;
   loading = false;
   readonly providers = signal<SsoProviderView[]>([]);
-  readonly domain = signal('');
   readonly ssoUnavailable = signal(false);
   readonly matchedAlias = signal<string | null>(null);
 
@@ -44,14 +44,8 @@ export class LoginPage implements OnInit {
     }
   }
 
-  onDomainInput(event: Event): void {
-    const value = event.target instanceof HTMLInputElement ? event.target.value : '';
-    this.onDomain(value);
-  }
-
   onDomain(value: string): void {
     const domain = domainOf(value);
-    this.domain.set(domain);
     const hits = this.providers().filter((item) => item.domains.includes(domain));
     this.matchedAlias.set(hits.length === 1 ? hits[0].alias : null);
   }

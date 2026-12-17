@@ -4,10 +4,12 @@ import { BridgeView } from '../core/api/bridge-api.service';
 import { ChannelStore } from '../core/services/channel.store';
 import { AuthService } from '../core/auth/auth.service';
 import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
+import { Button } from '../shared/ui/button/button';
 
 @Component({
   selector: 'vc-bridge-banner',
   standalone: true,
+  imports: [Button],
   template: `
     @if (bridge(); as row) {
       <section class="bridge" data-testid="bridge-banner" [attr.data-status]="row.status">
@@ -17,18 +19,18 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
           <div class="bridge__actions">
             @if (row.consentRequired) {
               <p class="bridge__consent">{{ ui.bridgeConsent }}</p>
-              <button type="button" data-testid="bridge-consent" (click)="consent(row)">{{ ui.bridgeConsentAction }}</button>
+              <vc-button variant="ghost" size="sm" testId="bridge-consent" (click)="consent(row)">{{ ui.bridgeConsentAction }}</vc-button>
             }
             @if (row.status === 'active') {
-              <button type="button" data-testid="bridge-pause" (click)="pause(row)">{{ ui.bridgePause }}</button>
+              <vc-button variant="ghost" size="sm" testId="bridge-pause" (click)="pause(row)">{{ ui.bridgePause }}</vc-button>
             }
             @if (row.status === 'paused') {
-              <button type="button" data-testid="bridge-resume" (click)="resume(row)">{{ ui.bridgeResume }}</button>
+              <vc-button variant="ghost" size="sm" testId="bridge-resume" (click)="resume(row)">{{ ui.bridgeResume }}</vc-button>
             }
             @if (row.status !== 'disconnected') {
-              <button type="button" data-testid="bridge-disconnect" (click)="disconnect(row)">
+              <vc-button variant="ghost" size="sm" testId="bridge-disconnect" (click)="disconnect(row)">
                 {{ confirming() ? ui.bridgeDisconnectConfirm : ui.bridgeDisconnect }}
-              </button>
+              </vc-button>
             }
           </div>
         }
@@ -62,27 +64,18 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
       max-width: 100%;
     }
     .bridge__dest { color: var(--vc-ink); }
+    /* Vinha sem cor: um erro na cor do texto em volta nao se le como erro. */
+    .bridge__error { color: var(--vc-danger); }
     .bridge__actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--vc-space-2);
     }
-    .bridge__actions button {
-      margin: 0;
-      padding: 0.15rem 0.55rem;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      background: transparent;
-      color: var(--vc-ink);
-      font: inherit;
-      font-size: var(--vc-text-sm);
-      cursor: pointer;
-    }
-    .bridge__actions button:focus-visible {
-      outline: none;
-      box-shadow: var(--vc-focus-ring);
-    }
+    /* Aqui vivia um botao refeito a mao -- margem, padding, borda, raio,
+       fundo, letra -- repetido byte a byte nos tres banners, cada copia com
+       o seu ":focus-visible { outline: none }" que nunca valeu nada: o anel
+       global leva !important. Os botoes sao vc-button. */
     .bridge__error { color: var(--vc-ink); }
   `,
 })

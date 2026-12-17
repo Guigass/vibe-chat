@@ -2,19 +2,22 @@
   <p class="admin-panel__lead">{{ ui.developerLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty" role="status">{{ ui.developerLoading }}</p>
+    <p class="admin-loading" role="status">{{ ui.developerLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="developer-disabled">{{ ui.developerDisabled }}</p>
+    <vc-empty-state data-testid="developer-disabled" role="status" [title]="ui.developerDisabled" [level]="2" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="developer-denied">{{ ui.developerDenied }}</p>
   } @else if (loadError() || !catalog()) {
     <p class="admin-error" role="alert">{{ ui.developerError }}</p>
   } @else {
-    <p class="admin-empty" role="note">{{ ui.developerSandbox }}</p>
+    <p class="admin-note">{{ ui.developerSandbox }}</p>
     @if (!catalog()!.liveSendEnabled) {
-      <p class="admin-empty" role="status">{{ ui.developerLiveSendOff }}</p>
+      <p class="admin-note">{{ ui.developerLiveSendOff }}</p>
     }
 
+    <vc-tabs class="developer__tabs" [tabs]="abas" [(active)]="aba" />
+
+    <div role="tabpanel" [hidden]="aba() !== 'comecar'" [attr.aria-labelledby]="'vc-tab-comecar'">
     <h2>{{ ui.developerQuickstart }}</h2>
     <p>{{ ui.developerQuickstartBody }}</p>
     <p>
@@ -40,34 +43,34 @@
 
     <h2>{{ ui.developerCredentials }}</h2>
     <form class="admin-filters" (submit)="$event.preventDefault(); create()">
-      <label class="admin-filters__field">
-        <span>{{ ui.developerName }}</span>
-        <input [value]="name()" (input)="name.set($any($event.target).value)" [attr.aria-label]="ui.developerName" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBotAllowDms }}</span>
-        <input type="checkbox" [checked]="allowDms()" (change)="allowDms.set($any($event.target).checked)" />
-      </label>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.developerName"
+        [(value)]="name"
+      />
+      <vc-checkbox
+        class="admin-filters__field"
+        [label]="ui.adminBotAllowDms"
+        [checked]="allowDms()"
+        (changed)="allowDms.set($any($event.target).checked)"
+      />
       <div class="admin-filters__field">
         <span>{{ ui.adminBotChannels }}</span>
         @for (channel of channels(); track channel.id) {
-          <label>
-            <input
-              type="checkbox"
-              [checked]="selectedChannelIds().includes(channel.id)"
-              (change)="toggleChannel(channel.id, $any($event.target).checked)"
-            />
-            {{ channel.name }}
-          </label>
+          <vc-checkbox
+            [checked]="selectedChannelIds().includes(channel.id)"
+            (changed)="toggleChannel(channel.id, $any($event.target).checked)"
+            [label]="channel.name"
+          />
         }
       </div>
       <button type="submit" class="admin-btn" [disabled]="busy()">{{ ui.developerCreate }}</button>
     </form>
 
     @if (credentials().length === 0) {
-      <p class="admin-empty">{{ ui.developerEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.developerEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>
@@ -98,33 +101,42 @@
       </div>
     }
 
+    </div>
+
+    <div role="tabpanel" [hidden]="aba() !== 'testar'" [attr.aria-labelledby]="'vc-tab-testar'">
     <h2>{{ ui.developerExplorer }}</h2>
-    <p class="admin-empty" role="note">{{ ui.developerRotateWarning }}</p>
+    <p class="admin-note">{{ ui.developerRotateWarning }}</p>
     <form class="admin-filters" (submit)="$event.preventDefault(); runExplore()">
-      <label class="admin-filters__field">
-        <span>{{ ui.developerCredentials }}</span>
-        <select [value]="exploreCredentialId()" (change)="exploreCredentialId.set($any($event.target).value)">
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.developerCredentials"
+        [(value)]="exploreCredentialId"
+      >
           @for (row of credentials(); track row.id) {
             <option [value]="row.id">{{ row.name }}</option>
           }
-        </select>
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.developerOperationSend }}</span>
-        <select [value]="exploreOperation()" (change)="exploreOperation.set($any($event.target).value)">
+        
+      </vc-select>
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.developerOperationSend"
+        [(value)]="exploreOperation"
+      >
           <option value="messages.send">{{ ui.developerOperationSend }}</option>
           <option value="messages.dm">{{ ui.developerOperationDm }}</option>
-        </select>
-      </label>
+        
+      </vc-select>
       @if (exploreOperation() === 'messages.send') {
-        <label class="admin-filters__field">
-          <span>{{ ui.adminBotChannels }}</span>
-          <select [value]="exploreChannelId()" (change)="exploreChannelId.set($any($event.target).value)">
+        <vc-select
+          class="admin-filters__field"
+          [label]="ui.adminBotChannels"
+          [(value)]="exploreChannelId"
+        >
             @for (channel of channels(); track channel.id) {
               <option [value]="channel.id">{{ channel.name }}</option>
             }
-          </select>
-        </label>
+          
+        </vc-select>
       }
       <button type="submit" class="admin-btn" [disabled]="busy()">{{ ui.developerRun }}</button>
       <button type="button" class="admin-btn" [disabled]="busy()" (click)="inspect()">{{ ui.developerInspector }}</button>
@@ -139,9 +151,12 @@
     <h2>{{ ui.developerUsage }}</h2>
     <p>{{ ui.developerUsage }}: {{ usage()?.errors ?? 0 }}</p>
 
+    </div>
+
+    <div role="tabpanel" [hidden]="aba() !== 'construir'" [attr.aria-labelledby]="'vc-tab-construir'">
     <h2>{{ ui.developerSdkTitle }}</h2>
     @if (sdkDisabled()) {
-      <p class="admin-empty" role="status" data-testid="sdk-disabled">{{ ui.developerSdkDisabled }}</p>
+      <p class="admin-note" data-testid="sdk-disabled">{{ ui.developerSdkDisabled }}</p>
     } @else if (sdkCatalog(); as sdk) {
       <p>{{ ui.developerSdkLead }}</p>
       <p class="mono" data-testid="sdk-version">{{ sdk.sdkVersion }}</p>
@@ -173,11 +188,15 @@
       }
     </ul>
 
+    </div>
+
+    <div role="tabpanel" [hidden]="aba() !== 'mudancas'" [attr.aria-labelledby]="'vc-tab-mudancas'">
     <h2>{{ ui.developerChangelog }}</h2>
     <ul>
       @for (item of catalog()!.changelog; track item.id) {
         <li>{{ changelogLabel(item.id) }} — {{ statusLabel(item.status) }}@if (item.retiresOn) { {{ item.retiresOn }} }</li>
       }
     </ul>
+    </div>
   }
 </article>

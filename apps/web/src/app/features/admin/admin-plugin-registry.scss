@@ -26,22 +26,12 @@
 
 .registry__field span,
 .registry__grant span {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
   color: var(--vc-ink-muted);
 }
 
-.registry__field textarea {
-  width: 100%;
-  min-height: 6.5rem;
-  padding: var(--vc-space-2) var(--vc-space-3);
-  border: 1px solid var(--vc-border);
-  border-radius: var(--vc-radius-sm);
-  background: var(--vc-surface);
-  color: var(--vc-ink);
-  font: inherit;
-  resize: vertical;
-}
+/* A area era refeita a mao. E a peca; aqui so se diz onde ela fica. */
 
 .registry__grant {
   display: flex;
@@ -51,11 +41,11 @@
   min-height: var(--vc-control-height);
 }
 
+/* A caixa tinha 18px aqui e 16px nas outras 24 paginas: o mesmo controle, dois
+   tamanhos, conforme a pagina. O tamanho vem do styles.scss, como em todo o
+   resto; esta regra so repetia dois dos valores de la, com um errado. */
 .registry__grant input {
-  width: 1.125rem;
-  height: 1.125rem;
   margin: 0;
-  flex: 0 0 auto;
 }
 
 .registry__actions {

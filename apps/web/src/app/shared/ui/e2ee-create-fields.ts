@@ -1,15 +1,18 @@
 import { Component, output } from '@angular/core';
 import { ui } from '../../core/i18n/strings';
+import { Checkbox } from '../../shared/ui';
 
 @Component({
+  imports: [Checkbox],
   selector: 'vc-e2ee-create-fields',
   standalone: true,
   template: `
     <p class="note">{{ ui.e2eeCapabilityBody }}</p>
-    <label class="note">
-      <input type="checkbox" data-testid="e2ee-ack" (change)="onChange($event)" />
-      {{ ui.e2eeAcknowledge }}
-    </label>
+    <vc-checkbox
+      testId="e2ee-ack"
+      (changed)="onChange($event)"
+      [label]="ui.e2eeAcknowledge"
+    />
   `,
   styles: `
     .note {

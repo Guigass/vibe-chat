@@ -58,11 +58,21 @@ test.describe(`stable timeline anchoring (${AUTH_MODE})`, () => {
     const { page } = session;
     await selectChannelGeral(page);
 
+    // A barra lateral ja nao despeja a lista de pessoas: ela aparece quando
+    // se pede, e o botao de compor e quem a pede (abrindo tambem o seletor
+    // de grupo). Sem este clique nao ha com quem falar.
+    // Escrever no filtro mostra as pessoas sem abrir o seletor de grupo, que
+    // e o que o botao de compor faz: ali um clique numa pessoa junta-a ao
+    // grupo em vez de abrir a conversa com ela.
+    await page.getByPlaceholder(/Filtrar/i).fill("Bob");
     const directMessage = page
       .getByRole("button", { name: /Mensagem para Bob/i })
       .first();
     await expect(directMessage).toBeVisible();
     await directMessage.click();
+    // O filtro continuava escrito e escondia o #geral para onde o teste
+    // volta a seguir.
+    await page.getByPlaceholder(/Filtrar/i).fill("");
     await expect(page.getByRole("heading", { name: /Bob/i })).toBeVisible();
     await page.addStyleTag({ content: tallTimelineCss });
 

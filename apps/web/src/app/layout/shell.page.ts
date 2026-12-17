@@ -8,8 +8,10 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink, RouterLinkActive, ActivatedRoute } from '@angular/router';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { A11yModule } from '@angular/cdk/a11y';
 import { AuthService } from '../core/auth/auth.service';
 import { ApiService } from '../core/api/api.service';
@@ -31,25 +33,15 @@ import { Composer } from '../features/chat/composer/composer'; import { Timeline
 import { TopicBoard } from '../features/chat/topic-board/topic-board';
 import { ShellContext } from './shell-context';
 import { InboxStore } from '../core/services/inbox.store';
+import { CommitmentStore } from '../core/services/commitment.store';
+import { TaskStore } from '../core/services/task.store';
+import { FormStore } from '../core/services/form.store';
+import { KnowledgeStore } from '../core/services/knowledge.store';
 import { SuggestReplyButton } from '../features/ai/suggest-reply-button';
 import { SummarizeButton } from '../features/ai/summarize-button';
-import {
-  SearchAttachmentHit,
-  SearchChannelHit,
-  SearchMessageHit,
-  SearchPersonHit,
-  WorkspaceMember,
-} from '../shared/models/chat.models';
-import {
-  applySearchOperator,
-  hasSearchFilter,
-  highlightSearchPreview,
-  parseSearchQuery,
-  removeSearchChip,
-  type SearchChip,
-  type SearchSort,
-} from '../shared/search/search-query';
-import { readRecentSearches, writeRecentSearch } from '../shared/search/search-recent';
+import { ShellDm } from './shell-dm';
+import { ShellGuestInvite } from './shell-guest-invite';
+import { ShellSearch } from './shell-search';
 import { CommandPalette } from '../features/chat/command-palette/command-palette';
 import { SemanticSearchPanel } from './semantic-search-panel';
 import { CommandPaletteService } from '../core/services/command-palette.service';
@@ -58,34 +50,35 @@ import {
   isEditableTarget,
   matchGlobalShortcut,
 } from '../shared/command-palette/palette';
-import {
-  ConnectionBanner,
-  DensityControl,
-  Avatar,
-  Button,
-  IconButton,
-  Input,
-  ThemeToggle,
-  UpdateBanner,
-  PushOptInBanner,
-  InAppNoticeBanner,
-  VcTooltip,
-  provideVcTooltipDefaults,
-  provideVcTooltipGroup,
-} from '../shared/ui';
+import { ConnectionBanner, DensityControl, Avatar, IconButton, ThemeToggle, UpdateBanner, PushOptInBanner, InAppNoticeBanner, provideVcTooltipDefaults, provideVcTooltipGroup } from '../shared/ui';
 import { AttachmentQueueService } from '../features/chat/composer/attachment-queue.service';
 import { collectFilesFromDataTransfer } from '../features/chat/composer/attachment-upload';
 import { hasAdminDashboard } from '../features/admin/admin-permissions';
-import { defaultSidebarOpen, readNavCompact, SHELL_NARROW_MEDIA_QUERY, writeNavCompact } from './shell-viewport';
+import {
+  defaultContextOpen,
+  defaultSidebarOpen,
+  readNavCompact,
+  SHELL_NARROW_MEDIA_QUERY,
+  writeContextOpen,
+  writeNavCompact,
+} from './shell-viewport';
 import { LocaleService } from '../core/i18n/locale.service';
-import { ui } from '../core/i18n/strings';
+import { ui, fillTemplate } from '../core/i18n/strings';
+import { PresenceStatus } from '../shared/models/chat.models';
+import { presenceLabel } from '../shared/status/user-status';
 import { pluralCount } from '../core/i18n/format';
 import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-banner'; import { FederationBanner } from './federation-banner'; import { E2eeBanner } from './e2ee-banner'; import { HuddleControl } from './huddle-control';
 @Component({
   selector: 'vc-shell-page',
   standalone: true,
   imports: [
+    ShellDm,
+    ShellGuestInvite,
     A11yModule,
+    ShellSearch,
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
     RouterLink,
     RouterLinkActive,
     ChannelList,
@@ -100,11 +93,11 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
     ThemeToggle,
     DensityControl,
     Avatar,
-    Button,
     IconButton,
-    Input,
     ShellDialogs,
-    VcTooltip,
+    /* A diretiva saiu dos imports: o template do shell nao a usa, e cada
+       build avisava NG8113. Os dois provide* ficam — descem para os filhos,
+       que a usam. */
     CommandPalette, SemanticSearchPanel,
   ],
   providers: [provideVcTooltipDefaults(), ...provideVcTooltipGroup()],
@@ -112,6 +105,9 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
   styleUrl: './shell.page.scss',
 })
 export class ShellPage implements OnInit, OnDestroy {
+  private readonly busca = viewChild(ShellSearch);
+  private readonly dm = viewChild(ShellDm);
+  private readonly convite = viewChild(ShellGuestInvite);
   readonly auth = inject(AuthService);
   readonly channels = inject(ChannelStore);
   readonly messages = inject(MessageStore);
@@ -123,6 +119,10 @@ export class ShellPage implements OnInit, OnDestroy {
   readonly push = inject(PushNotificationService);
   readonly notificationPrefs = inject(NotificationPreferencesStore);
   readonly inbox = inject(InboxStore);
+  readonly commitments = inject(CommitmentStore);
+  readonly tasks = inject(TaskStore);
+  readonly forms = inject(FormStore);
+  readonly knowledge = inject(KnowledgeStore);
   readonly userStatus = inject(UserStatusStore);
   private readonly profiles = inject(MemberProfileStore);
   private readonly api = inject(ApiService);
@@ -133,18 +133,20 @@ export class ShellPage implements OnInit, OnDestroy {
   private readonly locales = inject(LocaleService);
   private readonly visual = inject(VisualPreferenceService);
   readonly ui = ui;
-  readonly dmPanel = signal<'add' | 'rename' | 'leave' | null>(null);
+
   readonly statusEditorOpen = signal(false);
   readonly confirmingReport = signal(false);
   readonly confirmingAdminClear = signal(false);
-  readonly memberQuery = signal('');
-  readonly inviteOpen = signal(false);
-  readonly inviteEmail = signal('');
-  readonly inviteDays = signal('7');
-  readonly inviteUrl = signal<string | null>(null);
-  readonly inviteError = signal<string | null>(null);
-  readonly inviteBusy = signal(false);
+
+
+
+
+
+
+
   readonly membersOpen = signal(false);
+  /** First faces of the channel, for the header stack the screens show. */
+  readonly memberFaces = signal<{ userId: string; displayName: string }[]>([]);
   readonly memberCount = signal<number | null>(null);
   readonly showChannelMembers = computed(() => {
     const channel = this.channels.activeChannel();
@@ -152,97 +154,15 @@ export class ShellPage implements OnInit, OnDestroy {
     const type = (channel.type ?? '').toLowerCase();
     return type !== 'direct' && type !== 'groupdm' && type !== 'group';
   });
-  readonly groupName = signal('');
-  readonly addableMembers = computed(() => {
-    const active = this.channels.activeChannel();
-    if (!active) return [];
-    const taken = new Set(active.participantUserIds ?? (active.peerUserId ? [active.peerUserId] : []));
-    return this.channels.peerCandidates().filter((m) => !taken.has(m.userId));
-  });
-  readonly filteredAddableMembers = computed(() => {
-    const query = this.memberQuery().trim().toLowerCase();
-    const members = this.addableMembers();
-    if (!query) return members;
-    return members.filter((member) => member.displayName.toLowerCase().includes(query));
-  });
-  toggleDmPanel(panel: 'add' | 'rename' | 'leave'): void {
-    if (this.dmPanel() === panel) {
-      this.closeDmPanel();
-      return;
-    }
-    if (panel === 'add') {
-      this.memberQuery.set('');
-    }
-    if (panel === 'rename') {
-      this.groupName.set(this.channels.activeChannel()?.name ?? '');
-    }
-    this.dmPanel.set(panel);
-    const focusId = panel === 'add' ? 'vc-group-dm-add-search' : panel === 'rename' ? 'vc-group-dm-rename' : null;
-    if (focusId) {
-      setTimeout(() => document.getElementById(focusId)?.focus(), 0);
-    }
-  }
-  toggleInvitePanel(): void {
-    if (this.inviteOpen()) {
-      this.closeInvitePanel();
-      return;
-    }
-    this.inviteOpen.set(true);
-    this.inviteUrl.set(null);
-    this.inviteError.set(null);
-    this.inviteEmail.set('');
-    this.inviteDays.set('7');
-  }
-  closeInvitePanel(): void {
-    this.inviteOpen.set(false);
-    this.inviteUrl.set(null);
-    this.inviteError.set(null);
-    this.inviteBusy.set(false);
-  }
-  inviteAbsoluteUrl(): string {
-    const path = this.inviteUrl();
-    if (!path) return '';
-    return `${window.location.origin}${path}`;
-  }
-  async copyInviteLink(): Promise<void> {
-    const url = this.inviteAbsoluteUrl();
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      this.inviteError.set(url);
-    }
-  }
 
-  async submitInvite(event: Event): Promise<void> {
-    event.preventDefault();
-    const workspaceId = this.channels.activeWorkspace()?.id;
-    const channelId = this.channels.activeChannel()?.id;
-    if (!workspaceId || !channelId) return;
-    this.inviteBusy.set(true);
-    this.inviteError.set(null);
-    try {
-      const days = Number.parseInt(this.inviteDays() || '7', 10);
-      const created = await this.api.createChannelInvite(workspaceId, channelId, {
-        email: this.inviteEmail().trim() || undefined,
-        expiresInDays: Number.isFinite(days) ? days : 7,
-      });
-      this.inviteUrl.set(created.url);
-      const current = this.channels.activeChannel();
-      if (current) {
-        this.channels.patchChannel(current.id, { hasGuests: current.hasGuests });
-      }
-    } catch (err) {
-      this.inviteError.set(err instanceof Error ? err.message : ui.guestExpired);
-    } finally {
-      this.inviteBusy.set(false);
-    }
-  }
 
-  closeDmPanel(): void {
-    this.dmPanel.set(null);
-    this.memberQuery.set('');
-  }
+
+
+
+
+
+
+
 
   memberCountLabel(): string {
     const count = this.memberCount();
@@ -251,21 +171,15 @@ export class ShellPage implements OnInit, OnDestroy {
   }
 
   toggleMembersPanel(): void {
-    if (this.membersOpen()) {
-      this.membersOpen.set(false);
-      return;
-    }
-    this.threads.close();
-    this.pins.closePanel();
-    this.saved.closePanel();
-    this.inbox.closePanel();
-    this.followedThreads.closePanel();
-    this.notificationPrefs.closePanel();
-    this.membersOpen.set(true);
+    const aberto = this.membersOpen();
+    this.closeContextPanels();
+    writeContextOpen(!aberto);
+    if (!aberto) this.membersOpen.set(true);
   }
 
   closeMembersPanel(): void {
     this.membersOpen.set(false);
+    writeContextOpen(false);
   }
 
   onMembersChanged(): void {
@@ -292,17 +206,22 @@ export class ShellPage implements OnInit, OnDestroy {
       return;
     }
     if (this.channels.isDemo() || this.auth.isOfflineDemo()) {
-      this.memberCount.set(this.channels.members().length);
+      const demo = this.channels.members();
+      this.memberCount.set(demo.length);
+      this.memberFaces.set(demo.slice(0, 3).map((m) => ({ userId: m.userId, displayName: m.displayName })));
       return;
     }
     const channelId = channel.id;
-    void this.api.getChannelRoster(workspace.id, channelId, { limit: 1 }).then((page) => {
+    // Three, because the stack shows three faces and then a count.
+    void this.api.getChannelRoster(workspace.id, channelId, { limit: 3 }).then((page) => {
       if (this.channels.activeChannel()?.id === channelId) {
         this.memberCount.set(page.total);
+        this.memberFaces.set(page.items.map((m) => ({ userId: m.userId, displayName: m.displayName })));
       }
     }).catch(() => {
       if (this.channels.activeChannel()?.id === channelId) {
         this.memberCount.set(null);
+        this.memberFaces.set([]);
       }
     });
   }
@@ -314,43 +233,13 @@ export class ShellPage implements OnInit, OnDestroy {
       : this.ui.groupDmCount.replace('%count%', String(count));
   }
 
-  async addGroupMember(userId: string): Promise<void> {
-    const active = this.channels.activeChannel();
-    if (!active) return;
-    this.closeDmPanel();
-    const channel = await this.channels.addGroupDmParticipants(active.id, [userId]);
-    if (channel) {
-      await this.messages.loadChannel(channel.id);
-    }
-  }
 
-  async submitRename(event: Event): Promise<void> {
-    event.preventDefault();
-    const active = this.channels.activeChannel();
-    const next = this.groupName().trim();
-    if (!active || !next) return;
-    this.closeDmPanel();
-    await this.channels.renameGroupDm(active.id, next);
-  }
 
-  async leaveActiveGroup(): Promise<void> {
-    const active = this.channels.activeChannel();
-    if (!active) return;
-    this.closeDmPanel();
-    await this.channels.leaveGroupDm(active.id);
-    const next = this.channels.activeChannel();
-    if (next) {
-      await this.messages.loadChannel(next.id);
-    }
-  }
 
   pinCountLabel(count: number): string {
     return pluralCount(count, 'pin');
   }
 
-  resultCountLabel(count: number): string {
-    return pluralCount(count, 'result');
-  }
 
   /** UX-003: tracks max-width 960px; sidebar starts collapsed on narrow. */
   readonly narrowViewport = signal(false);
@@ -358,35 +247,6 @@ export class ShellPage implements OnInit, OnDestroy {
   /** B-184: icon-only desktop rail; persisted in localStorage. */
   readonly navCompact = signal(readNavCompact());
   readonly fileDragActive = signal(false);
-  readonly search = signal('');
-  readonly searchFocused = signal(false);
-  readonly searchResults = signal<SearchMessageHit[]>([]);
-  readonly searchChannels = signal<SearchChannelHit[]>([]);
-  readonly searchPeople = signal<SearchPersonHit[]>([]);
-  readonly searchAttachments = signal<SearchAttachmentHit[]>([]);
-  readonly searchLoading = signal(false);
-  readonly searchError = signal<string | null>(null);
-  readonly searchOpen = signal(false);
-  readonly searchScope = signal<'workspace' | 'channel'>('workspace');
-  readonly searchSort = signal<SearchSort>('relevance');
-  readonly searchTotal = signal(0);
-  readonly searchCursor = signal<string | null>(null);
-  readonly searchRecent = signal<string[]>([]);
-  readonly parsedSearch = computed(() => parseSearchQuery(this.search()));
-  readonly searchChips = computed(() => this.parsedSearch().chips);
-  readonly searchSuggestions = computed(() => this.buildSearchSuggestions());
-  readonly searchGroups = computed(() => this.groupSearchHits(this.searchResults()));
-  readonly searchHasHits = computed(
-    () =>
-      this.searchResults().length > 0 ||
-      this.searchChannels().length > 0 ||
-      this.searchPeople().length > 0 ||
-      this.searchAttachments().length > 0,
-  );
-  readonly searchCanRun = computed(() => {
-    const parsed = this.parsedSearch();
-    return parsed.term.length >= 2 || hasSearchFilter(parsed);
-  });
   readonly canAccessAdmin = computed(() =>
     this.channels.workspaces().some((workspace) => hasAdminDashboard(workspace.role)),
   );
@@ -398,17 +258,36 @@ export class ShellPage implements OnInit, OnDestroy {
     return channel?.isDirect ? channel.peerUserId ?? null : null;
   });
   readonly peerStatusLine = computed(() => this.userStatus.lineOf(this.peerUserId()));
+  /* Quem esta do outro lado da conversa esta ou nao esta: a barra dizia-o em
+     palavras, do mesmo tamanho e da mesma cor do resto, e a palavra perdia-se
+     entre os outros rotulos. O ponto le-se de relance. */
+  readonly peerPresence = computed(() => {
+    const id = this.peerUserId();
+    return (id ? this.channels.presence()[id] : null) ?? 'offline';
+  });
+  readonly peerOnline = computed(() => this.peerPresence() === 'online');
+  /* As palavras ja estavam escritas e traduzidas: a presenceLabel resolve-as
+     nas nove linguas, e nao ha chave nova a inventar. */
+  readonly peerPresenceLabel = computed(() => presenceLabel(this.peerPresence() as PresenceStatus));
   readonly canModerateStatus = computed(() => {
     const role = this.channels.activeWorkspace()?.role;
     return role === 'Admin' || role === 'WorkspaceOwner' || role === 'PlatformOwner';
   });
+  /** Second line of the rail's brand block: who is around, as drawn. Null
+   * until the directory has loaded, so the line never reads "0 de 0 online". */
+  readonly spacePresenceLabel = computed(() => {
+    const members = this.channels.members();
+    if (!members.length) return null;
+    const presence = this.channels.presence();
+    const online = members.filter((m) => presence[m.userId] === 'online').length;
+    return fillTemplate(ui.spacePresence, { online, total: members.length });
+  });
+
   /** Workspace select: expanded rail only, and only when there is a choice. */
   readonly showWorkspaceSelector = computed(
     () => this.channels.workspaces().length > 1 && !(this.navCompact() && !this.narrowViewport()),
   );
 
-  private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  private searchSeq = 0;
   private lastChannelId: string | null = null;
   private unsubPresence: (() => void) | null = null;
   private fileDragDepth = 0;
@@ -419,12 +298,8 @@ export class ShellPage implements OnInit, OnDestroy {
     effect(() => {
       const channelId = this.channels.activeChannelId() ?? null;
       if (this.lastChannelId !== null && this.lastChannelId !== channelId) {
-        this.closeDmPanel();
-        this.membersOpen.set(false);
-        this.threads.close();
-        this.pins.closePanel();
-        this.saved.closePanel();
-    this.inbox.closePanel();
+        this.dm()?.close();
+        this.closeContextPanels();
         // Narrow overlay: free the timeline after a channel/DM pick.
         if (this.narrowViewport()) {
           this.sidebarOpen.set(false);
@@ -432,6 +307,11 @@ export class ShellPage implements OnInit, OnDestroy {
       }
       this.lastChannelId = channelId;
       this.refreshMemberCount();
+      // The screens show the channel with its context panel open; honour that
+      // on a wide screen unless this person has closed it before.
+      if (channelId && this.showChannelMembers() && defaultContextOpen(window.innerWidth)) {
+        this.membersOpen.set(true);
+      }
       if (channelId) {
         void this.pins.loadForChannel(channelId);
       }
@@ -443,33 +323,6 @@ export class ShellPage implements OnInit, OnDestroy {
       void this.followedThreads.loadForWorkspace(workspaceId);
     });
 
-    effect(() => {
-      const raw = this.search();
-      const parsed = parseSearchQuery(raw);
-      const workspaceId = this.channels.activeWorkspace()?.id;
-      const canRun = parsed.term.length >= 2 || hasSearchFilter(parsed);
-      this.searchSort();
-      this.searchScope();
-      if (this.searchTimer) {
-        clearTimeout(this.searchTimer);
-        this.searchTimer = null;
-      }
-
-      if (!workspaceId || !canRun || this.auth.isOfflineDemo() || this.channels.isDemo()) {
-        this.clearSearchHits();
-        this.searchError.set(null);
-        this.searchLoading.set(false);
-        this.searchOpen.set(this.searchFocused());
-        return;
-      }
-
-      this.searchLoading.set(true);
-      this.searchOpen.set(true);
-      const seq = ++this.searchSeq;
-      this.searchTimer = setTimeout(() => {
-        void this.runSearch(workspaceId, parsed, seq);
-      }, 280);
-    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -490,19 +343,46 @@ export class ShellPage implements OnInit, OnDestroy {
     }
   }
 
-  ngOnDestroy(): void {
-    if (this.searchTimer) {
-      clearTimeout(this.searchTimer);
-    }
-    this.unsubPresence?.();
+  private async cycleActiveChannel(
+    direction: 1 | -1,
+    filter: 'all' | 'unread' | 'mention',
+  ): Promise<void> {
+    const next = cycleChannel(
+      [...this.channels.publicChannels(), ...this.channels.directChannels()],
+      this.channels.activeChannelId(),
+      direction,
+      filter,
+    );
+    if (!next) return;
+    this.channels.selectChannel(next.id);
+    await this.messages.loadChannel(next.id);
+    this.palette.requestComposerFocus();
   }
 
-  @HostListener('document:pointerdown', ['$event'])
-  onDocumentPointerDown(event: PointerEvent): void {
-    if (!this.dmPanel()) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('.shell__dm-menu')) return;
-    this.closeDmPanel();
+  private async applyPushDeepLink(): Promise<void> {
+    const params = this.route.snapshot.queryParamMap;
+    const channelId = params.get('channel');
+    const messageId = params.get('message');
+    const seqRaw = params.get('seq');
+    if (!channelId) return;
+    const seq = seqRaw ? Number(seqRaw) : NaN;
+    await this.jumpToPushTarget(channelId, messageId, Number.isFinite(seq) ? seq : undefined);
+  }
+
+  private async jumpToPushTarget(channelId: string, messageId: string | null, seq?: number): Promise<void> {
+    this.channels.selectChannel(channelId);
+    if (messageId && seq && seq > 0) {
+      await this.messages.jumpToSequence(channelId, seq, messageId);
+    } else if (messageId) {
+      this.messages.jumpToMessage(messageId);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.jumpNoticeTimer) {
+      clearTimeout(this.jumpNoticeTimer);
+    }
+    this.unsubPresence?.();
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -529,7 +409,7 @@ export class ShellPage implements OnInit, OnDestroy {
       }
       if (this.saved.panelOpen()) {
         this.saved.closePanel();
-    this.inbox.closePanel();
+        this.inbox.closePanel();
         return;
       }
       if (this.pins.panelOpen()) {
@@ -540,17 +420,28 @@ export class ShellPage implements OnInit, OnDestroy {
         this.notificationPrefs.closePanel();
         return;
       }
-      if (this.dmPanel()) {
-        this.closeDmPanel();
+      if (this.dm()?.aberto()) {
+        this.dm()?.close();
+        return;
+      }
+      if (this.convite()?.inviteOpen()) {
+        this.convite()?.closeInvitePanel();
         return;
       }
       if (this.narrowViewport() && this.sidebarOpen()) {
         this.sidebarOpen.set(false);
         return;
       }
-      this.searchFocused.set(false);
-      this.searchOpen.set(false);
-      (document.activeElement as HTMLElement | null)?.blur?.();
+      this.busca()?.close();
+      /* Chegar aqui quer dizer que nenhum dos noves paineis acima estava
+         aberto: o Escape nao tinha nada para fechar. Largar o foco na mesma
+         mandava-o para o <body>, e quem navega pelo teclado perdia o lugar e
+         recomecava a tabulacao do topo -- sessenta e dois elementos atras.
+         Num campo de texto e outra coisa: ali o Escape larga o campo, que e
+         o que faz quem esta a escrever e desiste. */
+      if (isEditableTarget(event.target)) {
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      }
       return;
     }
 
@@ -565,7 +456,10 @@ export class ShellPage implements OnInit, OnDestroy {
         this.palette.openPalette();
         return;
       case 'search':
-        this.focusMessageSearch();
+        // A busca e um componente; o atalho pede-lhe o foco. Na tela
+        // estreita ela so entra no DOM depois de aberta, e por isso o
+        // viewChild pode ainda nao a ter: o optional chaining e o caso.
+        this.busca()?.focus();
         return;
       case 'channel-prev':
         void this.cycleActiveChannel(-1, 'all');
@@ -591,29 +485,8 @@ export class ShellPage implements OnInit, OnDestroy {
     }
   }
 
-  focusMessageSearch(): void {
-    this.searchFocused.set(true);
-    this.searchOpen.set(true);
-    this.refreshRecentSearches();
-    const el = document.getElementById('vc-search') as HTMLInputElement | null;
-    el?.focus();
-  }
 
-  private async cycleActiveChannel(
-    direction: 1 | -1,
-    filter: 'all' | 'unread' | 'mention',
-  ): Promise<void> {
-    const next = cycleChannel(
-      [...this.channels.publicChannels(), ...this.channels.directChannels()],
-      this.channels.activeChannelId(),
-      direction,
-      filter,
-    );
-    if (!next) return;
-    this.channels.selectChannel(next.id);
-    await this.messages.loadChannel(next.id);
-    this.palette.requestComposerFocus();
-  }
+
 
   private bindNarrowViewport(): void {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -627,6 +500,9 @@ export class ShellPage implements OnInit, OnDestroy {
       if (narrow) {
         // Entering (or starting in) narrow: collapse so timeline has room.
         this.sidebarOpen.set(defaultSidebarOpen(true));
+        // Num ecra estreito o painel de contexto fica com a largura toda e
+        // por cima do veu da barra lateral; quem estreita quer a conversa.
+        this.closeContextPanels();
       } else if (wasNarrow) {
         // Leaving narrow: restore desktop rail.
         this.sidebarOpen.set(defaultSidebarOpen(false));
@@ -664,13 +540,27 @@ export class ShellPage implements OnInit, OnDestroy {
     });
   }
 
-  togglePreferences(): void {
+  /* A terceira coluna mostra um painel de cada vez, escolhido por uma cadeia
+   * de @else if em shell-context: quem abre um fecha os outros, ou o botao
+   * parece morto. Fechar fica num lugar so, e o resto esta la explicado. */
+  private closeContextPanels(): void {
     this.threads.close();
     this.pins.closePanel();
     this.saved.closePanel();
     this.inbox.closePanel();
     this.followedThreads.closePanel();
-    this.notificationPrefs.togglePanel();
+    this.notificationPrefs.closePanel();
+    this.commitments.closePanel();
+    this.tasks.closePanel();
+    this.forms.closePanel();
+    this.knowledge.closePanel();
+    this.membersOpen.set(false);
+  }
+
+  togglePreferences(): void {
+    const aberto = this.notificationPrefs.panelOpen();
+    this.closeContextPanels();
+    if (!aberto) this.notificationPrefs.openPanel();
   }
 
   openPinsPanel(): void {
@@ -783,272 +673,26 @@ export class ShellPage implements OnInit, OnDestroy {
   }
 
   readonly searchJumpNotice = signal<string | null>(null);
+  private jumpNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /* O aviso e sobre o salto que a pessoa acabou de pedir, e some sozinho:
+     preso na tela, passaria a falar da conversa errada assim que ela
+     mudasse de canal pela lista, que nao passa por aqui. */
+  avisarSalto(texto: string | null): void {
+    if (this.jumpNoticeTimer) {
+      clearTimeout(this.jumpNoticeTimer);
+      this.jumpNoticeTimer = null;
+    }
+    this.searchJumpNotice.set(texto);
+    if (texto) {
+      this.jumpNoticeTimer = setTimeout(() => this.searchJumpNotice.set(null), 6000);
+    }
+  }
 
   async openPushNotice(): Promise<void> {
     const notice = this.push.notice();
     if (!notice) return;
     await this.jumpToPushTarget(notice.channelId, notice.messageId, notice.seq);
     this.push.dismissNotice();
-  }
-
-  async openSearchHit(hit: SearchMessageHit): Promise<void> {
-    this.rememberSearch();
-    await this.jumpToSearchMessage(hit.channelId, hit.sequence, hit.messageId);
-  }
-
-  async openSearchChannel(hit: SearchChannelHit): Promise<void> {
-    this.rememberSearch();
-    this.channels.selectChannel(hit.channelId);
-    await this.messages.loadChannel(hit.channelId);
-    this.closeSearch();
-  }
-
-  async openSearchPerson(hit: SearchPersonHit): Promise<void> {
-    this.rememberSearch();
-    const channel = await this.channels.openDirectMessage(hit.userId);
-    if (channel) {
-      await this.messages.loadChannel(channel.id);
-    }
-    this.closeSearch();
-  }
-
-  async openSearchAttachment(hit: SearchAttachmentHit): Promise<void> {
-    this.rememberSearch();
-    await this.jumpToSearchMessage(hit.channelId, hit.sequence, hit.messageId);
-  }
-
-  onSearchFocus(): void {
-    this.searchFocused.set(true);
-    this.searchOpen.set(true);
-    this.refreshRecentSearches();
-  }
-
-  removeSearchChip(chip: SearchChip): void {
-    this.search.set(removeSearchChip(this.search(), chip));
-  }
-
-  applySuggestion(value: string): void {
-    const active = this.parsedSearch().activeOperator;
-    if (!active) {
-      this.search.set(value);
-      return;
-    }
-    this.search.set(applySearchOperator(this.search(), active.op, value));
-  }
-
-  applyRecent(query: string): void {
-    this.search.set(query);
-  }
-
-  setSearchScope(scope: 'workspace' | 'channel'): void {
-    this.searchScope.set(scope);
-  }
-
-  setSearchSort(sort: SearchSort): void {
-    this.searchSort.set(sort);
-  }
-
-  highlightParts(text: string): Array<{ text: string; hit: boolean }> {
-    return highlightSearchPreview(text, this.parsedSearch().term);
-  }
-
-  async loadMoreSearch(): Promise<void> {
-    const workspaceId = this.channels.activeWorkspace()?.id;
-    const cursor = this.searchCursor();
-    if (!workspaceId || !cursor) {
-      return;
-    }
-    const seq = ++this.searchSeq;
-    await this.runSearch(workspaceId, this.parsedSearch(), seq, cursor);
-  }
-
-  private clearSearchHits(): void {
-    this.searchResults.set([]);
-    this.searchChannels.set([]);
-    this.searchPeople.set([]);
-    this.searchAttachments.set([]);
-    this.searchTotal.set(0);
-    this.searchCursor.set(null);
-  }
-
-  private rememberSearch(): void {
-    const userId = this.auth.profile()?.id;
-    if (userId && this.search().trim()) {
-      this.searchRecent.set(writeRecentSearch(userId, this.search().trim()));
-    }
-  }
-
-  private closeSearch(): void {
-    this.searchOpen.set(false);
-    this.searchFocused.set(false);
-  }
-
-  private async jumpToSearchMessage(channelId: string, sequence: number, messageId: string): Promise<void> {
-    await this.channels.selectChannel(channelId);
-    const result = await this.messages.jumpToSequence(channelId, sequence, messageId);
-    if (result === 'deleted') {
-      this.searchJumpNotice.set(ui.searchJumpRemoved);
-    } else if (result === 'missing') {
-      this.searchJumpNotice.set(ui.searchJumpMissing);
-    } else {
-      this.searchJumpNotice.set(null);
-    }
-    this.closeSearch();
-  }
-
-  private refreshRecentSearches(): void {
-    const userId = this.auth.profile()?.id;
-    this.searchRecent.set(userId ? readRecentSearches(userId) : []);
-  }
-
-  private resolveAuthorId(token: string | undefined, members: WorkspaceMember[]): string | undefined {
-    if (!token) return undefined;
-    const needle = token.replace(/^@/, '').toLowerCase();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(needle)) {
-      return needle;
-    }
-    const exact = members.find((m) => m.displayName.toLowerCase() === needle);
-    if (exact) return exact.userId;
-    return members.find((m) => m.displayName.toLowerCase().startsWith(needle))?.userId;
-  }
-
-  private resolveChannelId(token: string | undefined): string | undefined {
-    if (!token) return undefined;
-    const needle = token.replace(/^#/, '').toLowerCase();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(needle)) {
-      return needle;
-    }
-    const channels = this.channels.channels();
-    const exact = channels.find((c) => c.name.toLowerCase() === needle);
-    if (exact) return exact.id;
-    return channels.find((c) => c.name.toLowerCase().startsWith(needle))?.id;
-  }
-
-  private buildSearchSuggestions(): Array<{ value: string; label: string }> {
-    const active = this.parsedSearch().activeOperator;
-    if (!active) {
-      return [];
-    }
-    const q = active.query.replace(/^[@#]/, '').toLowerCase();
-    if (active.op === 'de') {
-      return this.channels
-        .members()
-        .filter((m) => !q || m.displayName.toLowerCase().includes(q))
-        .slice(0, 8)
-        .map((m) => ({ value: m.displayName, label: m.displayName }));
-    }
-    if (active.op === 'em') {
-      return this.channels
-        .channels()
-        .filter((c) => !c.isDirect)
-        .filter((c) => !q || c.name.toLowerCase().includes(q))
-        .slice(0, 8)
-        .map((c) => ({ value: c.name, label: `#${c.name}` }));
-    }
-    if (active.op === 'tem') {
-      return [
-        { value: 'anexo', label: 'tem:anexo' },
-        { value: 'link', label: 'tem:link' },
-        { value: 'imagem', label: 'tem:imagem' },
-        { value: 'audio', label: 'tem:audio' },
-        { value: 'documento', label: 'tem:documento' },
-      ].filter((item) => !q || item.value.startsWith(q));
-    }
-    if (active.op === 'antes' || active.op === 'depois') {
-      const today = new Date().toISOString().slice(0, 10);
-      return [{ value: today, label: today }];
-    }
-    return [];
-  }
-
-  private groupSearchHits(items: SearchMessageHit[]): Array<{
-    channelId: string;
-    channelName: string;
-    count: number;
-    items: SearchMessageHit[];
-  }> {
-    const groups = new Map<string, { channelId: string; channelName: string; items: SearchMessageHit[] }>();
-    for (const hit of items) {
-      const current = groups.get(hit.channelId) ?? {
-        channelId: hit.channelId,
-        channelName: hit.channelName,
-        items: [],
-      };
-      current.items.push(hit);
-      groups.set(hit.channelId, current);
-    }
-    return [...groups.values()].map((group) => ({ ...group, count: group.items.length }));
-  }
-
-  private async applyPushDeepLink(): Promise<void> {
-    const params = this.route.snapshot.queryParamMap;
-    const channelId = params.get('channel');
-    const messageId = params.get('message');
-    const seqRaw = params.get('seq');
-    if (!channelId) return;
-    const seq = seqRaw ? Number(seqRaw) : NaN;
-    await this.jumpToPushTarget(channelId, messageId, Number.isFinite(seq) ? seq : undefined);
-  }
-
-  private async jumpToPushTarget(channelId: string, messageId: string | null, seq?: number): Promise<void> {
-    this.channels.selectChannel(channelId);
-    if (messageId && seq && seq > 0) {
-      await this.messages.jumpToSequence(channelId, seq, messageId);
-    } else if (messageId) {
-      this.messages.jumpToMessage(messageId);
-    }
-  }
-
-  private async runSearch(
-    workspaceId: string,
-    parsed: ReturnType<typeof parseSearchQuery>,
-    seq: number,
-    cursor?: string,
-  ): Promise<void> {
-    try {
-      const authorId = this.resolveAuthorId(parsed.authorToken, this.channels.members());
-      const channelFromOp = this.resolveChannelId(parsed.channelToken);
-      const channelId =
-        channelFromOp ??
-        (this.searchScope() === 'channel' ? this.channels.activeChannelId() ?? undefined : undefined);
-      const result = await this.api.searchMessages({
-        workspaceId,
-        q: parsed.term,
-        channelId,
-        authorId,
-        from: parsed.from,
-        to: parsed.to,
-        hasAttachment: parsed.hasAttachment,
-        hasLink: parsed.hasLink,
-        attachmentKind: parsed.attachmentKind,
-        sort: this.searchSort(),
-        cursor,
-        limit: 20,
-      });
-      if (seq !== this.searchSeq) {
-        return;
-      }
-      this.searchResults.set(cursor ? [...this.searchResults(), ...result.items] : result.items);
-      if (!cursor) {
-        this.searchChannels.set(result.channels ?? []);
-        this.searchPeople.set(result.people ?? []);
-        this.searchAttachments.set(result.attachments ?? []);
-      }
-      this.searchTotal.set(result.total ?? result.items.length);
-      this.searchCursor.set(result.cursor ?? null);
-      this.searchError.set(null);
-    } catch {
-      if (seq !== this.searchSeq) {
-        return;
-      }
-      if (!cursor) {
-        this.clearSearchHits();
-      }
-      this.searchError.set(ui.searchFailed);
-    } finally {
-      if (seq === this.searchSeq) {
-        this.searchLoading.set(false);
-      }
-    }
   }
 }

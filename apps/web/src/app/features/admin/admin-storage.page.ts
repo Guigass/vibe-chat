@@ -3,10 +3,12 @@ import { StorageApiService, StorageUsage } from '../../core/api/storage-api.serv
 import { fillTemplate, ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-storage',
   standalone: true,
+  imports: [EmptyState],
   templateUrl: './admin-storage.page.html',
   styleUrl: './admin-shared.scss',
 })

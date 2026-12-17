@@ -2,41 +2,40 @@
   <p class="admin-panel__lead">{{ ui.adminAutomationsLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminAutomationsLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminAutomationsLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); create()">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminAutomationsName }}</span>
-        <input [value]="name()" (input)="name.set($any($event.target).value)" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminAutomationsMessage }}</span>
-        <input [value]="body()" (input)="body.set($any($event.target).value)" />
-      </label>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminAutomationsName"
+        [(value)]="name"
+      />
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminAutomationsMessage"
+        [(value)]="body"
+      />
       <div class="admin-filters__field">
         <span>{{ ui.adminAutomationsChannels }}</span>
         @for (channel of channels(); track channel.id) {
-          <label>
-            <input
-              type="checkbox"
-              [checked]="selectedChannelIds().includes(channel.id)"
-              (change)="toggleChannel(channel.id, $any($event.target).checked)"
-            />
-            {{ channel.name }}
-          </label>
+          <vc-checkbox
+            [checked]="selectedChannelIds().includes(channel.id)"
+            (changed)="toggleChannel(channel.id, $any($event.target).checked)"
+            [label]="channel.name"
+          />
         }
       </div>
       <button type="submit" class="admin-btn" [disabled]="busy()">{{ ui.adminAutomationsCreate }}</button>
     </form>
 
     @if (saveError()) {
-      <p class="admin-empty">{{ ui.adminAutomationsSaveError }}</p>
+      <p class="admin-error" role="alert">{{ ui.adminAutomationsSaveError }}</p>
     }
 
     @if (items().length === 0) {
-      <p class="admin-empty">{{ ui.adminAutomationsEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminAutomationsEmpty" />
     } @else {
       <ul>
         @for (item of items(); track item.id) {

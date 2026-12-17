@@ -74,3 +74,33 @@ O helper de teste reescreve `/api/...` → `/api/v1/...` quando necessário e an
 
 - Demo mode puro **não** sincroniza mensagens entre browsers (estado local).
 - Para assertiva “bob recebe”, use `devauth` ou `oidc` com API + SignalR saudáveis.
+
+## Correr contra a stack do Compose, a partir de um PC sem toolchain
+
+`correr.sh` e `ponte.mjs` existem para isto: a regra do projeto é não ter
+Node nem browsers no host (`.cursor/rules/docker-runtime.mdc`), e a imagem
+oficial do Playwright traz os dois.
+
+```sh
+docker run --rm --network vibechat_default \
+  -v "<repo>/tests/e2e:/e2e" -w /e2e \
+  -e E2E_AUTH_MODE=devauth -e CI=1 \
+  mcr.microsoft.com/playwright:v1.62.1-noble \
+  ./correr.sh specs/incidents.spec.ts --reporter=line --retries=0
+```
+
+**Porquê a ponte.** Dentro da rede do Compose a app está em `http://web:80`,
+e esse endereço **não é um contexto seguro**: `crypto.randomUUID` não existe
+ali, o Angular rebenta no arranque e a página fica em branco — o que parece
+uma app partida e não é. `ponte.mjs` liga `127.0.0.1:4200 → web:80` e
+`127.0.0.1:5080 → api:5080` dentro do container, que é o que o CI usa.
+
+**Dados.** Os specs assumem uma base como o seed a deixa. Mensagens por ler
+que fiquem de corridas anteriores mudam o que `timeline-anchor` vê: ele
+ancora no divisor de não lidas, que é o comportamento certo, e o teste do
+caso *sem* divisor falha. No CI a base nasce limpa a cada corrida.
+
+**Flags.** O `.env` local pode ligar o que o CI não liga. Com
+`Features__CanvasRealtime__Enabled=true`, o painel de conhecimento mostra o
+editor colaborativo em vez do `<textarea>` — e `knowledge-body` deixa de
+existir.

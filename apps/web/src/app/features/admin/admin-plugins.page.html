@@ -5,26 +5,25 @@
   </p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminPluginLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminPluginLoadError }}</p>
   } @else {
     <form class="admin-filters" (submit)="$event.preventDefault(); installBuiltin()">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBotAllowDms }}</span>
-        <input type="checkbox" [checked]="allowDms()" (change)="allowDms.set($any($event.target).checked)" />
-      </label>
+      <vc-checkbox
+        class="admin-filters__field"
+        [label]="ui.adminBotAllowDms"
+        [checked]="allowDms()"
+        (changed)="allowDms.set($any($event.target).checked)"
+      />
       <div class="admin-filters__field">
         <span>{{ ui.adminBotChannels }}</span>
         @for (channel of channels(); track channel.id) {
-          <label>
-            <input
-              type="checkbox"
-              [checked]="selectedChannelIds().includes(channel.id)"
-              (change)="toggleChannel(channel.id, $any($event.target).checked)"
-            />
-            {{ channel.name }}
-          </label>
+          <vc-checkbox
+            [checked]="selectedChannelIds().includes(channel.id)"
+            (changed)="toggleChannel(channel.id, $any($event.target).checked)"
+            [label]="channel.name"
+          />
         }
       </div>
       <button type="submit" class="admin-btn" [disabled]="busy()">
@@ -39,22 +38,20 @@
     </form>
 
     <form class="admin-filters" (submit)="$event.preventDefault(); installManifest()">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminPluginManifest }}</span>
-        <textarea
-          rows="5"
-          [value]="manifestText()"
-          (input)="manifestText.set($any($event.target).value)"
-          [attr.aria-label]="ui.adminPluginManifest"
-        ></textarea>
-      </label>
+      <vc-textarea
+        class="admin-filters__field"
+        [label]="ui.adminPluginManifest"
+        [rows]="5"
+        [value]="manifestText()"
+        (valueChange)="manifestText.set($event)"
+      />
       <button type="submit" class="admin-btn" [disabled]="busy() || !manifestText().trim()">
         {{ ui.adminPluginInstallCustom }}
       </button>
     </form>
 
     @if (saveError()) {
-      <p class="admin-empty">{{ ui.adminPluginSaveError }}</p>
+      <p class="admin-error" role="alert">{{ ui.adminPluginSaveError }}</p>
     }
     @if (revealedToken(); as token) {
       <p class="admin-feedback">{{ ui.adminBotTokenOnce }}</p>
@@ -66,20 +63,17 @@
     }
 
     @if (plugins().length === 0) {
-      <p class="admin-empty">{{ ui.adminPluginsEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminPluginsEmpty" />
     } @else {
-      <label class="admin-filters__field">
-        <span>{{ ui.adminPluginFilter }}</span>
-        <input
-          [value]="filterQuery()"
-          (input)="filterQuery.set($any($event.target).value)"
-          [attr.aria-label]="ui.adminPluginFilter"
-        />
-      </label>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.adminPluginFilter"
+        [(value)]="filterQuery"
+      />
       @if (filtered().length === 0) {
-        <p class="admin-empty">{{ ui.adminPluginNoMatch }}</p>
+        <vc-empty-state [inline]="true" [title]="ui.adminPluginNoMatch" />
       } @else {
-        <div class="admin-table-wrap">
+        <div class="admin-table-wrap admin-table-wrap--scroll">
           <table class="admin-table">
             <thead>
               <tr>
@@ -110,9 +104,12 @@
                       <span class="admin-chip">{{ quota.capability }} {{ quota.used }}/{{ quota.limit }}</span>
                     }
                     @if (plugin.capabilities.includes('history.read')) {
-                      <form (submit)="$event.preventDefault(); grantHistory(plugin, start.value, end.value)">
-                        <input #start type="datetime-local" [attr.aria-label]="ui.adminPluginWindowStart" />
-                        <input #end type="datetime-local" [attr.aria-label]="ui.adminPluginWindowEnd" />
+                      <!-- O formulario lia start.value e end.value do DOM. Com a peca
+                           le-se o sinal, e os dois campos ganham o rotulo visivel que
+                           so existia para leitores de tela: a string ja estava escrita. -->
+                      <form (submit)="$event.preventDefault(); grantHistory(plugin, start.value(), end.value())">
+                        <vc-input #start type="datetime-local" [label]="ui.adminPluginWindowStart" />
+                        <vc-input #end type="datetime-local" [label]="ui.adminPluginWindowEnd" />
                         <button type="submit" class="admin-btn" [disabled]="busy() || selectedChannelIds().length === 0">
                           {{ ui.adminPluginGrantHistory }}
                         </button>
@@ -132,12 +129,11 @@
                     }
                   </td>
                   <td>
-                    <input
-                      type="checkbox"
+                    <vc-checkbox
                       [checked]="plugin.enabled"
                       [disabled]="busy()"
-                      [attr.aria-label]="ui.adminBotEnabled"
-                      (change)="setEnabled(plugin, $any($event.target).checked)"
+                      [ariaLabel]="ui.adminBotEnabled"
+                      (changed)="setEnabled(plugin, $any($event.target).checked)"
                     />
                   </td>
                   <td>{{ plugin.tokenConfigured ? plugin.tokenLast4 : '—' }}</td>

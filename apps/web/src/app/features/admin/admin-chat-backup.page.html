@@ -2,9 +2,9 @@
   <p class="admin-panel__lead">{{ ui.chatBackupLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty" role="status">{{ ui.chatBackupLoading }}</p>
+    <p class="admin-loading" role="status">{{ ui.chatBackupLoading }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty" role="status" data-testid="chat-backup-disabled">{{ ui.chatBackupDisabled }}</p>
+    <vc-empty-state data-testid="chat-backup-disabled" role="status" [title]="ui.chatBackupDisabled" [level]="2" />
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="chat-backup-denied">{{ ui.chatBackupDenied }}</p>
   } @else if (loadError() && !model()) {
@@ -16,33 +16,44 @@
 
     <h2 class="admin-section">{{ ui.chatBackupDestinations }}</h2>
     <form class="admin-filters" (submit)="$event.preventDefault(); createDestination()">
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupName }}</span>
-        <input [value]="name()" (input)="name.set(asValue($event))" [attr.aria-label]="ui.chatBackupName" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupKind }}</span>
-        <select [value]="kind()" (change)="kind.set(asValue($event))" [attr.aria-label]="ui.chatBackupKind">
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.chatBackupName"
+        (input)="name.set(asValue($event))"
+        [(value)]="name"
+      />
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.chatBackupKind"
+        (change)="kind.set(asValue($event))"
+        [(value)]="kind"
+      >
           @for (item of kinds; track item) {
             <option [value]="item" [selected]="kind() === item">{{ item }}</option>
           }
-        </select>
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupHost }}</span>
-        <input [value]="host()" (input)="host.set(asValue($event))" [attr.aria-label]="ui.chatBackupHost" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupSecret }}</span>
-        <input type="password" autocomplete="new-password" [value]="secret()" (input)="secret.set(asValue($event))" [attr.aria-label]="ui.chatBackupSecret" />
-      </label>
+        
+      </vc-select>
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.chatBackupHost"
+        (input)="host.set(asValue($event))"
+        [(value)]="host"
+      />
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.chatBackupSecret"
+        type="password"
+        autocomplete="new-password"
+        (input)="secret.set(asValue($event))"
+        [(value)]="secret"
+      />
       <button type="submit" class="admin-btn">{{ ui.chatBackupCreateDestination }}</button>
     </form>
 
     @if (model.destinations.length === 0) {
-      <p class="admin-empty">{{ ui.chatBackupEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.chatBackupEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>
@@ -72,27 +83,34 @@
 
     <h2 class="admin-section">{{ ui.chatBackupJobs }}</h2>
     <form class="admin-filters" (submit)="$event.preventDefault(); createJob()">
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupName }}</span>
-        <input [value]="jobName()" (input)="jobName.set(asValue($event))" [attr.aria-label]="ui.chatBackupName" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupDestinations }}</span>
-        <select [value]="destinationId()" (change)="destinationId.set(asValue($event))" [attr.aria-label]="ui.chatBackupDestinations">
+      <vc-input
+        class="admin-filters__field"
+        [label]="ui.chatBackupName"
+        (input)="jobName.set(asValue($event))"
+        [(value)]="jobName"
+      />
+      <vc-select
+        class="admin-filters__field"
+        [label]="ui.chatBackupDestinations"
+        (change)="destinationId.set(asValue($event))"
+        [(value)]="destinationId"
+      >
           @for (row of model.destinations; track row.id) {
             <option [value]="row.id" [selected]="destinationId() === row.id">{{ row.name }}</option>
           }
-        </select>
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupIncludeFiles }}</span>
-        <input type="checkbox" [checked]="includeFiles()" (change)="includeFiles.set(asChecked($event))" [attr.aria-label]="ui.chatBackupIncludeFiles" />
-      </label>
+        
+      </vc-select>
+      <vc-checkbox
+        class="admin-filters__field"
+        [label]="ui.chatBackupIncludeFiles"
+        [checked]="includeFiles()"
+        (changed)="includeFiles.set(asChecked($event))"
+      />
       <button type="submit" class="admin-btn">{{ ui.chatBackupCreateJob }}</button>
     </form>
 
     @if (model.jobs.length > 0) {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>
@@ -128,18 +146,19 @@
 
     <h2 class="admin-section">{{ ui.chatBackupImport }}</h2>
     <form class="admin-filters" (submit)="$event.preventDefault(); validate()">
-      <label class="admin-filters__field">
-        <span>{{ ui.chatBackupFile }}</span>
-        <input type="file" accept=".zip,application/zip" (change)="onFile($event)" [attr.aria-label]="ui.chatBackupFile" />
-      </label>
+      <vc-file-input
+        [label]="ui.chatBackupFile"
+        accept=".zip,application/zip"
+        (changed)="onFile($event)"
+      />
       <button type="submit" class="admin-btn admin-btn--ghost">{{ ui.chatBackupValidate }}</button>
       <button type="button" class="admin-btn" [disabled]="!plan()" (click)="execute()">{{ ui.chatBackupExecute }}</button>
     </form>
     @if (plan()) {
-      <p class="admin-empty" role="status">{{ plan() }}</p>
+      <p class="admin-note">{{ plan() }}</p>
     }
     @if (notice()) {
-      <p class="admin-empty" role="status">{{ notice() }}</p>
+      <p class="admin-note">{{ notice() }}</p>
     }
     @if (loadError()) {
       <p class="admin-error" role="alert">{{ ui.chatBackupError }}</p>

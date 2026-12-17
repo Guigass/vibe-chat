@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   effect,
   ElementRef,
   input,
@@ -8,83 +9,127 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { ui } from '../../../core/i18n/strings';
+
 const TEXTAREA_MAX_HEIGHT_PX = 192; // ~12rem
+
+let proximoId = 0;
 
 @Component({
   selector: 'vc-textarea',
   standalone: true,
   template: `
-    <label class="vc-field">
+    <div class="vc-field">
       @if (label()) {
-        <span class="vc-field__label">{{ label() }}</span>
+        <label class="vc-field__label" [attr.for]="id()">
+          {{ label() }}
+          @if (required()) {
+            <span class="vc-field__required" aria-hidden="true">*</span>
+            <span class="vc-sr-only">{{ ui.fieldRequired }}</span>
+          }
+        </label>
       }
       <textarea
         #control
         class="vc-field__control"
-        rows="1"
+        [attr.rows]="rows()"
+        [attr.id]="id()"
         [attr.placeholder]="placeholder()"
-        [attr.aria-label]="label() || placeholder()"
+        [attr.aria-label]="rotuloInvisivel()"
+        [attr.aria-describedby]="descrito()"
+        [attr.aria-invalid]="error() ? 'true' : null"
+        [attr.aria-errormessage]="error() ? id() + '-erro' : null"
+        [attr.required]="required() ? '' : null"
+        [attr.name]="name() || null"
+        [attr.form]="formId() || null"
+        [attr.maxlength]="maxlength() || null"
+        [attr.data-testid]="testId() || null"
+        [attr.readonly]="readonly() ? '' : null"
         [disabled]="disabled()"
         [value]="value()"
         (input)="onInput($event)"
-        (keydown)="onKeydown($event)"
+        (keyup)="onCaret($event)"
+        (click)="onCaret($event)"
       ></textarea>
-    </label>
+      @if (hint() && !error()) {
+        <p class="vc-field__hint" [attr.id]="id() + '-ajuda'">{{ hint() }}</p>
+      }
+      @if (error()) {
+        <p class="vc-field__error" [attr.id]="id() + '-erro'" role="alert">{{ error() }}</p>
+      }
+    </div>
   `,
+  /* Como o campo se monta esta em .vc-field, no styles.scss, igual para os
+     tres. Aqui so o que e do textarea: ele cresce com o texto, entao a barra
+     de rolagem so aparece quando ele ja chegou ao teto. */
   styles: `
-    .vc-field {
-      display: grid;
-      gap: 0.35rem;
-      width: 100%;
-    }
-    .vc-field__label {
-      font-size: 0.85rem;
-      color: var(--vc-ink-muted);
-      font-weight: 500;
+    :host {
+      display: block;
+      min-inline-size: 0;
     }
     .vc-field__control {
-      width: 100%;
-      min-height: 2.75rem;
-      max-height: 12rem;
+      /* A alca de arrastar e util num textarea escrito a mao, e por isso a
+         peca global a mantem — mas este cresce sozinho com o texto, e ali ela
+         briga: o proximo caractere digitado desfaz o que o usuario arrastou. */
       resize: none;
       overflow-y: auto;
-      padding: 0.7rem 0.85rem;
-      border-radius: var(--vc-radius-md);
-      border: 1px solid var(--vc-border);
-      background: var(--vc-composer-bg);
-      color: var(--vc-ink);
-      line-height: 1.45;
       transition: height var(--vc-dur-fast) var(--vc-ease-out);
-      scrollbar-width: thin;
-      scrollbar-color: var(--vc-ink-subtle) transparent;
-    }
-    .vc-field__control::-webkit-scrollbar {
-      width: 0.4rem;
-    }
-    .vc-field__control::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    .vc-field__control::-webkit-scrollbar-thumb {
-      background: var(--vc-ink-subtle);
-      border-radius: var(--vc-radius-sm);
-    }
-    .vc-field__control:focus,
-    .vc-field__control:focus-visible {
-      outline: none;
-      border-color: color-mix(in srgb, var(--vc-brand) 45%, var(--vc-border));
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--vc-brand) 28%, transparent);
     }
   `,
 })
 export class Textarea {
   private readonly controlRef = viewChild<ElementRef<HTMLTextAreaElement>>('control');
 
+  readonly ui = ui;
   readonly value = model('');
   readonly label = input('');
   readonly placeholder = input('');
   readonly disabled = input(false);
-  readonly keydown = output<KeyboardEvent>();
+  readonly controlId = input('');
+  readonly ariaLabel = input('');
+  readonly hint = input('');
+  readonly error = input('');
+  readonly required = input(false);
+  readonly name = input('');
+  /* Os formularios do admin sao nao-controlados: o campo fica fora do <form>
+     e se liga a ele por este atributo, e o submit le tudo com FormData. Sem
+     repassa-lo, migrar um campo de la significa perde-lo no envio. */
+  readonly formId = input('');
+  /* O campo cresce com o que se escreve, e por isso nascia com uma linha so.
+     Mas o corpo de uma pagina de conhecimento, ou de um documento, comeca
+     vazio e ja e para ser escrito: abrir com um risco de uma linha nao diz
+     isso. Quem pede mais linhas, pede a altura inicial. */
+  readonly rows = input(1);
+  readonly maxlength = input<number | null>(null);
+  /* Nao e o mesmo que disabled: um campo desligado nao recebe foco nem deixa
+     selecionar o que la esta. Um texto que se le — a pagina partilhada de
+     quem nao tem permissao de escrita — e para copiar, nao para ignorar. */
+  readonly readonly = input(false);
+  readonly testId = input('');
+  /* NAO declarar aqui um output chamado keydown (nem com o nome de outro
+     evento do DOM que borbulha). O Angular, ao ver (keydown) no
+     <vc-textarea>, liga-se ao output E deixa o listener do DOM no host: o
+     evento nasce no <textarea>, sobe ate ao host, e o mesmo handler corre
+     duas vezes. Foi assim que a paleta de comandos passou a saltar os
+     resultados de dois em dois -- metade deles deixou de ter como ser
+     alcancada pelo teclado. O evento ja chega a quem o liga, sozinho,
+     porque borbulha; o output nao acrescentava nada e so o duplicava. */
   readonly textInput = output<Event>();
+  /* Onde esta o cursor, para quem precisa de o mostrar aos outros. Emite em
+     tudo o que o move: escrever, navegar com as setas, clicar. */
+  readonly caretMove = output<number>();
+
+  private readonly proprio = `vc-area-${proximoId++}`;
+  readonly id = computed(() => this.controlId() || this.proprio);
+  readonly rotuloInvisivel = computed(
+    () => this.ariaLabel() || (this.label() ? null : this.placeholder() || null),
+  );
+  readonly descrito = computed(() => {
+    const partes: string[] = [];
+    if (this.hint() && !this.error()) partes.push(`${this.id()}-ajuda`);
+    if (this.error()) partes.push(`${this.id()}-erro`);
+    return partes.length ? partes.join(' ') : null;
+  });
 
   constructor() {
     effect(() => {
@@ -97,18 +142,17 @@ export class Textarea {
     return this.controlRef()?.nativeElement ?? null;
   }
 
-  onKeydown(event: KeyboardEvent): void {
-    this.keydown.emit(event);
-    if (event.defaultPrevented) {
-      event.stopPropagation();
-    }
-  }
-
   onInput(event: Event): void {
     const el = event.target as HTMLTextAreaElement;
     this.value.set(el.value);
     this.autosize(el);
+    this.caretMove.emit(el.selectionStart ?? 0);
     this.textInput.emit(event);
+  }
+
+  onCaret(event: Event): void {
+    const el = event.target as HTMLTextAreaElement;
+    this.caretMove.emit(el.selectionStart ?? 0);
   }
 
   private autosize(el: HTMLTextAreaElement | null): void {

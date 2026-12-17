@@ -2,25 +2,6 @@
   display: block;
 }
 
-.settings__section {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-}
-
-.settings__section-head {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.settings__section-title {
-  margin: 0;
-  font-family: var(--vc-font-display);
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-
-.settings__section-desc,
 .settings__meta {
   margin: 0;
   max-width: 62ch;
@@ -31,12 +12,17 @@
 
 form {
   display: grid;
-  gap: 0.65rem;
+  gap: var(--vc-space-3);
 }
 
 .settings__check {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
+  /* Terceira copia da mesma opcao, e a unica com align-items: flex-start — por
+     isso as duas opcoes deste painel tinham a caixa colada no topo, 2,8px
+     acima do texto, enquanto as outras 29 da pagina ficavam centradas. Como a
+     opcao se monta esta em .vc-choice, no styles.scss, que e global e alcanca
+     este componente; aqui sobra o que e so dele. */
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  cursor: pointer;
   font-size: 0.9rem;
 }

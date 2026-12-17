@@ -1,0 +1,242 @@
+<!-- Vinha num `template:` dentro do componente. O limite do B-183 conta o
+     .ts e o .html em separado; o markup mudou de casa. -->
+<main class="compliance" data-testid="compliance-page">
+  <header class="compliance__bar">
+    <a class="compliance__back" routerLink="/app">{{ ui.complianceBack }}</a>
+    <h1>{{ ui.complianceTitle }}</h1>
+  </header>
+  <p class="compliance__lead">{{ ui.complianceLead }}</p>
+  <p class="compliance__warn" role="note">{{ ui.complianceWarning }}</p>
+
+  @if (loading()) {
+    <p role="status">{{ ui.complianceLoading }}</p>
+  } @else if (disabled()) {
+    <vc-empty-state [level]="2" [title]="ui.complianceDisabled" data-testid="compliance-disabled" />
+  } @else if (denied()) {
+    <vc-empty-state [level]="2" [title]="ui.complianceDenied" data-testid="compliance-denied" />
+  } @else {
+    @if (error()) {
+      <p class="compliance__erro" role="alert">{{ error() }}</p>
+    }
+
+    <!-- Seis assuntos que nada tem a ver uns com os outros viviam
+         empilhados na mesma coluna: quem vinha pedir um hold rolava por
+         DLP, SIEM e policy packs antes de chegar la. Agora e um de cada
+         vez, e a aba diz onde se esta. -->
+    <vc-tabs [tabs]="abas()" [(active)]="aba" [attr.aria-label]="ui.complianceTitle" />
+
+    @switch (aba()) {
+      @case ('hold') {
+        <section class="compliance__bloco">
+          <h2>{{ ui.complianceHoldTitle }}</h2>
+          <form class="compliance__form" (submit)="requestHold($event)">
+            <vc-select
+              [label]="ui.complianceScope"
+              testId="compliance-scope"
+              [value]="scope()"
+              (valueChange)="scope.set($event)"
+              [options]="opcoesEscopo()"
+            />
+            @if (scope() !== 'workspace' && scope() !== 'interval') {
+              <vc-input
+                [label]="ui.complianceScope"
+                testId="compliance-scope-id"
+                [value]="scopeId()"
+                (valueChange)="scopeId.set($event)"
+              />
+            }
+            @if (scope() === 'interval') {
+              <div class="compliance__par">
+                <vc-input
+                  type="datetime-local"
+                  [label]="ui.complianceScopeInterval"
+                  [value]="intervalStart()"
+                  (valueChange)="intervalStart.set($event)"
+                />
+                <vc-input
+                  type="datetime-local"
+                  [label]="ui.complianceExpiry"
+                  [value]="intervalEnd()"
+                  (valueChange)="intervalEnd.set($event)"
+                />
+              </div>
+            }
+            <vc-input
+              [label]="ui.complianceReason"
+              testId="compliance-reason"
+              [value]="reason()"
+              (valueChange)="reason.set($event)"
+            />
+            <vc-input
+              type="datetime-local"
+              [label]="ui.complianceExpiry"
+              [value]="expiresAt()"
+              (valueChange)="expiresAt.set($event)"
+            />
+            <!-- As duas confirmacoes sao a parte seria deste formulario:
+                 ficam juntas, logo acima do botao que elas destravam. -->
+            <vc-checkbox
+              [checked]="true"
+              testId="compliance-confirm"
+              (changed)="confirmed.set(checked($event))"
+              [label]="ui.complianceConfirmPreserve"
+            />
+            <vc-checkbox
+              [checked]="true"
+              testId="compliance-ack"
+              (changed)="acknowledged.set(checked($event))"
+              [label]="ui.complianceConfirmAudit"
+            />
+            <vc-button type="submit" [disabled]="!confirmed() || !acknowledged()">
+              {{ ui.complianceRequest }}
+            </vc-button>
+          </form>
+        </section>
+
+        <section class="compliance__bloco">
+          <h2>{{ ui.complianceHoldsTitle }}</h2>
+          @if (holds().length) {
+            <ul class="compliance__lista">
+              @for (item of holds(); track item.id) {
+                <li class="compliance__linha">
+                  <!-- Eram tres dados numa frase so, separados por
+                       pontos medios: estado, escopo e motivo a correr
+                       como texto. Agora cada um tem o seu lugar. -->
+                  <span class="compliance__estado">{{ rotuloEstado(item.status) }}</span>
+                  <span class="compliance__nome">{{ item.reason }}</span>
+                  <span class="compliance__meta">{{ item.scopeKind }}</span>
+                  @if (item.status === 'requested') {
+                    <button type="button" class="vc-row-action" (click)="approve(item.id)">{{ ui.complianceApprove }}</button>
+                  }
+                  @if (item.status === 'active') {
+                    <button type="button" class="vc-row-action" (click)="release(item.id)">{{ ui.complianceRelease }}</button>
+                  }
+                  @if (item.status === 'release_requested') {
+                    <button type="button" class="vc-row-action" (click)="approveRelease(item.id)">{{ ui.complianceReleaseApprove }}</button>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <vc-empty-state [title]="ui.complianceEmpty" [inline]="true" />
+          }
+        </section>
+
+        <section class="compliance__bloco">
+          <h2>{{ ui.complianceHistory }}</h2>
+          @if (history().length) {
+            <ul class="compliance__lista">
+              @for (event of history(); track event.id) {
+                <li class="compliance__linha">
+                  <span class="compliance__nome">{{ event.action }}</span>
+                  <span class="compliance__meta compliance__hash">{{ event.payloadHash }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <vc-empty-state [title]="ui.complianceEmpty" [inline]="true" />
+          }
+        </section>
+      }
+
+      @case ('discovery') {
+        <section class="compliance__bloco">
+          <h2>{{ ui.complianceCaseTitle }}</h2>
+          <form class="compliance__form" (submit)="createCase($event)">
+            <vc-input
+              [label]="ui.complianceCaseName"
+              testId="compliance-case-title"
+              [value]="caseTitle()"
+              (valueChange)="caseTitle.set($event)"
+            />
+            <vc-input
+              [label]="ui.complianceReason"
+              [value]="caseReason()"
+              (valueChange)="caseReason.set($event)"
+            />
+            <!-- O botao dizia "Caso de eDiscovery", o mesmo texto do
+                 titulo da seccao: lia-se como um rotulo, nao como acao. -->
+            <vc-button type="submit">{{ ui.complianceCaseCreate }}</vc-button>
+          </form>
+        </section>
+
+        <section class="compliance__bloco">
+          <h2>{{ ui.complianceCasesTitle }}</h2>
+          @if (cases().length) {
+            <ul class="compliance__lista">
+              @for (item of cases(); track item.id) {
+                <li class="compliance__linha">
+                  <span class="compliance__nome">{{ item.title }}</span>
+                  <button type="button" class="vc-row-action" (click)="exportCase(item.id)">{{ ui.complianceExport }}</button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <vc-empty-state [title]="ui.complianceEmpty" [inline]="true" />
+          }
+          @if (exported(); as result) {
+            <p class="compliance__meta" data-testid="compliance-export">
+              {{ ui.complianceProgress }} {{ result.progress }} · {{ ui.complianceChecksum }} {{ result.checksum }}
+            </p>
+          }
+        </section>
+      }
+
+      @case ('classification') { <vc-dlp-panel /> }
+      @case ('audit') { <vc-siem-panel /> }
+      @case ('policy') { <vc-policy-pack-panel /> }
+
+      @case ('delegation') {
+        <vc-delegated-admin-panel />
+        @if (canGrant()) {
+          <section class="compliance__bloco">
+            <h2>{{ ui.complianceGrantTitle }}</h2>
+            <form class="compliance__form" (submit)="grant($event)">
+              <vc-select
+                [label]="ui.complianceGrantUser"
+                testId="compliance-grant-user"
+                [value]="userId()"
+                (valueChange)="userId.set($event)"
+                [options]="opcoesMembros()"
+              />
+              <!-- Cinco radios soltos nao diziam que eram uma escolha so.
+                   O fieldset dá-lhes um nome comum. -->
+              <fieldset class="compliance__escolhas">
+                <legend>{{ ui.complianceGrantTitle }}</legend>
+                @for (op of capacidades(); track op.value) {
+                  <label class="vc-choice">
+                    <input
+                      type="radio"
+                      name="capability"
+                      [value]="op.value"
+                      [checked]="capability() === op.value"
+                      (change)="capability.set(op.value)"
+                    />
+                    <span>{{ op.label }}</span>
+                  </label>
+                }
+              </fieldset>
+              <vc-button type="submit" testId="compliance-grant">{{ ui.complianceGrantSave }}</vc-button>
+            </form>
+          </section>
+
+          <section class="compliance__bloco">
+            <h2>{{ ui.complianceGrantsTitle }}</h2>
+            @if (grants().length) {
+              <ul class="compliance__lista">
+                @for (row of grants(); track row.id) {
+                  <li class="compliance__linha">
+                    <span class="compliance__nome">{{ nomeDe(row.userId) }}</span>
+                    <span class="compliance__meta">{{ rotuloCapacidade(row.capability) }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <vc-empty-state [title]="ui.complianceEmpty" [inline]="true" />
+            }
+          </section>
+        }
+      }
+    }
+  }
+</main>

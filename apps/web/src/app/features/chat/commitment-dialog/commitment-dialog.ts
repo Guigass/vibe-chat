@@ -4,11 +4,13 @@ import { ui } from '../../../core/i18n/strings';
 import { CommitmentStore } from '../../../core/services/commitment.store';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
+import { IconButton, Input, Select, Textarea } from '../../../shared/ui';
+import { Button } from '../../../shared/ui/button/button';
 
 @Component({
   selector: 'vc-commitment-dialog',
   standalone: true,
-  imports: [A11yModule],
+  imports: [A11yModule, Button, IconButton, Input, Select, Textarea],
   template: `
     @if (commitments.draft(); as draft) {
       <div class="commitment-dialog__backdrop" (click)="commitments.cancelDraft()"></div>
@@ -20,75 +22,64 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
         [cdkTrapFocusAutoCapture]="true"
         [attr.aria-labelledby]="titleId"
         data-testid="commitment-dialog"
+        (keydown.escape)="$event.stopPropagation(); commitments.cancelDraft()"
       >
         <header>
           <h2 [id]="titleId">
             {{ draft.kind === 'decision' ? ui.commitmentDialogDecision : ui.commitmentDialogAction }}
           </h2>
-          <button type="button" (click)="commitments.cancelDraft()">{{ ui.closePanel }}</button>
+          <!-- Chamava a si mesmo de "painel" e fechava escrito, enquanto os
+               paineis de verdade fecham no x. -->
+          <vc-icon-button [label]="ui.close" (click)="commitments.cancelDraft()">
+            <span aria-hidden="true">&times;</span>
+          </vc-icon-button>
         </header>
         <form (submit)="onSubmit($event)">
-          <label>
-            {{ ui.commitmentTitleLabel }}
-            <input
-              type="text"
-              required
-              maxlength="120"
-              data-testid="commitment-title"
-              [attr.aria-label]="ui.commitmentTitleLabel"
-              [value]="title()"
-              (input)="title.set(inputValue($event))"
-            />
-          </label>
-          <label>
-            {{ ui.commitmentDescriptionLabel }}
-            <textarea
-              maxlength="500"
-              rows="3"
-              [attr.aria-label]="ui.commitmentDescriptionLabel"
-              [value]="description()"
-              (input)="description.set(inputValue($event))"
-            ></textarea>
-          </label>
-          <label>
-            {{ ui.commitmentOwnerLabel }}
-            <select
-              [attr.aria-label]="ui.commitmentOwnerLabel"
-              [value]="ownerUserId()"
-              (change)="ownerUserId.set(inputValue($event))"
-            >
-              <option value="">{{ ui.commitmentNoOwner }}</option>
-              @for (member of channels.members(); track member.userId) {
-                <option [value]="member.userId">{{ member.displayName }}</option>
-              }
-            </select>
-          </label>
-          <label>
-            {{ ui.commitmentDueLabel }}
-            <input
-              type="datetime-local"
-              [attr.aria-label]="ui.commitmentDueLabel"
-              [value]="dueAt()"
-              (input)="dueAt.set(inputValue($event))"
-            />
-          </label>
-          <label>
-            {{ ui.commitmentVisibilityLabel }}
-            <select
-              [attr.aria-label]="ui.commitmentVisibilityLabel"
-              [value]="visibility()"
-              (change)="onVisibility($event)"
-            >
-              <option value="channel">{{ ui.commitmentVisibilityChannel }}</option>
-              <option value="restricted">{{ ui.commitmentVisibilityRestricted }}</option>
-            </select>
-          </label>
+          <vc-input
+            [label]="ui.commitmentTitleLabel"
+            [required]="true"
+            [maxlength]="120"
+            testId="commitment-title"
+            [value]="title()"
+            (valueChange)="title.set($event)"
+          />
+          <vc-textarea
+            [label]="ui.commitmentDescriptionLabel"
+            [maxlength]="500"
+            [value]="description()"
+            (valueChange)="description.set($event)"
+          />
+          <vc-select
+            [label]="ui.commitmentOwnerLabel"
+            [value]="ownerUserId()"
+            (valueChange)="ownerUserId.set($event)"
+          >
+            <option value="">{{ ui.commitmentNoOwner }}</option>
+            @for (member of channels.members(); track member.userId) {
+              <option [value]="member.userId">{{ member.displayName }}</option>
+            }
+          </vc-select>
+          <vc-input
+            [label]="ui.commitmentDueLabel"
+            type="datetime-local"
+            [value]="dueAt()"
+            (valueChange)="dueAt.set($event)"
+          />
+          <vc-select
+            [label]="ui.commitmentVisibilityLabel"
+            [value]="visibility()"
+            (valueChange)="setVisibility($event)"
+          >
+            <option value="channel">{{ ui.commitmentVisibilityChannel }}</option>
+            <option value="restricted">{{ ui.commitmentVisibilityRestricted }}</option>
+          </vc-select>
           @if (commitments.saveError()) {
             <p role="alert">{{ commitments.saveError() }}</p>
           }
           <div class="commitment-dialog__actions">
-            <button type="button" (click)="commitments.cancelDraft()">{{ ui.closePanel }}</button>
-            <button type="submit" [disabled]="commitments.saving()">{{ ui.commitmentCreate }}</button>
+            <!-- No rodape de um formulario este botao e Cancelar, nao Fechar. -->
+            <vc-button variant="ghost" (click)="commitments.cancelDraft()">{{ ui.cancel }}</vc-button>
+            <vc-button type="submit" [disabled]="commitments.saving()">{{ ui.commitmentCreate }}</vc-button>
           </div>
         </form>
       </section>
@@ -98,12 +89,12 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
     .commitment-dialog__backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 35%, transparent);
-      z-index: 30;
+      background: var(--vc-scrim);
+      z-index: var(--vc-z-modal);
     }
     .commitment-dialog {
       position: fixed;
-      z-index: 31;
+      z-index: calc(var(--vc-z-modal) + 1);
       top: 12vh;
       left: 50%;
       transform: translateX(-50%);
@@ -114,7 +105,7 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
       color: var(--vc-ink);
-      box-shadow: var(--vc-shadow-overlay, 0 12px 40px color-mix(in srgb, var(--vc-ink) 18%, transparent));
+      box-shadow: var(--vc-shadow-overlay);
     }
     .commitment-dialog header,
     .commitment-dialog__actions {
@@ -125,31 +116,13 @@ import { CommitmentVisibility } from '../../../core/api/commitment-api.service';
     }
     .commitment-dialog h2 { margin: 0; font-size: var(--vc-text-sm); }
     .commitment-dialog form { display: grid; gap: var(--vc-space-3); }
-    .commitment-dialog label { display: grid; gap: 0.25rem; font-size: var(--vc-text-sm); }
-    .commitment-dialog input,
-    .commitment-dialog textarea,
-    .commitment-dialog select {
-      font: inherit;
-      color: var(--vc-ink);
-      background: var(--vc-surface);
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      padding: 0.4rem 0.55rem;
-    }
-    .commitment-dialog button {
-      font: inherit;
-      cursor: pointer;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      background: transparent;
-      color: var(--vc-ink);
-      padding: 0.35rem 0.7rem;
-    }
-    .commitment-dialog button[type='submit'] {
-      background: var(--vc-brand);
-      color: var(--vc-on-brand, #fff);
-      border-color: transparent;
-    }
+    /* Estas regras vestiam os campos escritos a mao deste dialogo. Agora os
+       campos sao vc-input, vc-select e vc-textarea, que o seletor deste
+       componente nao alcanca — entao ela so pegava o ultimo campo a mao e o
+       deixava com outro fundo e outro raio, o unico diferente entre os sete.
+       Como o campo se veste esta em .vc-field, no styles.scss. */
+    /* Como no dialogo de tarefa ao lado, a diferenca entre criar e
+       cancelar vinha de um seletor por atributo. A peca ja a sabe. */
   `,
 })
 export class CommitmentDialog {
@@ -174,12 +147,8 @@ export class CommitmentDialog {
     });
   }
 
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-  }
 
-  onVisibility(event: Event): void {
-    const value = this.inputValue(event);
+  setVisibility(value: string): void {
     this.visibility.set(value === 'restricted' ? 'restricted' : 'channel');
   }
 

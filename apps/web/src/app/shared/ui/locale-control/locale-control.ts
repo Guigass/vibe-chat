@@ -33,13 +33,12 @@ import { ui } from '../../../core/i18n/strings';
       background: color-mix(in srgb, var(--vc-surface-elevated) 70%, transparent);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-sm);
-      padding: 0.25rem 0.45rem;
+      padding: 0.25rem var(--vc-space-2);
       min-height: 2rem;
       cursor: pointer;
     }
     .locale-control select:focus-visible {
       outline: none;
-      box-shadow: var(--vc-focus-ring);
     }
     .locale-control--field {
       display: block;
@@ -47,8 +46,8 @@ import { ui } from '../../../core/i18n/strings';
     }
     .locale-control--field select {
       width: 100%;
-      min-height: 2.5rem;
-      padding: 0.55rem 0.8rem;
+      min-height: var(--vc-control-height);
+      padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
       color: var(--vc-ink);

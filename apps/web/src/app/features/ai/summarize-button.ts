@@ -39,7 +39,7 @@ import { ui } from '../../core/i18n/strings';
       right: 0;
       top: calc(100% + 0.5rem);
       width: min(22rem, 80vw);
-      padding: 0.85rem 1rem;
+      padding: var(--vc-space-3) 1rem;
       border-radius: var(--vc-radius-md);
       border: 1px solid var(--vc-border);
       background: var(--vc-surface-elevated);
@@ -51,7 +51,7 @@ import { ui } from '../../core/i18n/strings';
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 0.35rem;
+      margin-bottom: var(--vc-space-1);
     }
     header button {
       border: 0;
@@ -67,7 +67,7 @@ import { ui } from '../../core/i18n/strings';
       font-size: 0.92rem;
     }
     .ai-error {
-      margin: 0.35rem 0 0;
+      margin: var(--vc-space-1) 0 0;
       color: var(--vc-danger);
       font-size: 0.8rem;
     }

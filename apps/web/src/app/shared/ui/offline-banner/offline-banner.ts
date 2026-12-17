@@ -6,13 +6,10 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
   selector: 'vc-offline-banner',
   standalone: true,
   template: `
-    @if (offline.ready()) {
-      <div class="offline-toggle">
-        <button type="button" data-testid="offline-data-toggle" (click)="toggle()">
-          {{ offline.confirmingClear() ? ui.offlineConfirmDisable : offline.enabled() ? ui.offlineDisable : offline.cryptoMissing() ? ui.offlineCrypto : ui.offlineEnable }}
-        </button>
-      </div>
-    }
+    <!-- O liga/desliga dos dados offline e um ajuste do aparelho, e mora em
+         Configuracoes: ocupava uma faixa fixa no alto de toda tela, e com ele
+         ligado o rotulo virava uma acao destrutiva sempre a mao. Aqui ficam so
+         os avisos e a fila, que sao estado e passam. -->
     @if (offline.ready() && offline.enabled() && !online()) {
       <div class="vc-banner vc-banner--warn" role="status" data-testid="offline-banner">
         {{ ui.offlineBanner }}
@@ -40,31 +37,12 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
     }
   `,
   styles: `
-    .offline-toggle {
-      display: flex;
-      justify-content: center;
-      padding: 0.4rem 0.75rem;
-      background: var(--vc-surface-elevated);
-      border-bottom: 1px solid var(--vc-border);
-    }
-    .offline-toggle button {
-      max-width: 100%;
-      border: 1px solid var(--vc-border);
-      background: transparent;
-      color: var(--vc-ink);
-      border-radius: var(--vc-radius-sm);
-      padding: 0.35rem 0.7rem;
-      font: inherit;
-      font-size: 0.85rem;
-      line-height: 1.3;
-      text-align: center;
-    }
     .vc-banner {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 0.55rem;
-      padding: 0.45rem 0.75rem;
+      gap: var(--vc-space-2);
+      padding: var(--vc-space-2) 0.75rem;
       background: color-mix(in srgb, var(--vc-warning) 16%, var(--vc-surface-elevated));
       color: var(--vc-ink);
       font-size: 0.85rem;
@@ -72,7 +50,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
     }
     .offline-queue__count {
       margin: 0;
-      padding: 0.45rem 0.75rem 0;
+      padding: var(--vc-space-2) 0.75rem 0;
       color: var(--vc-ink-muted);
       font-size: 0.8rem;
       background: var(--vc-surface-elevated);
@@ -89,8 +67,8 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
       flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
-      min-height: 2.5rem;
-      padding: 0.35rem 0.75rem;
+      min-height: var(--vc-control-height);
+      padding: var(--vc-space-1) 0.75rem;
       color: var(--vc-ink);
       font-size: 0.85rem;
     }
@@ -109,7 +87,7 @@ import { OfflineSyncService } from '../../../core/offline/offline-sync.service';
       background: transparent;
       color: var(--vc-ink);
       border-radius: var(--vc-radius-sm, 6px);
-      padding: 0.2rem 0.55rem;
+      padding: var(--vc-space-1) var(--vc-space-2);
       font: inherit;
     }
   `,

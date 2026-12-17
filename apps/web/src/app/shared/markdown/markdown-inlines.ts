@@ -67,11 +67,38 @@ import { MarkdownInline } from './restricted-markdown';
     }
   `,
   styles: `
+    /* strong, em, del, code e a nascem aqui dentro, e por isso o estilo deles
+       tem de ser daqui: no markdown-body nunca lhes chegou. Ver a nota de
+       markdown-blocks.ts. */
+    /* Sem o ".vc-md " a abrir: ver a nota em markdown-blocks.ts. */
+    :where(strong) {
+      font-weight: 700;
+    }
+    :where(em) {
+      font-style: italic;
+    }
+    :where(del) {
+      text-decoration: line-through;
+      color: var(--vc-ink-muted);
+    }
+    :where(code) {
+      font-family: var(--vc-font-mono);
+      font-size: 0.88em;
+      background: var(--vc-surface-elevated);
+      border-radius: var(--vc-radius-sm);
+      padding: var(--vc-space-1) var(--vc-space-1);
+    }
+    :where(a) {
+      color: var(--vc-brand);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      word-break: break-all;
+    }
     .vc-md__mention {
       display: inline-flex;
       align-items: center;
       margin: 0;
-      padding: 0 0.35rem;
+      padding: 0 var(--vc-space-1);
       border: 0;
       border-radius: var(--vc-radius-sm);
       background: color-mix(in srgb, var(--vc-brand) 18%, transparent);

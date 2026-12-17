@@ -1,4 +1,4 @@
-<main class="login-hero" aria-labelledby="brand-title">
+<main class="login-hero" data-surface="dark" aria-labelledby="brand-title">
   <div class="login-hero__atmosphere" aria-hidden="true"></div>
   <div class="login-hero__pattern" aria-hidden="true"></div>
 
@@ -18,17 +18,17 @@
     </p>
     @if (providers().length) {
       <div class="login-hero__sso" [attr.aria-label]="ui.loginSsoGroup">
-        <label class="login-hero__domain">
-          <span>{{ ui.loginSsoDomain }}</span>
-          <input
-            type="email"
-            autocomplete="username"
-            [attr.aria-describedby]="'sso-domain-hint'"
-            [attr.placeholder]="ui.loginSsoDomain"
-            (input)="onDomainInput($event)"
-          />
-        </label>
-        <p id="sso-domain-hint" class="login-hero__domain-hint">{{ ui.loginSsoDomainHint }}</p>
+        <!-- A dica vivia num <p> a seguir, ligada por um aria-describedby
+             escrito a mao. A peca ja liga a sua: um id gerado, um so sitio. -->
+        <vc-input
+          class="login-hero__domain"
+          type="email"
+          autocomplete="username"
+          [label]="ui.loginSsoDomain"
+          [placeholder]="ui.loginSsoDomain"
+          [hint]="ui.loginSsoDomainHint"
+          (valueChange)="onDomain($event)"
+        />
         <div class="login-hero__sso-actions">
           @for (provider of providers(); track provider.alias) {
             <vc-button

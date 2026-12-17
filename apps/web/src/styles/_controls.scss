@@ -97,7 +97,14 @@
   background: var(--vc-surface-elevated);
 }
 
-.vc-table-wrap {
+/* Uma tabela so. .admin-table nasceu a parte e acabou quase igual a esta —
+   mesmo enchimento, mesma borda, mesmo th em maiusculas — mas com tres coisas
+   que a do sistema nao tinha: cabecalho que gruda ao rolar, linhas em zebra e
+   realce ao passar o rato. Em vez de duas definicoes quase iguais, as duas
+   classes apontam para estas regras, e o que o admin aprendeu vale para
+   qualquer tabela do produto. */
+.vc-table-wrap,
+.admin-table-wrap {
   min-width: 0;
   overflow-x: auto;
   border: 1px solid var(--vc-border);
@@ -105,13 +112,34 @@
   background: var(--vc-surface-elevated);
 }
 
-.vc-table {
+/* Uma tabela de log cresce com os dados e empurra a pagina. Rolando dentro de
+   si, a pagina para de crescer e os filtros de cima continuam a mao — e o
+   thead, que se declarava sticky e nunca grudava por falta de um contentor que
+   rolasse na vertical, passa a grudar. */
+.vc-table-wrap--scroll,
+.admin-table-wrap--scroll {
+  overflow-y: auto;
+  max-block-size: var(--vc-table-max-height);
+  overscroll-behavior: contain;
+}
+
+.vc-table,
+.admin-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--vc-text-sm);
 }
 
-.vc-table caption {
+.vc-table thead,
+.admin-table thead {
+  position: sticky;
+  top: 0;
+  z-index: var(--vc-z-raised);
+  background: var(--vc-surface-elevated);
+}
+
+.vc-table caption,
+.admin-table caption {
   caption-side: top;
   padding: var(--vc-space-3);
   text-align: start;
@@ -121,19 +149,32 @@
 }
 
 .vc-table th,
-.vc-table td {
+.vc-table td,
+.admin-table th,
+.admin-table td {
   padding: var(--vc-space-2) var(--vc-space-3);
   border-bottom: 1px solid var(--vc-border);
   text-align: start;
   vertical-align: middle;
 }
 
-.vc-table th {
+.vc-table th,
+.admin-table th {
   color: var(--vc-ink-muted);
   font-size: var(--vc-text-xs);
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+.vc-table tbody tr:nth-child(even),
+.admin-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--vc-ink) 2%, transparent);
+}
+
+.vc-table tbody tr:hover,
+.admin-table tbody tr:hover {
+  background: color-mix(in srgb, var(--vc-brand) 6%, transparent);
 }
 
 .vc-modal__backdrop {
@@ -192,7 +233,7 @@
 
 @media (max-width: 960px) {
   .vc-icon-btn,
-  .composer__icon-btn,
+  /* .composer__icon-btn saiu desta lista: nenhum elemento do produto a usa. */
   .composer__attach,
   .admin-btn,
   .admin-shell__nav-link,

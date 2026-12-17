@@ -5,13 +5,16 @@ import { ImportJob } from '../../core/api/import-api.service';
 import { fillTemplate, translateErrorCode, ui } from '../../core/i18n/strings';
 import { AdminAreaId } from './admin-permissions';
 import { AdminContextService } from './admin-context.service';
+import { FileInput } from '../../shared/ui/file-input/file-input';
 
 const storageKey = 'vibechat.import.job';
+import { Select } from '../../shared/ui/select/select';
+import { Checkbox } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-import',
   standalone: true,
-  imports: [FormsModule],
+  imports: [Checkbox, FileInput, FormsModule, Select],
   templateUrl: './admin-import.page.html',
   styleUrl: './admin-shared.scss',
 })
@@ -25,7 +28,6 @@ export class AdminImportPage implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly adapter = signal('vibechat');
-  readonly fileName = signal('');
   readonly job = signal<ImportJob | null>(null);
   readonly confirm = signal(false);
   private document: unknown = null;
@@ -50,7 +52,6 @@ export class AdminImportPage implements OnInit {
     const file = input.files?.[0];
     this.error.set('');
     this.document = null;
-    this.fileName.set(file?.name ?? '');
     if (!file) {
       return;
     }

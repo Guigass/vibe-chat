@@ -2,7 +2,7 @@
   display: contents;
 }
     .composer__notice {
-      padding: 0.45rem 0.6rem;
+      padding: var(--vc-space-2) var(--vc-space-2);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface-elevated);
@@ -15,7 +15,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 0.2rem;
+      margin-bottom: var(--vc-space-1);
     }
     .composer__notice p {
       margin: 0;
@@ -25,8 +25,8 @@
       white-space: pre-wrap;
     }
     .composer__notice ul {
-      margin: 0.3rem 0 0;
-      padding-left: 1.1rem;
+      margin: var(--vc-space-1) 0 0;
+      padding-left: var(--vc-space-4);
       font-size: 0.75rem;
       color: var(--vc-ink-muted);
     }

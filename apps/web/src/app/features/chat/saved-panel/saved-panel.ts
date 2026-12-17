@@ -3,53 +3,47 @@ import { SavedStore } from '../../../core/services/saved.store';
 import { SavedMessageItem } from '../../../shared/models/chat.models';
 import { IconButton } from '../../../shared/ui';
 import { ui } from '../../../core/i18n/strings';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Tabs } from '../../../shared/ui/tabs/tabs';
+import { Input as VcInput } from '../../../shared/ui/input/input';
 
 @Component({
   selector: 'vc-saved-panel',
   standalone: true,
-  imports: [IconButton],
+  imports: [EmptyState, IconButton, Tabs, VcInput],
   template: `
     <section class="saved-panel" [attr.aria-label]="ui.savedMessages">
-      <header class="saved-panel__header">
+      <header class="vc-panel__head">
         <h2>{{ ui.channelSaved }}</h2>
         <vc-icon-button [label]="ui.closePanel" (click)="saved.closePanel()">
           <span aria-hidden="true">×</span>
         </vc-icon-button>
       </header>
 
-      <div class="saved-panel__filters" role="tablist" [attr.aria-label]="ui.savedFilter">
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="!saved.showCompleted()"
-          [class.is-active]="!saved.showCompleted()"
-          (click)="saved.setShowCompleted(false)"
-        >
-          {{ ui.savedPending }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="saved.showCompleted()"
-          [class.is-active]="saved.showCompleted()"
-          (click)="saved.setShowCompleted(true)"
-        >
-          {{ ui.savedDone }}
-        </button>
-      </div>
+      <!-- A peca de abas do sistema, e nao dois botoes com role="tab" a mao:
+           estes nao andavam com as setas do teclado, que e o que um tablist
+           promete a quem navega sem rato. -->
+      <vc-tabs
+        class="saved-panel__filters"
+        [attr.aria-label]="ui.savedFilter"
+        [tabs]="abas"
+        [active]="saved.showCompleted() ? 'done' : 'pending'"
+        (activeChange)="saved.setShowCompleted($event === 'done')"
+      />
 
       @if (saved.loading()) {
         <p class="saved-panel__status">{{ ui.loading }}</p>
       } @else if (saved.error()) {
         <p class="saved-panel__status" role="alert">{{ saved.error() }}</p>
       } @else if (!saved.items().length) {
-        <p class="saved-panel__status">
-          @if (saved.showCompleted()) {
-            {{ ui.savedEmptyDone }}
-          } @else {
-            {{ ui.savedEmptyHint }}
-          }
-        </p>
+        @if (saved.showCompleted()) {
+          <!-- Um filtro sem resultado: quem marcou "concluidos" sabe o que fez. -->
+          <vc-empty-state [title]="ui.savedEmptyDone" [inline]="true" />
+        } @else {
+          <!-- Nada salvo e o comeco de todo mundo: diz o fato e explica para
+               que serve a lista, que e o que a dica sempre teve a dizer. -->
+          <vc-empty-state [title]="ui.savedEmpty" [description]="ui.savedEmptyHint" />
+        }
       } @else {
         <ul class="saved-panel__list">
           @for (item of saved.items(); track item.messageId) {
@@ -64,25 +58,24 @@ import { ui } from '../../../core/i18n/strings';
                   <small class="saved-panel__note">{{ item.note }}</small>
                 }
               </div>
-              <div class="saved-panel__note-edit">
-                <input
-                  type="text"
-                  maxlength="280"
-                  [value]="noteDrafts()[item.messageId] ?? item.note ?? ''"
-                  (input)="onNoteInput(item.messageId, $event)"
-                  (change)="onNoteCommit(item)"
-                  [attr.aria-label]="ui.savedNote"
-                  [placeholder]="ui.savedNotePh"
-                />
-              </div>
+              <vc-input
+                class="saved-panel__note-edit"
+                size="sm"
+                [maxlength]="280"
+                [value]="noteDrafts()[item.messageId] ?? item.note ?? ''"
+                (valueChange)="onNoteInput(item.messageId, $event)"
+                (blurred)="onNoteCommit(item)"
+                [ariaLabel]="ui.savedNote"
+                [placeholder]="ui.savedNotePh"
+              />
               <div class="saved-panel__actions">
                 @if (!item.messageRemoved) {
-                  <button type="button" (click)="saved.jumpToSaved(item)">{{ ui.savedJump }}</button>
+                  <button type="button" class="vc-row-action" (click)="saved.jumpToSaved(item)">{{ ui.savedJump }}</button>
                 }
-                <button type="button" (click)="saved.toggleComplete(item)">
+                <button type="button" class="vc-row-action" (click)="saved.toggleComplete(item)">
                   {{ item.completedAt ? ui.savedReopen : ui.savedComplete }}
                 </button>
-                <button type="button" (click)="saved.unsaveMessage(item.messageId)">{{ ui.remove }}</button>
+                <button type="button" class="vc-row-action" (click)="saved.unsaveMessage(item.messageId)">{{ ui.remove }}</button>
               </div>
             </li>
           }
@@ -100,40 +93,9 @@ import { ui } from '../../../core/i18n/strings';
       padding: var(--vc-space-4);
     }
 
-    .saved-panel__header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--vc-space-2);
-    }
 
-    .saved-panel__header h2 {
-      margin: 0;
-      font-size: var(--vc-text-sm);
-      font-weight: 600;
-    }
 
-    .saved-panel__filters {
-      display: flex;
-      gap: var(--vc-space-2);
-    }
-
-    .saved-panel__filters button {
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: transparent;
-      color: var(--vc-text-muted);
-      cursor: pointer;
-    }
-
-    .saved-panel__filters button.is-active {
-      color: var(--vc-text);
-      border-color: var(--vc-border);
-      background: var(--vc-surface-raised);
-    }
+    /* As abas vinham com borda, raio e cor proprios. A peca ja os traz. */
 
     .saved-panel__status {
       margin: 0;
@@ -177,15 +139,11 @@ import { ui } from '../../../core/i18n/strings';
       font-size: var(--vc-text-xs);
     }
 
-    .saved-panel__note-edit input {
-      width: 100%;
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: var(--vc-surface);
-      color: var(--vc-text);
+    /* O campo da nota era refeito a mao. A borda, o fundo e a altura vem
+       da peca; o painel so diz que ele ocupa a linha. */
+    .saved-panel__note-edit {
+      display: block;
+      inline-size: 100%;
     }
 
     .saved-panel__actions {
@@ -194,19 +152,18 @@ import { ui } from '../../../core/i18n/strings';
       gap: var(--vc-space-2);
     }
 
-    .saved-panel__actions button {
-      font: inherit;
-      font-size: var(--vc-text-xs);
-      padding: var(--vc-space-1) var(--vc-space-2);
-      border-radius: var(--vc-radius-sm);
-      border: 1px solid var(--vc-border-subtle);
-      background: var(--vc-surface-raised);
-      color: var(--vc-text);
-      cursor: pointer;
-    }
+    /* Aqui vivia uma copia local do botao de linha -- borda, raio, fundo
+       proprio -- repetida nos tres paineis. Os botoes ja levavam a classe
+       .vc-row-action, que o app inteiro usa; a regra local ganhava-lhe por
+       especificidade e dava-lhes borda onde o resto do app nao tem. */
   `,
 })
 export class SavedPanel {
+  readonly abas = [
+    { id: 'pending', label: ui.savedPending },
+    { id: 'done', label: ui.savedDone },
+  ];
+
   readonly ui = ui;
   readonly saved = inject(SavedStore);
   readonly noteDrafts = signal<Record<string, string>>({});
@@ -224,8 +181,7 @@ export class SavedPanel {
     return `#${raw}`;
   }
 
-  onNoteInput(messageId: string, event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
+  onNoteInput(messageId: string, value: string): void {
     this.noteDrafts.update((current) => ({ ...current, [messageId]: value }));
   }
 

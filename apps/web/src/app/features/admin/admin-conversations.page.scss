@@ -1,0 +1,55 @@
+/* ---- Conversas do admin ----
+   Vinham de um <style> dentro do template, logo sem encapsulamento: valiam
+   para o app inteiro. Nomes como .stat, .meta e .health no escopo global
+   esperam colisao. */
+
+.conv-audit__picker {
+  display: grid;
+  gap: var(--vc-space-1);
+  max-width: 28rem;
+  margin-bottom: 1rem;
+  font-size: var(--vc-text-sm);
+  color: var(--vc-ink-muted);
+}
+
+.conv-audit__row--deleted {
+  background: color-mix(in srgb, var(--vc-warning) 8%, transparent);
+}
+
+.conv-audit__body {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.conv-audit__atts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-1);
+  margin-top: var(--vc-space-1);
+}
+
+.conv-audit__thread-btn {
+  margin-top: var(--vc-space-1);
+  font-size: var(--vc-text-xs);
+}
+
+.conv-audit__thread {
+  margin-top: 1rem;
+  padding: var(--vc-space-3);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+}
+
+.conv-audit__thread-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--vc-space-3);
+  margin-bottom: 0.75rem;
+}
+
+.conv-audit__thread-head h3 {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+}

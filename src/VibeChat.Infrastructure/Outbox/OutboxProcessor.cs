@@ -40,6 +40,12 @@ namespace VibeChat.Infrastructure;
 
 public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<OutboxProcessor> logger)
 {
+    /* Quantas vezes uma linha do outbox tenta antes de deixar de ocupar a
+       pagina. Nao e uma desistencia: ela fica pendente, com o erro gravado,
+       para quem a for investigar. E o que impede uma linha envenenada de
+       calar a fila inteira -- ver ClaimPendingAsync. */
+    private const int MaxAttempts = 20;
+
     // Hosted OutboxDispatcher and an explicit drain share this singleton.
     // A second process (worker, or another test host) does not. The batch also
     // takes FOR UPDATE SKIP LOCKED so those hosts skip rows already claimed.
@@ -354,6 +360,36 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                 var payloadNode = JsonNode.Parse(outbox.Payload)
                     ?? throw new InvalidOperationException("Invalid outbox payload JSON");
                 var root = payloadNode.AsObject();
+
+                // A lista acima cresceu nome a nome, e ficou atras duas vezes:
+                // primeiro os eventos de bot -- que e o que o comentario conta --
+                // e agora os de incidente e de formulario, que tambem nao tem
+                // canal nenhum. Quem nao traz channelId nao tem para onde emitir
+                // por este caminho; os seus ouvintes sao outros, e sao servidos
+                // antes daqui. Ficar pendente e o pior dos desfechos: o lote sao
+                // 20 linhas por ciclo, ordenadas pela mais antiga, e um punhado
+                // de envenenadas ocupa a pagina inteira para sempre. Medido numa
+                // base de desenvolvimento: 25 eventos presos com 9.684 tentativas
+                // cada, e 32 MessageCreatedEvent atras deles com zero -- durante
+                // esse tempo, ninguem recebeu mensagem nenhuma em tempo real.
+                //
+                // Os eventos de mensagem continuam a exigir os dois campos: ali,
+                // um payload sem tenantId ou sem channelId e um defeito que tem
+                // mesmo de gritar, e nao um evento de outra familia.
+                var eventoDeMensagem = outbox.Type is nameof(MessageCreatedEvent)
+                    or nameof(MessageEditedEvent)
+                    or nameof(MessageMovedEvent)
+                    or nameof(MessageDeletedEvent)
+                    or nameof(ReactionChangedEvent)
+                    or nameof(PinChangedEvent)
+                    or nameof(PollChangedEvent);
+                if (!eventoDeMensagem && root["channelId"] is null)
+                {
+                    outbox.ProcessedAt = now;
+                    outbox.Error = null;
+                    continue;
+                }
+
                 var tenantId = new TenantId(root["tenantId"]?.GetValue<Guid>()
                     ?? throw new InvalidOperationException("Outbox payload missing tenantId"));
                 var channelId = new ChannelId(root["channelId"]?.GetValue<Guid>()
@@ -565,10 +601,20 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                 SELECT "Id"
                 FROM building_blocks.outbox_messages
                 WHERE "ProcessedAt" IS NULL
+                  AND "Attempts" < @maxAttempts
                 ORDER BY "OccurredAt"
                 LIMIT 20
                 FOR UPDATE SKIP LOCKED
                 """;
+            // Sem este teto, uma linha que falha sempre nunca sai da pagina: o
+            // lote vem ordenado pela mais antiga, e vinte dessas bastam para
+            // calar a fila toda enquanto o processo viver. Com ele, a linha
+            // tenta, desiste e deixa passar quem vem atras -- fica pendente com
+            // o erro registado, a espera de quem a venha ler.
+            var limite = command.CreateParameter();
+            limite.ParameterName = "maxAttempts";
+            limite.Value = MaxAttempts;
+            command.Parameters.Add(limite);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {

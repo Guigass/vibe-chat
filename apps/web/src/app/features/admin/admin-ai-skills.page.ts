@@ -3,10 +3,16 @@ import { AiSkillApiService, AiSkillComposition, AiSkillDetail, AiSkillDiff, AiSk
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { Checkbox, EmptyState } from '../../shared/ui';
+/* Caminhos diretos: o barril shared/ui fecha ciclo com o incident-banner. */
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
+import { Textarea } from '../../shared/ui/textarea/textarea';
 
 @Component({
   selector: 'vc-admin-ai-skills',
   standalone: true,
+  imports: [Checkbox, EmptyState, Select, Textarea, VcInput],
   templateUrl: './admin-ai-skills.page.html',
   styleUrl: './admin-shared.scss',
 })
@@ -14,6 +20,14 @@ export class AdminAiSkillsPage implements OnInit {
   readonly areaId: AdminAreaId = 'aiSkills';
   readonly ui = ui;
   readonly classifications = ['public', 'internal', 'confidential', 'restricted'];
+  /* As mesmas quatro etiquetas do DLP, ja traduzidas: uma skill classifica
+     o que le com o vocabulario do workspace. */
+  readonly opcoesClassificacao = [
+    { value: 'public', label: ui.dlpPublic },
+    { value: 'internal', label: ui.dlpInternal },
+    { value: 'confidential', label: ui.dlpConfidential },
+    { value: 'restricted', label: ui.dlpRestricted },
+  ];
 
   private readonly api = inject(AiSkillApiService);
   readonly ctx = inject(AdminContextService);
@@ -205,10 +219,6 @@ export class AdminAiSkillsPage implements OnInit {
 
   patch(partial: Partial<AiSkillDraft>): void {
     this.draft.set({ ...this.draft(), ...partial });
-  }
-
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
   }
 
   checked(event: Event): boolean {

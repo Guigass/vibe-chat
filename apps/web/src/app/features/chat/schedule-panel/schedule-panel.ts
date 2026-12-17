@@ -2,7 +2,9 @@ import { Component, inject, signal } from '@angular/core';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
 import { ScheduleStore } from '../../../core/services/schedule.store';
 import { ScheduleItem } from '../../../shared/models/chat.models';
-import { Button } from '../../../shared/ui';
+import { Button } from '../../../shared/ui/button/button';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { Input as VcInput } from '../../../shared/ui/input/input';
 
 function browserTimeZone(): string {
   try {
@@ -21,18 +23,18 @@ function defaultLocalInput(): string {
 @Component({
   selector: 'vc-schedule-panel',
   standalone: true,
-  imports: [Button],
+  imports: [Button, EmptyState, VcInput],
   template: `
     <section class="schedule-panel" [attr.aria-label]="ui.composerScheduleList">
       <header class="schedule-panel__header">
         <h2>{{ ui.composerScheduleList }}</h2>
-        <button type="button" class="ghost" (click)="schedule.closePanel()">{{ ui.scheduleCloseList }}</button>
+        <vc-button variant="ghost" size="sm" (click)="schedule.closePanel()">{{ ui.scheduleCloseList }}</vc-button>
       </header>
 
       @if (schedule.notice(); as notice) {
         <p class="schedule-panel__notice" role="status">
           {{ notice }}
-          <button type="button" class="ghost" (click)="schedule.clearNotice()">{{ ui.cancel }}</button>
+          <vc-button variant="ghost" size="sm" (click)="schedule.clearNotice()">{{ ui.cancel }}</vc-button>
         </p>
       }
 
@@ -40,23 +42,27 @@ function defaultLocalInput(): string {
         <form class="schedule-panel__remind" (submit)="saveReminder($event)">
           <p>{{ ui.scheduleRemindTitle }}</p>
           <p class="schedule-panel__preview">{{ target.preview }}</p>
-          <label>
-            {{ ui.composerScheduleAt }}
-            <input type="datetime-local" [value]="remindAt()" (input)="remindAt.set(localValue($event))" required />
-          </label>
-          <label>
-            {{ ui.composerTimeZone }}
-            <input [value]="zone()" (input)="zone.set(textValue($event))" [attr.aria-label]="ui.composerTimeZone" />
-          </label>
-          <label>
-            {{ ui.scheduleRemindNote }}
-            <input
-              [value]="note()"
-              (input)="note.set(textValue($event))"
-              [placeholder]="ui.scheduleRemindNotePh"
-              [attr.aria-label]="ui.scheduleRemindNote"
-            />
-          </label>
+          <vc-input
+            [label]="ui.composerScheduleAt"
+            type="datetime-local"
+            [value]="remindAt()"
+            (valueChange)="remindAt.set($event)"
+            [required]="true"
+            size="sm"
+          />
+          <vc-input
+            [label]="ui.composerTimeZone"
+            [value]="zone()"
+            (valueChange)="zone.set($event)"
+            size="sm"
+          />
+          <vc-input
+            [label]="ui.scheduleRemindNote"
+            [value]="note()"
+            (valueChange)="note.set($event)"
+            [placeholder]="ui.scheduleRemindNotePh"
+            size="sm"
+          />
           <vc-button type="submit">{{ ui.scheduleRemindSave }}</vc-button>
         </form>
       }
@@ -66,7 +72,7 @@ function defaultLocalInput(): string {
       } @else if (schedule.error(); as error) {
         <p role="alert">{{ error }}</p>
       } @else if (!schedule.items().length) {
-        <p>{{ ui.composerScheduleEmpty }}</p>
+        <vc-empty-state [title]="ui.composerScheduleEmpty" [inline]="true" />
       } @else {
         <ul class="schedule-panel__list">
           @for (item of schedule.items(); track item.id) {
@@ -91,21 +97,26 @@ function defaultLocalInput(): string {
               @if (item.status === 'Pending') {
                 <div class="schedule-panel__actions">
                   @if (editingId() === item.id) {
-                    <label>
-                      {{ ui.composerScheduleAt }}
-                      <input type="datetime-local" [value]="editAt()" (input)="editAt.set(localValue($event))" />
-                    </label>
+                    <vc-input
+                      [label]="ui.composerScheduleAt"
+                      type="datetime-local"
+                      [value]="editAt()"
+                      (valueChange)="editAt.set($event)"
+                      size="sm"
+                    />
                     @if (item.kind === 'scheduled_message') {
-                      <label>
-                        {{ ui.composerScheduleEdit }}
-                        <input [value]="editBody()" (input)="editBody.set(textValue($event))" />
-                      </label>
+                      <vc-input
+                        [label]="ui.composerScheduleEdit"
+                        [value]="editBody()"
+                        (valueChange)="editBody.set($event)"
+                        size="sm"
+                      />
                     }
-                    <button type="button" (click)="saveEdit(item)">{{ ui.composerScheduleEdit }}</button>
+                    <vc-button size="sm" (click)="saveEdit(item)">{{ ui.composerScheduleEdit }}</vc-button>
                   } @else {
-                    <button type="button" (click)="startEdit(item)">{{ ui.menuEdit }}</button>
+                    <vc-button variant="ghost" size="sm" (click)="startEdit(item)">{{ ui.menuEdit }}</vc-button>
                   }
-                  <button type="button" (click)="cancel(item)">{{ ui.composerScheduleCancel }}</button>
+                  <vc-button variant="ghost" size="sm" (click)="cancel(item)">{{ ui.composerScheduleCancel }}</vc-button>
                 </div>
               }
             </li>
@@ -134,7 +145,7 @@ function defaultLocalInput(): string {
     }
     .schedule-panel__header h2 {
       margin: 0;
-      font-size: 0.95rem;
+      font-size: var(--vc-text-sm);
     }
     .schedule-panel__list {
       list-style: none;
@@ -147,7 +158,7 @@ function defaultLocalInput(): string {
     }
     .schedule-panel__item {
       display: grid;
-      gap: 0.35rem;
+      gap: var(--vc-space-1);
       padding-bottom: var(--vc-space-2);
       border-bottom: 1px solid var(--vc-border);
     }
@@ -156,19 +167,13 @@ function defaultLocalInput(): string {
       margin: 0;
       color: var(--vc-ink-muted);
     }
-    label {
-      display: grid;
-      gap: 0.2rem;
-      font-size: 0.8rem;
-      color: var(--vc-ink-muted);
-    }
-    input {
-      min-height: 2.25rem;
-      padding: 0.4rem 0.6rem;
-      border-radius: var(--vc-radius-md);
-      border: 1px solid var(--vc-border);
-      background: var(--vc-surface);
-      color: var(--vc-ink);
+    /* Aqui viviam uma regra para label e a nona copia de
+       "input { min-height; padding; border; border-radius; background }".
+       A altura, a borda e o fundo de um campo sao da peca; a pagina so
+       decide onde ele fica. */
+    vc-input {
+      flex: 1 1 10rem;
+      min-inline-size: 0;
     }
   `,
 })
@@ -215,14 +220,6 @@ export class SchedulePanel {
       when = item.dueAtUtc;
     }
     return fillTemplate(ui.composerScheduleDelay, { when, zone: item.timeZone });
-  }
-
-  localValue(event: Event): string {
-    return (event.target as HTMLInputElement).value;
-  }
-
-  textValue(event: Event): string {
-    return (event.target as HTMLInputElement).value;
   }
 
   startEdit(item: ScheduleItem): void {

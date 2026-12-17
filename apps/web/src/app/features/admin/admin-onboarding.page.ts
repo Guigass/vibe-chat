@@ -13,10 +13,13 @@ import { AdminAreaId } from './admin-permissions';
 
 type WizardStep = 'choose' | 'preview' | 'conflicts' | 'applying' | 'summary';
 type TemplateSelection = { templateId: string } | { manifest: Record<string, unknown> };
+import { Textarea } from '../../shared/ui/textarea/textarea';
+import { Checkbox } from '../../shared/ui';
 
 @Component({
   selector: 'vc-admin-onboarding',
   standalone: true,
+  imports: [Checkbox, Textarea],
   templateUrl: './admin-onboarding.page.html',
   styleUrls: ['./admin-shared.scss', './admin-onboarding.page.scss'],
 })

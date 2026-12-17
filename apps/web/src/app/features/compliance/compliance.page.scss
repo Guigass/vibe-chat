@@ -1,0 +1,44 @@
+/* Vinha num `styles:` dentro do componente. O limite do B-183 conta o .ts;
+   o estilo mudou de casa para a casa que o projeto ja usa. */
+
+/* Nao ha aqui nenhuma regra que vista campo e botao de uma vez. As que
+   havia — \`button, input, select, textarea { … }\` e a sua irma com
+   min-height — eram por seletor de elemento, encapsuladas no componente,
+   e por isso vestiam os campos desta pagina e deixavam nus os dos quatro
+   paineis filhos: na mesma tela havia selects de 24px ao lado de 40. */
+:host { display: block; min-height: 100dvh; background: var(--vc-bg-atmosphere); }
+.compliance {
+  width: min(100%, 46rem);
+  margin: 0 auto;
+  padding: var(--vc-space-6) var(--vc-space-4) var(--vc-space-8);
+  min-width: 0;
+  color: var(--vc-ink);
+  font-family: var(--vc-font-body);
+  display: grid;
+  gap: var(--vc-space-4);
+}
+.compliance__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--vc-space-3);
+}
+.compliance__bar h1 { margin: 0; font-size: var(--vc-text-2xl); }
+.compliance__back { font-size: var(--vc-text-sm); color: var(--vc-ink-muted); }
+.compliance__lead { margin: 0; color: var(--vc-ink-muted); }
+.compliance__lead, .compliance__warn { overflow-wrap: anywhere; }
+.compliance__warn {
+  margin: 0;
+  padding: var(--vc-space-3);
+  border: 1px solid var(--vc-danger);
+  border-radius: var(--vc-radius-md);
+  font-size: var(--vc-text-sm);
+}
+.compliance__erro { margin: 0; color: var(--vc-danger); font-size: var(--vc-text-sm); }
+
+/* .compliance__bloco e companhia vivem em styles.scss, e nao aqui: os
+   quatro paineis filhos desta pagina usam a mesma moldura, e um estilo
+   encapsulado nao os alcanca. Foi assim que eles acabaram nus. */
+@media (max-width: 520px) {
+  .compliance__par { grid-template-columns: 1fr; }
+}

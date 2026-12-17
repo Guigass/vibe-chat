@@ -16,18 +16,25 @@ test.describe(`group dm (${AUTH_MODE})`, () => {
       });
     }
 
+    // A barra lateral ja nao despeja a lista de pessoas: ela aparece quando
+    // se pede, e o botao de compor e quem a pede (abrindo tambem o seletor
+    // de grupo). Sem este clique nao ha com quem falar.
+    await alice.page.getByTestId('nav-compose').click();
+
     const members = alice.page.locator('.vc-sidebar-nav__members');
     await expect(members.getByRole('button', { name: /Mensagem para Bob/i })).toBeVisible();
     await expect(members.getByRole('button', { name: /Mensagem para Demo/i })).toBeVisible();
 
-    await alice.page.getByTestId('group-dm-picker-toggle').click();
     const picker = alice.page.getByTestId('group-dm-picker');
     await expect(picker).toBeVisible();
 
     await members.getByRole('button', { name: /Mensagem para Bob/i }).click();
     await members.getByRole('button', { name: /Mensagem para Demo/i }).click();
-    await expect(picker.locator('.vc-sidebar-nav__chip', { hasText: 'Bob' })).toBeVisible();
-    await expect(picker.locator('.vc-sidebar-nav__chip', { hasText: 'Demo' })).toBeVisible();
+    // Quem ja foi escolhido mostra-se acima do seletor, no seu proprio bloco,
+    // e nao dentro dele.
+    const escolhidos = alice.page.getByTestId('group-dm-picked');
+    await expect(escolhidos.locator('.vc-sidebar-nav__chip', { hasText: 'Bob' })).toBeVisible();
+    await expect(escolhidos.locator('.vc-sidebar-nav__chip', { hasText: 'Demo' })).toBeVisible();
 
     const created = alice.page.waitForResponse(
       (response) =>

@@ -7,7 +7,7 @@ import {
   AdminConversationItem,
   AdminConversationMessageItem,
 } from '../../shared/models/chat.models';
-import { Badge, BadgeTone } from '../../shared/ui';
+import { Badge, BadgeTone, EmptyState } from '../../shared/ui';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
 
@@ -16,13 +16,15 @@ interface ConversationOption {
   label: string;
   type: string;
 }
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-admin-conversations',
   standalone: true,
-  imports: [DatePipe, Badge, ...HlmSelectImports],
+  imports: [Badge, DatePipe, EmptyState, ...HlmSelectImports, Select, VcInput],
   templateUrl: './admin-conversations.page.html',
-  styleUrl: './admin-shared.scss',
+  styleUrls: ['./admin-shared.scss', './admin-conversations.page.scss'],
 })
 export class AdminConversationsPage implements OnInit {
   readonly areaId: AdminAreaId = 'conversations';

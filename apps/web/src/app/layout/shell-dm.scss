@@ -1,0 +1,60 @@
+/* O que e so do menu do DM de grupo: a fila dos tres botoes e a lista de
+ * pessoas que se podem acrescentar. O resto da caixa -- titulo, aviso,
+ * rodape, formulario -- esta em shell-popover.scss, que o convite tambem usa.
+ */
+
+.shell__dm-menu {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.shell__dm-popover-list {
+  min-height: 0;
+  overflow: auto;
+}
+
+.shell__dm-popover-empty {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--vc-ink-muted);
+  font-size: 0.82rem;
+}
+
+.shell__dm-popover-item {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: var(--vc-radius-sm);
+  background: transparent;
+  color: var(--vc-ink);
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.shell__dm-popover-item:hover,
+.shell__dm-popover-item:focus-visible {
+  background: color-mix(in srgb, var(--vc-brand) 12%, transparent);
+  outline: none;
+}
+
+.shell__dm-danger {
+  min-height: 1.85rem;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: var(--vc-radius-md);
+  background: color-mix(in srgb, var(--vc-danger) 16%, var(--vc-surface-elevated));
+  color: var(--vc-danger);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shell__dm-danger:hover,
+.shell__dm-danger:focus-visible {
+  background: color-mix(in srgb, var(--vc-danger) 24%, var(--vc-surface-elevated));
+  outline: none;
+}

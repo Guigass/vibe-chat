@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Button, IconButton, Textarea } from '../../../shared/ui';
 import { isConfidentialChannel } from '../../../core/e2ee/e2ee-crypto';
 import { ui } from '../../../core/i18n/strings';
@@ -27,6 +28,7 @@ import { isAnnouncementReadOnly, isCanPublishAnnouncement } from './composer-ann
 import { ComposerAnnouncementAck } from './composer-announcement-ack';
 import { ComposerAttachmentList } from './composer-attachment-list';
 import { ComposerAudioControls } from './composer-audio-controls';
+import { ComposerEmojiButton } from './composer-emoji-button';
 import { ComposerContextBar } from './composer-context-bar';
 import { ComposerDrafts } from './composer-drafts';
 import { ComposerFormatKind, applyComposerFormat, insertComposerEmoji } from './composer-format';
@@ -41,6 +43,8 @@ import { ComposerSlashNotice } from './composer-slash-notice';
 import { ComposerSlashSession } from './composer-slash-session';
 import { ComposerState } from './composer-state';
 import { ComposerSubmit } from './composer-submit';
+import { ComposerDrawers } from './composer-drawers';
+import { despacharTeclaDeMenu, montarAcoesDeMais, textoDaCaixa, readFormatBarOpen, writeFormatBarOpen } from './composer-more';
 
 @Component({
   selector: 'vc-composer',
@@ -60,6 +64,10 @@ import { ComposerSubmit } from './composer-submit';
     ComposerFormatToolbar,
     ComposerScheduleFields,
     ComposerAudioControls,
+    ComposerEmojiButton,
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
   ],
   templateUrl: './composer.html',
   styleUrl: './composer.scss',
@@ -106,6 +114,48 @@ export class Composer {
   readonly pollComposerOpen = this.polls.open;
   readonly announcementReadOnly = computed(() => isAnnouncementReadOnly(this.channels));
   readonly confidential = computed(() => isConfidentialChannel(this.channels.activeChannel()));
+
+  /* A regua de formatacao fica onde a pessoa a deixou: quem formata, formata
+   * sempre; quem nunca formata nao paga por quatro icones permanentes. */
+  readonly formatBarOpen = signal(readFormatBarOpen());
+  readonly moreOpen = signal(false);
+  private readonly drawers = inject(ComposerDrawers);
+
+  readonly moreActions = computed(() =>
+    montarAcoesDeMais({
+      editando: !!this.messages.editingMessage(),
+      isDirect: !!this.channels.activeChannel()?.isDirect,
+      confidencial: this.confidential(),
+      agendando: this.scheduler.mode(),
+      listaAberta: this.schedule.panelOpen(),
+      abrirEnquete: () => this.openPollComposer(),
+      alternarAgenda: () => this.scheduler.toggle(),
+      alternarLista: () => this.toggleSchedulePanel(),
+    }),
+  );
+
+  /* A agenda e aberta de dentro do menu de mais acoes, entao chega aqui com
+   * 'mais' marcado como a gaveta da vez; o painel toma o lugar. O store de
+   * agenda nao conhece o coordenador de proposito: ele vive em core, e a
+   * coordenacao e assunto do composer. */
+  private toggleSchedulePanel(): void {
+    this.schedule.togglePanel();
+    if (this.schedule.panelOpen()) this.drawers.abrir('agenda');
+    else this.drawers.fechar('agenda');
+  }
+
+  /** O menu de mais acoes abriu: o que estava flutuando no mesmo canto sai. */
+  openMoreMenu(): void {
+    this.moreOpen.set(true);
+    this.drawers.abrir('mais');
+  }
+
+  toggleFormatBar(): void {
+    this.formatBarOpen.update((open) => {
+      writeFormatBarOpen(!open);
+      return !open;
+    });
+  }
   readonly canPublishAnnouncement = computed(() => isCanPublishAnnouncement(this.channels, this.messages));
   readonly maxLength = MESSAGE_BODY_MAX_LENGTH;
   readonly bodyLength = computed(() => measureMessageBodyLength(this.draft()));
@@ -190,9 +240,8 @@ export class Composer {
 
   composerPlaceholder(): string {
     if (this.announcementReadOnly()) return ui.composerAnnouncementReadonly;
-    if (isConfidentialChannel(this.channels.activeChannel())) return ui.e2eeComposerPlaceholder;
     if (this.messages.editingMessage()) return ui.composerEdit;
-    return `${ui.composerPlaceholder} #${this.channels.activeChannel()?.name || 'channel'}`;
+    return textoDaCaixa(this.channels.activeChannel());
   }
 
   cancelEdit(): void {
@@ -310,36 +359,20 @@ export class Composer {
   }
 
   private applyMenuKey(action: ComposerKeyAction): void {
-    switch (action.type) {
-      case 'slash-index':
-        this.slashSession.activeIndex.set(action.index);
-        return;
-      case 'slash-close':
-        this.slashSession.close();
-        return;
-      case 'slash-apply':
-        this.applySlash(this.slashItems()[this.slashActiveIndex()]);
-        return;
-      case 'mention-index':
-        this.mentions.activeIndex.set(action.index);
-        return;
-      case 'mention-close':
-        this.mentions.close();
-        return;
-      case 'mention-apply': {
+    despacharTeclaDeMenu(action, {
+      marcarSlash: (i) => this.slashSession.activeIndex.set(i),
+      fecharSlash: () => this.slashSession.close(),
+      aplicarSlash: () => this.applySlash(this.slashItems()[this.slashActiveIndex()]),
+      marcarMencao: (i) => this.mentions.activeIndex.set(i),
+      fecharMencao: () => this.mentions.close(),
+      aplicarMencao: () => {
         const items = this.mentionItems();
-        if (items.length) {
-          const index = Math.min(Math.max(this.mentionActiveIndex(), 0), items.length - 1);
-          this.applyMention(items[index]);
-        }
-        return;
-      }
-      case 'cancel-edit':
-        this.cancelEdit();
-        return;
-      default:
-        return;
-    }
+        if (!items.length) return;
+        const index = Math.min(Math.max(this.mentionActiveIndex(), 0), items.length - 1);
+        this.applyMention(items[index]);
+      },
+      cancelarEdicao: () => this.cancelEdit(),
+    });
   }
 
   private afterKeySync(): void {

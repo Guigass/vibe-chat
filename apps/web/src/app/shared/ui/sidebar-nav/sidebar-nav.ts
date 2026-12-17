@@ -16,6 +16,8 @@ import { Input } from '../input/input';
 import { VcTooltip } from '../tooltip/tooltip';
 import { displaySpaceName } from '../../../core/i18n/display';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
+import { presenceLabel } from '../../status/user-status';
+import { Checkbox } from '../../../shared/ui';
 function matchesFilter(text: string, query: string): boolean {
   if (!query) return true;
   return text.toLowerCase().includes(query);
@@ -23,7 +25,7 @@ function matchesFilter(text: string, query: string): boolean {
 @Component({
   selector: 'vc-sidebar-nav',
   standalone: true,
-  imports: [ChannelItem, Button, Input, VcTooltip, Avatar, E2eeCreateFields],
+  imports: [Avatar, Button, ChannelItem, Checkbox, E2eeCreateFields, Input, VcTooltip],
   template: `
     <nav
       class="vc-sidebar-nav vc-anim-sidebar"
@@ -38,16 +40,39 @@ function matchesFilter(text: string, query: string): boolean {
             [placeholder]="ui.navFilterPh"
             [(value)]="filterQuery"
           />
+          @if (canStartConversation()) {
+            <button
+              type="button"
+              class="vc-sidebar-nav__compose"
+              data-testid="nav-compose"
+              [attr.aria-label]="ui.navNewConversation"
+              [vcTooltip]="ui.navNewConversation"
+              position="right"
+              (click)="startConversation()"
+            >
+              <!-- Lapis SOBRE a folha: o lapis sozinho, ao lado de um campo de
+                   texto, le-se "editar a busca". E a folha que diz que aqui
+                   comeca algo novo. -->
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.4 2.6a2 2 0 0 1 2.8 2.8L12 14.6 8 15.6l1-4z" />
+              </svg>
+            </button>
+          }
         </div>
       }
       @if (hasFilter() && isEmpty()) {
         <p class="vc-sidebar-nav__empty" role="status">{{ fillTemplate(ui.navFilterEmpty, { query: filterQuery().trim() }) }}</p>
       }
       @if (filteredGroups().length) {
-        <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navChannels">
+        <!-- Um nome so: o aria-label dizia "Canais" e o rotulo "Conversas". -->
+        <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navConversations">
+          @if (!compact() && !showSpaceLabels()) {
+            <p class="vc-sidebar-nav__label">{{ ui.navConversations }}</p>
+          }
           @for (group of filteredGroups(); track group.space?.id ?? 'ungrouped') {
             <div class="vc-sidebar-nav__space">
-              @if (!compact()) {
+              @if (!compact() && showSpaceLabels()) {
                 <p class="vc-sidebar-nav__label">{{ displaySpaceName(group.space?.name) }}</p>
               }
               <ul>
@@ -72,7 +97,16 @@ function matchesFilter(text: string, query: string): boolean {
           @if (canCreate() && !hasFilter() && !compact()) {
             <div class="vc-sidebar-nav__create">
               @if (!createOpen()) {
-                <button type="button" class="vc-sidebar-nav__create-toggle" (click)="createOpen.set(true)">
+                <!-- O sinal de mais e o respiro acima: sem eles, este botao
+                     lia-se como mais um canal da lista — e, com as mensagens
+                     diretas logo abaixo no mesmo bloco, partia ao meio o que
+                     e para ser lido de seguida. -->
+                <button
+                  type="button"
+                  class="vc-sidebar-nav__create-toggle vc-sidebar-nav__create-toggle--acao"
+                  (click)="createOpen.set(true)"
+                >
+                  <span class="vc-sidebar-nav__create-mais" aria-hidden="true">+</span>
                   {{ ui.navNewChannel }}
                 </button>
               } @else {
@@ -128,8 +162,8 @@ function matchesFilter(text: string, query: string): boolean {
         </section>
       }
       @if (filteredDirects().length) {
-        <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navRecent">
-          @if (!compact()) {
+        <section class="vc-sidebar-nav__block vc-sidebar-nav__block--tight" [attr.aria-label]="ui.navRecent">
+          @if (!compact() && showSpaceLabels()) {
             <p class="vc-sidebar-nav__label">{{ ui.navRecent }}</p>
           }
           <ul>
@@ -152,7 +186,7 @@ function matchesFilter(text: string, query: string): boolean {
           </ul>
         </section>
       }
-      @if (!compact() && filteredContactSections().length) {
+      @if (!compact() && peopleOpen() && filteredContactSections().length) {
         <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navMembers" data-testid="contact-sections">
           <p class="vc-sidebar-nav__label">{{ ui.navMembers }}</p>
           @if (contactError()) {
@@ -189,47 +223,34 @@ function matchesFilter(text: string, query: string): boolean {
           >
             {{ pickerOpen() ? ui.navCancelConversation : ui.navNewConversation }}
           </button>
-          @if (pickerOpen()) {
-            <div class="vc-sidebar-nav__picker" data-testid="group-dm-picker">
-              @if (selectedIds().length) {
-                <div class="vc-sidebar-nav__chips">
-                  @for (member of selectedMembers(); track member.userId) {
-                    <button type="button" class="vc-sidebar-nav__chip" (click)="togglePick(member.userId)">
-                      {{ member.displayName }}
-                      <span aria-hidden="true">×</span>
-                    </button>
-                  }
-                </div>
+          @if (pickerOpen() && selectedIds().length) {
+            <div class="vc-sidebar-nav__chips" data-testid="group-dm-picked">
+              @for (member of selectedMembers(); track member.userId) {
+                <button type="button" class="vc-sidebar-nav__chip" (click)="togglePick(member.userId)">
+                  {{ member.displayName }}
+                  <span aria-hidden="true">×</span>
+                </button>
               }
-              <p class="vc-sidebar-nav__picker-hint">
-                {{ selectedIds().length >= 2 ? ui.navGroupDm : ui.navGroupDmHint }}
-              </p>
-              <vc-button
-                type="button"
-                data-testid="group-dm-open"
-                [disabled]="selectedIds().length === 0"
-                (click)="confirmPicker()"
-              >
-                {{ ui.navOpenConversation }}
-              </vc-button>
             </div>
           }
           @for (section of filteredContactSections(); track sectionKey(section)) {
             <div class="vc-sidebar-nav__space" [attr.data-testid]="'contact-section'">
-              <button
-                type="button"
-                class="vc-sidebar-nav__section-toggle"
-                [attr.aria-expanded]="!isCollapsed(section)"
-                [attr.aria-label]="sectionToggleLabel(section)"
-                (click)="toggleSection(section)"
-              >
-                <span>{{ sectionTitle(section) }}</span>
-                @if (section.kind === 'department' || section.kind === 'personal') {
-                  <span class="vc-sidebar-nav__section-kind">
-                    {{ section.kind === 'department' ? ui.contactsDepartment : ui.contactsPersonal }}
-                  </span>
-                }
-              </button>
+              @if (showSectionLabels()) {
+                <button
+                  type="button"
+                  class="vc-sidebar-nav__section-toggle"
+                  [attr.aria-expanded]="!isCollapsed(section)"
+                  [attr.aria-label]="sectionToggleLabel(section)"
+                  (click)="toggleSection(section)"
+                >
+                  <span>{{ sectionTitle(section) }}</span>
+                  @if (section.kind === 'department' || section.kind === 'personal') {
+                    <span class="vc-sidebar-nav__section-kind">
+                      {{ section.kind === 'department' ? ui.contactsDepartment : ui.contactsPersonal }}
+                    </span>
+                  }
+                </button>
+              }
               @if (section.kind === 'personal' && section.groupId && !isCollapsed(section)) {
                 <div class="vc-sidebar-nav__form-actions">
                   @if (renamingId() === section.groupId) {
@@ -286,14 +307,11 @@ function matchesFilter(text: string, query: string): boolean {
                   <details class="vc-sidebar-nav__people">
                     <summary>{{ ui.contactsAddPeople }}</summary>
                     @for (person of directoryMembers(); track person.userId) {
-                      <label class="vc-sidebar-nav__check">
-                        <input
-                          type="checkbox"
-                          [checked]="draftHas(section.groupId, person.userId, section)"
-                          (change)="toggleDraft(section.groupId, person.userId, section, $any($event.target).checked)"
-                        />
-                        {{ person.displayName }}
-                      </label>
+                      <vc-checkbox
+                        [checked]="draftHas(section.groupId, person.userId, section)"
+                        (changed)="toggleDraft(section.groupId, person.userId, section, $any($event.target).checked)"
+                        [label]="person.displayName"
+                      />
                     }
                     <button type="button" class="vc-sidebar-nav__create-toggle" (click)="savePeople(section.groupId)">
                       {{ ui.contactsSavePeople }}
@@ -303,8 +321,27 @@ function matchesFilter(text: string, query: string): boolean {
               }
             </div>
           }
+          <!-- A dica e o confirmar vivem DEPOIS da lista: estavam 94px acima
+               dela, de modo que se via um botao cinzento a pedir confirmacao
+               antes de haver o que confirmar. Quem escolhe le de cima para
+               baixo: primeiro as pessoas, depois o botao. -->
+          @if (pickerOpen()) {
+            <div class="vc-sidebar-nav__picker" data-testid="group-dm-picker">
+              <p class="vc-sidebar-nav__picker-hint">
+                {{ selectedIds().length >= 2 ? ui.navGroupDm : ui.navGroupDmHint }}
+              </p>
+              <vc-button
+                type="button"
+                testId="group-dm-open"
+                [disabled]="selectedIds().length === 0"
+                (click)="confirmPicker()"
+              >
+                {{ ui.navOpenConversation }}
+              </vc-button>
+            </div>
+          }
         </section>
-      } @else if (filteredMembers().length) {
+      } @else if ((compact() || peopleOpen()) && filteredMembers().length) {
         <section class="vc-sidebar-nav__block" [attr.aria-label]="ui.navMembers">
           @if (!compact()) {
             <p class="vc-sidebar-nav__label">{{ ui.navMembers }}</p>
@@ -316,29 +353,14 @@ function matchesFilter(text: string, query: string): boolean {
             >
               {{ pickerOpen() ? ui.navCancelConversation : ui.navNewConversation }}
             </button>
-            @if (pickerOpen()) {
-              <div class="vc-sidebar-nav__picker" data-testid="group-dm-picker">
-                @if (selectedIds().length) {
-                  <div class="vc-sidebar-nav__chips">
-                    @for (member of selectedMembers(); track member.userId) {
-                      <button type="button" class="vc-sidebar-nav__chip" (click)="togglePick(member.userId)">
-                        {{ member.displayName }}
-                        <span aria-hidden="true">×</span>
-                      </button>
-                    }
-                  </div>
+            @if (pickerOpen() && selectedIds().length) {
+              <div class="vc-sidebar-nav__chips" data-testid="group-dm-picked">
+                @for (member of selectedMembers(); track member.userId) {
+                  <button type="button" class="vc-sidebar-nav__chip" (click)="togglePick(member.userId)">
+                    {{ member.displayName }}
+                    <span aria-hidden="true">×</span>
+                  </button>
                 }
-                <p class="vc-sidebar-nav__picker-hint">
-                  {{ selectedIds().length >= 2 ? ui.navGroupDm : ui.navGroupDmHint }}
-                </p>
-                <vc-button
-                  type="button"
-                  data-testid="group-dm-open"
-                  [disabled]="selectedIds().length === 0"
-                  (click)="confirmPicker()"
-                >
-                  {{ ui.navOpenConversation }}
-                </vc-button>
               </div>
             }
           }
@@ -373,217 +395,28 @@ function matchesFilter(text: string, query: string): boolean {
               </li>
             }
           </ul>
+          <!-- Como no bloco de cima: confirmar depois de haver o que
+               confirmar, e nao antes da lista. -->
+          @if (pickerOpen() && !compact()) {
+            <div class="vc-sidebar-nav__picker" data-testid="group-dm-picker">
+              <p class="vc-sidebar-nav__picker-hint">
+                {{ selectedIds().length >= 2 ? ui.navGroupDm : ui.navGroupDmHint }}
+              </p>
+              <vc-button
+                type="button"
+                testId="group-dm-open"
+                [disabled]="selectedIds().length === 0"
+                (click)="confirmPicker()"
+              >
+                {{ ui.navOpenConversation }}
+              </vc-button>
+            </div>
+          }
         </section>
       }
     </nav>
   `,
-  styles: `
-    .vc-sidebar-nav {
-      display: grid;
-      gap: var(--vc-space-2);
-      padding: 0 var(--vc-space-3);
-    }
-    .vc-sidebar-nav--compact {
-      padding-inline: var(--vc-space-2);
-      gap: var(--vc-space-2);
-    }
-    .vc-sidebar-nav__filter {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      background: inherit;
-    }
-    .vc-sidebar-nav__empty {
-      margin: 0;
-      padding: var(--vc-space-2);
-      font-size: 0.82rem;
-      color: var(--vc-ink-muted);
-      text-align: center;
-    }
-    .vc-sidebar-nav__block {
-      display: grid;
-      gap: 0.15rem;
-      padding-bottom: var(--vc-space-2);
-      border-bottom: 1px solid color-mix(in srgb, var(--vc-border) 70%, transparent);
-    }
-    .vc-sidebar-nav__block:last-child {
-      border-bottom: 0;
-      padding-bottom: 0;
-    }
-    .vc-sidebar-nav__space {
-      display: grid;
-      gap: 0.15rem;
-    }
-    .vc-sidebar-nav__label {
-      margin: 0;
-      padding: 0.15rem var(--vc-space-2) 0;
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--vc-ink-muted);
-      font-weight: 700;
-    }
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 0.15rem;
-    }
-    .vc-sidebar-nav__create {
-      margin-top: var(--vc-space-1);
-    }
-    .vc-sidebar-nav__create-toggle {
-      width: 100%;
-      border: 0;
-      background: transparent;
-      color: var(--vc-ink-muted);
-      text-align: left;
-      padding: 0.35rem 0.7rem;
-      border-radius: var(--vc-radius-md);
-      cursor: pointer;
-      font: inherit;
-      font-size: 0.86rem;
-    }
-    .vc-sidebar-nav__create-toggle:hover {
-      background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
-      color: var(--vc-ink);
-    }
-    .vc-sidebar-nav__form {
-      display: grid;
-      gap: var(--vc-space-2);
-      padding: var(--vc-space-2);
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-md);
-      background: var(--vc-surface);
-    }
-    .vc-sidebar-nav__select {
-      display: grid;
-      gap: 0.25rem;
-      font-size: 0.82rem;
-      color: var(--vc-ink-muted);
-    }
-    .vc-sidebar-nav__select select { min-height: 2.5rem; padding: 0.55rem 0.8rem; border-radius: var(--vc-radius-md); border: 1px solid var(--vc-border); background: var(--vc-surface-elevated); color: var(--vc-ink); font: inherit; }
-    .vc-sidebar-nav__form-actions { display: flex; gap: var(--vc-space-2); flex-wrap: wrap; }
-    .vc-sidebar-nav__error {
-      margin: 0;
-      color: var(--vc-danger);
-      font-size: 0.85rem;
-    }
-    .vc-sidebar-nav__member {
-      width: 100%;
-      display: flex;
-      gap: 0.55rem;
-      align-items: center;
-      min-height: var(--vc-density-row);
-      padding: 0 0.7rem;
-      border: 0;
-      border-radius: var(--vc-radius-md);
-      background: transparent;
-      color: var(--vc-ink-muted);
-      text-align: left;
-      cursor: pointer;
-      font: inherit;
-    }
-    .vc-sidebar-nav__member:hover {
-      background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
-      color: var(--vc-ink);
-    }
-    .vc-sidebar-nav__member--compact {
-      width: 2.25rem;
-      padding: 0;
-      justify-content: center;
-      margin-inline: auto;
-    }
-    .vc-sidebar-nav__member-initial {
-      width: 1.75rem;
-      height: 1.75rem;
-      display: grid;
-      place-items: center;
-      border-radius: var(--vc-radius-md);
-      background: color-mix(in srgb, var(--vc-brand) 14%, transparent);
-      color: var(--vc-brand-ink);
-      font-size: 0.78rem;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
-    .vc-presence {
-      width: 0.55rem;
-      height: 0.55rem;
-      border-radius: 50%;
-      background: var(--vc-presence-offline);
-      flex-shrink: 0;
-    }
-    .vc-presence[data-status='online'] {
-      background: var(--vc-presence-online);
-    }
-    .vc-presence[data-status='away'] {
-      background: var(--vc-presence-away);
-    }
-    .vc-sidebar-nav__picker {
-      display: grid;
-      gap: var(--vc-space-2);
-      padding: var(--vc-space-2);
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-md);
-    }
-    .vc-sidebar-nav__chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-    }
-    .vc-sidebar-nav__chip {
-      border: 1px solid var(--vc-border);
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
-      color: var(--vc-ink);
-      font: inherit;
-      font-size: 0.78rem;
-      padding: 0.15rem 0.55rem;
-      cursor: pointer;
-    }
-    .vc-sidebar-nav__picker-hint {
-      margin: 0;
-      font-size: 0.72rem;
-      color: var(--vc-ink-subtle);
-    }
-    .vc-sidebar-nav__section-toggle {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--vc-space-2);
-      width: 100%;
-      margin: 0.45rem 0 0.15rem;
-      padding: 0.15rem 0.35rem;
-      border: 0;
-      background: transparent;
-      color: var(--vc-ink-muted);
-      font: inherit;
-      font-size: 0.72rem;
-      font-weight: 650;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
-      text-align: left;
-    }
-    .vc-sidebar-nav__section-kind {
-      font-weight: 500;
-      letter-spacing: 0;
-      text-transform: none;
-      color: var(--vc-ink-subtle);
-    }
-    .vc-sidebar-nav__people {
-      display: grid;
-      gap: 0.25rem;
-      padding: 0.25rem 0.35rem 0.45rem;
-      font-size: 0.78rem;
-    }
-    .vc-sidebar-nav__check {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-  `,
+  styleUrl: './sidebar-nav.scss',
 })
 export class SidebarNav {
   readonly ui = ui;
@@ -632,11 +465,42 @@ export class SidebarNav {
   readonly channelType = signal('Public');
   readonly confidentialAck = signal(false);
   readonly pickerOpen = signal(false);
+
+  /* Em repouso a rail e Conversas e Ferramentas: as pessoas vem quando se
+   * pede, pelo filtro ou pelo botao de compor -- que vive dentro da seccao de
+   * membros, e sem isto nao abriria nada. Na rail estreita nao ha nenhum dos
+   * dois, e por isso as caras ficam. */
+  readonly peopleOpen = computed(
+    () => this.hasFilter() || this.pickerOpen() || this.personalOpen(),
+  );
+
+  readonly canStartConversation = computed(() => this.members().length > 0 || this.contactSections().length > 0);
+
+  startConversation(): void {
+    // A filter in place can hide the very section the picker sits in.
+    this.filterQuery.set('');
+    this.pickerOpen.set(true);
+    queueMicrotask(() => {
+      // O ?. nao e paranoia: o jsdom nao implementa scrollIntoView, e aqui a
+      // excecao escaparia para fora do teste, num microtask.
+      document
+        .querySelector('[data-testid="group-dm-picker"]')
+        ?.scrollIntoView?.({ block: 'nearest' });
+    });
+  }
   readonly personalOpen = signal(false);
   readonly personalName = signal('');
   readonly renamingId = signal<string | null>(null);
   readonly renameValue = signal('');
   readonly confirmDeleteId = signal<string | null>(null);
+  /* Um nome de grupo so diz alguma coisa quando ha grupo por onde escolher.
+   * Vale para os espacos e, abaixo, para as pessoas -- onde a unica seccao se
+   * chamava "Sem grupo", a nomear a falta de uma coisa que quem abre o seletor
+   * nem sabe que existe, logo debaixo de "Membros", que ja dizia o que e. */
+  readonly showSpaceLabels = computed(() => this.filteredGroups().filter((group) => group.space).length > 1);
+
+  readonly showSectionLabels = computed(() => this.filteredContactSections().some((s) => s.name?.trim()));
+
   readonly collapsed = signal<ReadonlySet<string>>(new Set());
   readonly peopleDraft = signal<Record<string, string[]>>({});
   readonly selectedIds = signal<string[]>([]);
@@ -715,12 +579,15 @@ export class SidebarNav {
   }
 
   memberInitial(member: WorkspaceMember): string {
-    const trimmed = member.displayName.trim();
-    return trimmed ? trimmed.charAt(0) : '?';
+    return member.displayName.trim().charAt(0) || '?';
   }
 
+  /* O aria-label do botao faz o leitor de tela ignorar o que esta dentro:
+     o ponto de presenca nao se anuncia por si, e entra no rotulo -- que na
+     barra estreita e a unica pista de quem esta la, alem da cor. */
   memberLabel(member: WorkspaceMember): string {
-    return fillTemplate(ui.navMessageTo, { name: member.displayName });
+    const nome = fillTemplate(ui.navMessageTo, { name: member.displayName });
+    return `${nome}, ${presenceLabel(this.presenceOf(member.userId))}`;
   }
 
   sectionKey(section: ContactSection): string {
@@ -728,7 +595,7 @@ export class SidebarNav {
   }
 
   sectionTitle(section: ContactSection): string {
-    return section.name?.trim() || ui.contactsUngrouped;
+    return section.name?.trim() || ui.navOthers;
   }
 
   sectionToggleLabel(section: ContactSection): string {

@@ -2,24 +2,23 @@
   <p class="admin-panel__lead">{{ ui.adminPluginRegistryLead }}</p>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (disabled()) {
-    <p class="admin-empty">{{ ui.pluginRegistryDisabled }}</p>
+    <vc-empty-state [title]="ui.pluginRegistryDisabled" [level]="2" />
   } @else {
     <form class="registry__form" (submit)="$event.preventDefault(); preview()">
-      <label class="registry__field">
-        <span>{{ ui.adminPluginRegistryIndex }}</span>
-        <textarea
-          rows="4"
-          [value]="indexText()"
-          (input)="indexText.set($any($event.target).value)"
-          [attr.aria-label]="ui.adminPluginRegistryIndex"
-        ></textarea>
-      </label>
-      <label class="registry__grant">
-        <input type="checkbox" [checked]="grant()" (change)="grant.set($any($event.target).checked)" />
-        <span>{{ ui.adminPluginRegistryGrant }}</span>
-      </label>
+      <vc-textarea
+        class="registry__field"
+        [label]="ui.adminPluginRegistryIndex"
+        [rows]="4"
+        [value]="indexText()"
+        (valueChange)="indexText.set($event)"
+      />
+      <vc-checkbox
+        [checked]="grant()"
+        (changed)="grant.set($any($event.target).checked)"
+        [label]="ui.adminPluginRegistryGrant"
+      />
       <div class="registry__actions">
         <button type="submit" class="admin-btn" [disabled]="busy() || !indexText().trim()">
           {{ ui.adminPluginRegistryPreview }}
@@ -36,9 +35,9 @@
     }
 
     @if (entries().length === 0) {
-      <p class="admin-empty">{{ ui.adminPluginRegistryEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminPluginRegistryEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>
@@ -79,9 +78,9 @@
 
     <p class="admin-panel__lead">{{ ui.adminPluginRegistryInstalled }}</p>
     @if (installs().length === 0) {
-      <p class="admin-empty">{{ ui.adminPluginRegistryInstalledEmpty }}</p>
+      <vc-empty-state [inline]="true" [title]="ui.adminPluginRegistryInstalledEmpty" />
     } @else {
-      <div class="admin-table-wrap">
+      <div class="admin-table-wrap admin-table-wrap--scroll">
         <table class="admin-table">
           <thead>
             <tr>

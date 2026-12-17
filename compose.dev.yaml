@@ -55,6 +55,21 @@ services:
   api:
     ports:
       - "${API_PORT:-5080}:5080"
+    environment:
+      # As telas do admin que ficam atras de uma flag. O compose.yaml ja passa
+      # oito delas; estas vinham so do appsettings, e sem um env por cima nao
+      # havia como liga-las para ver a tela sem editar arquivo versionado.
+      # O default e o de hoje: desligado para todo mundo, ligavel no .env.
+      Features__BotAudit__Enabled: ${Features__BotAudit__Enabled:-false}
+      Features__BotTranscript__Enabled: ${Features__BotTranscript__Enabled:-false}
+      Features__StorageLifecycle__Enabled: ${Features__StorageLifecycle__Enabled:-false}
+      Features__CapacitySlo__Enabled: ${Features__CapacitySlo__Enabled:-false}
+      Features__Plugins__Enabled: ${Features__Plugins__Enabled:-false}
+      Features__Dlp__Enabled: ${Features__Dlp__Enabled:-false}
+      Features__Siem__Enabled: ${Features__Siem__Enabled:-false}
+      Features__PolicyPacks__Enabled: ${Features__PolicyPacks__Enabled:-false}
+      Features__DelegatedAdmin__Enabled: ${Features__DelegatedAdmin__Enabled:-false}
+      Integrations__EventSchemas__Enabled: ${Integrations__EventSchemas__Enabled:-false}
 
   web:
     ports:

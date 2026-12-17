@@ -3,6 +3,8 @@ export { Stack } from './stack/stack';
 export { Cluster } from './cluster/cluster';
 export { PageShell } from './page-shell/page-shell';
 export { Split } from './split/split';
+export { Checkbox } from './checkbox/checkbox';
+export { ColorInput } from './color-input/color-input';
 export { Select } from './select/select';
 export { Card } from './card/card';
 export { Modal } from './modal/modal';

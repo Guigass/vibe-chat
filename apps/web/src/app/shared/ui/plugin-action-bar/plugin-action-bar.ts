@@ -50,7 +50,7 @@ import { ChatMessage, MessagePluginCard } from '../../models/chat.models';
       background: transparent;
       color: var(--vc-ink);
       border-radius: 999px;
-      padding: 0.2rem 0.7rem;
+      padding: var(--vc-space-1) var(--vc-space-3);
       font: inherit;
       cursor: pointer;
     }

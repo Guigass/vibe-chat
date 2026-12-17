@@ -1,67 +1,130 @@
 <section class="admin-panel">
+  <!-- Sem <h2> aqui: o shell do admin ja escreve "Marca" no <h1>, e a tela
+       abria com a mesma palavra duas vezes, uma debaixo da outra. -->
   <header>
-    <h2>{{ ui.adminNavBranding }}</h2>
     <p>{{ ui.adminBrandLead }}</p>
   </header>
 
   @if (loading()) {
-    <p class="admin-empty">{{ ui.adminLoadingSettings }}</p>
+    <p class="admin-loading" role="status">{{ ui.adminLoadingSettings }}</p>
   } @else if (denied()) {
-    <p class="admin-empty">{{ ui.adminNoAccessBody }}</p>
+    <vc-empty-state [title]="ui.adminNoAccessBody" [level]="2" />
   } @else if (loadError()) {
-    <p class="admin-empty">{{ ui.adminBrandLoadError }}</p>
+    <p class="admin-error" role="alert">{{ ui.adminBrandLoadError }}</p>
   } @else {
     <p class="admin-meta">{{ fillTemplate(ui.adminBrandProduct, { version: view()?.productVersion || '' }) }}</p>
     @if (view()?.fallback) {
-      <p>{{ ui.adminBrandEmpty }}</p>
+      <p class="admin-meta">{{ ui.adminBrandEmpty }}</p>
     }
 
-    <form class="admin-filters" (submit)="save($event)">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandName }}</span>
-        <input [value]="name()" maxlength="40" (input)="name.set(read($event))" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandColor }}</span>
-        <input [value]="brandColor()" maxlength="7" (input)="brandColor.set(read($event))" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandAccent }}</span>
-        <input [value]="accentColor()" maxlength="7" (input)="accentColor.set(read($event))" />
-      </label>
-      <vc-button type="submit" variant="primary" [disabled]="busy()">{{ ui.adminBrandSave }}</vc-button>
-      <vc-button type="button" variant="ghost" [disabled]="busy() || !view()?.hasRollback" (click)="rollback()">{{ ui.adminBrandRollback }}</vc-button>
+    <!-- Dois blocos, e nao uma fila so: o nome e as cores salvam juntos, num
+         formulario com a sua barra de acoes; cada logo salva sozinho, assim
+         que se escolhe o arquivo. Juntar os dois numa barra de filtros era o
+         que punha o botao Salvar alinhado com os campos, como se fosse mais
+         um deles. -->
+    <form class="brand-block" (submit)="save($event)">
+      <h3 class="brand-block__title">{{ ui.adminBrandSectionName }}</h3>
+
+      <div class="brand-grid">
+        <vc-input
+          class="brand-grid__name"
+          [label]="ui.adminBrandName"
+          [maxlength]="40"
+          (input)="name.set(read($event))"
+          [(value)]="name"
+        />
+
+        @for (campo of cores(); track campo.id) {
+          <vc-color-input
+            [label]="campo.label"
+            [value]="campo.value"
+            [fallbackToken]="campo.token"
+            [swatchLabel]="ui.adminBrandPickColor + ': ' + campo.label"
+            (changed)="campo.set($event)"
+          />
+        }
+      </div>
+
+      <!-- O produto em miniatura, uma vez por tema. As duas cores caem nas
+           formas onde caem de verdade -- o item ativo da barra leva a marca, o
+           ponto de estado leva o destaque -- e cada fundo leva o seu logo, que
+           e para o que servem os dois ficheiros da seccao de baixo. As barras
+           cinzentas sao linhas de conversa; nao ha texto de mentira. -->
+      <div class="brand-preview" [style.--vc-brand]="brandColor() || null" [style.--vc-accent]="accentColor() || null">
+        <p class="brand-preview__label">{{ ui.adminBrandPreview }}</p>
+        <div class="brand-preview__themes">
+          @for (tema of temas(); track tema.id) {
+            <div class="brand-preview__theme" [class.brand-preview__theme--light]="tema.claro" aria-hidden="true">
+              <div class="brand-preview__bar">
+                @if (tema.logo) {
+                  <img class="brand-preview__logo" [src]="tema.logo" alt="" />
+                }
+                <strong class="brand-preview__name">{{ name() || view()?.productName }}</strong>
+                <span class="brand-preview__dot"></span>
+              </div>
+              <div class="brand-preview__body">
+                <span class="brand-preview__row brand-preview__row--active"></span>
+                <span class="brand-preview__row"></span>
+                <span class="brand-preview__row brand-preview__row--short"></span>
+              </div>
+            </div>
+          }
+        </div>
+        <p class="brand-preview__lead">{{ ui.adminBrandPreviewLead }}</p>
+      </div>
+
+      <div class="brand-block__actions">
+        <vc-button type="submit" variant="primary" [disabled]="busy()">{{ ui.adminBrandSave }}</vc-button>
+        <vc-button type="button" variant="ghost" [disabled]="busy() || !view()?.hasRollback" (click)="rollback()">{{ ui.adminBrandRollback }}</vc-button>
+        @if (origem() === 'form' && feedback()) {
+          <p class="brand-note" role="status">{{ feedback() }}</p>
+        }
+        @if (origem() === 'form' && errorMessage()) {
+          <p class="brand-note brand-note--erro" role="alert">{{ errorMessage() }}</p>
+        }
+      </div>
     </form>
 
-    <div
-      class="brand-preview"
-      [style.--vc-brand]="brandColor() || null"
-      [style.--vc-accent]="accentColor() || null"
-    >
-      <p>{{ ui.adminBrandPreview }}</p>
-      <strong>{{ name() || view()?.productName }}</strong>
+    <div class="brand-block">
+      <h3 class="brand-block__title">{{ ui.adminBrandSectionAssets }}</h3>
+      <p class="brand-block__lead">{{ ui.adminBrandAssetsLead }}</p>
+
+      <ul class="brand-assets">
+        @for (asset of molduras(); track asset.kind) {
+          <li class="brand-asset" [class.brand-asset--icon]="asset.kind === 'favicon'">
+            <!-- A API sempre devolveu a URL do que esta la; a tela nunca a
+                 mostrava, e quem salvava um logo nao tinha como ver qual. -->
+            <div class="brand-asset__frame" [class.brand-asset__frame--light]="asset.kind === 'logo-light'">
+              @if (asset.src) {
+                <img class="brand-asset__img" [src]="asset.src" [alt]="asset.label" />
+              }
+              @if (!asset.tem) {
+                <span class="brand-asset__default">{{ ui.adminBrandUsingDefault }}</span>
+              }
+            </div>
+            <p class="brand-asset__label">{{ asset.label }}</p>
+            <div class="brand-asset__actions">
+              <vc-file-input
+                [label]="''"
+                [chooseLabel]="asset.tem ? ui.adminBrandReplace : ui.fileChoose"
+                [hideName]="true"
+                accept="image/png,image/jpeg"
+                (changed)="onFile(asset.kind, $event)"
+              />
+              @if (asset.tem) {
+                <vc-button type="button" variant="ghost" [disabled]="busy()" (click)="clear(asset.kind)">{{ ui.adminBrandRemove }}</vc-button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+      @if (origem() === 'assets' && feedback()) {
+        <p class="brand-note" role="status">{{ feedback() }}</p>
+      }
+      @if (origem() === 'assets' && errorMessage()) {
+        <p class="brand-note brand-note--erro" role="alert">{{ errorMessage() }}</p>
+      }
     </div>
 
-    <div class="admin-filters">
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandLogoLight }}</span>
-        <input type="file" accept="image/png,image/jpeg" (change)="onFile('logo-light', $event)" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandLogoDark }}</span>
-        <input type="file" accept="image/png,image/jpeg" (change)="onFile('logo-dark', $event)" />
-      </label>
-      <label class="admin-filters__field">
-        <span>{{ ui.adminBrandFavicon }}</span>
-        <input type="file" accept="image/png,image/jpeg" (change)="onFile('favicon', $event)" />
-      </label>
-    </div>
-    <p>{{ ui.adminBrandFallback }}</p>
-    @if (feedback()) {
-      <p role="status">{{ feedback() }}</p>
-    }
-    @if (errorMessage()) {
-      <p class="admin-error" role="alert">{{ errorMessage() }}</p>
-    }
   }
 </section>

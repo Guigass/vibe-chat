@@ -1,60 +1,92 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { PolicyControlView, PolicyPackApiService, PolicyPackCatalogItem } from '../../core/api/policy-pack-api.service';
 import { DirectoryApiService } from '../../core/api/directory-api.service';
 import { translateErrorCode, ui } from '../../core/i18n/strings';
 
+import { Button } from '../../shared/ui/button/button';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
+import { Select } from '../../shared/ui/select/select';
+
 @Component({
   selector: 'vc-policy-pack-panel',
   standalone: true,
+  imports: [Button, EmptyState, Select],
   template: `
-    <section data-testid="policy-pack-panel">
-      <h2>{{ ui.policyPackTitle }}</h2>
-      <p role="note">{{ ui.policyPackBaseline }}</p>
+    <div class="packs" data-testid="policy-pack-panel">
       @if (loading()) {
         <p role="status">{{ ui.complianceLoading }}</p>
       } @else if (disabled()) {
-        <p role="status" data-testid="policy-pack-disabled">{{ ui.policyPackDisabled }}</p>
+        <vc-empty-state [title]="ui.policyPackDisabled" [inline]="true" data-testid="policy-pack-disabled" />
       } @else if (denied()) {
-        <p role="status">{{ ui.complianceDenied }}</p>
+        <vc-empty-state [title]="ui.complianceDenied" [inline]="true" />
       } @else {
         @if (notice()) {
-          <p role="status">{{ notice() }}</p>
+          <p class="packs__nota" role="status">{{ notice() }}</p>
         }
         @if (error()) {
-          <p role="alert">{{ error() }}</p>
+          <p class="packs__erro" role="alert">{{ error() }}</p>
         }
         @if (drifted()) {
-          <p role="status" data-testid="policy-pack-drift">{{ ui.policyPackDrift }}</p>
+          <p class="packs__aviso" role="status" data-testid="policy-pack-drift">{{ ui.policyPackDrift }}</p>
         }
         @if (upgrade()) {
-          <p role="status">{{ ui.policyPackUpgrade }}</p>
+          <p class="packs__aviso" role="status">{{ ui.policyPackUpgrade }}</p>
         }
-        <label>{{ ui.policyPackPack }}
-          <select data-testid="policy-pack-id" (change)="packId.set(text($event))">
-            @for (pack of packs(); track pack.id) {
-              <option [value]="pack.id" [selected]="pack.id === packId()">{{ pack.label }}</option>
-            }
-          </select>
-        </label>
-        @if (controls().length === 0) {
-          <p>{{ ui.policyPackEmpty }}</p>
-        }
-        <ul>
-          @for (control of controls(); track control.key) {
-            <li>
-              {{ control.key }} · {{ control.value }}
-              @if (control.locked) {
-                <span>{{ ui.policyPackLocked }}</span>
+
+        <section class="compliance__bloco">
+          <h2>{{ ui.policyPackTitle }}</h2>
+          <p class="packs__lead" role="note">{{ ui.policyPackBaseline }}</p>
+          <vc-select
+            [label]="ui.policyPackPack"
+            testId="policy-pack-id"
+            [value]="packId()"
+            (valueChange)="packId.set($event)"
+            [options]="opcoesPacks()"
+          />
+          <!-- Quatro botoes em fila sem hierarquia: aplicar e o que muda o
+               workspace, e por isso e o unico primario. -->
+          <div class="packs__acoes">
+            <vc-button size="sm" testId="policy-pack-apply" (click)="apply()">{{ ui.policyPackApply }}</vc-button>
+            <vc-button size="sm" variant="ghost" (click)="preview()">{{ ui.policyPackPreview }}</vc-button>
+            <vc-button size="sm" variant="ghost" (click)="rollback()">{{ ui.policyPackRollback }}</vc-button>
+            <vc-button size="sm" variant="ghost" (click)="download()">{{ ui.policyPackExport }}</vc-button>
+          </div>
+        </section>
+
+        <section class="compliance__bloco">
+          <h2>{{ ui.policyPackPack }}</h2>
+          @if (controls().length) {
+            <ul class="compliance__lista">
+              @for (control of controls(); track control.key) {
+                <li class="compliance__linha">
+                  <span class="compliance__nome">{{ control.key }}</span>
+                  <span class="packs__valor">{{ control.value }}</span>
+                  @if (control.locked) {
+                    <span class="compliance__estado">{{ ui.policyPackLocked }}</span>
+                  }
+                </li>
               }
-            </li>
+            </ul>
+          } @else {
+            <vc-empty-state [title]="ui.policyPackEmpty" [inline]="true" />
           }
-        </ul>
-        <button type="button" (click)="preview()">{{ ui.policyPackPreview }}</button>
-        <button type="button" data-testid="policy-pack-apply" (click)="apply()">{{ ui.policyPackApply }}</button>
-        <button type="button" (click)="rollback()">{{ ui.policyPackRollback }}</button>
-        <button type="button" (click)="download()">{{ ui.policyPackExport }}</button>
+        </section>
       }
-    </section>
+    </div>
+  `,
+  styles: `
+    :host { display: block; min-width: 0; }
+    .packs { display: grid; gap: var(--vc-space-4); min-width: 0; }
+    .packs__nota, .packs__erro, .packs__aviso, .packs__lead { margin: 0; font-size: var(--vc-text-sm); }
+    .packs__nota, .packs__lead { color: var(--vc-ink-muted); }
+    .packs__erro { color: var(--vc-danger); }
+    .packs__aviso {
+      padding: var(--vc-space-2) var(--vc-space-3);
+      border: 1px solid var(--vc-brand);
+      border-radius: var(--vc-radius-md);
+    }
+    .packs__acoes { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
+    .packs__valor { font-variant-numeric: tabular-nums; font-size: var(--vc-text-sm); color: var(--vc-ink-muted); }
   `,
 })
 export class PolicyPackPanel implements OnInit {
@@ -69,6 +101,9 @@ export class PolicyPackPanel implements OnInit {
   protected readonly drifted = signal(false);
   protected readonly upgrade = signal(false);
   protected readonly packs = signal<PolicyPackCatalogItem[]>([]);
+  protected readonly opcoesPacks = computed(() =>
+    this.packs().map((pack) => ({ value: pack.id, label: pack.label })),
+  );
   protected readonly packId = signal('');
   protected readonly controls = signal<PolicyControlView[]>([]);
   private workspaceId = '';

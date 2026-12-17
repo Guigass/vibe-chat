@@ -1,73 +1,138 @@
-import { Component, inject, input } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, inject, input, signal } from '@angular/core';
 import { ui } from '../../../core/i18n/strings';
+import { Button } from '../../../shared/ui/button/button';
+import { Modal } from '../../../shared/ui/modal/modal';
+import { Textarea } from '../../../shared/ui/textarea/textarea';
 import { CanvasSession } from './canvas-session';
 
 @Component({
   selector: 'vc-canvas-editor',
   standalone: true,
+  imports: [Button, DatePipe, Modal, Textarea],
   template: `
     <section class="canvas" [attr.aria-label]="ui.canvasEditor" data-testid="canvas-editor">
-      <p data-testid="canvas-status">{{ statusLabel() }}</p>
-      <p>{{ ui.canvasPeers }} <span data-testid="canvas-peers">{{ peerLine() }}</span></p>
+      <!-- O estado da ligacao e quem esta a editar sao uma linha de servico,
+           nao dois paragrafos de texto corrido: quem olha quer saber num
+           relance se esta online e com quem, e seguir para o texto. -->
+      <p class="canvas__estado">
+        <span class="canvas__ponto" [class.canvas__ponto--fora]="session.status() !== 'online'" aria-hidden="true"></span>
+        <span data-testid="canvas-status">{{ statusLabel() }}</span>
+        <span class="canvas__quem">{{ ui.canvasPeers }}: <span data-testid="canvas-peers">{{ peerLine() }}</span></span>
+      </p>
+
       @if (session.error(); as error) {
-        <p role="alert">{{ error }}</p>
+        <p class="canvas__erro" role="alert">{{ error }}</p>
       }
-      <label>
-        {{ ui.canvasEditor }}
-        <textarea
-          data-testid="canvas-body"
-          rows="8"
-          [attr.aria-label]="ui.canvasEditor"
-          [readOnly]="!canEdit()"
-          [value]="session.body()"
-          (input)="onInput($event)"
-          (keyup)="onCaret($event)"
-          (click)="onCaret($event)"
-        ></textarea>
-      </label>
+
+      <vc-textarea
+        [label]="ui.canvasEditor"
+        testId="canvas-body"
+        [rows]="8"
+        [readonly]="!canEdit()"
+        [value]="session.body()"
+        (valueChange)="onBody($event)"
+        (caretMove)="onCaret($event)"
+      />
+
       @if (canEdit()) {
-        <button type="button" data-testid="canvas-undo" (click)="session.undo()">{{ ui.canvasUndo }}</button>
-        <button type="button" data-testid="canvas-snapshot" (click)="saveSnapshot()">{{ ui.canvasSnapshot }}</button>
+        <div class="canvas__acoes">
+          <vc-button variant="ghost" size="sm" testId="canvas-undo" (click)="session.undo()">
+            {{ ui.canvasUndo }}
+          </vc-button>
+          <vc-button size="sm" testId="canvas-snapshot" (click)="saveSnapshot()">
+            {{ ui.canvasSnapshot }}
+          </vc-button>
+        </div>
       }
+
       <h3>{{ ui.canvasHistory }}</h3>
-      <ul>
+      <ul class="canvas__versoes">
         @for (item of session.snapshots(); track item.id) {
-          <li>
-            <span>{{ item.createdAt }}</span>
+          <li class="canvas__versao">
+            <!-- date:'short', como as outras onze datas do app. Em cru,
+                 isto lia-se 2026-12-16T17:01:04.88821+00:00. -->
+            <span>{{ item.createdAt | date: 'short' }}</span>
             @if (canManage()) {
-              <button type="button" (click)="restore(item.id)">{{ ui.canvasRestore }}</button>
+              <!-- Uma acao dentro de uma linha de lista, nao um botao de
+                   formulario: cinco botoes de 40px numa lista de versoes
+                   afogariam as proprias versoes. -->
+              <button type="button" class="vc-row-action" (click)="pedirRestauro(item.id)">
+                {{ ui.canvasRestore }}
+              </button>
             }
           </li>
         } @empty {
-          <li>{{ ui.canvasHistoryEmpty }}</li>
+          <li class="canvas__vazio">{{ ui.canvasHistoryEmpty }}</li>
         }
       </ul>
     </section>
+
+    <!-- window.confirm punha um dialogo do navegador por cima do produto:
+         tipografia do sistema operativo, botoes em ingles e nenhuma relacao
+         com a pagina. O aviso e o mesmo; a caixa e a do app. -->
+    <vc-modal
+      [open]="aConfirmar() !== null"
+      [title]="ui.canvasRestore"
+      [closeLabel]="ui.close"
+      (openChange)="aoFecharConfirmacao($event)"
+    >
+      <p class="canvas__aviso">{{ ui.canvasRestoreConfirm }}</p>
+      <div class="canvas__acoes">
+        <vc-button variant="ghost" size="sm" (click)="aConfirmar.set(null)">{{ ui.cancel }}</vc-button>
+        <vc-button size="sm" testId="canvas-restore-confirm" (click)="confirmarRestauro()">
+          {{ ui.canvasRestoreAction }}
+        </vc-button>
+      </div>
+    </vc-modal>
   `,
   styles: `
-    .canvas { display: grid; gap: var(--vc-space-2); min-width: 0; }
+    /* Nao ha aqui nenhuma regra que vista campo e botao ao mesmo tempo: o
+       campo e a peca vc-textarea, o botao e a peca vc-button, e a acao de
+       linha e a .vc-row-action global. Antes deste ficheiro ser reescrito,
+       uma regra so dava a mesma borda e o mesmo raio aos dois. */
+    .canvas { display: grid; gap: var(--vc-space-3); min-width: 0; }
     .canvas p, .canvas h3 { margin: 0; }
     .canvas h3 { font-size: var(--vc-text-sm); }
-    .canvas label { display: grid; gap: var(--vc-space-1); }
-    .canvas textarea, .canvas button {
-      font: inherit;
-      color: var(--vc-ink);
-      background: transparent;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-md);
-      padding: 0.35rem 0.5rem;
-      width: 100%;
-      min-width: 0;
+
+    .canvas__estado {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--vc-space-2);
+      font-size: var(--vc-text-xs);
+      color: var(--vc-ink-muted);
     }
-    .canvas button { cursor: pointer; text-align: left; width: auto; }
-    .canvas textarea:focus-visible, .canvas button:focus-visible {
-      outline: 2px solid var(--vc-brand);
-      outline-offset: 2px;
+    .canvas__ponto {
+      inline-size: var(--vc-space-2);
+      block-size: var(--vc-space-2);
+      border-radius: var(--vc-radius-full);
+      background: var(--vc-success, var(--vc-brand));
     }
-    .canvas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--vc-space-1); }
-    @media (prefers-reduced-motion: reduce) {
-      .canvas textarea, .canvas button { transition: none; }
+    .canvas__ponto--fora { background: var(--vc-ink-muted); }
+    .canvas__quem { margin-inline-start: auto; }
+
+    .canvas__erro { font-size: var(--vc-text-sm); color: var(--vc-danger); }
+    .canvas__aviso { margin: 0 0 var(--vc-space-4); font-size: var(--vc-text-sm); }
+
+    .canvas__acoes { display: flex; gap: var(--vc-space-2); }
+
+    .canvas__versoes {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--vc-space-1);
     }
+    .canvas__versao {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--vc-space-2);
+      min-height: var(--vc-density-row);
+      font-size: var(--vc-text-sm);
+    }
+    .canvas__vazio { font-size: var(--vc-text-sm); color: var(--vc-ink-muted); }
   `,
 })
 export class CanvasEditor {
@@ -75,6 +140,8 @@ export class CanvasEditor {
   readonly session = inject(CanvasSession);
   readonly canEdit = input(false);
   readonly canManage = input(false);
+  /* O id a restaurar enquanto a confirmacao esta aberta; null fecha-a. */
+  readonly aConfirmar = signal<string | null>(null);
 
   statusLabel(): string {
     switch (this.session.status()) {
@@ -92,25 +159,34 @@ export class CanvasEditor {
     return labels.length === 0 ? ui.canvasPeersEmpty : labels.join(', ');
   }
 
-  onInput(event: Event): void {
-    const target = event.target as HTMLTextAreaElement;
-    this.session.setCursor(target.selectionStart ?? 0);
-    this.session.edit(target.value);
+  onBody(valor: string): void {
+    this.session.edit(valor);
   }
 
-  onCaret(event: Event): void {
-    const target = event.target as HTMLTextAreaElement;
-    this.session.setCursor(target.selectionStart ?? 0);
+  onCaret(posicao: number): void {
+    this.session.setCursor(posicao);
   }
 
   saveSnapshot(): void {
     void this.session.snapshot();
   }
 
-  restore(snapshotId: string): void {
-    if (!window.confirm(ui.canvasRestoreConfirm)) {
+  pedirRestauro(snapshotId: string): void {
+    this.aConfirmar.set(snapshotId);
+  }
+
+  aoFecharConfirmacao(aberto: boolean): void {
+    if (!aberto) {
+      this.aConfirmar.set(null);
+    }
+  }
+
+  confirmarRestauro(): void {
+    const id = this.aConfirmar();
+    if (!id) {
       return;
     }
-    void this.session.restore(snapshotId);
+    this.aConfirmar.set(null);
+    void this.session.restore(id);
   }
 }

@@ -4,6 +4,7 @@ import { Channel, ChannelMuteAction, PresenceStatus } from '../../models/chat.mo
 import { Badge } from '../badge/badge';
 import { VcTooltip } from '../tooltip/tooltip';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
+import { presenceLabel } from '../../status/user-status';
 
 @Component({
   selector: 'vc-channel-item',
@@ -35,6 +36,13 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       }
       <span class="vc-channel__main">
         <span class="vc-channel__name">{{ channel().name }}</span>
+        <!-- O ponto a esquerda diz isto em cor. Aqui diz-se em palavra, e
+             depois do nome: dentro do ponto seria lido antes dele, e ouvia-se
+             "offline, Demo". Na barra estreita o botao ganha aria-label, que
+             vence o interior, e por isso a presenca entra tambem la. -->
+        @if (presence()) {
+          <span class="vc-sr-only">{{ presenceText() }}</span>
+        }
         @if (hasDraft()) {
           <span class="vc-channel__draft">{{ ui.channelDraft }}</span>
         }
@@ -112,9 +120,13 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       align-items: center;
       gap: var(--vc-space-row);
       min-height: var(--vc-density-row);
-      padding: 0 0.7rem;
+      padding: 0 var(--vc-space-2);
       border: 0;
-      border-radius: var(--vc-radius-md);
+      border-radius: var(--vc-radius-row);
+      /* The rail reads at 14px, not at the page's 16px: a channel name is a
+         label to scan, not body text. */
+      font-size: var(--vc-text-sm);
+      line-height: 1.4;
       background: transparent;
       color: var(--vc-ink-muted);
       text-align: left;
@@ -128,19 +140,12 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       background: color-mix(in srgb, var(--vc-brand) 10%, transparent);
       color: var(--vc-ink);
     }
+    /* The accent bar runs the full height and follows the row's corner, so the
+       active channel reads as a tab, not as a row with a dash beside it. */
     .vc-channel--active {
       background: color-mix(in srgb, var(--vc-brand) 16%, transparent);
+      box-shadow: inset 3px 0 0 var(--vc-accent);
       color: var(--vc-ink);
-    }
-    .vc-channel--active::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 20%;
-      bottom: 20%;
-      width: 3px;
-      border-radius: 999px;
-      background: var(--vc-brand);
     }
     .vc-channel__hash {
       font-family: var(--vc-font-mono);
@@ -181,7 +186,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
     }
     .vc-channel__main {
       display: grid;
-      gap: 0.05rem;
+      gap: var(--vc-space-1);
       min-width: 0;
     }
     .vc-channel__name {
@@ -253,7 +258,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       display: flex;
       flex-direction: column;
       min-width: 13rem;
-      padding: 0.3rem;
+      padding: var(--vc-space-1);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
@@ -266,7 +271,7 @@ import { fillTemplate, ui } from '../../../core/i18n/strings';
       font: inherit;
       font-size: 0.84rem;
       text-align: left;
-      padding: 0.45rem 0.65rem;
+      padding: var(--vc-space-2) var(--vc-space-3);
       border-radius: var(--vc-radius-sm);
       cursor: pointer;
     }
@@ -296,6 +301,10 @@ export class ChannelItem {
   readonly ariaLabel = computed(() => {
     const ch = this.channel();
     const parts = [ch.isDirect ? `@${ch.name}` : `#${ch.name}`];
+    const presenca = this.presence();
+    if (presenca) {
+      parts.push(presenceLabel(presenca));
+    }
     if (this.hasDraft()) {
       parts.push(ui.channelDraftHint);
     }
@@ -311,6 +320,11 @@ export class ChannelItem {
     }
     return parts.join(', ');
   });
+
+  presenceText(): string {
+    const presenca = this.presence();
+    return presenca ? presenceLabel(presenca) : '';
+  }
 
   prefix(): string {
     if (this.channel().isGroupDm) return '··';

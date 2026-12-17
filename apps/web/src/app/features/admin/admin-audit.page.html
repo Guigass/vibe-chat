@@ -1,33 +1,39 @@
 <p class="admin-panel__lead">{{ ui.adminAuditLead }}</p>
 
 @if (loading()) {
-  <p class="admin-empty">{{ ui.adminLoadingAudit }}</p>
+  <p class="admin-loading" role="status">{{ ui.adminLoadingAudit }}</p>
 } @else if (loadError()) {
-  <p class="admin-empty">{{ ui.adminAuditLoadError }}</p>
+  <p class="admin-error" role="alert">{{ ui.adminAuditLoadError }}</p>
 } @else {
   <div class="admin-filters" [attr.aria-label]="ui.adminAuditFilters">
-    <label class="admin-filters__field">
-      <span>{{ ui.adminAction }}</span>
-      <select [value]="actionFilter()" (change)="actionFilter.set($any($event.target).value)">
+    <vc-select
+      class="admin-filters__field"
+      [label]="ui.adminAction"
+      [(value)]="actionFilter"
+    >
         @for (action of actionOptions(); track action) {
           <option [value]="action">{{ action === 'all' ? ui.allFeminine : action }}</option>
         }
-      </select>
-    </label>
-    <label class="admin-filters__field">
-      <span>{{ ui.adminFrom }}</span>
-      <input type="date" [value]="dateFrom()" (input)="dateFrom.set($any($event.target).value)" />
-    </label>
-    <label class="admin-filters__field">
-      <span>{{ ui.adminUntil }}</span>
-      <input type="date" [value]="dateTo()" (input)="dateTo.set($any($event.target).value)" />
-    </label>
+      
+    </vc-select>
+    <vc-input
+      class="admin-filters__field"
+      [label]="ui.adminFrom"
+      type="date"
+      [(value)]="dateFrom"
+    />
+    <vc-input
+      class="admin-filters__field"
+      [label]="ui.adminUntil"
+      type="date"
+      [(value)]="dateTo"
+    />
   </div>
 
   @if (filteredEvents().length === 0) {
-    <p class="admin-empty">{{ ui.adminAuditEmpty }}</p>
+    <vc-empty-state [inline]="true" [title]="ui.adminAuditEmpty" />
   } @else {
-    <div class="admin-table-wrap">
+    <div class="admin-table-wrap admin-table-wrap--scroll">
       <table class="admin-table" style="min-width: 40rem">
         <thead>
           <tr>

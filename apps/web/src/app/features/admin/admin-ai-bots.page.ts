@@ -5,6 +5,11 @@ import { fillTemplate, ui } from '../../core/i18n/strings';
 import { Channel } from '../../shared/models/chat.models';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { Checkbox, EmptyState } from '../../shared/ui';
+/* Caminhos diretos: o barril shared/ui fecha ciclo com o incident-banner. */
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
+import { Textarea } from '../../shared/ui/textarea/textarea';
 
 type Step = 'identity' | 'personality' | 'capabilities' | 'limits' | 'review';
 
@@ -13,6 +18,7 @@ const STEPS: readonly Step[] = ['identity', 'personality', 'capabilities', 'limi
 @Component({
   selector: 'vc-admin-ai-bots',
   standalone: true,
+  imports: [Checkbox, EmptyState, Select, Textarea, VcInput],
   templateUrl: './admin-ai-bots.page.html',
   styleUrl: './admin-shared.scss',
 })
@@ -22,6 +28,15 @@ export class AdminAiBotsPage implements OnInit {
   readonly steps = STEPS;
   readonly providers = ['none', 'mock', 'openrouter', 'local'];
   readonly dataClasses = ['public', 'internal', 'confidential', 'restricted'];
+  readonly opcoesProvider = this.providers.map((p) => ({ value: p, label: this.providerLabel(p) }));
+  /* As mesmas quatro do DLP: um bot classifica o que le com as etiquetas
+     que o workspace ja usa, nao com uma lista propria em ingles. */
+  readonly opcoesDataClass = [
+    { value: 'public', label: ui.dlpPublic },
+    { value: 'internal', label: ui.dlpInternal },
+    { value: 'confidential', label: ui.dlpConfidential },
+    { value: 'restricted', label: ui.dlpRestricted },
+  ];
 
   private readonly api = inject(AiBotApiService);
   private readonly directory = inject(DirectoryApiService);
@@ -165,6 +180,19 @@ export class AdminAiBotsPage implements OnInit {
     }
   }
 
+  /* 'none' e o valor com que um bot nasce, e e um valor de API: na tela de
+     revisao aparecia assim mesmo, em ingles e em minuscula, ao lado de
+     "Provedor". O resto da lista sao nomes proprios e ficam como estao. */
+  providerLabel(provider: string): string {
+    return provider === 'none' ? ui.aiBotProviderNone : provider;
+  }
+
+  /* Um campo que ainda nao foi preenchido nao e uma cadeia vazia na tela: um
+     <dd> vazio parece defeito. */
+  ouTraco(valor: string): string {
+    return valor.trim() || '—';
+  }
+
   statusLabel(status: string): string {
     switch (status) {
       case 'Published': return ui.aiBotStatusPublished;
@@ -181,16 +209,16 @@ export class AdminAiBotsPage implements OnInit {
     return ids.join(', ');
   }
 
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-  }
-
   checked(event: Event): boolean {
     return (event.target as HTMLInputElement).checked;
   }
 
-  numberValue(event: Event): number {
-    return Number(this.inputValue(event));
+  /* A peca entrega o texto do campo; quem guarda numero converte aqui. Em
+     branco e 0, nao NaN: NaN atravessa o JSON como null e o servidor devolve
+     erro de validacao sem dizer qual campo. */
+  numeroDe(texto: string): number {
+    const n = Number(texto);
+    return Number.isFinite(n) ? n : 0;
   }
 
   private async mutate(action: (workspaceId: string, key: string) => Promise<AiBotDetail>): Promise<void> {

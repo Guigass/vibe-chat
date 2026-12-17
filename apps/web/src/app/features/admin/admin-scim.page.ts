@@ -4,10 +4,14 @@ import { formatLocaleDate } from '../../core/i18n/format';
 import { ui } from '../../core/i18n/strings';
 import { AdminContextService } from './admin-context.service';
 import { AdminAreaId } from './admin-permissions';
+import { EmptyState } from '../../shared/ui';
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
 
 @Component({
   selector: 'vc-admin-scim',
   standalone: true,
+  imports: [EmptyState, Select, VcInput],
   templateUrl: './admin-scim.page.html',
   styleUrl: './admin-shared.scss',
 })
@@ -22,6 +26,11 @@ export class AdminScimPage implements OnInit {
   readonly loading = signal(true);
   readonly disabled = signal(false);
   readonly loadError = signal(false);
+  /* O token aparece uma vez so, e o aviso ao lado diz isso. Copiar sem
+     resposta deixava a pessoa fechar a tela convencida de que o tinha, e nao
+     ha como o mostrar de novo: um segredo perdido por falta de uma palavra. */
+  readonly copiado = signal(false);
+  readonly erroCopia = signal(false);
   readonly saveError = signal(false);
   readonly forbidden = signal(false);
   readonly busy = signal(false);
@@ -109,10 +118,18 @@ export class AdminScimPage implements OnInit {
   async copySecret(): Promise<void> {
     const value = this.secret();
     if (!value || !navigator.clipboard) {
+      this.erroCopia.set(true);
       return;
     }
 
-    await navigator.clipboard.writeText(value);
+    try {
+      await navigator.clipboard.writeText(value);
+      this.erroCopia.set(false);
+      this.copiado.set(true);
+    } catch {
+      this.copiado.set(false);
+      this.erroCopia.set(true);
+    }
   }
 
   async rotate(tokenId: string): Promise<void> {

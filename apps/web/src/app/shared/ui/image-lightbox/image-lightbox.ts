@@ -67,24 +67,24 @@ export interface LightboxImage {
     .lb-backdrop {
       position: fixed;
       inset: 0;
-      background: color-mix(in srgb, var(--vc-ink) 55%, transparent);
-      z-index: 50;
+      background: var(--vc-scrim-strong);
+      z-index: var(--vc-z-modal);
     }
     .lb {
       position: fixed;
-      z-index: 51;
-      inset: 1.25rem;
+      z-index: calc(var(--vc-z-modal) + 1);
+      inset: var(--vc-space-4);
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
       max-width: min(960px, calc(100vw - 2.5rem));
       max-height: calc(100vh - 2.5rem);
       margin: auto;
-      padding: 0.85rem 1rem 1rem;
+      padding: var(--vc-space-3) 1rem 1rem;
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);
       border: 1px solid var(--vc-border);
-      box-shadow: var(--vc-shadow-md, 0 12px 40px color-mix(in srgb, var(--vc-ink) 25%, transparent));
+      box-shadow: var(--vc-shadow-overlay);
     }
     .lb__header {
       display: flex;
@@ -102,7 +102,7 @@ export interface LightboxImage {
     .lb__actions {
       display: inline-flex;
       align-items: center;
-      gap: 0.65rem;
+      gap: var(--vc-space-3);
       flex-shrink: 0;
     }
     .lb__actions a,
@@ -139,7 +139,7 @@ export interface LightboxImage {
     }
     .lb__nav {
       width: 2.25rem;
-      height: 2.25rem;
+      height: var(--vc-control-height-sm);
       border: 1px solid var(--vc-border);
       border-radius: var(--vc-radius-md);
       background: var(--vc-surface);

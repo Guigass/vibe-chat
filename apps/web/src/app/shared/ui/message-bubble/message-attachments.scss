@@ -6,7 +6,7 @@
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 0.4rem;
+      gap: var(--vc-space-2);
       width: 100%;
     }
     .vc-msg__transcript {
@@ -14,7 +14,7 @@
       font-size: 0.82rem;
       color: var(--vc-ink-muted);
       border-left: 2px solid var(--vc-border);
-      padding-left: 0.55rem;
+      padding-left: var(--vc-space-2);
     }
 
 .vc-msg__transcript {

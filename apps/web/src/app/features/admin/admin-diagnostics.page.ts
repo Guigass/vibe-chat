@@ -5,8 +5,10 @@ import { formatLocaleDate } from '../../core/i18n/format';
 import { fillTemplate, translateErrorCode, ui } from '../../core/i18n/strings';
 import { AdminAreaId, hasWorkspaceAdmin } from './admin-permissions';
 import { AdminContextService } from './admin-context.service';
+import { Checkbox } from '../../shared/ui';
 
 @Component({
+  imports: [Checkbox],
   selector: 'vc-admin-diagnostics',
   standalone: true,
   templateUrl: './admin-diagnostics.page.html',

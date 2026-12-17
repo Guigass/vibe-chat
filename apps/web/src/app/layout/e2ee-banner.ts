@@ -10,10 +10,12 @@ import {
 } from '../core/e2ee/e2ee-crypto';
 import { ui } from '../core/i18n/strings';
 import { ChannelStore } from '../core/services/channel.store';
+import { Button } from '../shared/ui/button/button';
 
 @Component({
   selector: 'vc-e2ee-banner',
   standalone: true,
+  imports: [Button],
   template: `
     @if (visible()) {
       <section class="e2ee" data-testid="e2ee-banner">
@@ -24,13 +26,13 @@ import { ChannelStore } from '../core/services/channel.store';
         }
         <div class="e2ee__actions">
           @for (device of others(); track device.deviceId) {
-            <button type="button" (click)="verify(device)" [disabled]="device.verified">
+            <vc-button variant="ghost" size="sm" (click)="verify(device)" [disabled]="device.verified">
               {{ device.verified ? ui.e2eeVerified : ui.e2eeVerify }}
-            </button>
+            </vc-button>
           }
-          <button type="button" data-testid="e2ee-backup" (click)="backup()">
+          <vc-button variant="ghost" size="sm" testId="e2ee-backup" (click)="backup()">
             {{ confirming() ? ui.e2eeBackupWarning : ui.e2eeBackup }}
-          </button>
+          </vc-button>
           @if (confirming()) {
             <input
               type="password"
@@ -65,22 +67,17 @@ import { ChannelStore } from '../core/services/channel.store';
     .e2ee__meta,
     .e2ee__error { margin: 0; max-width: 100%; }
     .e2ee__title { color: var(--vc-ink); }
+    /* Vinha sem cor: um erro na cor do texto em volta nao se le como erro. */
+    .e2ee__error { color: var(--vc-danger); }
     .e2ee__actions {
       display: flex;
       flex-wrap: wrap;
       gap: var(--vc-space-2);
     }
-    .e2ee__actions button {
-      margin: 0;
-      padding: 0.15rem 0.55rem;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      background: transparent;
-      color: var(--vc-ink);
-      font: inherit;
-      font-size: var(--vc-text-sm);
-      cursor: pointer;
-    }
+    /* Aqui vivia um botao refeito a mao -- margem, padding, borda, raio,
+       fundo, letra -- repetido byte a byte nos tres banners, cada copia com
+       o seu ":focus-visible { outline: none }" que nunca valeu nada: o anel
+       global leva !important. Os botoes sao vc-button. */
     .e2ee__error { color: var(--vc-danger); }
   `,
 })

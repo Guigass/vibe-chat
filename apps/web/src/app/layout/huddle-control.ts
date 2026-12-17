@@ -7,11 +7,12 @@ import { HuddleCapture } from './huddle-capture';
 import { HuddleNotes } from './huddle-notes';
 
 const reactions = ['👍', '✅', '👀', '🎉'] as const;
+import { Button } from '../shared/ui/button/button';
 
 @Component({
   selector: 'vc-huddle-control',
   standalone: true,
-  imports: [A11yModule, HuddleCapture, HuddleNotes],
+  imports: [A11yModule, Button, HuddleCapture, HuddleNotes],
   template: `
     @if (available()) {
       <div class="huddle">
@@ -38,6 +39,7 @@ const reactions = ['👍', '✅', '👀', '🎉'] as const;
           <div
             class="huddle__panel"
             role="dialog"
+            aria-modal="true"
             data-testid="huddle-panel"
             [attr.aria-label]="ui.huddleStart"
             cdkTrapFocus
@@ -81,22 +83,22 @@ const reactions = ['👍', '✅', '👀', '🎉'] as const;
             }
             @if (connected()) {
               <div class="huddle__actions">
-                <button type="button" data-testid="huddle-mute" (click)="toggleMute()">
+                <vc-button variant="ghost" size="sm" testId="huddle-mute" (click)="toggleMute()">
                   {{ muted() ? ui.huddleUnmute : ui.huddleMute }}
-                </button>
-                <button type="button" data-testid="huddle-camera" [disabled]="!videoAllowed()" (click)="toggleCamera()">
+                </vc-button>
+                <vc-button variant="ghost" size="sm" testId="huddle-camera" [disabled]="!videoAllowed()" (click)="toggleCamera()">
                   {{ ui.huddleCamera }}
-                </button>
+                </vc-button>
                 @for (emoji of reactionChoices; track emoji) {
-                  <button type="button" [attr.aria-label]="ui.huddleReaction" (click)="react(emoji)">{{ emoji }}</button>
+                  <vc-button variant="ghost" size="sm" [attr.aria-label]="ui.huddleReaction" (click)="react(emoji)">{{ emoji }}</vc-button>
                 }
-                <button type="button" data-testid="huddle-leave" (click)="leave()">{{ ui.huddleLeave }}</button>
+                <vc-button variant="ghost" size="sm" testId="huddle-leave" (click)="leave()">{{ ui.huddleLeave }}</vc-button>
               </div>
             } @else if (providerHealthy()) {
               <div class="huddle__actions">
-                <button type="button" data-testid="huddle-confirm" [disabled]="busy()" (click)="confirm()">
+                <vc-button variant="ghost" size="sm" testId="huddle-confirm" [disabled]="busy()" (click)="confirm()">
                   {{ ui.huddleConfirm }}
-                </button>
+                </vc-button>
               </div>
             }
             @if (error()) {
@@ -108,40 +110,7 @@ const reactions = ['👍', '✅', '👀', '🎉'] as const;
       </div>
     }
   `,
-  styles: `
-    :host { display: contents; }
-    .huddle { position: relative; }
-    .huddle__toggle, .huddle__actions button, .huddle__close {
-      margin: 0; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-md);
-      background: transparent; color: var(--vc-ink); font: inherit; font-size: var(--vc-text-sm);
-      line-height: 1.2; padding: 0.25rem 0.6rem; cursor: pointer;
-    }
-    .huddle__toggle:focus-visible, .huddle__actions button:focus-visible, .huddle__close:focus-visible {
-      outline: none; box-shadow: var(--vc-focus-ring);
-    }
-    .huddle__toggle[aria-expanded='true'] { background: color-mix(in srgb, var(--vc-accent) 16%, var(--vc-surface)); }
-    .huddle__panel {
-      position: absolute; top: calc(100% + 0.35rem); right: 0; z-index: var(--vc-z-overlay);
-      display: flex; flex-direction: column; align-items: stretch; gap: var(--vc-space-2);
-      width: min(20rem, 82vw); max-height: min(24rem, 70vh); overflow: auto; padding: var(--vc-space-3);
-      border: 1px solid var(--vc-border); border-radius: var(--vc-radius-md);
-      background: var(--vc-surface-elevated); box-shadow: var(--vc-shadow-soft); color: var(--vc-ink); text-align: left;
-    }
-    .huddle__title, .huddle__meta, .huddle__label, .huddle__error { margin: 0; font-size: var(--vc-text-sm); }
-    .huddle__meta, .huddle__label { color: var(--vc-ink-muted); }
-    .huddle__error { color: var(--vc-danger); }
-    .huddle__people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--vc-space-1); }
-    .huddle__people li { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); align-items: baseline; font-size: var(--vc-text-sm); }
-    .huddle__actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-1); }
-    .huddle__actions button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .huddle__close { align-self: flex-start; }
-    @media (max-width: 960px) {
-      .huddle__panel {
-        position: fixed; top: 11rem; left: var(--vc-space-3); right: var(--vc-space-3); width: auto;
-        max-height: min(18rem, 52vh);
-      }
-    }
-  `,
+  styleUrl: './huddle-control.scss',
 })
 export class HuddleControl implements OnDestroy {
   private readonly channels = inject(ChannelStore);

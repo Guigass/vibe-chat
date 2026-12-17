@@ -4,10 +4,12 @@ import { FederationView } from '../core/api/federation-api.service';
 import { ChannelStore } from '../core/services/channel.store';
 import { AuthService } from '../core/auth/auth.service';
 import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
+import { Button } from '../shared/ui/button/button';
 
 @Component({
   selector: 'vc-federation-banner',
   standalone: true,
+  imports: [Button],
   template: `
     @if (row(); as trust) {
       <section class="federation" data-testid="federation-banner" [attr.data-status]="trust.status">
@@ -18,18 +20,18 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
           <div class="federation__actions">
             @if (trust.consentRequired) {
               <p class="federation__consent">{{ consentCopy(trust) }}</p>
-              <button type="button" data-testid="federation-consent" (click)="consent(trust)">{{ ui.federationConsentAction }}</button>
+              <vc-button variant="ghost" size="sm" testId="federation-consent" (click)="consent(trust)">{{ ui.federationConsentAction }}</vc-button>
             }
             @if (trust.status === 'active') {
-              <button type="button" data-testid="federation-pause" (click)="pause(trust)">{{ ui.federationPause }}</button>
+              <vc-button variant="ghost" size="sm" testId="federation-pause" (click)="pause(trust)">{{ ui.federationPause }}</vc-button>
             }
             @if (trust.status === 'paused') {
-              <button type="button" data-testid="federation-resume" (click)="resume(trust)">{{ ui.federationResume }}</button>
+              <vc-button variant="ghost" size="sm" testId="federation-resume" (click)="resume(trust)">{{ ui.federationResume }}</vc-button>
             }
             @if (trust.status !== 'revoked') {
-              <button type="button" data-testid="federation-revoke" (click)="revoke(trust)">
+              <vc-button variant="ghost" size="sm" testId="federation-revoke" (click)="revoke(trust)">
                 {{ confirming() ? ui.federationRevokeConfirm : ui.federationRevoke }}
-              </button>
+              </vc-button>
             }
           </div>
         }
@@ -61,27 +63,18 @@ import { fillTemplate, translateErrorCode, ui } from '../core/i18n/strings';
       max-width: 100%;
     }
     .federation__dest { color: var(--vc-ink); }
+    /* Vinha sem cor: um erro na cor do texto em volta nao se le como erro. */
+    .federation__error { color: var(--vc-danger); }
     .federation__actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--vc-space-2);
     }
-    .federation__actions button {
-      margin: 0;
-      padding: 0.15rem 0.55rem;
-      border: 1px solid var(--vc-border);
-      border-radius: var(--vc-radius-sm);
-      background: transparent;
-      color: var(--vc-ink);
-      font: inherit;
-      font-size: var(--vc-text-sm);
-      cursor: pointer;
-    }
-    .federation__actions button:focus-visible {
-      outline: none;
-      box-shadow: var(--vc-focus-ring);
-    }
+    /* Aqui vivia um botao refeito a mao -- margem, padding, borda, raio,
+       fundo, letra -- repetido byte a byte nos tres banners, cada copia com
+       o seu ":focus-visible { outline: none }" que nunca valeu nada: o anel
+       global leva !important. Os botoes sao vc-button. */
     .federation__error { color: var(--vc-ink); }
   `,
 })

@@ -3,47 +3,77 @@ import { DlpApiService, DlpMetricsView } from '../../core/api/dlp-api.service';
 import { DirectoryApiService } from '../../core/api/directory-api.service';
 import { translateErrorCode, ui } from '../../core/i18n/strings';
 
+import { Button } from '../../shared/ui/button/button';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
+import { Input as VcInput } from '../../shared/ui/input/input';
+import { Select } from '../../shared/ui/select/select';
+
 @Component({
   selector: 'vc-dlp-panel',
   standalone: true,
+  imports: [Button, EmptyState, Select, VcInput],
   template: `
-    <section data-testid="dlp-panel">
-      <h2>{{ ui.dlpTitle }}</h2>
+    <div class="dlp" data-testid="dlp-panel">
       @if (loading()) {
         <p role="status">{{ ui.complianceLoading }}</p>
       } @else if (disabled()) {
-        <p role="status" data-testid="dlp-disabled">{{ ui.dlpDisabled }}</p>
+        <vc-empty-state [title]="ui.dlpDisabled" [inline]="true" data-testid="dlp-disabled" />
       } @else if (denied()) {
-        <p role="status">{{ ui.complianceDenied }}</p>
+        <vc-empty-state [title]="ui.complianceDenied" [inline]="true" />
       } @else {
         @if (notice()) {
-          <p role="status">{{ notice() }}</p>
+          <p class="dlp__nota" role="status">{{ notice() }}</p>
         }
         @if (error()) {
-          <p role="alert">{{ error() }}</p>
+          <p class="dlp__erro" role="alert">{{ error() }}</p>
         }
-        <p>{{ simulation() ? ui.dlpSimulation : ui.dlpEnforce }}</p>
-        <p>{{ ui.dlpReview }}</p>
-        <button type="button" data-testid="dlp-mode" (click)="toggle()">
-          {{ simulation() ? ui.dlpEnforce : ui.dlpSimulation }}
-        </button>
-        <p data-testid="dlp-metrics">{{ ui.dlpMetrics }}: {{ metrics().simulated }}/{{ metrics().total }}</p>
-        <form (submit)="assign($event)">
-          <label>{{ ui.dlpChannel }}
-            <input data-testid="dlp-channel" [value]="channelId()" (input)="channelId.set(text($event))" />
-          </label>
-          <label>{{ ui.dlpBadge }}
-            <select data-testid="dlp-label-key" (change)="labelKey.set(text($event))">
-              <option value="public">{{ ui.dlpPublic }}</option>
-              <option value="internal">{{ ui.dlpInternal }}</option>
-              <option value="confidential">{{ ui.dlpConfidential }}</option>
-              <option value="restricted">{{ ui.dlpRestricted }}</option>
-            </select>
-          </label>
-          <button type="submit">{{ ui.dlpAssign }}</button>
-        </form>
+
+        <section class="compliance__bloco">
+          <h2>{{ ui.dlpTitle }}</h2>
+          <!-- Em que modo esta, quantas mensagens passaram por ele e o botao
+               que o troca: tres paragrafos soltos, antes. O modo e um estado,
+               e um estado le-se de relance. -->
+          <div class="dlp__modo">
+            <span class="compliance__estado">{{ simulation() ? ui.dlpSimulation : ui.dlpEnforce }}</span>
+            <span class="compliance__meta" data-testid="dlp-metrics">
+              {{ ui.dlpMetrics }}: {{ metrics().simulated }}/{{ metrics().total }}
+            </span>
+            <button type="button" class="vc-row-action" data-testid="dlp-mode" (click)="toggle()">
+              {{ simulation() ? ui.dlpEnforce : ui.dlpSimulation }}
+            </button>
+          </div>
+          <p class="dlp__lead">{{ ui.dlpReview }}</p>
+        </section>
+
+        <section class="compliance__bloco">
+          <h2>{{ ui.dlpBadge }}</h2>
+          <form class="compliance__form" (submit)="assign($event)">
+            <vc-input
+              [label]="ui.dlpChannel"
+              testId="dlp-channel"
+              [value]="channelId()"
+              (valueChange)="channelId.set($event)"
+            />
+            <vc-select
+              [label]="ui.dlpBadge"
+              testId="dlp-label-key"
+              [value]="labelKey()"
+              (valueChange)="labelKey.set($event)"
+              [options]="opcoesEtiquetas"
+            />
+            <vc-button type="submit">{{ ui.dlpAssign }}</vc-button>
+          </form>
+        </section>
       }
-    </section>
+    </div>
+  `,
+  styles: `
+    :host { display: block; min-width: 0; }
+    .dlp { display: grid; gap: var(--vc-space-4); min-width: 0; }
+    .dlp__nota, .dlp__erro, .dlp__lead { margin: 0; font-size: var(--vc-text-sm); }
+    .dlp__nota, .dlp__lead { color: var(--vc-ink-muted); }
+    .dlp__erro { color: var(--vc-danger); }
+    .dlp__modo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-2); }
   `,
 })
 export class DlpPanel implements OnInit {
@@ -58,6 +88,12 @@ export class DlpPanel implements OnInit {
   protected readonly error = signal('');
   protected readonly metrics = signal<DlpMetricsView>({ total: 0, simulated: 0, blocked: 0 });
   protected readonly channelId = signal('');
+  protected readonly opcoesEtiquetas = [
+    { value: 'public', label: ui.dlpPublic },
+    { value: 'internal', label: ui.dlpInternal },
+    { value: 'confidential', label: ui.dlpConfidential },
+    { value: 'restricted', label: ui.dlpRestricted },
+  ];
   protected readonly labelKey = signal('internal');
   private workspaceId = '';
 

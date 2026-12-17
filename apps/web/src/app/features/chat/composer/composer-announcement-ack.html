@@ -3,25 +3,20 @@
         }
         @if (canPublishAnnouncement()) {
           <div class="composer__ack">
-            <label class="composer__ack-flag" for="vc-announcement-ack">
-              <input
-                id="vc-announcement-ack"
-                type="checkbox"
-                [checked]="requireAck()"
-                (change)="onRequireAckChange($event)"
-              />
-              <span>{{ ui.composerRequireAck }}</span>
-            </label>
+            <vc-checkbox
+              [checked]="requireAck()"
+              (changed)="onRequireAckChange($event)"
+              [label]="ui.composerRequireAck"
+            />
             @if (requireAck()) {
-              <label class="composer__ack-by" for="vc-announcement-by">
-                <span>{{ ui.composerAckBy }}</span>
-                <input
-                  id="vc-announcement-by"
-                  type="datetime-local"
-                  [value]="ackByLocal()"
-                  (change)="onAckByChange($event)"
-                />
-              </label>
+              <vc-input
+                class="composer__ack-by"
+                controlId="vc-announcement-by"
+                type="datetime-local"
+                [label]="ui.composerAckBy"
+                [value]="ackByLocal()"
+                (valueChange)="ackByLocal.set($event)"
+              />
             }
           </div>
         }

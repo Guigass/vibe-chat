@@ -1,0 +1,68 @@
+/* ---- Membros e convites ----
+   Vinham de um <style> dentro do template, logo sem encapsulamento: valiam
+   para o app inteiro. Nomes como .stat, .meta e .health no escopo global
+   esperam colisao. */
+
+.invite {
+  margin: 0 0 var(--vc-space-4);
+  padding: 1rem;
+}
+
+.invite__title {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+}
+
+.invite__hint {
+  margin: var(--vc-space-1) 0 0.75rem;
+  color: var(--vc-ink-muted);
+  font-size: var(--vc-text-sm);
+  max-width: 62ch;
+}
+
+.dept {
+  display: grid;
+  gap: var(--vc-space-2);
+  margin-top: var(--vc-space-4);
+}
+
+.dept__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-2) var(--vc-space-4);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.dept__check {
+  display: flex;
+  align-items: center;
+  gap: var(--vc-space-1);
+  font-size: var(--vc-text-sm);
+}
+
+.invite__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-3);
+  align-items: flex-end;
+}
+
+.invite__field {
+  display: grid;
+  gap: var(--vc-space-1);
+  min-width: 11rem;
+  flex: 1 1 11rem;
+}
+
+.invite__field span {
+  font-size: var(--vc-text-sm);
+  font-weight: 500;
+  color: var(--vc-ink-muted);
+}
+
+/* Aqui a altura destes campos era acertada a mao: sem ela declarada, a
+   conta do navegador vencia o token -- entrelinha 24 + padding 16 + bordas 2
+   davam 42 -- e os tres ficavam dois pixels mais altos que o resto do admin.
+   A peca declara a sua altura, e o acerto deixa de ser preciso. */

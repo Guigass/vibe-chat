@@ -12,10 +12,16 @@
   flex-direction: column;
   gap: var(--vc-space-2);
   min-height: 0;
-  overflow: auto;
+  /* Quem rola agora e a nav, nao a barra inteira: a marca e o caminho de
+     volta ficam parados onde a pessoa espera encontra-los. */
+  overflow: hidden;
   padding: var(--vc-space-4) var(--vc-space-3);
   border-right: 1px solid var(--vc-border);
   background: var(--vc-surface-elevated);
+}
+
+.admin-shell__masthead {
+  flex: none;
 }
 
 .admin-shell__brand {
@@ -28,6 +34,11 @@
 }
 
 .admin-shell__back {
+  /* Era um link de 21px de altura: abaixo dos 24px que a WCAG pede para um
+     alvo, e o unico caminho de volta ao chat. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--vc-space-6);
   margin: 0 0 var(--vc-space-3) var(--vc-space-3);
   color: var(--vc-ink-muted);
   font-size: var(--vc-text-sm);
@@ -36,8 +47,33 @@
 
 .admin-shell__nav {
   display: grid;
+  align-content: start;
+  gap: var(--vc-space-3);
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* O respiro que a barra dava embaixo, agora que ela nao rola mais. */
+  padding-block-end: var(--vc-space-2);
+}
+
+.admin-shell__nav-group {
+  display: grid;
   gap: var(--vc-space-1);
   min-width: 0;
+}
+
+/* Um rotulo de secao, nao um destino: menor, em maiusculas espacadas, no tom
+   que o resto do produto usa para cabecalho de tabela. */
+.admin-shell__nav-group-label {
+  margin: 0;
+  padding: 0 var(--vc-space-3);
+  color: var(--vc-ink-subtle);
+  font-size: var(--vc-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .admin-shell__nav-link {
@@ -66,7 +102,11 @@
 
 .admin-shell__nav-link--active {
   background: color-mix(in srgb, var(--vc-brand) 14%, transparent);
-  color: var(--vc-brand);
+  /* Nao --vc-brand: a marca sobre 14% da marca da 4.22 no tema escuro, e o
+     minimo e 4.5 (axe: color-contrast). --vc-brand-hover e a mesma cor um
+     passo mais afastada do fundo em cada tema -- 9.28 no claro, 8.21 no
+     escuro --, e mantem o item ativo com a cor da casa. */
+  color: var(--vc-brand-hover);
   font-weight: 600;
 }
 
@@ -136,7 +176,7 @@
 
 .admin-shell__audit {
   margin: 0;
-  padding: 0.65rem 1.25rem;
+  padding: var(--vc-space-3) var(--vc-space-4);
   background: var(--vc-warning-soft);
   color: var(--vc-ink);
   border-bottom: 1px solid var(--vc-border);
