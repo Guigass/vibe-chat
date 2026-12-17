@@ -1377,6 +1377,8 @@
     "guest.inviteTitle": "Externe Person einladen",
     "guest.limitedAccess": "Ihr Zugriff ist auf diesen Kanal beschränkt.",
     "guest.linkCopied": "Link kopiert",
+    "guest.copyLink": "Link kopieren",
+    "guest.copyFailed": "Kopieren nicht möglich. Markieren Sie den Link oben.",
     "guest.linkOnce": "Link jetzt kopieren. Er wird nicht erneut angezeigt.",
     "guest.presentBadge": "Gast anwesend",
     "history.close": "Schließen",

@@ -1377,6 +1377,8 @@
     "guest.inviteTitle": "Invite someone from outside",
     "guest.limitedAccess": "Your access is limited to this channel.",
     "guest.linkCopied": "Link copied",
+    "guest.copyLink": "Copy link",
+    "guest.copyFailed": "Could not copy. Select the link above.",
     "guest.linkOnce": "Copy this link now. It will not be shown again.",
     "guest.presentBadge": "Guest present",
     "history.close": "Close",

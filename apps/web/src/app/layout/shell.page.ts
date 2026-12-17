@@ -39,6 +39,8 @@ import { FormStore } from '../core/services/form.store';
 import { KnowledgeStore } from '../core/services/knowledge.store';
 import { SuggestReplyButton } from '../features/ai/suggest-reply-button';
 import { SummarizeButton } from '../features/ai/summarize-button';
+import { ShellDm } from './shell-dm';
+import { ShellGuestInvite } from './shell-guest-invite';
 import { ShellSearch } from './shell-search';
 import { CommandPalette } from '../features/chat/command-palette/command-palette';
 import { SemanticSearchPanel } from './semantic-search-panel';
@@ -48,20 +50,7 @@ import {
   isEditableTarget,
   matchGlobalShortcut,
 } from '../shared/command-palette/palette';
-import {
-  ConnectionBanner,
-  DensityControl,
-  Avatar,
-  Button,
-  IconButton,
-  Input,
-  ThemeToggle,
-  UpdateBanner,
-  PushOptInBanner,
-  InAppNoticeBanner,
-  provideVcTooltipDefaults,
-  provideVcTooltipGroup,
-} from '../shared/ui';
+import { ConnectionBanner, DensityControl, Avatar, IconButton, ThemeToggle, UpdateBanner, PushOptInBanner, InAppNoticeBanner, provideVcTooltipDefaults, provideVcTooltipGroup } from '../shared/ui';
 import { AttachmentQueueService } from '../features/chat/composer/attachment-queue.service';
 import { collectFilesFromDataTransfer } from '../features/chat/composer/attachment-upload';
 import { hasAdminDashboard } from '../features/admin/admin-permissions';
@@ -81,6 +70,8 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
   selector: 'vc-shell-page',
   standalone: true,
   imports: [
+    ShellDm,
+    ShellGuestInvite,
     A11yModule,
     ShellSearch,
     CdkMenu,
@@ -100,9 +91,7 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
     ThemeToggle,
     DensityControl,
     Avatar,
-    Button,
     IconButton,
-    Input,
     ShellDialogs,
     /* A diretiva saiu dos imports: o template do shell nao a usa, e cada
        build avisava NG8113. Os dois provide* ficam — descem para os filhos,
@@ -115,6 +104,8 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
 })
 export class ShellPage implements OnInit, OnDestroy {
   private readonly busca = viewChild(ShellSearch);
+  private readonly dm = viewChild(ShellDm);
+  private readonly convite = viewChild(ShellGuestInvite);
   readonly auth = inject(AuthService);
   readonly channels = inject(ChannelStore);
   readonly messages = inject(MessageStore);
@@ -140,17 +131,17 @@ export class ShellPage implements OnInit, OnDestroy {
   private readonly locales = inject(LocaleService);
   private readonly visual = inject(VisualPreferenceService);
   readonly ui = ui;
-  readonly dmPanel = signal<'add' | 'rename' | 'leave' | null>(null);
+
   readonly statusEditorOpen = signal(false);
   readonly confirmingReport = signal(false);
   readonly confirmingAdminClear = signal(false);
-  readonly memberQuery = signal('');
-  readonly inviteOpen = signal(false);
-  readonly inviteEmail = signal('');
-  readonly inviteDays = signal('7');
-  readonly inviteUrl = signal<string | null>(null);
-  readonly inviteError = signal<string | null>(null);
-  readonly inviteBusy = signal(false);
+
+
+
+
+
+
+
   readonly membersOpen = signal(false);
   /** First faces of the channel, for the header stack the screens show. */
   readonly memberFaces = signal<{ userId: string; displayName: string }[]>([]);
@@ -161,97 +152,15 @@ export class ShellPage implements OnInit, OnDestroy {
     const type = (channel.type ?? '').toLowerCase();
     return type !== 'direct' && type !== 'groupdm' && type !== 'group';
   });
-  readonly groupName = signal('');
-  readonly addableMembers = computed(() => {
-    const active = this.channels.activeChannel();
-    if (!active) return [];
-    const taken = new Set(active.participantUserIds ?? (active.peerUserId ? [active.peerUserId] : []));
-    return this.channels.peerCandidates().filter((m) => !taken.has(m.userId));
-  });
-  readonly filteredAddableMembers = computed(() => {
-    const query = this.memberQuery().trim().toLowerCase();
-    const members = this.addableMembers();
-    if (!query) return members;
-    return members.filter((member) => member.displayName.toLowerCase().includes(query));
-  });
-  toggleDmPanel(panel: 'add' | 'rename' | 'leave'): void {
-    if (this.dmPanel() === panel) {
-      this.closeDmPanel();
-      return;
-    }
-    if (panel === 'add') {
-      this.memberQuery.set('');
-    }
-    if (panel === 'rename') {
-      this.groupName.set(this.channels.activeChannel()?.name ?? '');
-    }
-    this.dmPanel.set(panel);
-    const focusId = panel === 'add' ? 'vc-group-dm-add-search' : panel === 'rename' ? 'vc-group-dm-rename' : null;
-    if (focusId) {
-      setTimeout(() => document.getElementById(focusId)?.focus(), 0);
-    }
-  }
-  toggleInvitePanel(): void {
-    if (this.inviteOpen()) {
-      this.closeInvitePanel();
-      return;
-    }
-    this.inviteOpen.set(true);
-    this.inviteUrl.set(null);
-    this.inviteError.set(null);
-    this.inviteEmail.set('');
-    this.inviteDays.set('7');
-  }
-  closeInvitePanel(): void {
-    this.inviteOpen.set(false);
-    this.inviteUrl.set(null);
-    this.inviteError.set(null);
-    this.inviteBusy.set(false);
-  }
-  inviteAbsoluteUrl(): string {
-    const path = this.inviteUrl();
-    if (!path) return '';
-    return `${window.location.origin}${path}`;
-  }
-  async copyInviteLink(): Promise<void> {
-    const url = this.inviteAbsoluteUrl();
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      this.inviteError.set(url);
-    }
-  }
 
-  async submitInvite(event: Event): Promise<void> {
-    event.preventDefault();
-    const workspaceId = this.channels.activeWorkspace()?.id;
-    const channelId = this.channels.activeChannel()?.id;
-    if (!workspaceId || !channelId) return;
-    this.inviteBusy.set(true);
-    this.inviteError.set(null);
-    try {
-      const days = Number.parseInt(this.inviteDays() || '7', 10);
-      const created = await this.api.createChannelInvite(workspaceId, channelId, {
-        email: this.inviteEmail().trim() || undefined,
-        expiresInDays: Number.isFinite(days) ? days : 7,
-      });
-      this.inviteUrl.set(created.url);
-      const current = this.channels.activeChannel();
-      if (current) {
-        this.channels.patchChannel(current.id, { hasGuests: current.hasGuests });
-      }
-    } catch (err) {
-      this.inviteError.set(err instanceof Error ? err.message : ui.guestExpired);
-    } finally {
-      this.inviteBusy.set(false);
-    }
-  }
 
-  closeDmPanel(): void {
-    this.dmPanel.set(null);
-    this.memberQuery.set('');
-  }
+
+
+
+
+
+
+
 
   memberCountLabel(): string {
     const count = this.memberCount();
@@ -322,35 +231,8 @@ export class ShellPage implements OnInit, OnDestroy {
       : this.ui.groupDmCount.replace('%count%', String(count));
   }
 
-  async addGroupMember(userId: string): Promise<void> {
-    const active = this.channels.activeChannel();
-    if (!active) return;
-    this.closeDmPanel();
-    const channel = await this.channels.addGroupDmParticipants(active.id, [userId]);
-    if (channel) {
-      await this.messages.loadChannel(channel.id);
-    }
-  }
 
-  async submitRename(event: Event): Promise<void> {
-    event.preventDefault();
-    const active = this.channels.activeChannel();
-    const next = this.groupName().trim();
-    if (!active || !next) return;
-    this.closeDmPanel();
-    await this.channels.renameGroupDm(active.id, next);
-  }
 
-  async leaveActiveGroup(): Promise<void> {
-    const active = this.channels.activeChannel();
-    if (!active) return;
-    this.closeDmPanel();
-    await this.channels.leaveGroupDm(active.id);
-    const next = this.channels.activeChannel();
-    if (next) {
-      await this.messages.loadChannel(next.id);
-    }
-  }
 
   pinCountLabel(count: number): string {
     return pluralCount(count, 'pin');
@@ -403,7 +285,7 @@ export class ShellPage implements OnInit, OnDestroy {
     effect(() => {
       const channelId = this.channels.activeChannelId() ?? null;
       if (this.lastChannelId !== null && this.lastChannelId !== channelId) {
-        this.closeDmPanel();
+        this.dm()?.close();
         this.closeContextPanels();
         // Narrow overlay: free the timeline after a channel/DM pick.
         if (this.narrowViewport()) {
@@ -490,14 +372,6 @@ export class ShellPage implements OnInit, OnDestroy {
     this.unsubPresence?.();
   }
 
-  @HostListener('document:pointerdown', ['$event'])
-  onDocumentPointerDown(event: PointerEvent): void {
-    if (!this.dmPanel()) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('.shell__dm-menu')) return;
-    this.closeDmPanel();
-  }
-
   @HostListener('window:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && !event.shiftKey) {
@@ -533,8 +407,12 @@ export class ShellPage implements OnInit, OnDestroy {
         this.notificationPrefs.closePanel();
         return;
       }
-      if (this.dmPanel()) {
-        this.closeDmPanel();
+      if (this.dm()?.aberto()) {
+        this.dm()?.close();
+        return;
+      }
+      if (this.convite()?.inviteOpen()) {
+        this.convite()?.closeInvitePanel();
         return;
       }
       if (this.narrowViewport() && this.sidebarOpen()) {

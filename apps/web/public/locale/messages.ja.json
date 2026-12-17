@@ -1377,6 +1377,8 @@
     "guest.inviteTitle": "外部の人を招待",
     "guest.limitedAccess": "このチャンネルだけにアクセスできます。",
     "guest.linkCopied": "リンクをコピーしました",
+    "guest.copyLink": "リンクをコピー",
+    "guest.copyFailed": "コピーできませんでした。上のリンクを選択してください。",
     "guest.linkOnce": "このリンクを今すぐコピーしてください。再表示されません。",
     "guest.presentBadge": "ゲストがいます",
     "history.close": "閉じる",

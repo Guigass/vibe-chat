@@ -1,0 +1,85 @@
+/* O popover de uma acao do cabecalho do canal: a caixa que se abre sob um
+ * botao de icone, com titulo, aviso, formulario e rodape de botoes.
+ *
+ * Vive aqui, e nao dentro de um dos dois componentes que o usam, porque e dos
+ * dois: o menu do DM de grupo e o convite de convidado. Eles nao tem nada a
+ * ver um com o outro -- um so aparece em conversa de grupo, o outro so em
+ * canal normal -- mas sao a mesma caixa na tela, e no shell partilhavam estas
+ * classes sem que nada o dissesse. Separa-los sem separar isto deixaria o
+ * mesmo CSS escrito duas vezes, para divergir no primeiro retoque.
+ */
+
+.shell__dm-slot {
+  position: relative;
+}
+
+.shell__dm-popover {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: var(--vc-z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(20rem, 82vw);
+  max-height: min(22rem, 56vh);
+  overflow: hidden;
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+  box-shadow: var(--vc-shadow-soft);
+  padding: 0.5rem;
+  animation: shell-search-in 160ms ease-out;
+}
+
+.shell__dm-popover-title {
+  margin: 0.25rem 0.25rem 0;
+  color: var(--vc-ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.shell__dm-popover-warn {
+  margin: 0 0.25rem;
+  color: var(--vc-ink-muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+/* O mesmo cinza servia para "copie este link agora" e para "nao foi possivel
+   copiar": uma e informacao de rotina, a outra e a resposta a uma acao que
+   falhou, e as duas liam-se igual. A diferenca ja estava escrita no HTML --
+   um alerta tem role="alert" -- e so faltava mostra-la. */
+.shell__dm-popover-warn[role='alert'] {
+  color: var(--vc-warning);
+  font-weight: 500;
+}
+
+.shell__dm-popover--form {
+  width: min(16.5rem, 82vw);
+  padding: 0.75rem 0.75rem;
+  gap: 0.5rem;
+}
+
+.shell__dm-popover form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.shell__dm-popover form vc-input {
+  display: block;
+}
+
+.shell__dm-popover form ::ng-deep .vc-field__control {
+  min-height: 2.1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--vc-surface);
+}
+
+.shell__dm-popover-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}

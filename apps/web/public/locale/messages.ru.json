@@ -1377,6 +1377,8 @@
     "guest.inviteTitle": "Пригласить человека извне",
     "guest.limitedAccess": "Доступ ограничен этим каналом.",
     "guest.linkCopied": "Ссылка скопирована",
+    "guest.copyLink": "Скопировать ссылку",
+    "guest.copyFailed": "Не удалось скопировать. Выделите ссылку выше.",
     "guest.linkOnce": "Скопируйте ссылку сейчас. Она больше не появится.",
     "guest.presentBadge": "Есть гость",
     "history.close": "Закрыть",

@@ -1377,6 +1377,8 @@
     "guest.inviteTitle": "邀请外部人员",
     "guest.limitedAccess": "你只能访问此频道。",
     "guest.linkCopied": "已复制链接",
+    "guest.copyLink": "复制链接",
+    "guest.copyFailed": "无法复制。请选择上方的链接。",
     "guest.linkOnce": "请立即复制此链接。之后不会再显示。",
     "guest.presentBadge": "有访客",
     "history.close": "关闭",

@@ -1996,3 +1996,86 @@ O `?.` estava no elemento e faltava no método:
 
 E o meu código novo da busca tinha a mesma chamada, no handler de tecla.
 Eram os dois únicos `scrollIntoView` do projeto; ambos corrigidos.
+
+## A conversa de grupo sai do shell, e leva um defeito ao colo
+
+Depois da busca, a maior família que restava no shell era a do DM: três botões
+que só existem numa conversa de grupo — acrescentar alguém, dar outro nome,
+sair — e as três caixas que eles abrem.
+
+Ao medir o que era de quem, apareceu outra coisa no meio: **o convite de
+convidado**. Não tem nada a ver com DM nenhum. Só aparece em canal normal,
+exatamente onde o menu do DM não aparece. Mas usava seis das onze classes de
+estilo do DM, e por isso vivia colado a ele.
+
+| | no shell | depois |
+|---|---|---|
+| `shell.page.ts` | 808 linhas, 103 membros | **686 linhas, 80 membros** |
+| `shell.page.html` | 448 linhas | **296** |
+| `shell.page.scss` | 782 linhas | **660** |
+
+Nasceram três peças, não duas: `shell-dm` (129 + 101 + 61 linhas),
+`shell-guest-invite` (97 + 54) e, entre elas, **`shell-popover.scss`** — as
+nove regras que ambas usam, com um dono só. Sem esse terceiro ficheiro, o mesmo
+CSS ficava escrito duas vezes, para divergir no primeiro retoque.
+
+O `@HostListener('document:pointerdown')` que fecha a caixa ao clicar fora
+mudou de dono: estava no shell, onde era a única coisa que o obrigava a saber
+o nome de uma classe de CSS desta peça.
+
+### A guarda que ficou para trás
+
+O bloco estava dentro de um `@if` no shell. Substituí o bloco inteiro — o `@if`
+incluído — pelos dois componentes, e **esqueci a condição**. Fui ver na tela e
+estava lá, no `#geral`, um canal normal: um botão **"Adicionar pessoa"** que
+ali não quer dizer nada.
+
+A condição não voltou para o shell. Quem sabe quando um menu de conversa de
+grupo faz sentido é o menu, e agora cada peça traz a sua. O teste de regressão
+é apertado o suficiente para passar com o `isGroupDm` que o shell ainda usa no
+título (o prefixo `#` ou `@` é dele) e falhar se a disjunção do menu voltar.
+
+### O botão que dizia ter feito o que ainda não fizera
+
+Com a caixa do convite aberta, o botão que **manda copiar** o link estava
+rotulado:
+
+> **Link copiado**
+
+Antes de alguém lhe tocar. E depois do clique continuava igual — a única
+palavra disponível dizia a coisa errada nos dois momentos, e a ação ficava sem
+confirmação nenhuma.
+
+Agora convida (**Copiar link**), confirma no clique (**Link copiado**) e volta
+ao convite ao fim de dois segundos e meio, para quem precise de copiar outra
+vez. A palavra nova entrou nos nove idiomas.
+
+### O aviso que não tinha onde aparecer (outra vez)
+
+Ao testar o botão corrigido, a cópia falhou — o painel do navegador nega a
+permissão do clipboard. E não apareceu nada.
+
+O `catch` fazia `inviteError.set(url)`: mostrar o link para a pessoa copiar à
+mão. Boa intenção, sítio inexistente. O `@if (inviteError())` está no ramo do
+**formulário**, e `copyInviteLink()` só corre **depois** de haver link — isto
+é, no outro ramo. A mensagem era escrita às escuras.
+
+É o mesmo defeito do aviso em nove línguas, noutra forma: a mensagem existia, o
+sítio é que não.
+
+Agora a falha tem sinal próprio e aparece ao lado do botão que falhou. Falha
+onde falha mesmo: sem TLS, sem permissão, ou num navegador que exige gesto.
+
+### Dois cinzas que diziam coisas diferentes
+
+Com o aviso no ecrã, as duas frases da caixa liam-se igual:
+
+| | antes | depois |
+|---|---|---|
+| "Copie este link agora" (rotina) | `rgb(156,181,184)` | `rgb(156,181,184)` |
+| "Não foi possível copiar" (falhou) | `rgb(156,181,184)` | **`rgb(227,178,89)`** |
+
+A diferença já estava escrita no HTML — um alerta tem `role="alert"` — e só
+faltava mostrá-la. Uma regra, `.shell__dm-popover-warn[role='alert']`, e os
+dois sítios que têm esse papel passaram a destacar-se.
+

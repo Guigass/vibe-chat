@@ -845,6 +845,8 @@ export const ui = {
   guestInviteCreate: $localize`:@@guest.inviteCreate:Gerar link`,
   guestLinkOnce: $localize`:@@guest.linkOnce:Copie este link agora. Ele não será mostrado de novo.`,
   guestLinkCopied: $localize`:@@guest.linkCopied:Link copiado`,
+  guestCopyLink: $localize`:@@guest.copyLink:Copiar link`,
+  guestCopyFailed: $localize`:@@guest.copyFailed:Não foi possível copiar. Selecione o link acima.`,
   guestLimitedAccess: $localize`:@@guest.limitedAccess:Seu acesso é limitado a este canal.`,
   guestPresentBadge: $localize`:@@guest.presentBadge:Convidado presente`,
   guestExpired: $localize`:@@guest.expired:Este convite não está mais disponível.`,
