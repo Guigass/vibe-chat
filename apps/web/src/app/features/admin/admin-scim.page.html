@@ -29,8 +29,13 @@
       <p class="admin-feedback">{{ ui.adminBotTokenOnce }}</p>
       <p class="admin-panel__lead">
         <code>{{ value }}</code>
-        <button type="button" class="admin-btn" (click)="copySecret()">{{ ui.adminScimCopy }}</button>
+        <button type="button" class="admin-btn" (click)="copySecret()">
+          {{ copiado() ? ui.adminScimCopied : ui.adminScimCopy }}
+        </button>
       </p>
+      @if (erroCopia()) {
+        <p class="admin-error" role="alert">{{ ui.adminScimCopyError }}</p>
+      }
     }
 
     @if (tokens().length === 0) {

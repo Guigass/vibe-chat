@@ -2079,3 +2079,136 @@ A diferença já estava escrita no HTML — um alerta tem `role="alert"` — e s
 faltava mostrá-la. Uma regra, `.shell__dm-popover-warn[role='alert']`, e os
 dois sítios que têm esse papel passaram a destacar-se.
 
+## O markdown nunca teve estilo, e ninguém reparou
+
+Vim corrigir o rótulo de um botão de copiar e fui olhar para ele numa mensagem
+de verdade. O bloco de código estava assim:
+
+```
+tsCopiar
+                          const
+                     x = 1;
+```
+
+Duas coisas de uma vez, as duas visíveis em toda mensagem com markdown.
+
+### O `<pre>` comia a indentação do ficheiro
+
+O template escrevia o bloco assim, por legibilidade:
+
+```html
+<pre><code>
+  @for (token of tokensFor(block); track $index) {
+    @if (token.className) {
+      <span [class]="token.className">{{ token.text }}</span>
+```
+
+O Angular remove espaço entre elementos — **menos dentro de `<pre>`**, onde o
+preserva, e com razão: ali o espaço é conteúdo. O resultado medido: 51 espaços
+a abrir e cada token numa linha própria. Um `const x = 1;` saía em duas linhas,
+empurrado para a direita.
+
+O bloco passou a uma linha só, com a nota a dizer porquê. Partir aquilo de novo
+por legibilidade parte o que se lê na tela.
+
+### E nenhuma regra de estilo chegava
+
+Isto foi o maior. As regras do markdown — parágrafo, citação, lista, código
+inline, bloco de código, realce de sintaxe — estavam todas no `markdown-body`,
+que **não desenha nenhum desses elementos**: desenha a `<div class="vc-md">` e
+mete o `markdown-blocks` lá dentro.
+
+Estilo de componente no Angular é Emulated: cada regra leva o atributo do seu
+componente. Medido na tela, com a app a correr:
+
+| | devia | era |
+|---|---|---|
+| `p + p` margin-top | `--vc-space-2` | **0px** |
+| `code` inline background | tem fundo | **transparente** |
+| `blockquote` border-left | barra de 3px | **0px** |
+| `ul` padding-left | `--vc-space-4` | **0px** |
+| bloco de código: borda | 1px + raio | **0px / 0px** |
+| cabeçalho do bloco | `flex` | **`block`** |
+| token `.json-str` | verde | **cor do texto normal** |
+
+Cada regra foi para o componente que desenha o elemento: `markdown-blocks` leva
+as de bloco e do realce, `markdown-inlines` as de `strong`, `em`, `del`, `a` e
+`code`, e o `markdown-body` fica com o `:host`.
+
+Faltava ainda uma coisa. `.vc-md :where(p)` continuava a não bater, porque o
+Angular põe o atributo em **todos** os seletores, não só no último:
+
+```
+.vc-md[_ngcontent-blocks] :where(p[_ngcontent-blocks])
+```
+
+e a `.vc-md` é a div do `markdown-body`, que leva outro atributo. O ancestral
+saiu do seletor: aqui dentro a encapsulação já prende as regras ao markdown.
+
+### E a lista continuava sem marcadores
+
+`list-style-type` herda-se, e a lista de mensagens à volta põe-no a `none`. A
+regra do markdown nunca disse qual era o seu, por isso herdava. Os itens de uma
+lista de markdown **nunca** tiveram marcador. Agora dizem.
+
+### O teste que impede a reincidência
+
+Para cada peça do markdown: as tags que o CSS alveja têm de estar entre as tags
+que o template escreve. Posto a morder, devolvendo a regra de `<p>` ao
+`markdown-body`, diz exatamente o que se passava:
+
+> `markdown-body estiliza <p> sem o desenhar`
+
+## A mesma coisa no shell, e um estrago meu no meio
+
+Com o teste escrito, apliquei a ideia ao shell. Oito regras `.shell__context`
+tinham ficado no `shell.page.scss` quando a aside saiu para o `shell-context`,
+numa extração anterior. Medido com o painel aberto: `display: block` em vez de
+`flex`, `border-left: 0`, fundo transparente — o painel de contexto encostado à
+conversa, sem nada a separá-los.
+
+As regras da aside foram para onde ela nasce. Quatro (`header`, `h2`, `p`,
+`.muted`) são de elementos que nascem ainda mais fundo, nos painéis, e esses já
+se estilam a si próprios: saíram.
+
+**E aqui parti uma coisa.** A primeira remoção foi por regex, e uma das regras
+era uma lista de cinco seletores:
+
+```scss
+.shell__context > vc-thread-panel,
+.shell__context > vc-pins-panel,
+.shell__context > vc-saved-panel,
+.shell__context > vc-channel-members-panel,
+.shell__context > vc-notification-preferences-panel {
+```
+
+O regex levou a última linha e deixou as outras quatro com a vírgula pendurada
+— e a lista passou a absorver a regra seguinte, que era
+`vc-shell-context:not(:has(aside)) { display: none; }`. Quatro painéis
+apontados por um `display: none`.
+
+Não chegou a fazer mal (aqueles seletores continuavam a não bater), mas isso é
+sorte, não método. Encontrei-o porque o teste que acabara de escrever falhou. A
+remoção foi refeita a apanhar a lista inteira, e os painéis foram abertos um a
+um na tela para confirmar que aparecem.
+
+`shell.page.scss`: 660 → 593 linhas.
+
+## Três botões de copiar que não respondiam
+
+A varredura que fez aparecer o do convite achou mais dois:
+
+| | antes | agora |
+|---|---|---|
+| bloco de código | `'Copiado'` e `'Copiar'` **crus no template**, sem i18n | nove idiomas |
+| | `await` sem `catch` | falha diz que falhou |
+| | `copied` nunca se desfazia | volta ao fim de 2,5 s |
+| token SCIM | copiava sem dizer nada | confirma, e avisa se falhar |
+
+O do bloco de código violava o AGENTS.md — *texto visível só via i18n* — no
+botão de todo bloco de código de toda mensagem.
+
+O do SCIM tem consequência: o token aparece uma vez só, e o aviso ao lado diz
+isso. Copiar sem resposta deixava a pessoa fechar a tela convencida de que o
+tinha. Um segredo perdido por falta de uma palavra.
+

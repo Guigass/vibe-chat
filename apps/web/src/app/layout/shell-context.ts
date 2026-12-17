@@ -94,6 +94,31 @@ import { ThreadPanel } from '../features/chat/thread-panel/thread-panel';
       </aside>
     }
   `,
+  /* Este estilo estava no shell.page.scss, e a aside nasce aqui: a regra
+     nunca lhe chegou. Medido na tela, o painel de contexto estava em
+     display:block, sem borda esquerda e sem fundo proprio -- encostado a
+     conversa, sem nada a separa-los. */
+  styles: `
+    .shell__context {
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--vc-border);
+      background: var(--vc-surface-elevated);
+      min-height: 0;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    .shell__context > vc-thread-panel,
+    .shell__context > vc-pins-panel,
+    .shell__context > vc-saved-panel,
+    .shell__context > vc-channel-members-panel,
+    .shell__context > vc-notification-preferences-panel {
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+    }
+  `,
 })
 export class ShellContext {
   readonly ui = ui;
