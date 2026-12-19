@@ -136,6 +136,11 @@ export const ADMIN_CHILD_ROUTES: Routes = [
     loadComponent: () => import('./admin-bot-audit.page').then((m) => m.AdminBotAuditPage),
   },
   {
+    path: 'bot-guardrails',
+    canActivate: [adminAreaGuard('botGuardrails')],
+    loadComponent: () => import('./admin-bot-guardrails.page').then((m) => m.AdminBotGuardrailsPage),
+  },
+  {
     path: '**',
     redirectTo: 'overview',
   },

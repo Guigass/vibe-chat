@@ -340,6 +340,7 @@ versão e kill switch sem apagar histórico.
 - `Features:BotToolWrites:Enabled` — tenant, false.
 - `Features:BotAudit:Enabled` — instance, false.
 - `Features:BotTranscript:Enabled` — instance, false.
+- `Features:BotGuardrails:Enabled` — instance, false.
 
 Desligar knowledge mantém o bot sem RAG; desligar MCP remove tools; desligar
 writes preserva consultas; desligar bots não afeta chat nem autoria passada.

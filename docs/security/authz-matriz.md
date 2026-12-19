@@ -483,6 +483,14 @@ inventário vazio. A matriz é conferida por método HTTP + path.
 | GET | `/admin/ai/audit/workspaces/{workspaceId:guid}/runs/{runId:guid}` | permission | `ai.audit.read` | ✗ | ✓ | ✓ | Sem prompt, segredo ou transcript |
 | POST | `/admin/ai/audit/workspaces/{workspaceId:guid}/purge` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Apaga transcript vencido; hold preserva |
 | POST | `/workspaces/{workspaceId:guid}/ai/audit/runs/{runId:guid}/reports` | permission | `message.read` | ✓ | ✓ | ✓ | Só reason code; nota livre não é gravada |
+| GET | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/policy` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | B-160; flag off → 404 `BotGuardrailsDisabled` |
+| POST | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/policy` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Nova versão; `expectedVersion` |
+| POST | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/policy/rollback` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Restaura versão publicada |
+| POST | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/policy/simulate` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Não grava |
+| POST | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/kill-switches` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Workspace, bot, server ou tool |
+| GET | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/approvals` | permission | `ai.bot.approve` | ✗ | ✗ | ✓ | Só canais que o aprovador acessa |
+| POST | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/approvals/{approvalId:guid}/decision` | permission | `ai.bot.approve` | ✗ | ✗ | ✓ | Outro tenant → 404 |
+| GET | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/findings` | permission | `ai.audit.read` | ✗ | ✓ | ✓ | Ids e reason code |
 | POST | `/dev/seed` | exempt | AllowAnonymous lab | — | — | — | Só Development |
 | GET | `/workspaces/{workspaceId:guid}/compliance/access` | permission | `workspace.read` | ✓ | ✓ | ✓ | B-129; flag off → 404 `LegalHoldDisabled` |
 | GET | `/workspaces/{workspaceId:guid}/compliance/grants` | permission | `workspace.admin` | ✗ | ✗ | ✓ | Lista nomeações |

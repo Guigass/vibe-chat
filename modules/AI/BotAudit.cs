@@ -319,6 +319,14 @@ public static partial class BotAuditPolicies
         return SecretPattern.Replace(value, "[redacted]");
     }
 
+    /// <summary>Same redaction as the audit trail, for an approval preview.</summary>
+    public static string RedactArguments(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var redacted = RedactNode(document.RootElement).GetRawText();
+        return redacted.Length > MaxJsonLength ? """{"omitted":"size"}""" : redacted;
+    }
+
     public static bool MayPurgeTranscript(DateTimeOffset expiresAt, DateTimeOffset now, bool legalHold) =>
         !legalHold && expiresAt <= now;
 

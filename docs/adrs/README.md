@@ -69,6 +69,7 @@ original.
 | [068](ADR-068-canvas-colaborativo.md) | Canvas colaborativo sobre as páginas B-120 | Accepted |
 | [069](ADR-069-servidores-mcp.md) | Servidores MCP remotos e grants mínimos | Accepted; B-158, flag off |
 | [070](ADR-070-auditoria-bots.md) | Auditoria e observabilidade de bots | Accepted; B-159, flag off |
+| [071](ADR-071-guardrails-bots.md) | Guardrails e políticas para bots | Accepted; B-160, flag off |
 
 ## Quando criar um ADR
 

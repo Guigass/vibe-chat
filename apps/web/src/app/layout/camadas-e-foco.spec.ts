@@ -827,7 +827,7 @@ describe('a navegacao do admin', () => {
       perms.indexOf('export function hasAdminDashboard'),
     );
     const itens = lista.match(/\{ id: '[^']+', label: [^}]*\}/g) ?? [];
-    expect(itens.length).toBe(23);
+    expect(itens.length).toBe(24);
     for (const item of itens) {
       expect(item).toMatch(/group: '(workspace|security|ai|integrations|system)'/);
     }

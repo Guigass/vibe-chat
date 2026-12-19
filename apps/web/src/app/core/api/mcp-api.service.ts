@@ -105,7 +105,7 @@ export class McpApiService extends HttpApiClient {
     return this.mutate(workspaceId, `${serverId}/grants`, body, key);
   }
 
-  call(workspaceId: string, body: { botId: string; serverId: string; toolName: string; arguments: Record<string, unknown>; channelId: string; classification: string }, key: string): Promise<McpCallResult> {
+  call(workspaceId: string, body: { botId: string; serverId: string; toolName: string; arguments: Record<string, unknown>; channelId: string; classification: string; approvalId?: string }, key: string): Promise<McpCallResult> {
     return this.request(`/api/v1/admin/integrations/mcp/workspaces/${workspaceId}/call`, {
       method: 'POST',
       headers: { 'Idempotency-Key': key },

@@ -237,6 +237,20 @@ public sealed class PolicyPackService(
         });
     }
 
+    public async Task<bool> BlocksAiAsync(Workspace workspace, CancellationToken cancellationToken)
+    {
+        if (!Enabled)
+        {
+            return false;
+        }
+
+        var json = await db.PolicyPackAssignments.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace.Id)
+            .Select(x => x.EffectiveJson)
+            .FirstOrDefaultAsync(cancellationToken);
+        return json is not null && PolicyPackRules.BlocksAi(json);
+    }
+
     public async Task<bool> BlocksGuestsAsync(Workspace workspace, CancellationToken cancellationToken)
     {
         if (!Enabled)

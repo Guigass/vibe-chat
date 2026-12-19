@@ -240,6 +240,16 @@ public static class PolicyPackRules
         return copy.ToJsonString(Json);
     }
 
+    public static bool BlocksAi(string effectiveJson) => IsOff(effectiveJson, PolicyPackControls.AiEnabled);
+
+    private static bool IsOff(string effectiveJson, string key)
+    {
+        using var document = JsonDocument.Parse(effectiveJson);
+        return document.RootElement.GetProperty("controls").EnumerateArray()
+            .Any(control => control.GetProperty("key").GetString() == key
+                && control.GetProperty("value").ValueKind == JsonValueKind.False);
+    }
+
     public static bool BlocksGuests(string effectiveJson)
     {
         using var document = JsonDocument.Parse(effectiveJson);

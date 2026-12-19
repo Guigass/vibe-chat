@@ -588,6 +588,19 @@ Servidor remoto por Streamable HTTP. Flag `Features:Mcp:Enabled` (**off** por de
 | Call | `{ botId, serverId, toolName, arguments, channelId, userId, classification, confirmed }`. Fora do grant, servidor desligado ou drift → **403**. `write-high-impact` e `external-communication` → **403** até B-160. `write-reversible` exige `Features:BotToolWrites:Enabled` e `confirmed`. Argumento com nome de segredo → **400** `McpPassthroughRejected`. Resultado grande ou com instrução injetada → **422**, sem o texto |
 | Segredo | Resposta só com `tokenMask`. Revogar zera o envelope. Audit e outbox `integrations.mcp.audited.v1` não levam token nem resultado |
 
+### Guardrails e políticas para bots (B-160)
+
+Flag `Features:BotGuardrails:Enabled` (**off**; 404 `BotGuardrailsDisabled`). Deny por default. ADR-071.
+
+| Item | Regra |
+|------|--------|
+| Porta | `IBotPolicyEvaluator`: gates `input`, `context`, `pre_tool`, `post_tool`, `output`, `post_run` → `allow` / `deny` / `require_approval`, reason code, versão e limites. Falha do avaliador → `deny` `EvaluatorUnavailable` |
+| Tabelas | `ai.bot_policies`, `ai.bot_policy_versions`, `ai.bot_approval_requests`. `TenantId` + FORCE RLS |
+| AuthZ | `ai.bot.manage` lê, simula, publica, restaura e interrompe. `ai.bot.approve` (Admin) lista e decide aprovações. `ai.audit.read` lê negativas |
+| Base | `/admin/ai/guardrails/workspaces/{workspaceId}`: `GET\|POST /policy`, `POST /policy/rollback`, `POST /policy/simulate`, `POST /kill-switches`, `GET /approvals`, `POST /approvals/{id}/decision`, `GET /findings`. Mutações exigem `Idempotency-Key`; publicar exige `expectedVersion` (**409** `BotPolicyVersionConflict`) |
+| MCP `…/call` | Com a flag ligada, o corpo aceita `approvalId`; `confirmed` não executa escrita. Sem aprovação → **403** `McpApprovalRequired` + `approvalRequestId`. Aprovação divergente, expirada, usada ou fora de escopo → **403** `BotApproval*`. Negativa de política → **403** com o reason code. Saída negada pelo `post_tool` → **422** |
+| Audit | `ai.bot.policy.publish`, `.rollback`, `.kill`, `ai.bot.guardrail.deny`, `ai.bot.approval.request`, `.decide`, `.consume`. Só ids e reason code |
+
 ### Auditoria e observabilidade de bots (B-159)
 
 Registro explicável de uma execução. Flag `Features:BotAudit:Enabled` (**off** por default; 404 `BotAuditDisabled`). O corpo opcional usa `Features:BotTranscript:Enabled` (**off**). O chat não depende das duas.
