@@ -1027,6 +1027,29 @@ ALTER TABLE IF EXISTS ai.bot_run_transcripts FORCE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS ai.bot_run_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS ai.bot_run_reports FORCE ROW LEVEL SECURITY;
 
+ALTER TABLE IF EXISTS ai.bot_policies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_policies FORCE ROW LEVEL SECURITY;
+
+ALTER TABLE IF EXISTS ai.bot_policy_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_policy_versions FORCE ROW LEVEL SECURITY;
+
+ALTER TABLE IF EXISTS ai.bot_approval_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_approval_requests FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation_bot_policies ON ai.bot_policies;
+CREATE POLICY tenant_isolation_bot_policies ON ai.bot_policies
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_bot_policy_versions ON ai.bot_policy_versions;
+CREATE POLICY tenant_isolation_bot_policy_versions ON ai.bot_policy_versions
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_bot_approval_requests ON ai.bot_approval_requests;
+CREATE POLICY tenant_isolation_bot_approval_requests ON ai.bot_approval_requests
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
 DROP POLICY IF EXISTS tenant_isolation_bot_runs ON ai.bot_runs;
 CREATE POLICY tenant_isolation_bot_runs ON ai.bot_runs
     USING ("TenantId" = app.current_tenant_id())

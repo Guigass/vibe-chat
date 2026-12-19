@@ -288,6 +288,7 @@ v1.MapAiSkills();
 v1.MapBotKnowledge();
 v1.MapMcpServers();
 v1.MapBotAudit();
+v1.MapBotGuardrails();
 v1.MapIntegrationBots();
 v1.MapIntegrationPlugins();
 v1.MapPluginGovernance();

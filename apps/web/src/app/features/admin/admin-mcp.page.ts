@@ -174,6 +174,8 @@ export class AdminMcpPage implements OnInit {
     }
   }
 
+  private approval: { id: string; signature: string } | null = null;
+
   async call(tool: McpToolView): Promise<void> {
     const current = this.selected();
     const workspaceId = this.ctx.workspace()?.id;
@@ -187,17 +189,26 @@ export class AdminMcpPage implements OnInit {
       return;
     }
 
+    const request = {
+      botId: this.botId(),
+      serverId: current.id,
+      toolName: tool.name,
+      arguments: args,
+      channelId: this.channelId(),
+      classification: this.classification(),
+    };
+    const signature = JSON.stringify(request);
+    const approvalId = this.approval?.signature === signature ? this.approval.id : undefined;
+
     try {
-      this.callResult.set(await this.api.call(workspaceId, {
-        botId: this.botId(),
-        serverId: current.id,
-        toolName: tool.name,
-        arguments: args,
-        channelId: this.channelId(),
-        classification: this.classification(),
-      }, crypto.randomUUID()));
+      this.callResult.set(await this.api.call(workspaceId, approvalId ? { ...request, approvalId } : request, crypto.randomUUID()));
+      this.approval = null;
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
+      // B-160: a mesma chamada, depois de aprovada, leva o id da aprovacao.
+      const id = /"approvalRequestId":"([0-9a-f-]{36})"/.exec(message)?.[1];
+      if (id) this.approval = { id, signature };
+      else if (!message.includes('BotApprovalNotPending')) this.approval = null;
       this.callResult.set({ error: message, approvalRequired: message.includes('approvalRequired') || message.includes('HighImpact') || message.includes('ExternalCommunication') || message.includes('ApprovalRequired') });
       this.fail(error, false);
     }

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VibeChat.AI;
+using VibeChat.AI;
 using VibeChat.Audit;
 using VibeChat.BuildingBlocks;
 using VibeChat.Integrations;
@@ -33,7 +34,8 @@ public sealed record McpCallRequest(
     Guid? ChannelId,
     Guid? UserId,
     string? Classification,
-    bool Confirmed);
+    bool Confirmed,
+    Guid? ApprovalId = null);
 
 public sealed class McpServerService(
     VibeChatDbContext db,
@@ -47,7 +49,8 @@ public sealed class McpServerService(
     RuntimeSecretProtector secrets,
     IConnectorAddressLookup lookup,
     IMcpTransport transport,
-    ILogger<McpServerService> logger)
+    ILogger<McpServerService> logger,
+    VibeChat.Infrastructure.Ai.BotGuardrailService guardrails)
 {
     public async Task<McpCommandResult> ListAsync(Workspace workspace, CancellationToken ct)
     {
@@ -485,7 +488,10 @@ public sealed class McpServerService(
                 return Fail(403, McpErrors.ToolNotGranted);
             }
 
-            var blocked = McpPolicies.ImpactBlock(tool.ImpactClass, writes.Value.Enabled, input.Confirmed);
+            // With guardrails on, a boolean "confirmed" is never enough: writes need the flag and a bound approval.
+            var blocked = guardrails.Enabled
+                ? McpPolicies.GuardedImpactBlock(tool.ImpactClass, writes.Value.Enabled)
+                : McpPolicies.ImpactBlock(tool.ImpactClass, writes.Value.Enabled, input.Confirmed);
             if (blocked is not null)
             {
                 Touch(server, actor, AuditActions.McpCall, blocked, tool.Name, tool.SchemaHash, clock.UtcNow);
@@ -514,6 +520,27 @@ public sealed class McpServerService(
                 return Fail(429, circuit);
             }
 
+            BotGateRequest? gate = null;
+            if (guardrails.Enabled)
+            {
+                gate = new BotGateRequest(
+                    BotGates.PreTool,
+                    input.BotId,
+                    ToolName: tool.Name,
+                    ServerId: server.Id,
+                    Impact: tool.ImpactClass,
+                    Destination: new Uri(server.Endpoint).Host,
+                    DataClass: classification,
+                    Text: input.Arguments?.ToJsonString(),
+                    ChannelId: input.ChannelId,
+                    Usage: new BotUsage(Turns: 1, ToolCalls: 1, Depth: 1));
+                var refused = await GateToolAsync(workspace, actor, input, tool, gate, ct);
+                if (refused is not null)
+                {
+                    return refused;
+                }
+            }
+
             var rpc = await RpcAsync(server, "tools/call", new JsonObject
             {
                 ["name"] = tool.Name,
@@ -529,6 +556,16 @@ public sealed class McpServerService(
 
             var text = ReadToolText(rpc.Result);
             var screened = McpPolicies.ScreenResult(text, options.Value.MaxResultBytes);
+            if (screened is null && gate is not null)
+            {
+                var after = await guardrails.EvaluateAsync(
+                    workspace.TenantId, workspace.Id, gate with { Gate = BotGates.PostTool, Impact = null, Destination = null, Text = text }, ct);
+                if (after.Denied)
+                {
+                    screened = after.ReasonCode;
+                }
+            }
+
             ApplyCircuit(server, ConnectorPolicies.RecordSuccess(), now);
             server.LastError = screened;
             server.UpdatedAt = now;
@@ -695,6 +732,58 @@ public sealed class McpServerService(
         server.OpenUntil = snapshot.OpenUntil;
         server.NextAttemptAt = snapshot.NextAttemptAt;
         server.UpdatedAt = now;
+    }
+
+    private async Task<McpCommandResult?> GateToolAsync(
+        Workspace workspace, UserId actor, McpCallRequest input, McpTool tool, BotGateRequest gate, CancellationToken ct)
+    {
+        var decision = await guardrails.EvaluateAsync(workspace.TenantId, workspace.Id, gate, ct);
+        if (decision.Denied)
+        {
+            return new McpCommandResult(403, decision.ReasonCode, new
+            {
+                error = decision.ReasonCode,
+                toolName = tool.Name,
+                policyVersion = decision.PolicyVersion,
+                approvalRequired = false
+            });
+        }
+
+        if (decision.Outcome != BotGuardrailOutcomes.RequireApproval)
+        {
+            return null;
+        }
+
+        var arguments = input.Arguments ?? new JsonObject();
+        var scope = new VibeChat.Infrastructure.Ai.BotApprovalScope(
+            input.BotId,
+            tool.ServerId,
+            tool.Name,
+            tool.SchemaHash,
+            tool.ImpactClass ?? string.Empty,
+            decision.PolicyVersion,
+            input.ChannelId,
+            BotApprovalBinding.Target(input.ChannelId, input.UserId, gate.DataClass ?? string.Empty),
+            BotApprovalBinding.Hash(McpPolicies.Canonical(arguments)),
+            actor);
+        if (input.ApprovalId is Guid approvalId)
+        {
+            var reason = await guardrails.ConsumeApprovalAsync(workspace, approvalId, scope, ct);
+            return reason is null ? null : new McpCommandResult(403, reason, new { error = reason, toolName = tool.Name, approvalRequired = true });
+        }
+
+        var policy = decision.PolicyVersion;
+        var ttl = await guardrails.ApprovalTtlAsync(workspace, input.BotId, policy, ct);
+        var request = await guardrails.RequestApprovalAsync(workspace, scope, ttl, arguments.ToJsonString(), ct);
+        return new McpCommandResult(403, McpErrors.ApprovalRequired, new
+        {
+            error = McpErrors.ApprovalRequired,
+            approvalRequired = true,
+            approvalRequestId = request.Id,
+            toolName = tool.Name,
+            impactClass = tool.ImpactClass,
+            expiresAt = request.ExpiresAt
+        });
     }
 
     private async Task<McpCommandResult> MutateAsync(Workspace workspace, string key, string hash, Func<Task<McpCommandResult>> action, CancellationToken ct)

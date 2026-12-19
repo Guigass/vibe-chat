@@ -25,3 +25,5 @@ Skills (B-156) usam a mesma flag. O runbook está em `ai-skills.md`.
 Fontes de conhecimento (B-157) usam `Features:BotKnowledge:Enabled` e o runbook `ai-knowledge.md`.
 Servidores MCP (B-158) usam `Features:Mcp:Enabled` e o runbook `mcp-servers.md`.
 Auditoria de execução (B-159) usa `Features:BotAudit:Enabled` e o runbook `bot-audit.md`.
+
+Guardrails, políticas e aprovações (B-160) usam `Features:BotGuardrails:Enabled` e o runbook `bot-guardrails.md`.

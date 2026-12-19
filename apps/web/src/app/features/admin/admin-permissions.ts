@@ -25,13 +25,14 @@ export type AdminAreaId =
   | 'aiSkills'
   | 'aiKnowledge'
   | 'mcp'
-  | 'botAudit';
+  | 'botAudit'
+  | 'botGuardrails';
 
 const WORKSPACE_ADMIN_ROLES = new Set(['PlatformOwner', 'WorkspaceOwner', 'Admin']);
 const ADMIN_DASHBOARD_ROLES = new Set([...WORKSPACE_ADMIN_ROLES, 'Auditor']);
 
-/* Os destinos do admin sao vinte e tres. Numa lista corrida ninguem varre
-   vinte e tres rotulos: le-se do primeiro ao que se procura. Agrupados, a
+/* Os destinos do admin sao vinte e quatro. Numa lista corrida ninguem varre
+   vinte e quatro rotulos: le-se do primeiro ao que se procura. Agrupados, a
    pessoa escolhe a secao e so entao o item. */
 export type AdminNavGroupId = 'workspace' | 'security' | 'ai' | 'integrations' | 'system';
 
@@ -79,6 +80,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { id: 'aiKnowledge', label: ui.adminNavAiKnowledge, path: 'ai-knowledge', group: 'ai' },
   { id: 'mcp', label: ui.adminNavMcp, path: 'mcp', group: 'ai' },
   { id: 'botAudit', label: ui.adminNavBotAudit, path: 'bot-audit', group: 'ai' },
+  { id: 'botGuardrails', label: ui.adminNavBotGuardrails, path: 'bot-guardrails', group: 'ai' },
   { id: 'plugins', label: ui.adminNavPlugins, path: 'plugins', group: 'integrations' },
   { id: 'automations', label: ui.adminNavAutomations, path: 'automations', group: 'integrations' },
   { id: 'connectors', label: ui.adminNavConnectors, path: 'connectors', group: 'integrations' },
@@ -128,6 +130,7 @@ export function canAccessArea(role: string | undefined | null, area: AdminAreaId
     case 'aiSkills':
     case 'aiKnowledge':
     case 'mcp':
+    case 'botGuardrails':
       return hasWorkspaceAdmin(role);
     default:
       return false;

@@ -346,6 +346,8 @@ services:
       Features__Mcp__MaxResultBytes: ${Features__Mcp__MaxResultBytes:-32768}
       Features__Mcp__MaxCallsPerTool: ${Features__Mcp__MaxCallsPerTool:-1000}
       Features__BotToolWrites__Enabled: ${Features__BotToolWrites__Enabled:-false}
+      Features__BotGuardrails__Enabled: ${Features__BotGuardrails__Enabled:-false}
+      Features__BotGuardrails__InstanceKill: ${Features__BotGuardrails__InstanceKill:-false}
       Identity__Scim__Enabled: ${IDENTITY_SCIM_ENABLED:-false}
       Identity__Scim__KeycloakAdapter: ${IDENTITY_SCIM_KEYCLOAK_ADAPTER:-false}
       Identity__Sso__Enabled: ${IDENTITY_SSO_ENABLED:-false}

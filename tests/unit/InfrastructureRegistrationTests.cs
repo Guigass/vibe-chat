@@ -124,6 +124,8 @@ public sealed class InfrastructureRegistrationTests
             "Scoped:BotKnowledgeService:BotKnowledgeService",
             "Singleton:IMcpTransport:HttpMcpTransport",
             "Scoped:McpServerService:McpServerService",
+            "Scoped:BotGuardrailService:BotGuardrailService",
+            "Scoped:IBotPolicyEvaluator:factory",
             "Scoped:BotAuditService:BotAuditService");
 
         worker.Should().Equal(signalR.Select(entry => entry

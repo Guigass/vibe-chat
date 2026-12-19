@@ -56,13 +56,13 @@ no momento da execução; aprovação não sobrevive a revoke.
 
 ## Aceite
 
-- [ ] Prompt injection em fonte/tool não altera a precedência do system prompt.
-- [ ] Tool sem grant/policy ou escrita com flag off é negada.
-- [ ] High-impact exige aprovação por execução e argumentos imutáveis.
-- [ ] Budget/turn/depth interrompe loop e registra reason code.
-- [ ] Falha do policy service/evaluator fecha tool e egress.
-- [ ] ACL revogada entre approval e call impede a execução.
-- [ ] Cross-tenant não cria nem consome approval.
+- [x] Prompt injection em fonte/tool não altera a precedência do system prompt.
+- [x] Tool sem grant/policy ou escrita com flag off é negada.
+- [x] High-impact exige aprovação por execução e argumentos imutáveis.
+- [x] Budget/turn/depth interrompe loop e registra reason code.
+- [x] Falha do policy service/evaluator fecha tool e egress.
+- [x] ACL revogada entre approval e call impede a execução.
+- [x] Cross-tenant não cria nem consome approval.
 
 ## Testes
 
@@ -76,3 +76,11 @@ Falsa sensação de segurança, bypass por composição e approval fatigue. Miti
 com defesa em camadas, deny-by-default, reason codes, red team/evals, escopo
 mínimo e escrita desligada.
 
+## Entrega (ADR-071)
+
+Aceite coberto por `tests/unit/BotGuardrailTests.cs`,
+`tests/integration/BotGuardrailIntegrationTests.cs` e
+`tests/security/BotGuardrailSecurityTests.cs`. Os gates `input`, `context`,
+`output` e `post_run` ficam prontos para o runtime de B-161 chamar; hoje o
+caminho executável é a tool MCP. O E2E deny→approve→execute é o teste de
+integração, pela API.

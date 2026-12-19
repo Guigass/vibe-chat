@@ -59,6 +59,9 @@ public static class DependencyInjection
         });
         services.AddSingleton<VibeChat.Integrations.IMcpTransport, HttpMcpTransport>();
         services.AddScoped<McpServerService>();
+        services.Configure<VibeChat.AI.BotGuardrailOptions>(configuration.GetSection(VibeChat.AI.BotGuardrailOptions.SectionName));
+        services.AddScoped<VibeChat.Infrastructure.Ai.BotGuardrailService>();
+        services.AddScoped<VibeChat.AI.IBotPolicyEvaluator>(sp => sp.GetRequiredService<VibeChat.Infrastructure.Ai.BotGuardrailService>());
         services.AddScoped<VibeChat.Infrastructure.Ai.BotAuditService>();
         services.AddInfrastructureHealthChecks();
         return services;

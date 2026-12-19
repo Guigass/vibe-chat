@@ -650,6 +650,19 @@ Superfície implementada, R3. A ameaça principal é página ou versão sobreviv
 
 Superfície implementada, R2. A ameaça principal é a chave do provedor entrar na definição, o bot herdar `workspace.admin`, ou o rollback reescrever uma versão já publicada. O controle é: flag off por default; RLS `FORCE` em `ai.bot_definitions`, `ai.bot_versions`, `ai.bot_channel_scopes` e `ai.model_bindings`; `ai.bot.manage` só no papel de workspace admin; `Role.Bot` não recebe essa permissão; propriedade de segredo responde 400 e não é persistida; outbox e audit levam o hash do prompt, não o texto; rollback só muda o ponteiro da versão ativa.
 
+## Guardrails de bots (B-160)
+
+Superfície implementada, R3. Ameaças: instrução escondida em fonte, argumento ou
+resultado; escrita no ERP sem intenção do usuário; aprovação repetida, trocada
+(TOCTOU) ou sobrevivendo a revoke; loop de custo; aprovador agindo fora do
+escopo; falsa sensação de segurança. Controles: flag off; deny por default;
+avaliador que falha fechado; escrita exige flag própria e aprovação de uso único
+presa ao hash dos argumentos, alvo, schema e versão; permissão e acesso ao canal
+revalidados na execução; limites com reason code; kill switch; RLS `FORCE` nas
+três tabelas; audit sem corpo nem argumento. Resíduo aceito: a detecção de
+injection é heurística, e queda do processo entre a chamada remota e o commit
+deixa a aprovação utilizável de novo. ADR-071.
+
 ## Auditoria de bots (B-159)
 
 Superfície implementada, R3. A ameaça principal é o audit virar cópia do

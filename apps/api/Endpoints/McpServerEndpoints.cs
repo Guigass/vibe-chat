@@ -131,7 +131,8 @@ internal static class McpServerEndpoints
             NullableGuid(body, "channelId"),
             NullableGuid(body, "userId"),
             body.TryGetProperty("classification", out var classification) ? classification.GetString() : null,
-            body.TryGetProperty("confirmed", out var confirmed) && confirmed.ValueKind == JsonValueKind.True);
+            body.TryGetProperty("confirmed", out var confirmed) && confirmed.ValueKind == JsonValueKind.True,
+            NullableGuid(body, "approvalId"));
         return await RunAsync(workspaceId, http, db, tenant, clock, options, service, (svc, workspace, profile, token) =>
             svc.CallAsync(workspace, profile.Id, request, HeaderKey(http), hash, token), ct);
     }

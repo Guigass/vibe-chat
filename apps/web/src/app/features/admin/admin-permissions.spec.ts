@@ -29,6 +29,7 @@ describe('admin-permissions (B-106)', () => {
       'aiKnowledge',
       'mcp',
       'botAudit',
+      'botGuardrails',
       'plugins',
       'automations',
       'connectors',
