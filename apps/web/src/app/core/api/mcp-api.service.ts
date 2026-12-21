@@ -60,6 +60,7 @@ export interface McpCallResult {
   status?: string;
   text?: string;
   approvalRequired?: boolean;
+  outputWithheld?: string;
   error?: string;
 }
 

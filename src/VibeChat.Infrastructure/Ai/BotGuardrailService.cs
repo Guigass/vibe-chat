@@ -43,7 +43,6 @@ public sealed class BotGuardrailService(
     IOptions<BotGuardrailOptions> options,
     DlpService dlp,
     PolicyPackService packs,
-    IPermissionChecker permissions,
     ILogger<BotGuardrailService> logger) : IBotPolicyEvaluator
 {
     private static readonly Meter Meter = new("VibeChat.BotGuardrails", "1.0.0");
@@ -93,7 +92,9 @@ public sealed class BotGuardrailService(
         TenantId tenantId,
         WorkspaceId workspaceId,
         BotGateRequest request,
-        CancellationToken ct)
+        CancellationToken ct,
+        BotPolicyDocument? draft = null,
+        int draftVersion = 0)
     {
         BotGateDecision Deny(string reason) => new(BotGuardrailOutcomes.Deny, reason, 0, null);
 
@@ -130,16 +131,21 @@ public sealed class BotGuardrailService(
             return Deny(BotGuardrailReasons.AiDisabledByPolicyPack);
         }
 
-        var row = rows.FirstOrDefault(x => x.BotId == request.BotId && x.CurrentVersion > 0)
-            ?? (fallback is { CurrentVersion: > 0 } ? fallback : null);
-        var version = row is null ? null : await VersionAsync(row.Id, row.CurrentVersion, ct);
-        BotPolicyDocument? document = null;
-        if (version is not null && !BotPolicyRules.TryParse(version.DocumentJson, out document))
+        var document = draft;
+        var number = draftVersion;
+        if (draft is null)
         {
-            return Deny(BotGuardrailReasons.EvaluatorUnavailable);
+            var row = EffectiveRow(rows, request.BotId);
+            var version = row is null ? null : await VersionAsync(row.Id, row.CurrentVersion, ct);
+            if (version is not null && !BotPolicyRules.TryParse(version.DocumentJson, out document))
+            {
+                return Deny(BotGuardrailReasons.EvaluatorUnavailable);
+            }
+
+            number = version?.VersionNumber ?? 0;
         }
 
-        var decision = BotPolicyRules.Evaluate(document, version?.VersionNumber ?? 0, await WithServerUsageAsync(workspaceId, request, ct));
+        var decision = BotPolicyRules.Evaluate(document, number, await WithServerUsageAsync(workspaceId, request, ct));
         if (!decision.Denied && !string.IsNullOrEmpty(request.Text) && dlp.Enabled)
         {
             var channel = request.ChannelId is Guid id ? await ChannelAsync(workspaceId, id, ct) : null;
@@ -154,6 +160,11 @@ public sealed class BotGuardrailService(
 
         return decision;
     }
+
+    /// <summary>The bot's own policy wins; without one the workspace default applies.</summary>
+    private static BotPolicy? EffectiveRow(IReadOnlyCollection<BotPolicy> rows, Guid botId) =>
+        rows.FirstOrDefault(x => x.BotId == botId && x.CurrentVersion > 0)
+        ?? rows.FirstOrDefault(x => x.BotId == Guid.Empty && x.CurrentVersion > 0);
 
     /// <summary>Concurrency and spend come from the B-159 trail; a caller can only report more, never less.</summary>
     private async Task<BotGateRequest> WithServerUsageAsync(WorkspaceId workspaceId, BotGateRequest request, CancellationToken ct)
@@ -241,7 +252,12 @@ public sealed class BotGuardrailService(
 
         if (row.Status != BotApprovalStatuses.Approved || row.DecidedBy is not Guid approver)
         {
-            return BotGuardrailErrors.ApprovalNotPending;
+            return row.Status switch
+            {
+                BotApprovalStatuses.Denied => BotGuardrailErrors.ApprovalRejected,
+                BotApprovalStatuses.Consumed => BotGuardrailErrors.ApprovalConsumed,
+                _ => BotGuardrailErrors.ApprovalNotPending
+            };
         }
 
         var now = clock.UtcNow;
@@ -258,7 +274,7 @@ public sealed class BotGuardrailService(
         }
 
         // The approver must still hold the capability and the scope when the call runs.
-        if (!await permissions.HasPermissionAsync(workspace.TenantId, new UserId(approver), Permissions.Ai.ApproveTools, ct)
+        if (!await MayApproveAsync(workspace, new UserId(approver), ct)
             || !await InScopeAsync(workspace.Id, row.ChannelId, new UserId(approver), ct))
         {
             return BotGuardrailErrors.ApprovalOutOfScope;
@@ -354,8 +370,13 @@ public sealed class BotGuardrailService(
             return BotGuardrailResult.Fail(400, BotGuardrailErrors.PolicyInvalid);
         }
 
-        var row = await db.BotPolicies.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.WorkspaceId == workspace.Id && x.BotId == botId, ct);
+        // Same path as enforcement: inherited policy, kill switches, policy pack and DLP.
+        var scoped = request with { BotId = botId };
+        var currentDecision = await DecideGateAsync(workspace.TenantId, workspace.Id, scoped, ct);
+        var rows = await db.BotPolicies.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace.Id && (x.BotId == botId || x.BotId == Guid.Empty))
+            .ToListAsync(ct);
+        var row = EffectiveRow(rows, botId);
         var version = row is null ? null : await VersionAsync(row.Id, row.CurrentVersion, ct);
         BotPolicyDocument? current = null;
         if (version is not null)
@@ -363,12 +384,14 @@ public sealed class BotGuardrailService(
             BotPolicyRules.TryParse(version.DocumentJson, out current);
         }
 
-        var enriched = await WithServerUsageAsync(workspace.Id, request with { BotId = botId }, ct);
-        var currentDecision = BotPolicyRules.Evaluate(current, version?.VersionNumber ?? 0, enriched);
+        var draftDecision = draft is null
+            ? null
+            : await DecideGateAsync(
+                workspace.TenantId, workspace.Id, scoped, ct, draft, (rows.FirstOrDefault(x => x.BotId == botId)?.LatestVersion ?? 0) + 1);
         return BotGuardrailResult.Ok(new
         {
             current = DecisionView(currentDecision),
-            draft = draft is null ? null : DecisionView(BotPolicyRules.Evaluate(draft, (row?.LatestVersion ?? 0) + 1, enriched)),
+            draft = draftDecision is null ? null : DecisionView(draftDecision),
             changed = draft is null ? [] : Changed(current, draft)
         });
     }
@@ -422,14 +445,16 @@ public sealed class BotGuardrailService(
             .OrderByDescending(x => x.CreatedAt)
             .Take(50)
             .ToListAsync(ct);
-        var items = new List<object>(rows.Count);
+        var visible = new List<BotApprovalRequest>(rows.Count);
         foreach (var row in rows)
         {
             if (await InScopeAsync(workspace.Id, row.ChannelId, viewer, ct))
             {
-                items.Add(ApprovalView(row, now));
+                visible.Add(row);
             }
         }
+
+        var items = await DescribeAsync(workspace, visible, now, ct);
 
         return BotGuardrailResult.Ok(new { items });
     }
@@ -446,7 +471,7 @@ public sealed class BotGuardrailService(
                 return BotGuardrailResult.Fail(404, BotGuardrailErrors.ApprovalNotFound);
             }
 
-            if (!await InScopeAsync(workspace.Id, row.ChannelId, actor, ct))
+            if (!await MayApproveAsync(workspace, actor, ct) || !await InScopeAsync(workspace.Id, row.ChannelId, actor, ct))
             {
                 return BotGuardrailResult.Fail(403, BotGuardrailErrors.ApprovalOutOfScope);
             }
@@ -490,6 +515,42 @@ public sealed class BotGuardrailService(
         {
             items = rows.Select(x => new { occurredAt = x.OccurredAt, detail = JsonSerializer.Deserialize<JsonElement>(x.MetadataJson) }).ToArray()
         });
+    }
+
+    /// <summary>The approver reads names, not ids: which server, who asked, in which channel.</summary>
+    private async Task<object[]> DescribeAsync(Workspace workspace, List<BotApprovalRequest> rows, DateTimeOffset now, CancellationToken ct)
+    {
+        var serverIds = rows.Select(x => x.ServerId).Distinct().ToArray();
+        var servers = await db.McpServers.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace.Id && serverIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.Name, ct);
+        var userIds = rows.Select(x => x.RequestedBy).Distinct().ToList();
+        var users = await db.UserProfiles.AsNoTracking()
+            .Where(x => userIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
+        var channels = new Dictionary<Guid, string?>();
+        foreach (var id in rows.Select(x => x.ChannelId).OfType<Guid>().Distinct())
+        {
+            channels[id] = (await ChannelAsync(workspace.Id, id, ct))?.Name;
+        }
+
+        return rows.Select(row => ApprovalView(
+            row,
+            now,
+            servers.GetValueOrDefault(row.ServerId),
+            users.GetValueOrDefault(row.RequestedBy),
+            row.ChannelId is Guid channel ? channels.GetValueOrDefault(channel) : null)).ToArray();
+    }
+
+    private async Task<bool> MayApproveAsync(Workspace workspace, UserId user, CancellationToken ct)
+    {
+        // Roles of this workspace only: being admin somewhere else in the tenant does not count.
+        var roles = await db.WorkspaceMembers.AsNoTracking()
+            .Where(x => x.TenantId == workspace.TenantId && x.WorkspaceId == workspace.Id && x.UserId == user)
+            .Select(x => x.Role)
+            .ToListAsync(ct);
+        return roles.Any(role => RolePermissionCatalog.For(role).Contains(Permissions.Ai.ApproveTools))
+            && !await db.AccessRevocations.AsNoTracking().AnyAsync(x => x.TenantId == workspace.TenantId && x.UserId == user, ct);
     }
 
     private async Task<object> ViewAsync(Workspace workspace, Guid botId, CancellationToken ct)
@@ -630,20 +691,24 @@ public sealed class BotGuardrailService(
         policyVersion = row.PolicyVersion
     };
 
-    private static object ApprovalView(BotApprovalRequest row, DateTimeOffset now) => new
-    {
-        id = row.Id,
-        botId = row.BotId,
-        serverId = row.ServerId,
-        toolName = row.ToolName,
-        impact = row.Impact,
-        channelId = row.ChannelId,
-        arguments = JsonSerializer.Deserialize<JsonElement>(row.ArgumentsPreview),
-        status = row.Status is BotApprovalStatuses.Pending or BotApprovalStatuses.Approved && row.ExpiresAt <= now ? "expired" : row.Status,
-        requestedBy = row.RequestedBy.Value,
-        expiresAt = row.ExpiresAt,
-        createdAt = row.CreatedAt
-    };
+    private static object ApprovalView(
+        BotApprovalRequest row, DateTimeOffset now, string? serverName = null, string? requesterName = null, string? channelName = null) => new
+        {
+            serverName,
+            requesterName,
+            channelName,
+            id = row.Id,
+            botId = row.BotId,
+            serverId = row.ServerId,
+            toolName = row.ToolName,
+            impact = row.Impact,
+            channelId = row.ChannelId,
+            arguments = JsonSerializer.Deserialize<JsonElement>(row.ArgumentsPreview),
+            status = row.Status is BotApprovalStatuses.Pending or BotApprovalStatuses.Approved && row.ExpiresAt <= now ? "expired" : row.Status,
+            requestedBy = row.RequestedBy.Value,
+            expiresAt = row.ExpiresAt,
+            createdAt = row.CreatedAt
+        };
 
     private static object DecisionView(BotGateDecision decision) => new
     {

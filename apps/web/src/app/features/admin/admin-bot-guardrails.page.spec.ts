@@ -26,7 +26,7 @@ describe('Admin bot guardrails (B-160)', () => {
     Object.values(api).forEach((mock) => mock.mockReset());
     api.policy.mockResolvedValue({ botId: '', currentVersion: 0, document: null, versions: [], kills: [] });
     api.approvals.mockResolvedValue({
-      items: [{ id: 'a1', botId: 'b1', toolName: 'stock', impact: 'write_reversible', channelId: null, arguments: { sku: 'A1' }, status: 'pending', expiresAt: '2026-12-19T12:00:00Z' }],
+      items: [{ id: 'a1', botId: 'b1', toolName: 'stock', impact: 'write_reversible', channelId: null, arguments: { sku: 'A1' }, status: 'pending', expiresAt: '2026-12-19T12:00:00Z', serverName: 'ERP producao', requesterName: 'Bob' }],
     });
     api.findings.mockResolvedValue({ items: [] });
     api.simulate.mockResolvedValue({ current: { outcome: 'deny', reasonCode: 'NoPolicy' }, draft: { outcome: 'allow', reasonCode: 'Allowed' }, changed: ['tools'] });
@@ -59,6 +59,8 @@ describe('Admin bot guardrails (B-160)', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('stock');
     expect(text).toContain('{"sku":"A1"}');
+    expect(text).toContain('ERP producao');
+    expect(text).toContain('Bob');
     expect(text).toContain(ui.botGuardPending);
   });
 

@@ -14,7 +14,10 @@
 
 A primeira chamada responde 403 `McpApprovalRequired` com `approvalRequestId`.
 Quem tem `ai.bot.approve` (Admin) vê tool, efeito, canal e argumentos redigidos e
-aprova ou recusa. Repita **a mesma chamada** com `approvalId`. Vale uma vez.
+aprova ou recusa. Repita **a mesma chamada** com `approvalId`. Vale uma vez,
+inclusive quando a chamada remota falha ou a conexão cai: peça outra aprovação.
+Resposta 200 com `outputWithheld` quer dizer que a escrita **foi executada**; não
+repita.
 `BotApprovalMismatch` indica argumentos, alvo, schema ou política diferentes.
 
 ## Parar agora

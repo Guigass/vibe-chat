@@ -275,6 +275,10 @@ export class AdminBotGuardrailsPage implements OnInit {
     }
   }
 
+  botName(botId: string): string {
+    return this.bots().find((bot) => bot.id === botId)?.name ?? botId;
+  }
+
   preview(value: unknown): string {
     return JSON.stringify(value);
   }

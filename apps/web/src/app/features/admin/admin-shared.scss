@@ -334,6 +334,13 @@
   border-color: var(--vc-border);
 }
 
+/* Argumentos inteiros para quem aprova, sem esticar a linha da tabela. */
+.admin-args {
+  min-width: 16rem;
+  max-height: 12rem;
+  overflow: auto;
+}
+
 .mono {
   font-family: var(--vc-font-mono);
   font-size: var(--vc-text-sm);

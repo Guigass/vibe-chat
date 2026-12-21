@@ -443,8 +443,11 @@ public sealed class McpServerService(
             return Ok(new { id = grant.Id, revokedAt = grant.RevokedAt });
         }, ct);
 
-    public Task<McpCommandResult> CallAsync(Workspace workspace, UserId actor, McpCallRequest input, string key, string hash, CancellationToken ct) =>
-        MutateAsync(workspace, key, hash, async () =>
+    public Task<McpCommandResult> CallAsync(Workspace workspace, UserId actor, McpCallRequest input, string key, string hash, CancellationToken ct)
+    {
+        // Set once an approval is spent: from there on the caller cannot undo what gets recorded.
+        var spent = false;
+        return MutateAsync(workspace, key, hash, async () =>
         {
             var server = await FindTrackedAsync(workspace.Id, input.ServerId, ct);
             if (server is null)
@@ -539,6 +542,16 @@ public sealed class McpServerService(
                 {
                     return refused;
                 }
+
+                if (tool.ImpactClass != McpImpact.Read)
+                {
+                    // The consumption is committed before anything leaves: a dropped request never revives it.
+                    await db.SaveChangesAsync(ct);
+                    await RlsSession.CommitAsync(db, ct);
+                    spent = true;
+                    ct = CancellationToken.None;
+                    await PrepareAsync(workspace, ct);
+                }
             }
 
             var rpc = await RpcAsync(server, "tools/call", new JsonObject
@@ -566,11 +579,27 @@ public sealed class McpServerService(
                 }
             }
 
+            // A write that ran is reported as run; only its response is withheld.
+            var withheld = spent && screened is not null && !RemoteReportedError(rpc.Result);
             ApplyCircuit(server, ConnectorPolicies.RecordSuccess(), now);
             server.LastError = screened;
             server.UpdatedAt = now;
             Touch(server, actor, AuditActions.McpCall, screened ?? "ok", tool.Name, tool.SchemaHash, now);
             await db.SaveChangesAsync(ct);
+            if (withheld)
+            {
+                return Ok(new
+                {
+                    status = "ok",
+                    toolName = tool.Name,
+                    schemaHash = tool.SchemaHash,
+                    impactClass = tool.ImpactClass,
+                    approvalRequired = false,
+                    text = (string?)null,
+                    outputWithheld = screened
+                });
+            }
+
             if (screened is not null)
             {
                 return new McpCommandResult(422, screened, new { error = screened, approvalRequired = false });
@@ -585,7 +614,8 @@ public sealed class McpServerService(
                 approvalRequired = false,
                 text
             });
-        }, ct);
+        }, ct, () => spent);
+    }
 
     private async Task<(string? Protocol, string? Error)> InitializeAsync(McpServer server, CancellationToken ct)
     {
@@ -704,9 +734,12 @@ public sealed class McpServerService(
         return new McpCommandResult(status, error, new { error });
     }
 
+    private static bool RemoteReportedError(JsonObject? result) =>
+        result?["isError"] is JsonValue flag && flag.TryGetValue<bool>(out var failed) && failed;
+
     private static string? ReadToolText(JsonObject? result)
     {
-        if (result?["isError"] is JsonValue flag && flag.TryGetValue<bool>(out var failed) && failed)
+        if (RemoteReportedError(result))
         {
             return null;
         }
@@ -786,7 +819,8 @@ public sealed class McpServerService(
         });
     }
 
-    private async Task<McpCommandResult> MutateAsync(Workspace workspace, string key, string hash, Func<Task<McpCommandResult>> action, CancellationToken ct)
+    private async Task<McpCommandResult> MutateAsync(
+        Workspace workspace, string key, string hash, Func<Task<McpCommandResult>> action, CancellationToken ct, Func<bool>? mustPersist = null)
     {
         await PrepareAsync(workspace, ct);
         var storeKey = $"mcp:{workspace.Id.Value:N}:{key}";
@@ -805,6 +839,11 @@ public sealed class McpServerService(
         }
 
         var result = await action();
+        if (mustPersist?.Invoke() == true)
+        {
+            ct = CancellationToken.None;
+        }
+
         if (result.Error is null && result.Body is not null)
         {
             await idempotency.StoreAsync(new IdempotencyRecord(

@@ -105,6 +105,14 @@ public sealed class BotGuardrailTests
     }
 
     [Fact]
+    public void Approval_preview_keeps_long_arguments_and_still_redacts_secrets()
+    {
+        var body = new string('a', 3000);
+        BotAuditPolicies.RedactArguments($"{{\"body\":\"{body}\",\"token\":\"abc123\"}}")
+            .Should().Contain(body).And.NotContain("abc123");
+    }
+
+    [Fact]
     public void Policy_pack_can_switch_ai_off() =>
         PolicyPackRules.BlocksAi("{\"controls\":[{\"key\":\"ai.enabled\",\"value\":false}]}").Should().BeTrue();
 }

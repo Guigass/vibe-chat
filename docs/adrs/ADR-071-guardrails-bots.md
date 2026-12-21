@@ -30,7 +30,9 @@ off, RLS, threat model e rollback.
 6. A aprovação fixa bot, server, tool, hash do schema, efeito, versão da
    política, alvo, hash canônico dos argumentos e solicitante. É de uso único,
    expira, e na execução revalida a permissão `ai.bot.approve` e o acesso do
-   aprovador ao canal. Grant revogado bloqueia antes de consumir.
+   aprovador ao canal. Grant revogado bloqueia antes de consumir. A permissão vale
+   só com o papel no próprio workspace, e a mesma regra se aplica ao decidir. Em
+   escrita, o consumo é confirmado no banco **antes** da chamada remota.
 7. Kill switch de workspace, bot, server e tool fica na linha padrão da política
    e vale sem publicar. Instância e tenant são do operador
    (`InstanceKill`, `KilledTenantIds`), para um admin de workspace não agir fora
@@ -49,8 +51,10 @@ off, RLS, threat model e rollback.
   Contadores de turno e profundidade são informados por esse runtime;
   concorrência e gasto das últimas 24 h vêm de `ai.bot_runs` (B-159) e só
   existem se a auditoria estiver ligada.
-- Se o processo cair depois da chamada remota e antes do commit, a aprovação
-  volta a ficar utilizável. A tool remota precisa tolerar repetição.
+- Se o processo cair ou o envio falhar depois do consumo, a aprovação fica gasta
+  mesmo sem resultado gravado; é preciso pedir outra.
+- Se o `post_tool` retiver a resposta de uma escrita, a chamada responde 200 com
+  `outputWithheld` (reason code) e sem o texto: a ação já aconteceu.
 - A heurística de injection não promete pegar todo ataque.
 
 ## Alternativas

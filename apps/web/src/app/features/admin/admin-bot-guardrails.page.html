@@ -106,8 +106,12 @@
             <thead>
               <tr>
                 <th>{{ ui.botGuardTool }}</th>
+                <th>{{ ui.botGuardServer }}</th>
                 <th>{{ ui.botGuardImpact }}</th>
+                <th>{{ ui.botGuardBot }}</th>
+                <th>{{ ui.botGuardRequester }}</th>
                 <th>{{ ui.botGuardTarget }}</th>
+                <th>{{ ui.botGuardExpiresAt }}</th>
                 <th>{{ ui.botGuardArguments }}</th>
                 <th>{{ ui.botAuditStatus }}</th>
               </tr>
@@ -116,9 +120,13 @@
               @for (item of approvals(); track item.id) {
                 <tr>
                   <td class="mono">{{ item.toolName }}</td>
+                  <td>{{ item.serverName ?? '—' }}</td>
                   <td class="mono">{{ item.impact }}</td>
-                  <td class="mono">{{ item.channelId ?? '—' }}</td>
-                  <td class="mono">{{ preview(item.arguments) }}</td>
+                  <td>{{ botName(item.botId) }}</td>
+                  <td>{{ item.requesterName ?? '—' }}</td>
+                  <td>{{ item.channelName ?? item.channelId ?? '—' }}</td>
+                  <td>{{ item.expiresAt | date: 'short' }}</td>
+                  <td><div class="mono admin-args" tabindex="0">{{ preview(item.arguments) }}</div></td>
                   <td>
                     {{ approvalLabel(item.status) }}
                     @if (item.status === 'pending') {

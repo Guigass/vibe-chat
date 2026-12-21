@@ -11,6 +11,17 @@ import { Input as VcInput } from '../../shared/ui/input/input';
 import { Select } from '../../shared/ui/select/select';
 import { Textarea } from '../../shared/ui/textarea/textarea';
 
+/** O corpo do erro e JSON: o booleano e o reason code saem dele, nunca de busca no texto. */
+function callError(error: unknown): { error: string; approvalRequired?: boolean; approvalRequestId?: string } {
+  const message = error instanceof Error ? error.message : '';
+  try {
+    const body = JSON.parse(message) as { error?: string; approvalRequired?: boolean; approvalRequestId?: string };
+    return { ...body, error: body.error ?? message };
+  } catch {
+    return { error: message };
+  }
+}
+
 @Component({
   selector: 'vc-admin-mcp',
   standalone: true,
@@ -204,12 +215,14 @@ export class AdminMcpPage implements OnInit {
       this.callResult.set(await this.api.call(workspaceId, approvalId ? { ...request, approvalId } : request, crypto.randomUUID()));
       this.approval = null;
     } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      // B-160: a mesma chamada, depois de aprovada, leva o id da aprovacao.
-      const id = /"approvalRequestId":"([0-9a-f-]{36})"/.exec(message)?.[1];
-      if (id) this.approval = { id, signature };
-      else if (!message.includes('BotApprovalNotPending')) this.approval = null;
-      this.callResult.set({ error: message, approvalRequired: message.includes('approvalRequired') || message.includes('HighImpact') || message.includes('ExternalCommunication') || message.includes('ApprovalRequired') });
+      const body = callError(error);
+      // B-160: a mesma chamada, depois de aprovada, leva o id da aprovacao. Recusada ou usada, o id cai.
+      if (body.approvalRequestId) this.approval = { id: body.approvalRequestId, signature };
+      else if (body.error !== 'BotApprovalNotPending') this.approval = null;
+      this.callResult.set({
+        error: body.error,
+        approvalRequired: !!body.approvalRequestId || body.error === 'BotApprovalNotPending' || (body.approvalRequired === true && !body.error.startsWith('BotApproval')),
+      });
       this.fail(error, false);
     }
   }

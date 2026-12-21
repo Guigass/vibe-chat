@@ -152,10 +152,12 @@
           <p data-testid="mcp-call" [class.admin-error]="result.approvalRequired || result.error" [class.admin-feedback]="!result.error">
             @if (result.approvalRequired) {
               {{ ui.mcpApprovalRequired }}
+            } @else if (result.outputWithheld) {
+              {{ ui.mcpOutputWithheld }} <span class="mono">{{ result.outputWithheld }}</span>
             } @else if (result.text) {
               {{ result.text }}
             } @else if (result.error) {
-              {{ ui.mcpError }}
+              {{ ui.mcpError }} <span class="mono">{{ result.error }}</span>
             }
           </p>
         }

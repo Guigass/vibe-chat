@@ -27,6 +27,8 @@ public static class BotGuardrailErrors
     public const string VersionConflict = "BotPolicyVersionConflict";
     public const string ApprovalNotFound = "BotApprovalNotFound";
     public const string ApprovalNotPending = "BotApprovalNotPending";
+    public const string ApprovalRejected = "BotApprovalRejected";
+    public const string ApprovalConsumed = "BotApprovalConsumed";
     public const string ApprovalExpired = "BotApprovalExpired";
     public const string ApprovalMismatch = "BotApprovalMismatch";
     public const string ApprovalOutOfScope = "BotApprovalOutOfScope";

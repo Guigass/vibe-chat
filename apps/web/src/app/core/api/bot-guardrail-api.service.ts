@@ -55,6 +55,9 @@ export interface BotApprovalView {
   arguments: unknown;
   status: string;
   expiresAt: string;
+  serverName?: string | null;
+  requesterName?: string | null;
+  channelName?: string | null;
 }
 
 export interface BotFinding {
