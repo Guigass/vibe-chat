@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiService } from '../../../core/api/api.service';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { ChatHubService } from '../../../core/services/chat-hub.service';
+import { CommandPaletteService } from '../../../core/services/command-palette.service';
 import { DraftStoreService } from '../../../core/services/draft-store.service';
 import { MessageStore } from '../../../core/services/message.store';
 import { ChatMessage } from '../../../shared/models/chat.models';
@@ -271,6 +272,26 @@ describe('Composer audio submit (BUG-004)', () => {
     await fixture.whenStable();
 
     expect(document.activeElement).toBe(textarea);
+  });
+
+  it('leaves the focus in the open palette and takes it when it closes (BUG-033)', async () => {
+    const palette = TestBed.inject(CommandPaletteService);
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    const paletteQuery = document.body.appendChild(document.createElement('input'));
+
+    palette.openPalette();
+    paletteQuery.focus();
+    palette.requestComposerFocus();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(paletteQuery);
+
+    palette.closePalette();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(textarea);
+
+    paletteQuery.remove();
   });
 
   it('does not send unknown slash commands as messages (B-087)', async () => {

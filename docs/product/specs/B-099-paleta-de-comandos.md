@@ -41,6 +41,9 @@ canais e membros.
 ## UX
 
 - Paleta centralizada, foco preso, `Esc` fecha e devolve o foco ao elemento anterior.
+- O foco é do overlay enquanto ele está aberto. Se a paleta é reaberta antes de o
+  histórico da conversa escolhida chegar, o composer só recebe o foco quando ela
+  fecha (BUG-033).
 - Resultados agrupados por tipo (Canais, Pessoas, Ações) com navegação por setas.
 - Cada item mostra o atalho equivalente, quando existe — a paleta ensina os atalhos.
 - Atalhos não disparam dentro de campo de texto, exceto os explicitamente previstos.

@@ -15,7 +15,10 @@ import { SlashCommandsService } from '../composer/slash-commands.service';
 import { CommandPalette } from './command-palette';
 
 describe('CommandPalette (OPS-E2E-B099)', () => {
+  const loadChannel = vi.fn();
+
   beforeEach(async () => {
+    loadChannel.mockReset();
     await TestBed.configureTestingModule({
       imports: [CommandPalette],
       providers: [
@@ -29,17 +32,19 @@ describe('CommandPalette (OPS-E2E-B099)', () => {
           provide: ChannelStore,
           useValue: {
             publicChannels: () => [{ id: 'ch-geral', name: 'geral' }],
-            peerCandidates: () => [],
+            peerCandidates: () => [
+              { userId: 'u-bob', displayName: 'Bob', email: 'bob@vibechat.local' },
+            ],
             workspaces: () => [{ id: 'ws-1', name: 'Acme', role: 'Member' }],
             activeWorkspace: () => ({ id: 'ws-1' }),
             selectChannel: vi.fn(),
-            openDirectMessage: vi.fn(),
+            openDirectMessage: vi.fn().mockResolvedValue({ id: 'dm-bob' }),
             prefillComposer: vi.fn(),
           },
         },
         {
           provide: MessageStore,
-          useValue: { loadChannel: vi.fn(), markActiveChannelRead: vi.fn() },
+          useValue: { loadChannel, markActiveChannelRead: vi.fn() },
         },
         {
           provide: SavedStore,
@@ -87,4 +92,27 @@ describe('CommandPalette (OPS-E2E-B099)', () => {
     expect(query).toBeTruthy();
     expect(document.activeElement).toBe(query);
   });
+
+  it.each(['channel:ch-geral', 'person:u-bob'])(
+    'holds the composer focus of %s while the palette is open again (BUG-033)',
+    async (itemId) => {
+      let historyArrives = (): void => undefined;
+      loadChannel.mockReturnValue(new Promise<void>((resolve) => (historyArrives = resolve)));
+      const fixture = TestBed.createComponent(CommandPalette);
+      const palette = TestBed.inject(CommandPaletteService);
+
+      palette.openPalette();
+      const choosing = fixture.componentInstance.run(itemId);
+      palette.openPalette();
+      historyArrives();
+      await choosing;
+
+      expect(loadChannel).toHaveBeenCalledTimes(1);
+      expect(palette.paletteOpen()).toBe(true);
+      expect(palette.composerFocusDue()).toBe(false);
+
+      palette.closePalette();
+      expect(palette.composerFocusDue()).toBe(true);
+    },
+  );
 });
