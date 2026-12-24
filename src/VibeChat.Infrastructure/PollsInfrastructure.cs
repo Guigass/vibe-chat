@@ -147,12 +147,17 @@ public sealed class PollWriter(
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{command.MessageId}:{command.ChannelId}:{question}:{string.Join('|', options)}:{command.AllowMultiple}:{command.Anonymous}:{command.ClosesAt:O}")));
-        var existing = await idempotencyStore.FindAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
+        var existing = await idempotencyStore.ClaimAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
         if (existing is not null)
         {
             var idempotentResult = JsonSerializer.Deserialize<MessageSendResult>(existing.ResultJson)!;
             return idempotentResult with { Idempotent = true };
         }
+
+        var authorName = await dbContext.UserProfiles.AsNoTracking()
+            .Where(x => x.Id == command.UserId)
+            .Select(x => x.DisplayName)
+            .FirstOrDefaultAsync(cancellationToken) ?? command.UserId.Value.ToString();
 
         var sequence = await sequences.NextAsync(command.TenantId, command.ChannelId, cancellationToken);
         var now = clock.UtcNow;
@@ -192,11 +197,6 @@ public sealed class PollWriter(
         dbContext.PollOptions.AddRange(optionEntities);
 
         var result = new MessageSendResult(message.Id, message.Sequence, message.CreatedAt, false);
-        var authorName = await dbContext.UserProfiles.AsNoTracking()
-            .Where(x => x.Id == command.UserId)
-            .Select(x => x.DisplayName)
-            .FirstOrDefaultAsync(cancellationToken) ?? command.UserId.Value.ToString();
-
         var snapshot = PollAggregator.Build(
             poll,
             optionEntities,

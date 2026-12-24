@@ -27,6 +27,7 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-037 | Envio / mensagens | Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500 | Alta       | **Done** — PR #258 |
 | BUG-035 | Timeline / anexos | Mensagem movida chega sem os anexos no canal de destino até recarregar a página | Média      | **Done** — PR #257 |
 | BUG-034 | Timeline / anexos | Miniatura do anexo não aparece para quem recebe até recarregar a página | Média      | **Done** — PR #255 |
 | BUG-033 | Paleta / composer | Paleta reaberta antes do histórico perde o foco para o campo de mensagem | Média      | **Done** — PR #254 |
@@ -56,6 +57,41 @@ Regras do registro:
 | BUG-018 | Timeline / scroll | Scroll não fica colado no fim ao enviar/receber (às vezes)           | Média      | Done                                         |
 
 ## Detalhamento
+
+### BUG-037 — Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500
+
+- Status: **Done** — PR #258. O `seq` agora é tomado com a linha da conversa travada no
+  banco até o commit: quem chega junto espera a vez, e todas as mensagens são aceitas, com
+  números seguidos. Vale para envio, encaminhamento, movimentação, enquete, mensagem de
+  sistema, importação e backup. Dois pedidos simultâneos com a mesma chave de idempotência
+  recebem a mesma mensagem. O que demora saiu do trecho travado. Coberto por testes de
+  integração e de RLS.
+- Severidade: **Alta**. A mensagem não é enviada: fica marcada como falha, e a pessoa
+  precisa reenviar à mão. Ninguém fez nada de errado, e quanto mais movimentada a conversa,
+  mais acontece. Não é **Média**: enviar mensagem é a tarefa principal do produto.
+- Observado em: 2026-12-24, teste de integração em contêiner (API em memória, Postgres
+  real), `main` em `ca02dc6f`, um canal e cada envio de uma pessoa diferente. Esperado:
+  todos aceitos. Observado: em pares simultâneos, 9 de 24 envios recusados; em grupos de
+  5, 39 de 60; em grupos de 20, 197 de 240. Em ritmo de conversa, 7 de 61 a 5 mensagens
+  por segundo e 120 de 234 a 20 por segundo. Todas as recusas são `23505` em
+  `IX_messages_ConversationId_Sequence`. Tempos antes e depois em
+  [performance-escalabilidade.md](../architecture/performance-escalabilidade.md#envios-simultâneos-na-mesma-conversa).
+- Causa: `ConversationSequenceStore.NextAsync` lia `LastSequence`, somava 1 em memória e só
+  gravava no `SaveChanges` do fim do envio. Duas transações que se cruzavam na conversa
+  calculavam o mesmo `seq`, e a segunda violava o índice único. A chave de idempotência
+  tinha a mesma corrida: consultada no começo, gravada no fim.
+- Arquivos: `src/VibeChat.Infrastructure/Persistence/ConversationSequenceStore.cs`,
+  `EfStores.cs` (`ClaimAsync`), `src/VibeChat.Infrastructure/Messaging/MessageWriter.cs`,
+  `MessageHistoryCommands.cs`, `src/VibeChat.Infrastructure/PollsInfrastructure.cs`,
+  `Import/ImportPublisher.cs`, `Administration/ChatBackupService.cs`,
+  `Integrations/AutomationService.cs` e os endpoints de envio em `apps/api`.
+- Resultado esperado: envios simultâneos na mesma conversa (canal, DM, grupo, thread,
+  tópico, conversa nova, encaminhamento) são aceitos, com `seq` contínuo e sem repetição.
+  Regras em [contratos.md](../architecture/contratos.md#geração-do-seq).
+- Risk class: R2.
+- Owner automático: Messaging (C).
+- Critério de resolução: os testes de `ConversationSequenceIntegrationTests` passam e falham
+  sem a correção; o tempo do envio fora de disputa não piora; finding `Done`.
 
 ### BUG-035 — Mensagem movida chega sem os anexos no canal de destino
 

@@ -151,17 +151,16 @@ public static class MessageHistoryCommands
 
         Message? destinationRoot = null;
         MessageThread? destinationThread = null;
+        var copies = new List<(Message Piece, Message Copy, List<Attachment> Files)>(moving.Length);
         foreach (var piece in moving)
         {
             var isReply = destinationRoot is not null && piece.Id != root.Id && normalizedScope == MessageHistoryPolicies.ScopeThread;
             var conversationId = isReply ? new ChannelId(destinationThread!.Id) : destinationChannel.Id;
-            var sequence = await sequences.NextAsync(source.TenantId, conversationId, ct);
             var copy = new Message
             {
                 Id = new MessageId(Guid.NewGuid()),
                 TenantId = piece.TenantId,
                 ConversationId = conversationId,
-                Sequence = sequence,
                 AuthorId = piece.AuthorId,
                 Body = piece.Body,
                 ThreadId = isReply ? destinationThread!.Id : null,
@@ -189,6 +188,15 @@ public static class MessageHistoryCommands
             }
 
             destinationRoot ??= copy;
+            copies.Add((piece, copy, files));
+        }
+
+        // Numbered only after every read above: the destination stays locked from here to the commit (BUG-037).
+        await sequences.LockAsync(source.TenantId, copies.Select(x => x.Copy.ConversationId).ToArray(), ct);
+        foreach (var (piece, copy, files) in copies)
+        {
+            var isReply = copy.ConversationId != destinationChannel.Id;
+            copy.Sequence = await sequences.NextAsync(source.TenantId, copy.ConversationId, ct);
             piece.MovedToMessageId = copy.Id;
             piece.MovedToChannelId = destinationChannel.Id;
             if (tombstone)

@@ -282,7 +282,34 @@ internal static class GroupDmEndpoints
             return TypedResults.NotFound();
         }
 
-        await messages.SendAsync(
+        var membership = await db.ChannelMembers
+            .FirstOrDefaultAsync(m => m.ChannelId == channel.Id && m.UserId == profile.Id, ct);
+        if (membership is null)
+        {
+            return TypedResults.NoContent();
+        }
+
+        var remaining = await db.ChannelMembers
+            .Where(m => m.ChannelId == channel.Id && m.UserId != profile.Id)
+            .Select(m => m.UserId.Value)
+            .ToListAsync(ct);
+        channel.ParticipantSetKey = remaining.Count == 0
+            ? $"gdm:{channel.Id.Value:N}"
+            : await UniqueSetKeyAsync(db, channel, remaining, ct);
+
+        // Channel row first and conversation last, like AddParticipants: in the opposite order the two can
+        // deadlock. SignalR also goes before the send, which locks the conversation (BUG-037).
+        await db.SaveChangesAsync(ct);
+        foreach (var connectionId in await presence.GetConnectionIdsAsync(channel.TenantId, profile.Id, ct))
+        {
+            await hub.Groups.RemoveFromGroupAsync(
+                connectionId,
+                ChatHub.ChannelGroup(channel.TenantId, channel.Id),
+                ct);
+        }
+
+        // Still a member here, or the farewell would be refused.
+        var farewell = await messages.SendAsync(
             new SendMessageCommand(
                 channel.TenantId,
                 profile.Id,
@@ -293,38 +320,9 @@ internal static class GroupDmEndpoints
                 null,
                 null),
             ct);
-
-        var membership = await db.ChannelMembers
-            .FirstOrDefaultAsync(m => m.ChannelId == channel.Id && m.UserId == profile.Id, ct);
-        if (membership is null)
-        {
-            return TypedResults.NoContent();
-        }
-
-        var leaveSeq = await db.Messages.AsNoTracking()
-            .Where(m => m.ConversationId == channel.Id)
-            .Select(m => (long?)m.Sequence)
-            .MaxAsync(ct) ?? 0;
         membership.LeftAt = clock.UtcNow;
-        membership.LeftSeq = leaveSeq;
-
-        var remaining = await db.ChannelMembers
-            .Where(m => m.ChannelId == channel.Id && m.UserId != profile.Id)
-            .Select(m => m.UserId.Value)
-            .ToListAsync(ct);
-        channel.ParticipantSetKey = remaining.Count == 0
-            ? $"gdm:{channel.Id.Value:N}"
-            : await UniqueSetKeyAsync(db, channel, remaining, ct);
-
+        membership.LeftSeq = farewell.Sequence;
         await db.SaveChangesAsync(ct);
-
-        foreach (var connectionId in await presence.GetConnectionIdsAsync(channel.TenantId, profile.Id, ct))
-        {
-            await hub.Groups.RemoveFromGroupAsync(
-                connectionId,
-                ChatHub.ChannelGroup(channel.TenantId, channel.Id),
-                ct);
-        }
 
         return TypedResults.NoContent();
     }

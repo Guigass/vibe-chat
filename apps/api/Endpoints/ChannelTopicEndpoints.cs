@@ -637,6 +637,11 @@ internal static class ChannelTopicEndpoints
             return Results.StatusCode(StatusCodes.Status429TooManyRequests);
         }
 
+        // Read before the send, which locks the topic until the request ends (BUG-037).
+        var author = await db.UserProfiles.AsNoTracking()
+            .Where(x => x.Id == loaded.ProfileId)
+            .Select(x => x.DisplayName)
+            .FirstOrDefaultAsync(ct) ?? loaded.ProfileId.Value.ToString();
         try
         {
             var result = await writer.SendAsync(new SendMessageCommand(
@@ -650,10 +655,6 @@ internal static class ChannelTopicEndpoints
                 null,
                 null,
                 TopicId: topicId), ct);
-            var author = await db.UserProfiles.AsNoTracking()
-                .Where(x => x.Id == loaded.ProfileId)
-                .Select(x => x.DisplayName)
-                .FirstOrDefaultAsync(ct) ?? loaded.ProfileId.Value.ToString();
             return Results.Accepted(
                 $"/api/v1/topics/{topicId}/messages?after={result.Sequence - 1}",
                 new TopicMessageResponse(result.MessageId.Value, topicId, loaded.Channel.Id.Value, result.Sequence, loaded.ProfileId.Value, author, body, result.CreatedAt));

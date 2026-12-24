@@ -124,6 +124,13 @@ public sealed record IdempotencyRecord(
 public interface IIdempotencyStore
 {
     Task<IdempotencyRecord?> FindAsync(TenantId tenantId, string key, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reserves the key until the open transaction ends, then looks it up. A second request with the same key
+    /// waits for the first and gets its record, where <see cref="FindAsync"/> would let both through.
+    /// </summary>
+    Task<IdempotencyRecord?> ClaimAsync(TenantId tenantId, string key, CancellationToken cancellationToken);
+
     Task StoreAsync(IdempotencyRecord record, CancellationToken cancellationToken);
 }
 

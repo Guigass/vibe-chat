@@ -144,6 +144,7 @@ internal static class MessagingEndpoints
                 return Results.BadRequest(new { error = VibeChat.Messaging.E2eeErrors.CapabilityUnavailable });
             }
 
+            var canVote = await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Message.Send, ct);
             try
             {
                 var result = await polls.CreateAsync(new CreatePollCommand(
@@ -158,7 +159,6 @@ internal static class MessagingEndpoints
                     request.Anonymous,
                     request.ClosesAt), ct);
 
-                var canVote = await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Message.Send, ct);
                 var poll = await PollQuery.LoadAsync(db, result.MessageId, profile.Id, includeVoters: true, canVote, ct);
                 return Results.Accepted(
                     $"/api/v1/channels/{channel.Id.Value}/messages?after={result.Sequence - 1}",
@@ -680,6 +680,18 @@ internal static class MessagingEndpoints
                 return Results.BadRequest(new { error = "TooManyAttachments", max = maxAttachments });
             }
 
+            // Whatever the response needs is read here when it can be: the send locks the conversation until the
+            // request ends (BUG-037).
+            var replyToId = request.ReplyToMessageId is Guid rid ? new MessageId(rid) : (MessageId?)null;
+            var replyToById = await LoadReplyToByIdsAsync(db, [replyToId], ct);
+            replyToById.TryGetValue(request.ReplyToMessageId ?? Guid.Empty, out var replyTo);
+            var isAnnouncement = channel.Type == ChannelType.Announcement;
+            var canAcknowledge = isAnnouncement
+                && await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Announcement.Acknowledge, ct);
+            var canViewReport = isAnnouncement
+                && (await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Announcement.Publish, ct)
+                    || await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Workspace.Admin, ct));
+
             try
             {
                 var result = await writer.SendAsync(new SendMessageCommand(
@@ -689,38 +701,19 @@ internal static class MessagingEndpoints
                     new MessageId(request.MessageId),
                     request.IdempotencyKey,
                     normalizedBody,
-                    request.ReplyToMessageId is null ? null : new MessageId(request.ReplyToMessageId.Value),
+                    replyToId,
                     request.ThreadId,
                     request.AttachmentIds,
                     RequiresAcknowledgement: request.RequiresAcknowledgement,
                     AcknowledgeBy: request.AcknowledgeBy), ct);
 
-                var attachments = await db.Attachments.AsNoTracking()
-                    .Where(x => x.MessageId == result.MessageId)
-                    .OrderBy(x => x.CreatedAt)
-                    .Select(x => new AttachmentResponse(
-                        x.Id,
-                        x.FileName,
-                        x.ContentType,
-                        x.SizeBytes,
-                        x.Status.ToString(),
-                        x.Kind.ToString(),
-                        x.DurationMs,
-                        x.Waveform,
-                        x.ThumbnailStatus != null ? x.ThumbnailStatus.ToString() : null,
-                        x.Width,
-                        x.Height,
-                        x.PageCount))
-                    .ToArrayAsync(ct);
-
-                var replyToId = request.ReplyToMessageId is Guid rid ? new MessageId(rid) : (MessageId?)null;
-                var replyToById = await LoadReplyToByIdsAsync(db, [replyToId], ct);
-                replyToById.TryGetValue(request.ReplyToMessageId ?? Guid.Empty, out var replyTo);
-                var canAcknowledge = await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Announcement.Acknowledge, ct);
-                var canViewReport = await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Announcement.Publish, ct)
-                    || await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Workspace.Admin, ct);
-                var announcement = await AnnouncementQuery.LoadAsync(
-                    db, result.MessageId, profile.Id, canAcknowledge, canViewReport, clock.UtcNow, ct);
+                var attachments = hasAttachments
+                    ? await LoadSentAttachmentsAsync(db, channel.Id, result.MessageId, ct)
+                    : [];
+                var announcement = isAnnouncement
+                    ? await AnnouncementQuery.LoadAsync(
+                        db, result.MessageId, profile.Id, canAcknowledge, canViewReport, clock.UtcNow, ct)
+                    : null;
 
                 return Results.Accepted(
                     $"/api/v1/channels/{channel.Id.Value}/messages?after={result.Sequence - 1}",
@@ -862,14 +855,12 @@ internal static class MessagingEndpoints
                     normalizedComment), ct);
 
                 var messageIds = result.Messages.Select(x => x.MessageId).ToArray();
-                var messageIdGuids = messageIds.Select(x => x.Value).ToHashSet();
-                var attachmentCandidates = await db.Attachments.AsNoTracking()
-                    .Where(x => x.MessageId != null)
+                var createdIds = messageIds.Select(x => (MessageId?)x).ToArray();
+                var targetIds = result.Messages.Select(x => x.ChannelId).ToArray();
+                var attachments = await db.Attachments.AsNoTracking()
+                    .Where(x => targetIds.Contains(x.ChannelId) && createdIds.Contains(x.MessageId))
                     .OrderBy(x => x.CreatedAt)
                     .ToArrayAsync(ct);
-                var attachments = attachmentCandidates
-                    .Where(x => x.MessageId is { } mid && messageIdGuids.Contains(mid.Value))
-                    .ToArray();
                 var attachmentsByMessage = attachments
                     .GroupBy(x => x.MessageId!.Value.Value)
                     .ToDictionary(
