@@ -22,9 +22,10 @@ confirmados aqui sem alteração. Amostra de lab:
 sai no worker, nunca no pedido. IA, miniatura e preview ficam fora desse
 caminho. History pagina por `seq` com os índices `(ConversationId, Sequence)`
 e `(TenantId, ConversationId, CreatedAt)`. O worker lê no máximo 20 linhas
-pendentes (`ProcessedAt`, `OccurredAt`). Os anexos prontos vão antes, num lote
-próprio de até 5: gerar miniatura é lento e não ocupa a página das mensagens.
-Upload devolve URL pré-assinada; o byte não passa por `SendMessage`.
+pendentes (`ProcessedAt`, `OccurredAt`). Os anexos prontos vão antes, até 5 por
+ciclo e cada um na própria transação: gerar miniatura é lento, e quem envia o
+arquivo espera a transação que o travou. Upload devolve URL pré-assinada; o byte
+não passa por `SendMessage`.
 
 ## Como a instalação cresce
 

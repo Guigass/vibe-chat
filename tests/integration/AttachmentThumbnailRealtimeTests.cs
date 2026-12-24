@@ -34,28 +34,40 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
         trailer<</Root 1 0 R>>
         """);
 
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     private RecordingPublisher _heard = null!;
+    private Func<string, Task> _beforeStoring = _ => Task.CompletedTask;
     private WebApplicationFactory<Program> _host = null!;
     private HttpClient _alice = null!;
     private IAsyncDisposable _collectionHold = null!;
 
-    // The collection host shares this database: held, only the recording host publishes.
+    // Only the tests take from the queue: the collection host, which shares this database, is
+    // held, and the recording host has no dispatcher.
     public async Task InitializeAsync()
     {
-        _collectionHold = await HoldAsync(factory);
         _heard = new RecordingPublisher(async id =>
             (await _alice.GetAsync($"{Channel}/attachments/{id}/thumbnail")).StatusCode);
-        _host = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services => services.AddScoped<IChatPublisher>(_ => _heard)));
+        _host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.Remove(services.Single(x => x.ImplementationType == typeof(OutboxDispatcher)));
+            services.AddScoped<IChatPublisher>(_ => _heard);
+            services.AddScoped<IObjectStorage>(provider => new WatchedStorage(
+                ActivatorUtilities.CreateInstance<MinioObjectStorage>(provider),
+                key => _beforeStoring(key)));
+        }));
         _alice = _host.CreateClient();
         _alice.DefaultRequestHeaders.Add("X-Dev-User", "alice");
+        // Last here and first to go: a hold that leaks stops the whole collection.
+        _collectionHold = await factory.Services.GetRequiredService<OutboxProcessor>()
+            .HoldBatchAsync(CancellationToken.None);
     }
 
     public async Task DisposeAsync()
     {
+        await _collectionHold.DisposeAsync();
         _alice.Dispose();
         await _host.DisposeAsync();
-        await _collectionHold.DisposeAsync();
     }
 
     /// <summary>When the thumbnail gets ready, seen from the message that carries the file.</summary>
@@ -76,23 +88,22 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
     public async Task Whoever_receives_the_message_ends_with_the_thumbnail(bool inThread, Ready ready)
     {
         var path = inThread ? await OpenThreadAsync() : Channel;
-        var hold = await HoldAsync(_host);
         var attachmentId = await UploadPdfAsync();
         if (ready == Ready.BeforeSend)
         {
-            await DrainAsync(hold);
+            await DrainAsync();
         }
 
         await SendAsync(path, attachmentId);
         if (ready == Ready.AfterEvent)
         {
             await SetAttemptsAsync(attachmentId, 20);
-            await DrainAsync(hold);
+            await DrainAsync();
             _heard.About(attachmentId).Single().State.ThumbnailStatus.Should().Be("Pending");
             await SetAttemptsAsync(attachmentId, 0);
         }
 
-        await DrainAsync(hold);
+        await DrainAsync();
 
         ShouldEndReady(attachmentId);
         _heard.About(attachmentId)[^1].Event.Should()
@@ -104,18 +115,17 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
     [InlineData(true)]
     public async Task Forwarded_pdf_ends_with_the_thumbnail_of_the_original(bool readyBeforeForward)
     {
-        var hold = await HoldAsync(_host);
         var attachmentId = await UploadPdfAsync();
         var source = await SendAsync(Channel, attachmentId);
         if (readyBeforeForward)
         {
-            await DrainAsync(hold);
+            await DrainAsync();
         }
 
         var forwarded = await PostAsync<ForwardDto>(
             $"/api/v1/workspaces/{SeedData.DemoWorkspaceId.Value}/messages/{source.Id}/forward",
             new ForwardMessageRequest([SeedData.DemoChannelId.Value], "encaminhado", $"idem-{Guid.NewGuid():N}"));
-        await DrainAsync(hold);
+        await DrainAsync();
 
         var copyId = forwarded.Messages.Single().Attachments!.Single().Id;
         ShouldEndReady(copyId);
@@ -132,7 +142,6 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
     [Fact]
     public async Task Message_with_more_files_than_a_thumbnail_batch_ends_with_every_thumbnail()
     {
-        var hold = await HoldAsync(_host);
         var ids = new List<Guid>();
         for (var i = 0; i < 7; i++)
         {
@@ -140,7 +149,7 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
         }
 
         await SendAsync(Channel, [.. ids]);
-        await DrainAsync(hold);
+        await DrainAsync();
 
         ids.ForEach(ShouldEndReady);
     }
@@ -148,27 +157,85 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
     [Fact]
     public async Task Thumbnail_is_kept_when_the_batch_ends_in_another_tenant()
     {
-        var hold = await HoldAsync(_host);
         var attachmentId = await UploadPdfAsync();
-        var other = new TenantId(Guid.NewGuid());
-        await using (var db = factory.CreateMigratorDbContext())
+        await EnqueueForAnotherTenantAsync();
+
+        await DrainAsync();
+
+        ShouldEndReady(attachmentId);
+    }
+
+    [Fact]
+    public async Task Sending_a_file_does_not_wait_for_the_thumbnail_of_another()
+    {
+        var first = await UploadPdfAsync();
+        var second = await UploadPdfAsync();
+        var atSecond = new TaskCompletionSource();
+        var goOn = new TaskCompletionSource();
+        BeforeStoring(second, () =>
         {
-            db.OutboxMessages.Add(new OutboxMessage
-            {
-                TenantId = other,
-                Type = "files.attachment.ready",
-                OccurredAt = DateTimeOffset.UtcNow.AddMinutes(1),
-                Payload = JsonSerializer.Serialize(new
-                {
-                    tenantId = other.Value,
-                    channelId = Guid.NewGuid(),
-                    attachmentId = Guid.NewGuid()
-                })
-            });
-            await db.SaveChangesAsync();
+            atSecond.TrySetResult();
+            return goOn.Task;
+        });
+
+        var drain = DrainAsync();
+        await atSecond.Task.WaitAsync(Patience);
+        try
+        {
+            await SendAsync(Channel, first, second).WaitAsync(Patience);
+        }
+        finally
+        {
+            goOn.SetResult();
+            await drain;
         }
 
-        await DrainAsync(hold);
+        ShouldEndReady(first);
+        ShouldEndReady(second);
+    }
+
+    [Fact]
+    public async Task Message_goes_out_when_the_storage_refuses_its_thumbnail()
+    {
+        await DrainAsync();
+        var refused = await UploadPdfAsync();
+        await EnqueueForAnotherTenantAsync();
+        await SendAsync(Channel, refused);
+        BeforeStoring(refused, () => Task.FromException(new IOException("No space left on device")));
+
+        await ProcessBatchAsync();
+
+        _heard.About(refused).Should().ContainSingle().Which.State.ThumbnailStatus.Should().Be("Pending");
+        await using var db = factory.CreateMigratorDbContext();
+        (await ThumbnailJob(db, refused).SingleAsync()).Attempts.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task File_removed_before_its_thumbnail_is_saved_holds_nothing_else()
+    {
+        await DrainAsync();
+        var removed = await UploadPdfAsync();
+        var kept = await UploadPdfAsync();
+        await SendAsync(Channel, removed, kept);
+        BeforeStoring(removed, async () =>
+        {
+            await using var db = factory.CreateMigratorDbContext();
+            await db.Attachments.IgnoreQueryFilters().Where(x => x.Id == removed).ExecuteDeleteAsync();
+        });
+
+        await ProcessBatchAsync();
+
+        ShouldEndReady(kept);
+        _heard.About(removed).Should().ContainSingle().Which.Event.Should().Be("MessageCreated");
+    }
+
+    [Fact]
+    public async Task File_with_the_longest_name_the_storage_takes_gets_its_thumbnail()
+    {
+        // 253 bytes. A storage on disk takes up to 255 in each part of the key.
+        var attachmentId = await UploadPdfAsync(new string('漢', 83) + ".pdf");
+
+        await DrainAsync();
 
         ShouldEndReady(attachmentId);
     }
@@ -185,11 +252,11 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
             .OnlyContain(x => x.Thumbnail == HttpStatusCode.OK, "the client asks for it as soon as it hears");
     }
 
-    private async Task<Guid> UploadPdfAsync()
+    private async Task<Guid> UploadPdfAsync(string fileName = "contrato.pdf")
     {
         var upload = await PostAsync<UploadDto>(
             $"{Channel}/attachments",
-            new { fileName = "contrato.pdf", contentType = "application/pdf", sizeBytes = OnePagePdf.Length });
+            new { fileName, contentType = "application/pdf", sizeBytes = OnePagePdf.Length });
         using var storage = new HttpClient();
         (await storage.PutAsync(upload.UploadUrl, new ByteArrayContent(OnePagePdf))).EnsureSuccessStatusCode();
         await PostAsync<IdDto>($"{Channel}/attachments/{upload.AttachmentId}/complete", new { });
@@ -218,26 +285,53 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
         return (await response.Content.ReadFromJsonAsync<T>(Json))!;
     }
 
-    private static Task<IAsyncDisposable> HoldAsync(WebApplicationFactory<Program> host) =>
-        host.Services.GetRequiredService<OutboxProcessor>().HoldBatchAsync(CancellationToken.None);
+    private Task<int> ProcessBatchAsync() =>
+        _host.Services.GetRequiredService<OutboxProcessor>().ProcessBatchAsync(CancellationToken.None);
 
-    private async Task DrainAsync(IAsyncDisposable hold)
+    private async Task DrainAsync()
     {
-        await hold.DisposeAsync();
-        var processor = _host.Services.GetRequiredService<OutboxProcessor>();
-        for (var i = 0; i < 80 && await processor.ProcessBatchAsync(CancellationToken.None) > 0; i++)
+        for (var i = 0; i < 80 && await ProcessBatchAsync() > 0; i++)
         {
         }
     }
+
+    /// <summary>Runs when the server is about to store the thumbnail of this file.</summary>
+    private void BeforeStoring(Guid attachmentId, Func<Task> action) =>
+        _beforeStoring = key => key.Contains($"{attachmentId:N}", StringComparison.Ordinal)
+            ? action()
+            : Task.CompletedTask;
 
     /// <summary>A row with no attempts left stays in the queue: the message goes out ahead of it.</summary>
     private async Task SetAttemptsAsync(Guid attachmentId, int attempts)
     {
         await using var db = factory.CreateMigratorDbContext();
-        var rows = await db.OutboxMessages.IgnoreQueryFilters()
-            .Where(x => x.Type == "files.attachment.ready" && x.Payload.Contains(attachmentId.ToString()))
+        var rows = await ThumbnailJob(db, attachmentId)
             .ExecuteUpdateAsync(x => x.SetProperty(row => row.Attempts, attempts));
         rows.Should().Be(1);
+    }
+
+    private static IQueryable<OutboxMessage> ThumbnailJob(VibeChatDbContext db, Guid attachmentId) =>
+        db.OutboxMessages.IgnoreQueryFilters()
+            .Where(x => x.Type == "files.attachment.ready" && x.Payload.Contains(attachmentId.ToString()));
+
+    /// <summary>The last thumbnail job in the queue, of a tenant that owns nothing here.</summary>
+    private async Task EnqueueForAnotherTenantAsync()
+    {
+        var other = new TenantId(Guid.NewGuid());
+        await using var db = factory.CreateMigratorDbContext();
+        db.OutboxMessages.Add(new OutboxMessage
+        {
+            TenantId = other,
+            Type = "files.attachment.ready",
+            OccurredAt = DateTimeOffset.UtcNow.AddMinutes(1),
+            Payload = JsonSerializer.Serialize(new
+            {
+                tenantId = other.Value,
+                channelId = Guid.NewGuid(),
+                attachmentId = Guid.NewGuid()
+            })
+        });
+        await db.SaveChangesAsync();
     }
 
     /// <summary>
@@ -275,6 +369,33 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
                     await askForThumbnail(attachmentId)));
             }
         }
+    }
+
+    /// <summary>The real storage, with a stop before it keeps what the server generates.</summary>
+    private sealed class WatchedStorage(IObjectStorage real, Func<string, Task> beforeStoring) : IObjectStorage
+    {
+        public async Task PutObjectAsync(string storageKey, Stream content, string contentType, CancellationToken cancellationToken)
+        {
+            await beforeStoring(storageKey);
+            await real.PutObjectAsync(storageKey, content, contentType, cancellationToken);
+        }
+
+        public Task<bool> IsHealthyAsync(CancellationToken cancellationToken) => real.IsHealthyAsync(cancellationToken);
+
+        public Task<PresignedUpload> CreateUploadUrlAsync(string storageKey, string contentType, TimeSpan ttl, CancellationToken cancellationToken) =>
+            real.CreateUploadUrlAsync(storageKey, contentType, ttl, cancellationToken);
+
+        public Task<PresignedDownload> CreateDownloadUrlAsync(string storageKey, string fileName, TimeSpan ttl, CancellationToken cancellationToken) =>
+            real.CreateDownloadUrlAsync(storageKey, fileName, ttl, cancellationToken);
+
+        public Task<ObjectStat?> StatObjectAsync(string storageKey, CancellationToken cancellationToken) =>
+            real.StatObjectAsync(storageKey, cancellationToken);
+
+        public Task DeleteObjectAsync(string storageKey, CancellationToken cancellationToken) =>
+            real.DeleteObjectAsync(storageKey, cancellationToken);
+
+        public Task<Stream?> GetObjectAsync(string storageKey, CancellationToken cancellationToken) =>
+            real.GetObjectAsync(storageKey, cancellationToken);
     }
 
     private sealed record Heard(Guid AttachmentId, string Event, StateDto State, HttpStatusCode Thumbnail);

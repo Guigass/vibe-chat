@@ -88,7 +88,9 @@ miniatura junto com o original — incluir no teste de purge.
 - Integration: quem recebe termina com a miniatura, pronta antes do envio, antes do evento
   ou depois dele; a cópia encaminhada também; e todo evento que diz `Ready` já encontra a
   miniatura no `GET`.
-- Integration: o lote que termina em outro tenant não perde a miniatura.
+- Integration: o lote que termina em outro tenant não perde a miniatura; o envio não espera
+  a miniatura de outro arquivo; e uma miniatura que falha não segura as outras nem as
+  mensagens.
 - Unit (web): `MessageCreated` e `AttachmentThumbnailReady` nas duas ordens, canal e thread.
 
 ## Riscos

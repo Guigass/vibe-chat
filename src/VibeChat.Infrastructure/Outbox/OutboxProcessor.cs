@@ -46,7 +46,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
        calar a fila inteira -- ver ClaimPendingAsync. */
     private const int MaxAttempts = 20;
 
-    // A large photo takes most of a second, and the messages wait for this batch.
+    // A large photo takes most of a second, and the messages wait for all of these.
     private const int ThumbnailsPerBatch = 5;
 
     // Hosted OutboxDispatcher and an explicit drain share this singleton.
@@ -60,15 +60,41 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         try
         {
             // BUG-034: clients ask for the thumbnail as soon as they hear that it is ready, and a
-            // batch commits only after its last row. So thumbnails commit first, in a batch of
-            // their own, and the next one announces them.
-            var thumbnails = await ProcessBatchCoreAsync(thumbnails: true, cancellationToken);
-            return thumbnails + await ProcessBatchCoreAsync(thumbnails: false, cancellationToken);
+            // batch commits only after its last row. So thumbnails commit first, and the messages
+            // batch announces them.
+            var thumbnails = await ProcessThumbnailsAsync(cancellationToken);
+            return thumbnails + await ProcessBatchCoreAsync(triedThumbnails: null, cancellationToken);
         }
         finally
         {
             _batchGate.Release();
         }
+    }
+
+    /// <summary>
+    /// One transaction for each: a saved thumbnail locks its attachment until the commit, and
+    /// sending that file waits for the lock. One that fails holds neither the others nor the
+    /// messages.
+    /// </summary>
+    private async Task<int> ProcessThumbnailsAsync(CancellationToken cancellationToken)
+    {
+        var tried = new List<Guid>();
+        for (var i = 0; i < ThumbnailsPerBatch; i++)
+        {
+            try
+            {
+                if (await ProcessBatchCoreAsync(tried, cancellationToken) == 0)
+                {
+                    break;
+                }
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Thumbnail could not be saved; it stays in the outbox");
+            }
+        }
+
+        return tried.Count;
     }
 
     /// <summary>
@@ -98,7 +124,11 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         }
     }
 
-    private async Task<int> ProcessBatchCoreAsync(bool thumbnails, CancellationToken cancellationToken)
+    /// <summary>
+    /// Without a list, takes a page of everything but thumbnails. With one, takes the next
+    /// thumbnail that is not in it.
+    /// </summary>
+    private async Task<int> ProcessBatchCoreAsync(List<Guid>? triedThumbnails, CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<VibeChatDbContext>();
@@ -113,7 +143,8 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         tenant.SetJobRole("outbox");
         await RlsSession.EnsureAppliedAsync(dbContext, tenant, cancellationToken);
 
-        var messages = await ClaimPendingAsync(dbContext, thumbnails, cancellationToken);
+        var messages = await ClaimPendingAsync(dbContext, triedThumbnails, cancellationToken);
+        triedThumbnails?.AddRange(messages.Select(x => x.Id));
 
         foreach (var outbox in messages)
         {
@@ -582,7 +613,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await RlsSession.CommitAsync(dbContext, cancellationToken);
-        if (!thumbnails && !SiemTestDoubles.PauseBackgroundDrain)
+        if (triedThumbnails is null && !SiemTestDoubles.PauseBackgroundDrain)
         {
             try
             {
@@ -601,7 +632,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
 
     private static async Task<OutboxMessage[]> ClaimPendingAsync(
         VibeChatDbContext dbContext,
-        bool thumbnails,
+        List<Guid>? triedThumbnails,
         CancellationToken cancellationToken)
     {
         var ids = new List<Guid>(20);
@@ -616,6 +647,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                 WHERE "ProcessedAt" IS NULL
                   AND "Attempts" < @maxAttempts
                   AND ("Type" = 'files.attachment.ready') = @thumbnails
+                  AND "Id" <> ALL (@tried)
                 ORDER BY "OccurredAt"
                 LIMIT @limit
                 FOR UPDATE SKIP LOCKED
@@ -631,11 +663,15 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             command.Parameters.Add(limite);
             var type = command.CreateParameter();
             type.ParameterName = "thumbnails";
-            type.Value = thumbnails;
+            type.Value = triedThumbnails is not null;
             command.Parameters.Add(type);
+            var tried = command.CreateParameter();
+            tried.ParameterName = "tried";
+            tried.Value = triedThumbnails?.ToArray() ?? [];
+            command.Parameters.Add(tried);
             var size = command.CreateParameter();
             size.ParameterName = "limit";
-            size.Value = thumbnails ? ThumbnailsPerBatch : 20;
+            size.Value = triedThumbnails is null ? 20 : 1;
             command.Parameters.Add(size);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
@@ -756,9 +792,6 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                     thumbnailKey = attachment.ThumbnailKey
                 })
             });
-            // Now, while the session is on this tenant: after a row of another one, RLS hides the
-            // attachment and the whole batch is undone.
-            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         outbox.ProcessedAt = now;

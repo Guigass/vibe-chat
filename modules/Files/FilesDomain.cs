@@ -175,9 +175,12 @@ public static class AttachmentPolicies
 
     /// <summary>
     /// Rows that share an original (B-085) share its thumbnail, so the purge (B-047) finds both
-    /// from the last row. The whole key counts: imports and backups keep many files per folder.
+    /// from the last row. A folder of its own keeps the name as it is: imports and backups have
+    /// many files side by side, and a longer name may not fit in the storage. No upload is called
+    /// <c>_thumb</c>, because <see cref="SanitizeFileName"/> removes the leading underscore.
     /// </summary>
-    public static string BuildThumbnailKey(string storageKey) => $"{storageKey}.{ThumbnailFileName}";
+    public static string BuildThumbnailKey(string storageKey) =>
+        storageKey.Insert(storageKey.LastIndexOf('/') + 1, "_thumb/");
 
     public static bool IsThumbnailEligible(string contentType)
     {

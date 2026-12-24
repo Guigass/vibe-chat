@@ -846,8 +846,8 @@ nulo e não enfileira scan.
 Metadados prontos / vírus scan ok (quando a flag de scan está ligada, só depois
 de `Clean` ou release). No caminho sem scan, o `complete` segue direto. Anexos
 `image/*` e `application/pdf` entram com `thumbnailStatus=Pending`; o worker
-gera a miniatura no processamento deste outbox (nunca no hot path do envio), num
-lote próprio de até 5 linhas que grava antes de o lote das mensagens começar.
+gera a miniatura no processamento deste outbox (nunca no hot path do envio), antes do
+lote das mensagens: até 5 por ciclo, cada uma na própria transação.
 Das imagens, só PNG, JPEG, WebP e GIF são decodificados; as outras terminam em
 `Failed`, assim como imagem acima de 8192 px de lado ou de 25 milhões de pixels, e
 página de PDF acima de 14.400 pontos de lado, o máximo do formato. A miniatura de
@@ -961,9 +961,10 @@ public interface IObjectStorage
 Campos de miniatura (B-090) em `files.attachments`: `ThumbnailKey`, `Width`,
 `Height`, `ThumbnailStatus` (`Pending`\|`Ready`\|`Failed`|null), `PageCount`
 (PDF). Scan (B-131): `ScanStatus`, `ScanEngine`, `ScanSignatureVersion`,
-`ScanReason`, `ScanAttempts`, `ScanRequestedAt`, `ScannedAt`. Miniatura WebP lado maior 640 px em
-`{StorageKey}.thumb.webp`: as linhas que compartilham o original compartilham a
-miniatura, e o purge apaga as duas com a última linha. As geradas antes do BUG-034
+`ScanReason`, `ScanAttempts`, `ScanRequestedAt`, `ScannedAt`. Miniatura WebP lado maior 640 px na
+pasta `_thumb/` ao lado do original, com o mesmo nome
+(`…/{attachmentId}/_thumb/{fileName}`): as linhas que compartilham o original compartilham
+a miniatura, e o purge apaga as duas com a última linha. As geradas antes do BUG-034
 continuam em `…/{attachmentId}/thumb.webp`; vale o `ThumbnailKey` gravado. Forward
 clona os campos de thumbnail junto com `StorageKey`.
 

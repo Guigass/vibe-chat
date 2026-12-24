@@ -58,15 +58,15 @@ Regras do registro:
 
 ### BUG-034 — Miniatura do anexo não aparece para quem recebe até recarregar
 
-- Status: **Done** — PR #255. As miniaturas saem num lote próprio do outbox, que grava
-  antes do lote das mensagens; o aviso vira uma linha do outbox, gravada junto com a
+- Status: **Done** — PR #255. O outbox grava as miniaturas antes do lote das mensagens,
+  cada uma na própria transação; o aviso vira uma linha do outbox, gravada junto com a
   miniatura. O `MessageCreated` leva a de cada anexo, lida na hora de publicar
   (`RefreshThumbnailsAsync` em `OutboxProcessor`). Na web, `KnownThumbnails` guarda o
   `AttachmentThumbnailReady` que chega antes da mensagem e completa as cópias que chegam
   sem resultado, no canal e na thread. A cópia encaminhada com a miniatura ainda
-  `Pending` ganha o próprio job, e a miniatura fica em `{StorageKey}.thumb.webp`, a mesma
-  para todas as cópias. Coberto por testes unitários na web e de integração na API, nas
-  duas ordens dos eventos.
+  `Pending` ganha o próprio job, e a miniatura fica na pasta `_thumb/` do original, a
+  mesma para todas as cópias. Coberto por testes unitários na web e de integração na API,
+  nas duas ordens dos eventos.
 - Severidade: **Média**. Quem recebe vê o cartão no lugar da página do PDF, ou baixa a
   imagem original inteira, mas abre o arquivo. Não é **Alta**: o único caso que impede
   abrir é o da cópia encaminhada antes de a miniatura do original ficar pronta, coisa
@@ -98,7 +98,11 @@ Regras do registro:
   `thread.store.ts` e `chat-hub-payload.ts`.
 - Resultado esperado: a miniatura aparece sem recarregar, na ordem que for, no canal, na
   thread e no encaminhamento, e o autor mantém o número de páginas.
-- Fora da correção: cópias que já estavam presas em `Pending` no banco continuam assim.
+- Fora da correção:
+  - cópias que já estavam presas em `Pending` no banco continuam assim;
+  - com a varredura de malware ligada (vem desligada), o `AttachmentScanCompleted` também
+    chega antes da mensagem, que leva o `PendingScan` da hora do envio. Pela leitura da
+    web, quem recebe fica em "Verificando arquivo" até recarregar.
 - Risk class: R2.
 - Owner automático: Files (C) + Frontend (D).
 - Critério de resolução: com duas sessões abertas, quem recebe vê a miniatura do PDF e
