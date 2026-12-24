@@ -4,6 +4,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 using VibeChat.Administration;
 using VibeChat.Audit;
 using VibeChat.BuildingBlocks;
@@ -773,13 +774,9 @@ public sealed class MessageFlowIntegrationTests(VibeChatApiFactory factory)
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Dev-User", "alice");
 
-        byte[] pngBytes;
-        using (var image = new SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(80, 40))
-        using (var ms = new MemoryStream())
-        {
-            image.Save(ms, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
-            pngBytes = ms.ToArray();
-        }
+        using var image = new SKBitmap(80, 40);
+        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+        var pngBytes = encoded.ToArray();
 
         var initiate = await client.PostAsJsonAsync(
             $"/api/v1/channels/{DemoChannelId}/attachments",
