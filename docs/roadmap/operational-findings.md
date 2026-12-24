@@ -428,10 +428,11 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   - A página do PDF é desenhada direto no tamanho da miniatura. Antes era desenhada a
     300 DPI e reduzida.
 - Impacto: quem pode enviar anexo conseguia derrubar o worker. Em um contêiner de
-  1 GB, o GIF de 0,5 KB mata o processo. O `compose.yaml` não limita a memória do
-  worker, então ali o consumo só para no limite do host. O limite de 8192 px e 25
-  milhões de pixels existia, mas só valia depois de decodificar, e não havia limite
-  de quadros.
+  1 GB, o GIF de 0,5 KB mata o processo. A API também processa a fila do outbox e
+  gera miniaturas: no aplicativo completo, ela foi ao teto de 2 GB do contêiner. O
+  `compose.yaml` não limita a memória de nenhum dos dois, então ali o consumo só
+  para no limite do host. O limite de 8192 px e 25 milhões de pixels existia, mas só
+  valia depois de decodificar, e não havia limite de quadros.
 - Risk class: R2.
 - Owner automático: Security + Backend.
 - Critério de resolução:

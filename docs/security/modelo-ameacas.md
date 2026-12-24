@@ -44,7 +44,8 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
    imagem pequena em bytes e enorme em pixels, quadros ou texto comprimido. A
    miniatura confere formato e tamanho antes de decodificar, lê só o primeiro
    quadro e descarta os blocos de texto do PNG. Os decoders são nativos (C e C++),
-   dentro do SkiaSharp e do PDFtoImage: uma falha neles atinge o worker.
+   dentro do SkiaSharp e do PDFtoImage: uma falha neles atinge o worker e a API,
+   que também gera miniaturas.
    Com `Files:MalwareScan:Enabled` (B-131 / ADR-040, off por default) o download
    espera `Clean`; EICAR, MIME divergente e ZIP hostil vão para quarentena do
    tenant. Release exige `file.quarantine.manage` e audit. Scanner ausente não
