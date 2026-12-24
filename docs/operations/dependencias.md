@@ -11,11 +11,13 @@ Docker Compose. Sem auto-merge irrestrito e sem ferramenta proprietária.
   ecossistema; usar `1` ainda permitiria até seis PRs simultâneos e faria o
   Dependabot repor cada PR mesclado enquanto houvesse backlog.
 - A pausa vale apenas para PRs de version update. Alertas e updates de segurança
-  não dependem do YAML: ficam nas configurações do repositório no GitHub, e em
-  2026-12-24 os dois estavam **desligados**. Enquanto for assim, ninguém é avisado
-  de um advisory novo; o único sinal é o job `Dependency audit notes` do CI, que é
-  informativo e não reprova o PR. Ligar é decisão do dono do repositório. Alertas
-  críticos seguem a política de prioridade abaixo.
+  não dependem do YAML: ficam nas configurações do repositório no GitHub. Os
+  **alertas** estão ligados desde 2026-12-24, por decisão do dono. Os **updates de
+  segurança**, que abrem PR sozinhos, seguem desligados.
+- Os alertas cobrem npm, GitHub Actions e as dependências **diretas** de NuGet.
+  Para as transitivas de NuGet, o único sinal é o job `Dependency audit notes` do
+  CI, que é informativo e não reprova o PR. Para imagens Docker, vale a revisão
+  semanal descrita abaixo. Alertas críticos seguem a política de prioridade abaixo.
 - Ao concluir o roadmap e iniciar a rodada humana, reativar conscientemente os
   updates rotineiros, preferencialmente um ecossistema por vez, e manter os
   dias escalonados já registrados no YAML.
