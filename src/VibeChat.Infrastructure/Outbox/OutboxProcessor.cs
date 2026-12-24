@@ -444,7 +444,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                     _ => outbox.Type
                 };
 
-                if (outbox.Type == nameof(MessageCreatedEvent))
+                if (outbox.Type is nameof(MessageCreatedEvent) or nameof(MessageMovedEvent))
                 {
                     await RefreshThumbnailsAsync(dbContext, root, tenantId, channelId, cancellationToken);
                 }
@@ -709,8 +709,9 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     }
 
     /// <summary>
-    /// BUG-034: the payload is written when the message is sent, and AttachmentThumbnailReady may
-    /// go out before it. Publishes the state of now; the stored payload (webhooks, plugins) stays.
+    /// BUG-034: the payload is written when the message is sent or moved, and
+    /// AttachmentThumbnailReady may go out before it. Publishes the state of now; the stored
+    /// payload (webhooks, plugins) stays.
     /// </summary>
     private static async Task RefreshThumbnailsAsync(
         VibeChatDbContext dbContext,
