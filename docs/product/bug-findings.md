@@ -27,7 +27,7 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
-| BUG-037 | Envio / mensagens | Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500 | Alta       | **Done** — PR #NNN |
+| BUG-037 | Envio / mensagens | Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500 | Alta       | **Done** — PR #258 |
 | BUG-034 | Timeline / anexos | Miniatura do anexo não aparece para quem recebe até recarregar a página | Média      | **Done** — PR #255 |
 | BUG-033 | Paleta / composer | Paleta reaberta antes do histórico perde o foco para o campo de mensagem | Média      | **Done** — PR #254 |
 | BUG-032 | Shell / perfil    | Drawer de membro não fecha com Escape; o backdrop bloqueia a página  | Baixa      | **Done** — PR #245 |
@@ -59,7 +59,7 @@ Regras do registro:
 
 ### BUG-037 — Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500
 
-- Status: **Done** — PR #NNN. O `seq` agora é tomado com a linha da conversa travada no
+- Status: **Done** — PR #258. O `seq` agora é tomado com a linha da conversa travada no
   banco até o commit: quem chega junto espera a vez, e todas as mensagens são aceitas, com
   números seguidos. Vale para envio, encaminhamento, movimentação, enquete, mensagem de
   sistema, importação e backup. Dois pedidos simultâneos com a mesma chave de idempotência
