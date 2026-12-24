@@ -213,7 +213,7 @@ public static class AttachmentThumbnailCodec
         using var pixels = thumbnail.PeekPixels();
         using var webp = pixels.Encode(new SKWebpEncoderOptions(
             lossless ? SKWebpEncoderCompression.Lossless : SKWebpEncoderCompression.Lossy, WebpQuality));
-        return webp.ToArray();
+        return webp?.ToArray() ?? throw new InvalidOperationException("WebpEncodingFailed");
     }
 
     // Phones store the photo as the sensor saw it plus an EXIF orientation. The WebP carries no EXIF, so the

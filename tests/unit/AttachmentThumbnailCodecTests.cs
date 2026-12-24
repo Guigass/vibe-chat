@@ -198,8 +198,8 @@ public sealed class AttachmentThumbnailCodecTests
             "png" => Encode(picture, SKEncodedImageFormat.Png),
             "jpeg" => Encode(picture, SKEncodedImageFormat.Jpeg),
             "gif" => Convert.FromBase64String(AnimatedGif),
-            "lossy webp" => pixels.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossy, 90)).ToArray(),
-            _ => pixels.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, 90)).ToArray()
+            "lossy webp" => pixels.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossy, 90))!.ToArray(),
+            _ => pixels.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, 90))!.ToArray()
         };
 
         var result = Generate(image, "image/png");
