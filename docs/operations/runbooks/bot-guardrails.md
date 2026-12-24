@@ -7,22 +7,32 @@
 
 1. Ligue a flag. Sem política publicada, toda chamada de tool é negada
    (`NoPolicy`).
-2. Em **Guardrails de bots**, preencha as listas, simule e publique.
+2. Em **Guardrails de bots**, preencha as listas, simule e publique. Um bot sem
+   política própria usa a padrão do workspace: a tela mostra a versão herdada e
+   abre o rascunho com ela.
 3. Para escrita, ligue também `Features:BotToolWrites:Enabled`.
 
 ## Aprovar uma escrita
 
 A primeira chamada responde 403 `McpApprovalRequired` com `approvalRequestId`.
 Quem tem `ai.bot.approve` (Admin) vê tool, efeito, canal e argumentos redigidos e
-aprova ou recusa. Repita **a mesma chamada** com `approvalId`. Vale uma vez,
-inclusive quando a chamada remota falha ou a conexão cai: peça outra aprovação.
-Resposta 200 com `outputWithheld` quer dizer que a escrita **foi executada**; não
-repita.
-`BotApprovalMismatch` indica argumentos, alvo, schema ou política diferentes.
+aprova ou recusa. Aprovar não executa: repita **a mesma chamada** com
+`approvalId`, dentro do prazo. Quem perdeu o id repete a chamada sem ele: a
+resposta traz o mesmo pedido, com `approvalStatus`.
+
+Pela tela, numa janela só: em **Servidores MCP**, teste a chamada; siga **Abrir
+aprovações**, aprove e use **Voltar à chamada em espera**; teste de novo. A
+chamada fica só na memória da aba: recarregar a página apaga.
+
+A aprovação vale uma vez, inclusive quando a chamada remota falha ou a conexão
+cai: peça outra. Resposta 200 com `outputWithheld` quer dizer que a escrita **foi
+executada**; não repita. `BotApprovalMismatch` indica argumentos, alvo, schema ou
+política diferentes.
 
 ## Parar agora
 
-- Workspace ou bot: botão de interrupção na tela.
+- Workspace ou bot: botão de interrupção na tela. Ela avisa quando o que está
+  parado é o workspace inteiro ou a instalação, e não o bot escolhido.
 - Server ou tool: `POST …/kill-switches`
   `{ "kind": "server" | "tool", "serverId": "…", "toolName": "…", "active": true }`.
 - Instância: `Features__BotGuardrails__InstanceKill=true`. Tenant:

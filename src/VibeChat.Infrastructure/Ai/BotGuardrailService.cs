@@ -103,8 +103,7 @@ public sealed class BotGuardrailService(
             return Deny(BotGuardrailReasons.EvaluatorUnavailable);
         }
 
-        if (options.Value.InstanceKill
-            || options.Value.KilledTenantIds.Any(id => Guid.TryParse(id, out var parsed) && parsed == tenantId.Value))
+        if (OperatorStopped(tenantId))
         {
             return Deny(BotGuardrailReasons.Killed);
         }
@@ -161,6 +160,10 @@ public sealed class BotGuardrailService(
         return decision;
     }
 
+    private bool OperatorStopped(TenantId tenantId) =>
+        options.Value.InstanceKill
+        || options.Value.KilledTenantIds.Any(id => Guid.TryParse(id, out var parsed) && parsed == tenantId.Value);
+
     /// <summary>The bot's own policy wins; without one the workspace default applies.</summary>
     private static BotPolicy? EffectiveRow(IReadOnlyCollection<BotPolicy> rows, Guid botId) =>
         rows.FirstOrDefault(x => x.BotId == botId && x.CurrentVersion > 0)
@@ -192,15 +195,10 @@ public sealed class BotGuardrailService(
         CancellationToken ct)
     {
         var now = clock.UtcNow;
-        var pending = await db.BotApprovalRequests.FirstOrDefaultAsync(
-            x => x.WorkspaceId == workspace.Id && x.BotId == scope.BotId && x.ServerId == scope.ServerId
-                && x.ToolName == scope.ToolName && x.SchemaHash == scope.SchemaHash && x.PolicyVersion == scope.PolicyVersion
-                && x.TargetHash == scope.TargetHash && x.ArgumentsHash == scope.ArgumentsHash && x.RequestedBy == scope.RequestedBy
-                && x.Status == BotApprovalStatuses.Pending && x.ExpiresAt > now,
-            ct);
-        if (pending is not null)
+        var open = await OpenApprovalAsync(workspace, scope, now, ct);
+        if (open is not null)
         {
-            return pending;
+            return open;
         }
 
         var request = new BotApprovalRequest
@@ -228,6 +226,39 @@ public sealed class BotGuardrailService(
         return request;
     }
 
+    /// <summary>
+    /// The same call finds its own request again: approved and not used yet, or still pending. Only the id comes back;
+    /// running it still takes the call with that id. An approval that would be refused at execution is skipped,
+    /// otherwise the caller would be sent back to it until it expires.
+    /// </summary>
+    private async Task<BotApprovalRequest?> OpenApprovalAsync(
+        Workspace workspace, BotApprovalScope scope, DateTimeOffset now, CancellationToken ct)
+    {
+        var rows = await db.BotApprovalRequests.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace.Id && x.BotId == scope.BotId && x.ServerId == scope.ServerId
+                && x.ToolName == scope.ToolName && x.SchemaHash == scope.SchemaHash && x.Impact == scope.Impact
+                && x.PolicyVersion == scope.PolicyVersion && x.TargetHash == scope.TargetHash
+                && x.ArgumentsHash == scope.ArgumentsHash && x.RequestedBy == scope.RequestedBy && x.ExpiresAt > now
+                && (x.Status == BotApprovalStatuses.Pending || x.Status == BotApprovalStatuses.Approved))
+            .OrderByDescending(x => x.CreatedAt)
+            .ToListAsync(ct);
+        foreach (var row in rows.Where(x => x.Status == BotApprovalStatuses.Approved))
+        {
+            if (await ApproverStillHoldsAsync(workspace, row, ct))
+            {
+                return row;
+            }
+        }
+
+        return rows.FirstOrDefault(x => x.Status == BotApprovalStatuses.Pending);
+    }
+
+    /// <summary>The approver must still hold the capability and the scope when the call runs.</summary>
+    private async Task<bool> ApproverStillHoldsAsync(Workspace workspace, BotApprovalRequest row, CancellationToken ct) =>
+        row.DecidedBy is Guid approver
+        && await MayApproveAsync(workspace, new UserId(approver), ct)
+        && await InScopeAsync(workspace.Id, row.ChannelId, new UserId(approver), ct);
+
     public async Task<int> ApprovalTtlAsync(Workspace workspace, Guid botId, int policyVersion, CancellationToken ct)
     {
         var json = await (
@@ -250,17 +281,19 @@ public sealed class BotGuardrailService(
             return BotGuardrailErrors.ApprovalNotFound;
         }
 
-        if (row.Status != BotApprovalStatuses.Approved || row.DecidedBy is not Guid approver)
+        var now = clock.UtcNow;
+        if (row.Status != BotApprovalStatuses.Approved)
         {
+            // Nobody decided in time: "not pending yet" would keep the caller waiting for an answer that cannot come.
             return row.Status switch
             {
                 BotApprovalStatuses.Denied => BotGuardrailErrors.ApprovalRejected,
                 BotApprovalStatuses.Consumed => BotGuardrailErrors.ApprovalConsumed,
+                _ when row.ExpiresAt <= now => BotGuardrailErrors.ApprovalExpired,
                 _ => BotGuardrailErrors.ApprovalNotPending
             };
         }
 
-        var now = clock.UtcNow;
         if (row.ExpiresAt <= now)
         {
             return BotGuardrailErrors.ApprovalExpired;
@@ -273,9 +306,7 @@ public sealed class BotGuardrailService(
             return BotGuardrailErrors.ApprovalMismatch;
         }
 
-        // The approver must still hold the capability and the scope when the call runs.
-        if (!await MayApproveAsync(workspace, new UserId(approver), ct)
-            || !await InScopeAsync(workspace.Id, row.ChannelId, new UserId(approver), ct))
+        if (!await ApproverStillHoldsAsync(workspace, row, ct))
         {
             return BotGuardrailErrors.ApprovalOutOfScope;
         }
@@ -568,11 +599,20 @@ public sealed class BotGuardrailService(
                 .ToListAsync(ct);
         var current = versions.FirstOrDefault(x => x.VersionNumber == row!.CurrentVersion)
             ?? (row is null ? null : await VersionAsync(row.Id, row.CurrentVersion, ct));
+        // A bot without its own policy runs under the workspace default: the view says so instead of looking denied.
+        var effective = EffectiveRow(rows, botId);
+        var inherited = effective is null || effective.BotId == botId
+            ? null
+            : await VersionAsync(effective.Id, effective.CurrentVersion, ct);
         return new
         {
             botId,
             currentVersion = row?.CurrentVersion ?? 0,
             document = current is null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(current.DocumentJson),
+            inherited = inherited is null
+                ? null
+                : new { version = inherited.VersionNumber, document = JsonSerializer.Deserialize<JsonElement>(inherited.DocumentJson) },
+            operatorStopped = OperatorStopped(workspace.TenantId),
             versions = versions.Select(x => new { version = x.VersionNumber, publishedAt = x.PublishedAt }).ToArray(),
             kills = rows.FirstOrDefault(x => x.BotId == Guid.Empty)?.Kills ?? []
         };

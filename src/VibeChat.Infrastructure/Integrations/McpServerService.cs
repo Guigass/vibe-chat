@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VibeChat.AI;
-using VibeChat.AI;
 using VibeChat.Audit;
 using VibeChat.BuildingBlocks;
 using VibeChat.Integrations;
@@ -813,6 +812,7 @@ public sealed class McpServerService(
             error = McpErrors.ApprovalRequired,
             approvalRequired = true,
             approvalRequestId = request.Id,
+            approvalStatus = request.Status,
             toolName = tool.Name,
             impactClass = tool.ImpactClass,
             expiresAt = request.ExpiresAt

@@ -84,3 +84,8 @@ Aceite coberto por `tests/unit/BotGuardrailTests.cs`,
 `output` e `post_run` ficam prontos para o runtime de B-161 chamar; hoje o
 caminho executável é a tool MCP. O E2E deny→approve→execute é o teste de
 integração, pela API.
+
+Na tela, quem pede aprova e executa numa janela só: a chamada em espera fica na
+memória da aba entre **Servidores MCP** e **Guardrails de bots**. Toda recusa traz
+uma frase e o reason code. Um bot sem política própria mostra a que herda, e a
+interrupção do workspace ou do operador aparece em qualquer escopo.

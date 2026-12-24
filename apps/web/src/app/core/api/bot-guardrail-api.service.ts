@@ -31,6 +31,10 @@ export interface BotPolicyView {
   botId: string;
   currentVersion: number;
   document: BotPolicyDocument | null;
+  /** A politica padrao do workspace, quando e ela que vale para este bot. */
+  inherited: { version: number; document: BotPolicyDocument } | null;
+  /** Interrupcao da instancia ou do tenant: nao se liga nem desliga por aqui. */
+  operatorStopped: boolean;
   versions: { version: number; publishedAt: string }[];
   kills: string[];
 }
@@ -62,7 +66,7 @@ export interface BotApprovalView {
 
 export interface BotFinding {
   occurredAt: string;
-  detail: { reasonCode: string; gate: string; toolName?: string | null };
+  detail: { reasonCode: string; gate: string; botId: string; toolName?: string | null };
 }
 
 @Injectable({ providedIn: 'root' })

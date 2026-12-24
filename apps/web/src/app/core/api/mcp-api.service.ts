@@ -56,12 +56,31 @@ export interface McpDraft {
   resource: string;
 }
 
+export interface McpCallRequest {
+  botId: string;
+  serverId: string;
+  toolName: string;
+  arguments: Record<string, unknown>;
+  channelId: string;
+  classification: string;
+  approvalId?: string;
+}
+
 export interface McpCallResult {
   status?: string;
   text?: string;
   approvalRequired?: boolean;
   outputWithheld?: string;
   error?: string;
+}
+
+/** O corpo de uma chamada recusada. O id vem com o pedido novo, o pendente ou o que ja foi aprovado. */
+export interface McpCallRefusal {
+  error?: string;
+  approvalRequired?: boolean;
+  approvalRequestId?: string;
+  approvalStatus?: 'pending' | 'approved';
+  expiresAt?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -106,7 +125,7 @@ export class McpApiService extends HttpApiClient {
     return this.mutate(workspaceId, `${serverId}/grants`, body, key);
   }
 
-  call(workspaceId: string, body: { botId: string; serverId: string; toolName: string; arguments: Record<string, unknown>; channelId: string; classification: string; approvalId?: string }, key: string): Promise<McpCallResult> {
+  call(workspaceId: string, body: McpCallRequest, key: string): Promise<McpCallResult> {
     return this.request(`/api/v1/admin/integrations/mcp/workspaces/${workspaceId}/call`, {
       method: 'POST',
       headers: { 'Idempotency-Key': key },

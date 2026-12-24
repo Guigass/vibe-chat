@@ -78,6 +78,69 @@ public sealed class BotGuardrailIntegrationTests(VibeChatApiFactory factory)
     }
 
     [Fact]
+    public async Task The_same_call_finds_its_own_approval_and_still_needs_the_id_to_run()
+    {
+        var script = new WriteMcp();
+        using var host = Host(script);
+        using var admin = Client(host, "demo");
+        var ready = await ReadyAsync(admin, McpImpact.WriteReversible);
+        await PublishAsync(admin, ready.BotId, Document(), 0);
+
+        var asked = await AskAsync(admin, ready, 1);
+        asked.Status.Should().Be(BotApprovalStatuses.Pending);
+        (await DecideAsync(admin, asked.Id, true)).EnsureSuccessStatusCode();
+
+        // Whoever lost the id, by leaving the page to approve, gets it back by asking again.
+        (await AskAsync(admin, ready, 1)).Should().Be((asked.Id, BotApprovalStatuses.Approved));
+        (await AskAsync(admin, ready, 2)).Status.Should().Be(BotApprovalStatuses.Pending, "other arguments are another request");
+        script.ToolCalls.Should().Be(0, "an approval never runs a call that did not present it");
+
+        (await CallAsync(admin, ready, 1, asked.Id)).Status.Should().Be(HttpStatusCode.OK);
+        script.ToolCalls.Should().Be(1);
+        var next = await AskAsync(admin, ready, 1);
+        next.Status.Should().Be(BotApprovalStatuses.Pending, "a spent approval is not offered again");
+        next.Id.Should().NotBe(asked.Id);
+        script.ToolCalls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task An_approval_that_could_not_run_is_not_offered()
+    {
+        var script = new WriteMcp();
+        using var host = Host(script);
+        using var admin = Client(host, "demo");
+        var ready = await ReadyAsync(admin, McpImpact.WriteReversible);
+        await PublishAsync(admin, ready.BotId, Document(), 0);
+        await using var db = factory.CreateMigratorDbContext();
+        var member = await db.WorkspaceMembers.IgnoreQueryFilters()
+            .Where(x => x.WorkspaceId == SeedData.DemoWorkspaceId && x.Role == Role.Member)
+            .Select(x => x.UserId)
+            .FirstAsync();
+
+        // The approver is no longer allowed to approve.
+        var orphan = await ApprovedAsync(admin, ready, 1);
+        await ChangeAsync(db, orphan, row => row.DecidedBy = member.Value);
+        (await AskAsync(admin, ready, 1)).Id.Should().NotBe(orphan);
+
+        // Somebody else asked for it.
+        var foreign = await ApprovedAsync(admin, ready, 2);
+        await ChangeAsync(db, foreign, row => row.RequestedBy = member);
+        (await AskAsync(admin, ready, 2)).Id.Should().NotBe(foreign);
+
+        // The tool got another impact class after the request.
+        var lighter = await AskAsync(admin, ready, 3);
+        await JsonAsync(admin, $"{McpUrl()}/{ready.ServerId}/tools/{ready.ToolId}/approve", new { impactClass = McpImpact.WriteHighImpact });
+        (await AskAsync(admin, ready, 3)).Id.Should().NotBe(lighter.Id);
+
+        // Nobody decided in time: waiting for an answer would never end.
+        var forgotten = await AskAsync(admin, ready, 4);
+        await ChangeAsync(db, forgotten.Id, row => row.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1));
+        (await CallAsync(admin, ready, 4, forgotten.Id)).Body.Should().Contain(BotGuardrailErrors.ApprovalExpired);
+        (await AskAsync(admin, ready, 4)).Id.Should().NotBe(forgotten.Id);
+        script.ToolCalls.Should().Be(0);
+    }
+
+    [Fact]
     public async Task Revoked_grant_expiry_and_kill_switch_stop_an_approved_call()
     {
         var script = new WriteMcp();
@@ -266,6 +329,18 @@ public sealed class BotGuardrailIntegrationTests(VibeChatApiFactory factory)
             var inherited = await (await SendAsync(admin, $"{Root()}/policy/simulate", simulation)).Content.ReadAsStringAsync();
             inherited.Should().Contain("\"reasonCode\":\"Allowed\"");
 
+            // The view must not look like "everything denied" for a bot that runs under the default.
+            var view = await PolicyAsync(admin, ready.BotId);
+            view["currentVersion"]!.GetValue<int>().Should().Be(0);
+            view["document"].Should().BeNull();
+            view["inherited"]!["version"]!.GetValue<int>().Should().Be(1);
+            view["inherited"]!["document"]!["tools"]!["allow"]!.AsArray().Single()!.GetValue<string>().Should().Be("stock");
+            (await PolicyAsync(admin, Guid.Empty))["inherited"].Should().BeNull();
+            await PublishAsync(admin, ready.BotId, Document(), 0);
+            var own = await PolicyAsync(admin, ready.BotId);
+            own["currentVersion"]!.GetValue<int>().Should().Be(1);
+            own["inherited"].Should().BeNull();
+
             (await SendAsync(admin, $"{Root()}/kill-switches", new { kind = "bot", botId = ready.BotId, active = true })).EnsureSuccessStatusCode();
             var killed = await (await SendAsync(admin, $"{Root()}/policy/simulate", simulation)).Content.ReadAsStringAsync();
             killed.Should().Contain(BotGuardrailReasons.Killed);
@@ -278,6 +353,16 @@ public sealed class BotGuardrailIntegrationTests(VibeChatApiFactory factory)
             await db.BotPolicyVersions.IgnoreQueryFilters().Where(x => x.PolicyId == fallback.Id).ExecuteDeleteAsync();
             await db.SaveChangesAsync();
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_view_says_when_the_operator_stopped_every_bot(bool stopped)
+    {
+        using var host = Host(new WriteMcp(), instanceKill: stopped);
+        using var admin = Client(host, "demo");
+        (await PolicyAsync(admin, Guid.Empty))["operatorStopped"]!.GetValue<bool>().Should().Be(stopped);
     }
 
     private static object Document(int maxToolCalls = 5) => new
@@ -301,11 +386,29 @@ public sealed class BotGuardrailIntegrationTests(VibeChatApiFactory factory)
 
     private static async Task<Guid> ApprovedAsync(HttpClient admin, Ready ready, int quantity)
     {
-        var pending = await CallAsync(admin, ready, quantity);
-        var id = JsonNode.Parse(pending.Body)!["approvalRequestId"]!.GetValue<Guid>();
+        var (id, _) = await AskAsync(admin, ready, quantity);
         (await DecideAsync(admin, id, true)).EnsureSuccessStatusCode();
         return id;
     }
+
+    /// <summary>The call without an approval id: it is refused and says which request answers for it.</summary>
+    private static async Task<(Guid Id, string Status)> AskAsync(HttpClient admin, Ready ready, int quantity)
+    {
+        var (status, body) = await CallAsync(admin, ready, quantity);
+        status.Should().Be(HttpStatusCode.Forbidden, body);
+        body.Should().Contain(McpErrors.ApprovalRequired);
+        var answer = JsonNode.Parse(body)!;
+        return (answer["approvalRequestId"]!.GetValue<Guid>(), answer["approvalStatus"]!.GetValue<string>());
+    }
+
+    private static async Task ChangeAsync(VibeChatDbContext db, Guid approvalId, Action<BotApprovalRequest> change)
+    {
+        change(await db.BotApprovalRequests.IgnoreQueryFilters().SingleAsync(x => x.Id == approvalId));
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<JsonNode> PolicyAsync(HttpClient admin, Guid botId) =>
+        JsonNode.Parse(await admin.GetStringAsync($"{Root()}/policy?botId={botId}"))!;
 
     private static async Task<(HttpStatusCode Status, string Body)> CallAsync(HttpClient admin, Ready ready, int quantity, Guid? approvalId = null)
     {
@@ -357,7 +460,7 @@ public sealed class BotGuardrailIntegrationTests(VibeChatApiFactory factory)
         });
         var botId = bot["id"]!.GetValue<Guid>();
         var grant = await JsonAsync(admin, $"{McpUrl()}/{serverId}/grants", new { botId, toolId, classification = "internal", channelIds = new[] { Channel } });
-        return new Ready(serverId, botId, grant["id"]!.GetValue<Guid>());
+        return new Ready(serverId, toolId, botId, grant["id"]!.GetValue<Guid>());
     }
 
     private static async Task<JsonNode> JsonAsync(HttpClient client, string url, object body)
@@ -379,13 +482,14 @@ public sealed class BotGuardrailIntegrationTests(VibeChatApiFactory factory)
 
     private static string McpUrl() => $"/api/v1/admin/integrations/mcp/workspaces/{WorkspaceId}";
 
-    private WebApplicationFactory<Program> Host(IMcpTransport transport, bool guardrails = true, bool writes = true) =>
+    private WebApplicationFactory<Program> Host(IMcpTransport transport, bool guardrails = true, bool writes = true, bool instanceKill = false) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Features:Mcp:Enabled", "true");
             builder.UseSetting("Features:AiBots:Enabled", "true");
             builder.UseSetting("Features:BotToolWrites:Enabled", writes ? "true" : "false");
             builder.UseSetting("Features:BotGuardrails:Enabled", guardrails ? "true" : "false");
+            builder.UseSetting("Features:BotGuardrails:InstanceKill", instanceKill ? "true" : "false");
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IConnectorAddressLookup>(new PublicLookup());
@@ -400,7 +504,7 @@ public sealed class BotGuardrailIntegrationTests(VibeChatApiFactory factory)
         return client;
     }
 
-    private sealed record Ready(Guid ServerId, Guid BotId, Guid GrantId);
+    private sealed record Ready(Guid ServerId, Guid ToolId, Guid BotId, Guid GrantId);
 }
 
 file sealed class PublicLookup : IConnectorAddressLookup
