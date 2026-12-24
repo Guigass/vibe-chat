@@ -10,8 +10,12 @@ Docker Compose. Sem auto-merge irrestrito e sem ferramenta proprietária.
   `open-pull-requests-limit: 0` nos seis ecossistemas. O limite é por
   ecossistema; usar `1` ainda permitiria até seis PRs simultâneos e faria o
   Dependabot repor cada PR mesclado enquanto houvesse backlog.
-- Updates de segurança continuam disponíveis; a pausa vale apenas para PRs de
-  version update. Alertas críticos seguem a política de prioridade abaixo.
+- A pausa vale apenas para PRs de version update. Alertas e updates de segurança
+  não dependem do YAML: ficam nas configurações do repositório no GitHub, e em
+  2026-12-24 os dois estavam **desligados**. Enquanto for assim, ninguém é avisado
+  de um advisory novo; o único sinal é o job `Dependency audit notes` do CI, que é
+  informativo e não reprova o PR. Ligar é decisão do dono do repositório. Alertas
+  críticos seguem a política de prioridade abaixo.
 - Ao concluir o roadmap e iniciar a rodada humana, reativar conscientemente os
   updates rotineiros, preferencialmente um ecossistema por vez, e manter os
   dias escalonados já registrados no YAML.
@@ -45,6 +49,14 @@ e TestHost). O Docker Hub removeu `minio/minio` em 2026-09-12; tags históricas
 no Quay (`quay.io/minio/minio`) retornam `unauthorized` no GitHub Actions.
 Init do bucket no Compose: `amazon/aws-cli:2.27.50` (`MINIO_MC_IMAGE`) — `minio/mc`
 também foi removido.
+
+## Exceção documentada — ImageSharp 3.1.11
+
+O `SixLabors.ImageSharp` fica em 3.1.11 mesmo com advisories corrigidos na 3.2.0.
+A partir da 3.2.0 o pacote exige uma chave de licença no build, e sem ela o build
+Release falha (`No Six Labors license found`). Não contornar a checagem pelo
+MSBuild. Situação, mitigação e como sair disso: `SEC-IMAGESHARP-KEY` em
+[`operational-findings.md`](../roadmap/operational-findings.md).
 
 ## Labels do Dependabot
 

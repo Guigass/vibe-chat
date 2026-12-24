@@ -1,7 +1,9 @@
 # B-076 / W7-3 — atualização automatizada de dependências (Dependabot OSS).
 # Política de triagem, SLA e rollback: docs/operations/dependencias.md
-# Updates rotineiros pausados durante a construção do roadmap; security updates
-# continuam disponíveis. Reativar conscientemente ao iniciar a rodada humana.
+# Updates rotineiros pausados durante a construção do roadmap. Reativar
+# conscientemente ao iniciar a rodada humana. Este arquivo não liga alertas nem
+# security updates: isso fica nas configurações do repositório no GitHub, e os
+# dois estavam desligados em 2026-12-24.
 version: 2
 
 updates:

@@ -21,6 +21,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c` (#227): `knowledge.spec.ts:38` não acha `knowledge-conflict`; PATCH concorrente devolve 500 no índice `IX_page_versions_TenantId_PageId_Version` | Critical | **Resolved** — corrida de versão vira 409 `KnowledgeVersionConflict` sem gravar | — |
 | OPS-QA-AUDIT | Permissão da automação | Token QA recebe 403 em comment/approve | High | External action | Conceder `pull-requests: write`; `actions:write` apenas se re-run for desejado |
 | SEC-REVIEW-TEMPLATE | Cobertura de segurança | `privacy_guard` do template usa caminho interno inexistente e heurísticas de outro stack | High | External action | Substituir pelo prompt versionado `05-security-review.prompt.md` |
+| SEC-IMAGESHARP-KEY | Dependências | `SixLabors.ImageSharp` 3.1.11 tem 4 advisories High; a versão corrigida (3.2.0) exige chave de licença no build Release | High | External action | Dono pede a chave gratuita para open source **ou** aprova trocar por SkiaSharp (MIT). O caminho alcançável por upload já foi fechado |
 | OPS-REQUIRED-CHECK | Branch protection | O check de segurança ainda depende de disciplina do prompt | Critical | External action | Tornar `VibeChat Security Review` um required check |
 | OPS-DOC-CHECKER | Integridade documental | Contrato e baseline DOC-006 existem, mas a CI ainda não executa checker offline | Medium | Open | Implementar as regras de `qualidade-documental.md` sem alterar prioridade das waves |
 | OPS-PR-DRAFT | Tooling de PR | `open_git_pr` pode criar draft | Medium | Mitigated | Prompts convertem imediatamente para ready; monitorar |
@@ -41,6 +42,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-INT-B125 | CI / integração | `main` RED pós-#199: retry de automação conta o eco depth-1 como segundo run live | Critical | Resolved | Asserção por `eventId` + drain explícito do eco antes do disable |
 | OPS-INT-AUTO-DUP | CI / integração | `main` RED em `6a8aa0e`: corrida no insert de `automation.runs` vira 23505 no lote do outbox; o loop conta ecos a mais | Critical | Resolved | Perdedor adota o run vencedor; outbox trava a linha com `SKIP LOCKED`; drain esvazia a fila e desliga automações anteriores |
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
+| SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; ImageSharp segue em `SEC-IMAGESHARP-KEY` |
 | SEC-RLS-RUNTIME | Isolamento multi-tenant | Roles `vibechat_migrator`/`vibechat_app`/`vibechat_backup`, FORCE+WITH CHECK, `RlsSession` SET LOCAL, testes runtime | Critical | Resolved | PR #72 + #73 — roles/FORCE + SET LOCAL na txn + validação de role app |
 | OPS-E2E-B097 | CI / E2E | `main` RED pós-#142: timeline-anchor (distância ~2780) + history-scroll (scrollTop ~3200) | Critical | Resolved | #145 lista com cache; #149 `releaseBottom()` no scroll sintético |
 | OPS-E2E-B098 | CI / E2E | `main` RED pós-#146: 15 specs — `heading` `#geral` hidden (caixa 0×n) | Critical | Resolved | Título `min-width: 6.5rem`; `.shell__search` com `flex: 0 1` + `min-width: 10rem` |
@@ -183,6 +185,75 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   2. o evento bloqueado não gera run;
   3. finding marcado Resolved.
 - Rollback: reverter o teste; o comportamento de loop/depth permanece o de B-125.
+
+### SEC-DEPS-AUDIT
+
+- Status: **Resolved** — [#248](https://github.com/Guigass/vibe-chat/pull/248).
+  O ImageSharp ficou de fora e segue em `SEC-IMAGESHARP-KEY`.
+- Observado em: job `Dependency audit notes` do CI de `main`. Ele roda com
+  `|| true`: lista as vulnerabilidades e termina verde.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: `dotnet list VibeChat.slnx package --vulnerable --include-transitive`
+  e, em `apps/web`, `npm audit --omit=dev`. Nesse SHA, em 2026-12-24, há alta em
+  4 pacotes NuGet (ImageSharp, `SignalR.Common`, `SignalR.StackExchangeRedis` e
+  `Microsoft.Bcl.Cryptography`) e em 5 npm (`@angular/router`, `fast-uri`,
+  `parse5`, `ws` e `zod`).
+- Resultado esperado: nenhuma alta nas dependências de produção.
+- Resultado atual: corrigido sem major e sem `npm audit fix --force`.
+  - `Microsoft.AspNetCore.SignalR.*` 10.0.10 → 10.0.16; o `MessagePack` corrigido
+    vem junto.
+  - `Microsoft.Bcl.Cryptography` 10.0.2 → 10.0.16, por referência direta em
+    `VibeChat.Infrastructure`. Ele chega pelo JwtBearer, e mesmo o
+    `Microsoft.IdentityModel.Tokens` mais novo ainda pede a 10.0.2.
+  - Angular 22.1.0 → 22.2.7, com CLI e build em 22.2.8. A CLI fixa a versão do
+    `zod`, por isso subiu junto (`zod` 4.6.6).
+  - `fast-uri` 3.1.9, `parse5` 8.1.1 e `ws` 7.5.16.
+  - Resta uma moderada no npm: `semver` 7.8.5 (GHSA-rfgr-cjwv-66j6), fixado pela
+    CLI 22.2.x. É ferramenta de build.
+- Impacto: os advisories da Microsoft são de negação de serviço. No npm o risco era
+  menor: as altas do `@angular/router` só valem com SSR, que o projeto não usa, e
+  `fast-uri`, `parse5`, `ws` e `zod` não entram no bundle do navegador.
+- Risk class: R2.
+- Owner automático: Security + Build.
+- Critério de resolução:
+  1. as duas auditorias sem alta, fora o ImageSharp;
+  2. CI verde, incluindo E2E.
+- Rollback: revert do PR; os lockfiles e csproj voltam juntos.
+
+### SEC-IMAGESHARP-KEY
+
+- Status: **External action** — falta a chave de licença ou a decisão de trocar a
+  biblioteca. O caminho alcançável por upload foi fechado em
+  [#248](https://github.com/Guigass/vibe-chat/pull/248).
+- Observado em: mesma auditoria de `SEC-DEPS-AUDIT`.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: subir o ImageSharp para 3.2.0 ou 3.2.1 em
+  `src/VibeChat.Infrastructure/VibeChat.Infrastructure.csproj` e rodar
+  `dotnet build -c Release`. Falha com `No Six Labors license found`; em Debug é só
+  aviso. O texto da licença não mudou desde a 3.1.11, o que mudou foi a checagem.
+- Resultado esperado: ImageSharp corrigido ou fora do projeto.
+- Resultado atual: segue em 3.1.11, então a auditoria continua mostrando 4 altas
+  (GHSA-v76p-62qx-wwq2, GHSA-j9gm-c75j-xc9q, GHSA-jjfr-hcj7-qf5w e
+  GHSA-j3p4-wp97-rph4) e 2 moderadas (GHSA-wmxv-xphr-5c9g e
+  GHSA-gwg2-r3hj-4w44).
+- Impacto: o ImageSharp escolhe o decoder pelos bytes, e nada confere os bytes com
+  `Files:MalwareScan` desligado, que é o padrão. Um TIFF enviado como `image/png`
+  chegava ao decoder de TIFF do worker, onde estão GHSA-v76p (escrita fora do
+  buffer) e GHSA-wmxv. Agora só PNG, JPEG, WebP e GIF são decodificados. As outras
+  quatro dependem de APIs que o código não chama: encoder de TIFF,
+  `HistogramEqualization` e `IccProfile.Entries`.
+- Risk class: R2; pedir a chave é R4.
+- Owner automático: Security + Backend.
+- Critério de resolução, um dos dois:
+  1. o dono pede em <https://licensing.sixlabors.com/> a chave gratuita para
+     projetos open source, para o assembly `VibeChat.Infrastructure`, e o ImageSharp
+     sobe para uma versão corrigida. Segundo o
+     [anúncio de 2026-10-09](https://sixlabors.com/posts/security-support-and-license-enforcement/),
+     essa chave pode ficar no repositório público; ela vence e precisa ser renovada;
+  2. o ImageSharp sai e as miniaturas passam para o SkiaSharp (MIT), que já vem com
+     o PDFtoImage.
+- Rollback: tirar a restrição de decoders reabre o caminho do TIFF; só fazer isso
+  com o ImageSharp já corrigido.
 
 ### SEC-RLS-RUNTIME
 
