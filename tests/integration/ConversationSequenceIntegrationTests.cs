@@ -24,9 +24,24 @@ namespace VibeChat.IntegrationTests;
 /// author, so the ones from a single person already run one at a time.
 /// </summary>
 [Collection(IntegrationCollection.Name)]
-public sealed class ConversationSequenceIntegrationTests(VibeChatApiFactory factory)
+public sealed class ConversationSequenceIntegrationTests(VibeChatApiFactory factory) : IAsyncLifetime
 {
     private static readonly string Workspace = $"/api/v1/workspaces/{SeedData.DemoWorkspaceId.Value}";
+    private readonly List<UserId> _people = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>
+    /// The demo workspace belongs to every test, and one of them expects Bob on the first page of its members.
+    /// </summary>
+    public async Task DisposeAsync()
+    {
+        var people = _people.ToArray();
+        await using var db = factory.CreateMigratorDbContext();
+        await db.WorkspaceMembers.IgnoreQueryFilters()
+            .Where(x => people.Contains(x.UserId))
+            .ExecuteDeleteAsync();
+    }
 
     [Theory]
     [InlineData("send")]
@@ -638,6 +653,7 @@ public sealed class ConversationSequenceIntegrationTests(VibeChatApiFactory fact
             return new Person(id, client);
         }).ToArray();
         await db.SaveChangesAsync();
+        _people.AddRange(people.Select(x => x.Id));
         return people;
     }
 
