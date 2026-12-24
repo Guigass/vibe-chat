@@ -46,6 +46,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-INT-MULTIHOST | CI / integração | CI do PR #242: dois testes de `LiveNotesIntegrationTests` falham por sorteio porque outro host vivo da suíte pega o evento do teste | High | Resolved | [#253](https://github.com/Guigass/vibe-chat/pull/253) — segura o processador do host da coleção, encerra o host `local` antes do `failing` e não deixa host vivo depois do teste |
 | OPS-INT-AUTO-DUP | CI / integração | `main` RED em `6a8aa0e`: corrida no insert de `automation.runs` vira 23505 no lote do outbox; o loop conta ecos a mais | Critical | Resolved | Perdedor adota o run vencedor; outbox trava a linha com `SKIP LOCKED`; drain esvazia a fila e desliga automações anteriores |
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
+| OPS-UNIT-CLAMAV | CI / unidade | `main` RED em `f71c960` (run 51677042504, 1ª tentativa): `Clamav_found_response_quarantines` espera `Quarantined` e recebe `ScanFailed`; repetido, falha 38 de 3.000 | Medium | Resolved | [#259](https://github.com/Guigass/vibe-chat/pull/259) — o servidor falso lê o envio inteiro antes de responder, como o clamd |
 | OPS-E2E-AXE-FADE | CI / E2E | `accessibility.spec.ts` (escuro) acusa `color-contrast` na mensagem pai da thread: 1 falha no #246 (17/12) e 2 no #248, com contraste diferente a cada tentativa | Medium | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — o axe media no meio do fade de entrada; `scan()` espera a mensagem carregar e as animações finitas |
 | SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; o ImageSharp saiu depois, em `SEC-IMAGESHARP-KEY` |
 | SEC-DEPS-DEV | Dependências | `npm audit` de `apps/web` contando desenvolvimento: 4 críticas e 18 altas, que o job `Dependency audit notes` não mostra porque usa `--omit=dev` | High | Resolved | [#251](https://github.com/Guigass/vibe-chat/pull/251) — sai o `@spartan-ng/cli`; `@angular/build` 22.3.2, `undici` 7.30.5 e `vitest` 4.1.12. Auditoria zerada |
@@ -355,6 +356,33 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   2. o evento bloqueado não gera run;
   3. finding marcado Resolved.
 - Rollback: reverter o teste; o comportamento de loop/depth permanece o de B-125.
+
+### OPS-UNIT-CLAMAV
+
+- Status: **Resolved** — [#259](https://github.com/Guigass/vibe-chat/pull/259).
+  O servidor falso do teste lê o envio inteiro antes de responder.
+- Observado em: CI `Build & test` de `main` em `f71c960` (run
+  [51677042504](https://github.com/Guigass/vibe-chat/actions/runs/51677042504),
+  1ª tentativa), `MalwareScanPolicyTests.Clamav_found_response_quarantines`.
+  Esperado `Quarantined`, encontrado `ScanFailed`. Os outros 482 testes de
+  unidade passaram; E2E foi skipped.
+- Base/head SHA: `f71c960e0ab5d8ddf07e2a7f2e31e7fd21cece24` (#255), que não mexe
+  no antivírus.
+- Reprodução: o scanner envia 23 bytes em quatro escritas, e o servidor falso
+  respondia e fechava a conexão depois de 12. Quando ele fechava antes de o envio
+  terminar, a conexão podia cair no scanner, e o resultado virava
+  `EngineUnavailable`. Repetido 3.000 vezes, o teste falhou 38; com a correção,
+  nenhuma.
+- Resultado esperado: a resposta `FOUND` sempre vira `Quarantined`.
+- Resultado atual: o servidor falso lê até o bloco de tamanho zero, que encerra o
+  envio no protocolo `INSTREAM`, e só então responde.
+- Impacto: falso vermelho no CI. O scanner não mudou.
+- Risk class: R1 (teste de unidade).
+- Owner automático: Build.
+- Critério de resolução:
+  1. o teste passa 3.000 vezes seguidas;
+  2. finding marcado Resolved.
+- Rollback: reverter o teste; volta a falha intermitente.
 
 ### SEC-DEPS-AUDIT
 
