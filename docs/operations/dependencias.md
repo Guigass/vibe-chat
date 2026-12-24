@@ -60,6 +60,41 @@ Release falha (`No Six Labors license found`). Não contornar a checagem pelo
 MSBuild. Situação, mitigação e como sair disso: `SEC-IMAGESHARP-KEY` em
 [`operational-findings.md`](../roadmap/operational-findings.md).
 
+## Gerador do spartan/ui — fora do `package.json`
+
+O `@spartan-ng/cli` só copia componentes Helm novos para `apps/web/libs/ui`. Build,
+testes e CI não usam. Instalado, ele trazia Nx, webpack e axios para todo `npm ci`,
+e com eles quase todas as vulnerabilidades de `SEC-DEPS-DEV`, em
+[`operational-findings.md`](../roadmap/operational-findings.md). Por isso não volta
+para o `package.json`. O `@spartan-ng/brain` é de produção e fica.
+
+Para copiar um componente (no exemplo, `badge`), na raiz do repositório:
+
+```bash
+docker run --rm -e NX_CACHE_DIRECTORY=/tmp/nx -e NX_WORKSPACE_DATA_DIRECTORY=/tmp/nx -v "$PWD/apps/web:/w/app" -w /w/app node:22.22.3 sh -c 'cp package*.json .. && npm install --prefix .. --no-save @spartan-ng/cli@1.3.1 && npm_config_package_lock_only=true ../node_modules/.bin/ng g @spartan-ng/cli:ui badge'
+```
+
+- A mesma linha serve para bash e PowerShell. No Git Bash do Windows, pôr
+  `MSYS_NO_PATHCONV=1` na frente. Leva alguns minutos.
+- A versão do CLI é a do `@spartan-ng/brain` no `package-lock.json` (hoje, 1.3.1).
+- O CLI fica no contêiner e some com ele. O aviso de vulnerabilidades que o npm
+  mostra durante a instalação é dele.
+- O resultado é `libs/ui/<componente>/` mais um alias em `tsconfig.json`. Se o
+  componente tiver dependência própria (`scroll-area`, `carousel`), ela entra no
+  `package.json` e no lockfile: revisar como qualquer dependência nova.
+
+## Lockfile da web — erro `edgesOut` no npm 10.9.8
+
+O npm do Node 22.22.3 quebra ao recalcular os peers opcionais do `vitest`:
+`npm update` sai com `Cannot read properties of null (reading 'edgesOut')` e não
+grava nada. `npm audit fix` e `npm install` podem cair no mesmo erro. Para contornar,
+em contêiner, dentro de `apps/web`:
+
+1. `npx npm@11 install --package-lock-only`, que resolve a árvore;
+2. `npm install --package-lock-only`, com o npm 10.9.8. Sem este passo, o `npm ci` do
+   CI e do Dockerfile recusa o lockfile do npm 11;
+3. `npm ci` e `npm audit` para conferir.
+
 ## Labels do Dependabot
 
 O `dependabot.yml` não declara labels GitHub: o repositório ainda não tem

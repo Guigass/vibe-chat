@@ -4,6 +4,7 @@ import {
   openUserSession,
   selectChannelGeral,
 } from "../helpers/auth";
+import { clickMessageToolbarButton } from "../helpers/message-actions";
 import { sendButtonName } from "../helpers/ui-copy";
 
 async function sendMessage(page: Page, body: string): Promise<Locator> {
@@ -218,15 +219,7 @@ test.describe(`timeline toolbar layout (${AUTH_MODE})`, () => {
     expect(desktopWidth).toBeGreaterThan(560);
 
     await expectMessageMenuStable(page, multilineBubble);
-    await multilineBubble.hover();
-    await multilineBubble
-      .getByRole("button", { name: "Ações da mensagem" })
-      .click();
-    const quickReaction = page
-      .getByRole("button", { name: "Reagir com 👍" })
-      .last();
-    await expect(quickReaction).toBeVisible();
-    await quickReaction.click();
+    await clickMessageToolbarButton(multilineBubble, "Reagir com 👍");
     await expect(multilineBubble.locator(".vc-msg__reactions")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".vc-msg-menu")).toHaveCount(0);
@@ -287,5 +280,34 @@ test.describe(`timeline toolbar layout (${AUTH_MODE})`, () => {
     await expectMessageMenuStable(page, receivedBubble);
     await aliceSession.context.close();
     await session.context.close();
+  });
+
+  // OPS-E2E-HOVER: a barra so existe com o mouse em cima. Quando a lista rola
+  // antes do clique, quem abre o menu tem de passar o mouse outra vez.
+  test("message menu still opens when the list scrolls right after the hover", async ({
+    browser,
+  }) => {
+    test.skip(
+      AUTH_MODE === "demo",
+      "Persisted messages require API (devauth|oidc)",
+    );
+    const { context, page } = await openUserSession(browser, "demo");
+    await selectChannelGeral(page);
+    const bubble = await sendMessage(page, `toolbar-scroll-${Date.now()}`);
+    // Da para onde rolar mesmo com o canal quase vazio.
+    await page.addStyleTag({
+      content: ".timeline__list { padding-block: 1400px !important; }",
+    });
+    await bubble.evaluate((article) => {
+      const scrollAway = () =>
+        requestAnimationFrame(() => {
+          article.closest(".timeline")!.scrollTop -= 160;
+        });
+      article.addEventListener("mouseenter", scrollAway, { once: true });
+    });
+
+    await clickMessageToolbarButton(bubble, /^Responder$/i);
+    await expect(page.getByText(/Respondendo a/i)).toBeVisible();
+    await context.close();
   });
 });

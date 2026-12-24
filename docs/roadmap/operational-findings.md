@@ -38,12 +38,16 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 
 | ID | Categoria | Evidência | Severidade | Status | Resolução |
 |----|-----------|-----------|------------|--------|----------|
+| OPS-E2E-HOVER | CI / E2E | `realtime-events.spec.ts:64` estoura 90 s no menu da mensagem: falhou na 1ª tentativa em `main` (`6f77e7e`, run 50141343297) e passou na 2ª | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — mouse e clique se repetem juntos até o menu abrir, e o clique não rola a lista |
+| OPS-E2E-CATCHUP | CI / E2E | `catch-up.spec.ts` exige `catch-up-ai` mesmo com o resumo vazio; em banco novo falha 2 de 2 | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — o spec limita o resumo a um canal próprio e cobre o vazio e o com itens |
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c`: save concorrente de página estoura unique de `page_versions` e vira HTTP 500 | Critical | Resolved | `SaveChanges` mapeia a corrida para 409 `KnowledgeVersionConflict`; o perdedor não grava |
 | OPS-INT-B125 | CI / integração | `main` RED pós-#199: retry de automação conta o eco depth-1 como segundo run live | Critical | Resolved | Asserção por `eventId` + drain explícito do eco antes do disable |
+| OPS-INT-MULTIHOST | CI / integração | CI do PR #242: dois testes de `LiveNotesIntegrationTests` falham por sorteio porque outro host vivo da suíte pega o evento do teste | High | Resolved | [#253](https://github.com/Guigass/vibe-chat/pull/253) — segura o processador do host da coleção, encerra o host `local` antes do `failing` e não deixa host vivo depois do teste |
 | OPS-INT-AUTO-DUP | CI / integração | `main` RED em `6a8aa0e`: corrida no insert de `automation.runs` vira 23505 no lote do outbox; o loop conta ecos a mais | Critical | Resolved | Perdedor adota o run vencedor; outbox trava a linha com `SKIP LOCKED`; drain esvazia a fila e desliga automações anteriores |
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
 | OPS-E2E-AXE-FADE | CI / E2E | `accessibility.spec.ts` (escuro) acusa `color-contrast` na mensagem pai da thread: 1 falha no #246 (17/12) e 2 no #248, com contraste diferente a cada tentativa | Medium | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — o axe media no meio do fade de entrada; `scan()` espera a mensagem carregar e as animações finitas |
 | SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; ImageSharp segue em `SEC-IMAGESHARP-KEY` |
+| SEC-DEPS-DEV | Dependências | `npm audit` de `apps/web` contando desenvolvimento: 4 críticas e 18 altas, que o job `Dependency audit notes` não mostra porque usa `--omit=dev` | High | Resolved | [#251](https://github.com/Guigass/vibe-chat/pull/251) — sai o `@spartan-ng/cli`; `@angular/build` 22.3.2, `undici` 7.30.5 e `vitest` 4.1.12. Auditoria zerada |
 | SEC-RLS-RUNTIME | Isolamento multi-tenant | Roles `vibechat_migrator`/`vibechat_app`/`vibechat_backup`, FORCE+WITH CHECK, `RlsSession` SET LOCAL, testes runtime | Critical | Resolved | PR #72 + #73 — roles/FORCE + SET LOCAL na txn + validação de role app |
 | SEC-THUMBNAIL-MEMORY | Anexos / worker | A miniatura decodifica o anexo inteiro antes de checar o limite: um GIF de 0,5 KB leva o worker a 1,93 GB | High | Resolved | [#252](https://github.com/Guigass/vibe-chat/pull/252) — tamanho lido do cabeçalho antes de decodificar; só o primeiro quadro é lido |
 | OPS-E2E-B097 | CI / E2E | `main` RED pós-#142: timeline-anchor (distância ~2780) + history-scroll (scrollTop ~3200) | Critical | Resolved | #145 lista com cache; #149 `releaseBottom()` no scroll sintético |
@@ -52,6 +56,60 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-E2E-B100 | CI / E2E | `main` RED pós-#156 (B-100 i18n): Chrome `en-US` + poluição de perfil Alice + paleta/settings i18n | Critical | Resolved | [#158](https://github.com/Guigass/vibe-chat/pull/158) — pin Playwright `locale: pt-BR`; reset de perfil; locators bilíngues; `cdkFocusInitial`; option ativa no `vc-locale-control` |
 
 ## Formato de detalhe
+
+### OPS-E2E-HOVER
+
+- Status: **Resolved** — [#249](https://github.com/Guigass/vibe-chat/pull/249).
+- Observado em: CI `E2E (Playwright)` de `main` em `6f77e7e` (run
+  [50141343297](https://github.com/Guigass/vibe-chat/actions/runs/50141343297)),
+  `realtime-events.spec.ts:64`, no helper `clickMessageToolbarButton`. Voltou a
+  acontecer localmente em 2026-12-24, também em `openMessageMoreMenu`.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: a barra de ações da mensagem só existe com o mouse em cima e tem uma
+  transição de 120 ms. Os helpers passavam o mouse uma vez e depois só clicavam.
+  Se o clique pega a barra em movimento, o Playwright tenta de novo e, por padrão,
+  rola a lista (`scrollIntoView`). A bolha sai de baixo do mouse, a barra some e
+  ninguém passa o mouse outra vez: `timeline__list intercepts pointer events` e
+  depois `element is not visible` até os 90 s. Só ocorre com o canal cheio, porque
+  a lista precisa ter para onde rolar.
+- Resultado esperado: o menu abre mesmo que a lista role no meio do caminho.
+- Resultado atual: `openMessageMoreMenu` repete mouse e clique como uma unidade,
+  com 2 s por passo e 15 s no total, e clica com `scroll: "none"`.
+  `clickMessageToolbarButton` passou a usá-lo. Nenhum limite nem número de
+  tentativas aumentou.
+- Impacto: cada ocorrência gasta a única nova tentativa do CI. Duas seguidas deixam
+  a `main` vermelha e param o build diário. O produto não é afetado.
+- Risk class: R1 (só teste).
+- Owner automático: Build + QA.
+- Critério de resolução:
+  1. `timeline-toolbar-layout.spec.ts` abre o menu com a lista rolando logo depois
+     do hover; com o helper antigo esse teste falha;
+  2. `realtime-events.spec.ts` passa 20 vezes seguidas com `--retries=0` e o canal
+     cheio;
+  3. `E2E (Playwright)` verde, sem skip, limite maior ou tentativa extra.
+- Rollback: reverter o PR; ele só muda testes.
+
+### OPS-E2E-CATCHUP
+
+- Status: **Resolved** — [#249](https://github.com/Guigass/vibe-chat/pull/249).
+- Observado em: rodada local com banco novo em 2026-12-24; `catch-up.spec.ts:18`
+  falhou 2 de 2. No CI passava, porque os specs anteriores deixam itens para a Alice.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: rodar só `specs/catch-up.spec.ts` em banco novo. O spec sempre exigia
+  `catch-up-ai`, mas desde o #246 a página só o desenha quando o resumo tem itens.
+  No vazio, o mesmo texto é a descrição de `catch-up-empty`.
+- Resultado esperado: o spec passa em qualquer ordem e confere cada estado.
+- Resultado atual: o spec cria um canal e limita o resumo da Alice a ele
+  (`channelIds`). Confere o vazio, o Bob escreve no canal, e confere a lista com um
+  item. No fim, devolve as preferências da Alice.
+- Impacto: o resultado dependia do que os outros specs deixavam no banco. O produto
+  não é afetado.
+- Risk class: R1 (só teste).
+- Owner automático: Build + QA.
+- Critério de resolução:
+  1. `catch-up.spec.ts` passa sozinho em banco novo e dentro da suíte completa;
+  2. os dois estados são conferidos na mesma rodada.
+- Rollback: reverter o PR; ele só muda testes.
 
 ### OPS-E2E-KNOWLEDGE
 
@@ -90,6 +148,52 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   2. `knowledge.spec.ts` passa sem skip, timeout maior ou retry extra;
   3. finding marcado Resolved.
 - Rollback: reverter o `catch`; o token de concorrência e o índice único permanecem.
+
+### OPS-INT-MULTIHOST
+
+- Status: **Resolved** — [#253](https://github.com/Guigass/vibe-chat/pull/253).
+  Cada teste encerra os hosts que cria, e os que dependem de quem processa o
+  evento seguram o processador do host da coleção.
+- Observado em: CI `Build & test` do PR #242, head `9afc68d9` (run
+  [46416560785](https://github.com/Guigass/vibe-chat/actions/runs/46416560785)),
+  em `LiveNotesIntegrationTests`:
+  `Local_provider_does_not_egress_and_failure_keeps_the_recording` com o resumo
+  vazio e `Review_confirms_a_cited_note_and_delete_keeps_the_recording` com a
+  nota ainda em `queued`. O mesmo run teve duas falhas de `Automation`, que não
+  foram reproduzidas com hosts concorrentes e ficam fora deste finding.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: a suíte divide um Postgres, e cada host vivo roda o próprio
+  `OutboxDispatcher` (750 ms). Com `Task.Delay(3000)` antes de
+  `DrainAsync(failing)`, `Local_provider…` falha 5 de 5. Em 4 delas o host da
+  coleção, sem provider, grava `LiveTranscriptionUnavailable`; em 1 o host
+  `local`, ainda vivo, termina a nota em `ready`. Há um segundo modo: enquanto
+  outro host está com o lote aberto, o dreno do teste pula a linha
+  (`SKIP LOCKED`) e lê o estado antigo.
+- Resultado esperado: o desfecho vem do host que o teste configurou.
+- Resultado atual: `LiveNotes`, o rescan de `MalwareScan` e o grant de leitura
+  de `McpServer` seguram o host da coleção com `HoldBatchAsync`.
+  `Local_provider…` encerra o `local` antes de criar o `failing`. Três hosts de
+  `ChatBackup` e `StorageLifecycle`, que ficavam vivos até o fim da suíte, são
+  encerrados com o teste.
+- Regra para teste novo: um host vivo é um despachante vivo. Guarde o host em
+  `using`; descartar só o cliente não encerra o host. Se o resultado depende de
+  quem processa a fila, segure também o host da coleção.
+- Impacto: falso vermelho no CI. Com o lote de outro host aberto, o laboratório
+  repete a mensagem de mais duas falhas: a miniatura de `MessageFlow` (`main` em
+  `00894411`, run
+  [49356793287](https://github.com/Guigass/vibe-chat/actions/runs/49356793287))
+  e `OutboxNaoPrendeAFila` (PR #246, run
+  [50108400820](https://github.com/Guigass/vibe-chat/actions/runs/50108400820)).
+  O log do CI não diz qual host estava com o evento, então nessas duas a causa é
+  provável, não provada.
+- Risk class: R1 (testes de integração; sem schema, authZ ou contrato novo).
+- Owner automático: Build.
+- Critério de resolução:
+  1. com 3 s de atraso antes do dreno, os testes afetados passam em todas as
+     rodadas;
+  2. nenhum host criado por teste continua vivo depois dele;
+  3. finding marcado Resolved.
+- Rollback: reverter os testes; o código de produção não mudou.
 
 ### OPS-INT-AUTO-DUP
 
@@ -221,6 +325,41 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   1. as duas auditorias sem alta, fora o ImageSharp;
   2. CI verde, incluindo E2E.
 - Rollback: revert do PR; os lockfiles e csproj voltam juntos.
+
+### SEC-DEPS-DEV
+
+- Status: **Resolved** — [#251](https://github.com/Guigass/vibe-chat/pull/251),
+  em cima do [#248](https://github.com/Guigass/vibe-chat/pull/248).
+- Observado em: `npm audit` de `apps/web` contando desenvolvimento. O job
+  `Dependency audit notes` roda com `--omit=dev` e não mostra nenhuma delas.
+- Base/head SHA: `922ac59a1a12438c209d01d77a8b875038a2babb` (#248).
+- Reprodução: `npm audit --package-lock-only` em `apps/web`. Nesse SHA, em
+  2026-12-24: 4 críticas, 18 altas, 23 moderadas e 1 baixa.
+- Resultado esperado: nenhuma crítica nem alta, contando desenvolvimento.
+- Resultado atual: 0 vulnerabilidades, com e sem `--omit=dev`. Nenhum alerta do
+  Dependabot aberto na `main` para o lockfile da web continua com este. Sem major em
+  dependência direta, sem `overrides` e sem `--force`.
+  - O `@spartan-ng/cli` saiu do `package.json`; 19 dos 22 pacotes com crítica ou
+    alta vinham dele. O `npm uninstall` deixa 25 pacotes do Nx presos por peer
+    opcional do `vite` (`less`, `terser`, `probe-image-size`), que saíram do lockfile
+    também. Como rodar o gerador sem instalar:
+    [`dependencias.md`](../operations/dependencias.md).
+  - `@angular/build` e `@angular/cli` 22.2.8 → 22.3.2. A 22.2.x fixa o `vite` 8.3.5;
+    a 22.3.2 traz o 8.3.8 (GHSA-p4f5-76q4-ffq7) e o `semver` 7.8.6, a moderada que
+    faltava em `SEC-DEPS-AUDIT`. O Angular de produção continua em 22.2.7.
+  - `undici` 7.28.0 → 7.30.5, na faixa do `jsdom`, e `vitest` 4.1.10 → 4.1.12.
+- Impacto: nada disso vai para a imagem final, que é nginx com arquivos estáticos. O
+  risco era de quem desenvolve: a falha do `vite` exige dev server exposto na rede, e
+  o `npm start` escuta em `0.0.0.0`. Em contêiner isolado, o `npm start` desse SHA
+  entregou um arquivo de fora do projeto; com o `vite` 8.3.8, a mesma requisição
+  recebe 403.
+- Risk class: R1 (ferramentas de build da web).
+- Owner automático: Security + Build.
+- Critério de resolução:
+  1. `npm audit` sem crítica nem alta, contando desenvolvimento;
+  2. os pacotes que entram no bundle do navegador nas mesmas versões;
+  3. CI verde, incluindo E2E.
+- Rollback: revert do PR; `package.json` e lockfile voltam juntos.
 
 ### SEC-IMAGESHARP-KEY
 

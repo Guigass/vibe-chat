@@ -22,8 +22,9 @@ public sealed class ChatBackupIntegrationTests(VibeChatApiFactory factory)
     [Fact]
     public async Task Flag_off_hides_chat_backup()
     {
-        using var client = factory.WithWebHostBuilder(builder =>
-            builder.UseSetting("Features:ChatBackup:Enabled", "false")).CreateClient();
+        using var disabledHost = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Features:ChatBackup:Enabled", "false"));
+        using var client = disabledHost.CreateClient();
         client.DefaultRequestHeaders.Add("X-Dev-User", "demo");
 
         var response = await client.GetAsync(ListPath());
@@ -276,11 +277,12 @@ public sealed class ChatBackupIntegrationTests(VibeChatApiFactory factory)
             }, "drv-" + Guid.NewGuid().ToString("N"));
             (await blocked.Content.ReadAsStringAsync()).Should().Contain(ChatBackupErrors.DriveDisabled);
 
-            using var enabled = factory.WithWebHostBuilder(builder =>
+            using var enabledHost = factory.WithWebHostBuilder(builder =>
             {
                 builder.UseSetting("Features:ChatBackup:DriveEnabled", "true");
                 builder.UseSetting("Features:ChatBackup:DriveEndpoint", $"http://127.0.0.1:{port}/drive");
-            }).CreateClient();
+            });
+            using var enabled = enabledHost.CreateClient();
             enabled.DefaultRequestHeaders.Add("X-Dev-User", "demo");
             var drive = await SendAsync(enabled, DestinationsPath(), new
             {
