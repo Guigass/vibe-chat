@@ -44,6 +44,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
 | OPS-E2E-AXE-FADE | CI / E2E | `accessibility.spec.ts` (escuro) acusa `color-contrast` na mensagem pai da thread: 1 falha no #246 (17/12) e 2 no #248, com contraste diferente a cada tentativa | Medium | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — o axe media no meio do fade de entrada; `scan()` espera a mensagem carregar e as animações finitas |
 | SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; ImageSharp segue em `SEC-IMAGESHARP-KEY` |
+| SEC-THUMBNAIL-MEMORY | Anexos / worker | A miniatura decodifica o anexo inteiro antes de checar o limite: um GIF de 0,5 KB leva o worker a 1,93 GB | High | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — tamanho lido do cabeçalho antes de decodificar; só o primeiro quadro é lido |
 | SEC-RLS-RUNTIME | Isolamento multi-tenant | Roles `vibechat_migrator`/`vibechat_app`/`vibechat_backup`, FORCE+WITH CHECK, `RlsSession` SET LOCAL, testes runtime | Critical | Resolved | PR #72 + #73 — roles/FORCE + SET LOCAL na txn + validação de role app |
 | OPS-E2E-B097 | CI / E2E | `main` RED pós-#142: timeline-anchor (distância ~2780) + history-scroll (scrollTop ~3200) | Critical | Resolved | #145 lista com cache; #149 `releaseBottom()` no scroll sintético |
 | OPS-E2E-B098 | CI / E2E | `main` RED pós-#146: 15 specs — `heading` `#geral` hidden (caixa 0×n) | Critical | Resolved | Título `min-width: 6.5rem`; `.shell__search` com `flex: 0 1` + `min-width: 10rem` |
@@ -255,6 +256,37 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
      o PDFtoImage.
 - Rollback: tirar a restrição de decoders reabre o caminho do TIFF; só fazer isso
   com o ImageSharp já corrigido.
+
+### SEC-THUMBNAIL-MEMORY
+
+- Status: **Resolved** — [#249](https://github.com/Guigass/vibe-chat/pull/249).
+- Observado em: `AttachmentThumbnailCodec`, no worker, durante o teste do #248. Já
+  existia desde a entrega da miniatura (B-090).
+- Base/head SHA: `922ac59a1a12438c209d01d77a8b875038a2babb` (#248).
+- Reprodução: `AttachmentThumbnailLimitsTests` contra esse SHA; 8 dos 9 testes
+  falham. Pico de memória do processo com um arquivo por vez: PNG de 24000×24000
+  (2,1 MB), 2,25 GB; GIF de 4000×4000 com 30 quadros (0,5 KB), 1,93 GB; PDF com
+  página de 3840 pt (0,2 KB), 1,03 GB.
+- Resultado esperado: a imagem acima do limite é recusada sem ser decodificada, e o
+  número de quadros não multiplica a memória.
+- Resultado atual: os mesmos arquivos ficam em 52, 122 e 51 MB.
+  - O tamanho sai do cabeçalho (`Image.Identify`), antes de decodificar.
+  - Só o primeiro quadro é decodificado (`MaxFrames = 1`).
+  - Um WebP animado declara um tamanho por quadro, que o cabeçalho não mostra. O
+    alocador do ImageSharp recusa qualquer buffer maior que o da maior imagem aceita.
+  - A página do PDF é medida antes de ser renderizada.
+- Impacto: quem pode enviar anexo conseguia derrubar o worker. Em um contêiner de
+  1 GB, o GIF de 0,5 KB mata o processo. O `compose.yaml` não limita a memória do
+  worker, então ali o consumo só para no limite do host. O limite de 8192 px e 25
+  milhões de pixels existia, mas só valia depois de decodificar, e não havia limite
+  de quadros.
+- Risk class: R2.
+- Owner automático: Security + Backend.
+- Critério de resolução:
+  1. testes de imagem grande demais, de quadros e de página de PDF verdes;
+  2. miniaturas de imagens paradas dentro do limite sem mudança visível;
+  3. CI verde.
+- Rollback: revert do PR; não há migration nem configuração nova.
 
 ### SEC-RLS-RUNTIME
 
