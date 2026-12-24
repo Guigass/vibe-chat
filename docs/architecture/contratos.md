@@ -202,6 +202,7 @@ Membership + RLS idênticos ao histórico anterior; `seq` de outro canal nunca v
 - Membership na origem **e** em cada destino; qualquer destino inválido → **403** e **nenhum** envio parcial.
 - Cria uma mensagem nova por destino (`seq` + outbox `MessageCreated` próprios).
 - Anexos por **referência**: novas linhas em `files.attachments` com o mesmo `StorageKey`; `ReferenceCount` compartilhado. Índice de `StorageKey` **não** é único.
+- Miniatura da cópia (B-090): se a do original já está pronta, a cópia nasce com ela e nenhum `AttachmentThumbnailReady` sai; os campos chegam no `MessageCreated`. Se ainda está `Pending`, a cópia ganha o próprio `files.attachment.ready`.
 - Audit `message.forward` com origem e destinos.
 - Purge (B-047): se o blob ainda tem irmãos com o mesmo `StorageKey`, remove só a linha da mensagem purgada e ajusta `ReferenceCount`; blob MinIO só seria elegível a delete quando `AttachmentReferencePolicies.CanDeleteBlob` (0 linhas).
 ### EditMessage
@@ -845,17 +846,24 @@ nulo e não enfileira scan.
 Metadados prontos / vírus scan ok (quando a flag de scan está ligada, só depois
 de `Clean` ou release). No caminho sem scan, o `complete` segue direto. Anexos
 `image/*` e `application/pdf` entram com `thumbnailStatus=Pending`; o worker
-gera a miniatura no processamento deste outbox (nunca no hot path do envio).
+gera a miniatura no processamento deste outbox (nunca no hot path do envio), antes do
+lote das mensagens: até 5 por ciclo, cada uma na própria transação.
 Das imagens, só PNG, JPEG, WebP e GIF são decodificados; as outras terminam em
 `Failed`, assim como imagem acima de 8192 px de lado ou de 25 milhões de pixels, e
 página de PDF acima de 14.400 pontos de lado, o máximo do formato. A miniatura de
 uma animação é o primeiro quadro, parado. A rotação do EXIF é aplicada: `width` e
 `height` são os da foto em pé.
 
-### `AttachmentThumbnailReady` (SignalR)
+### `AttachmentThumbnailReady` (outbox e SignalR)
 
 Fan-out após geração (sucesso ou falha): `{ tenantId, channelId, attachmentId,
 thumbnailStatus, width?, height?, pageCount?, thumbnailKey? }`.
+
+A linha do outbox é gravada na mesma transação da miniatura, então o evento só sai
+depois dela: quem o ouve já pode pedir `GET …/attachments/{id}/thumbnail`. Não tem
+ordem garantida em relação ao `MessageCreated`, porque a API e o worker drenam o mesmo
+outbox. O cliente guarda o resultado de um anexo que ainda não conhece e o aplica quando
+a mensagem chegar, pelo hub ou por HTTP (BUG-034).
 
 ### Link preview (B-091 / ADR-021)
 
@@ -905,7 +913,7 @@ Nomes de eventos hub (cliente):
 
 | Evento | Quando |
 |--------|--------|
-| `MessageCreated` | Nova mensagem — payload inclui `messageId`, `clientMessageId` (mesmo UUID do `messageId` do comando), `channelId`, `conversationId`, `threadId?`, `parentMessageId?`, `replyToMessageId?`, `replyTo?`, `forwardedFromMessageId?`, `forwardedFromChannelId?`, `forwardedFrom?`, `sequence`, `authorId`, `body`, menções/anexos; em enquete, `poll` agregado |
+| `MessageCreated` | Nova mensagem — payload inclui `messageId`, `clientMessageId` (mesmo UUID do `messageId` do comando), `channelId`, `conversationId`, `threadId?`, `parentMessageId?`, `replyToMessageId?`, `replyTo?`, `forwardedFromMessageId?`, `forwardedFromChannelId?`, `forwardedFrom?`, `sequence`, `authorId`, `body`, menções/anexos; em enquete, `poll` agregado. Cada anexo leva `thumbnailStatus?`, `width?`, `height?` e `pageCount?` lidos do banco na hora de publicar, não na do envio; o payload de webhook não os tem |
 | `PollChanged` | Voto, desvoto ou encerramento de enquete (B-096) — `messageId`, `channelId`, `poll` (mesmo shape do history) |
 | `MessageEdited` | Edição |
 | `MessageDeleted` | Soft delete |
@@ -953,8 +961,11 @@ public interface IObjectStorage
 Campos de miniatura (B-090) em `files.attachments`: `ThumbnailKey`, `Width`,
 `Height`, `ThumbnailStatus` (`Pending`\|`Ready`\|`Failed`|null), `PageCount`
 (PDF). Scan (B-131): `ScanStatus`, `ScanEngine`, `ScanSignatureVersion`,
-`ScanReason`, `ScanAttempts`, `ScanRequestedAt`, `ScannedAt`. Miniatura WebP lado maior 640 px em
-`tenants/{tenantId}/channels/{channelId}/{attachmentId}/thumb.webp`. Forward
+`ScanReason`, `ScanAttempts`, `ScanRequestedAt`, `ScannedAt`. Miniatura WebP lado maior 640 px na
+pasta `_thumb/` ao lado do original, com o mesmo nome
+(`…/{attachmentId}/_thumb/{fileName}`): as linhas que compartilham o original compartilham
+a miniatura, e o purge apaga as duas com a última linha. As geradas antes do BUG-034
+continuam em `…/{attachmentId}/thumb.webp`; vale o `ThumbnailKey` gravado. Forward
 clona os campos de thumbnail junto com `StorageKey`.
 
 ### Endpoints (API)

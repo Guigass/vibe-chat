@@ -27,6 +27,7 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-034 | Timeline / anexos | Miniatura do anexo não aparece para quem recebe até recarregar a página | Média      | **Done** — PR #255 |
 | BUG-033 | Paleta / composer | Paleta reaberta antes do histórico perde o foco para o campo de mensagem | Média      | **Done** — PR #254 |
 | BUG-032 | Shell / perfil    | Drawer de membro não fecha com Escape; o backdrop bloqueia a página  | Baixa      | **Done** — PR #245 |
 | BUG-031 | Shell / knowledge | Knowledge base abre fora do grid do shell, no canto inferior esquerdo | Média      | **Done** — PR #245 |
@@ -54,6 +55,58 @@ Regras do registro:
 | BUG-018 | Timeline / scroll | Scroll não fica colado no fim ao enviar/receber (às vezes)           | Média      | Done                                         |
 
 ## Detalhamento
+
+### BUG-034 — Miniatura do anexo não aparece para quem recebe até recarregar
+
+- Status: **Done** — PR #255. O outbox grava as miniaturas antes do lote das mensagens,
+  cada uma na própria transação; o aviso vira uma linha do outbox, gravada junto com a
+  miniatura. O `MessageCreated` leva a de cada anexo, lida na hora de publicar
+  (`RefreshThumbnailsAsync` em `OutboxProcessor`). Na web, `KnownThumbnails` guarda o
+  `AttachmentThumbnailReady` que chega antes da mensagem e completa as cópias que chegam
+  sem resultado, no canal e na thread. A cópia encaminhada com a miniatura ainda
+  `Pending` ganha o próprio job, e a miniatura fica na pasta `_thumb/` do original, a
+  mesma para todas as cópias. Coberto por testes unitários na web e de integração na API,
+  nas duas ordens dos eventos.
+- Severidade: **Média**. Quem recebe vê o cartão no lugar da página do PDF, ou baixa a
+  imagem original inteira, mas abre o arquivo. Não é **Alta**: o único caso que impede
+  abrir é o da cópia encaminhada antes de a miniatura do original ficar pronta, coisa
+  de um ou dois segundos. Não é **Baixa**: acontece em quase todo envio com o canal
+  aberto.
+- Observado em: 2026-12-24, stack isolada em Docker, `main` em `55776d4`, Alice e Bob
+  via DevAuth, os dois com o `#geral` aberto, UI em pt-BR. Passos: Alice anexa e envia,
+  na hora ou 2,5 s depois. Esperado: Bob vê a miniatura e, no PDF, o número de páginas.
+  Observado: cartão em 10 de 10 PDFs e a imagem original em 10 de 10 PNGs; igual na
+  thread e no encaminhamento. Alice perde o número de páginas do PDF. Recarregar
+  resolve, menos na cópia encaminhada com a miniatura `Pending`: 10 de 10 ficam no
+  bloco cinza, que não abre o arquivo.
+- Causa: cinco, somadas.
+  - O payload do `MessageCreated` é gravado no envio e não levava os campos da
+    miniatura.
+  - O `AttachmentThumbnailReady` sai uma vez só, e a web o descartava quando a mensagem
+    ainda não estava na lista. Com o gerador rápido, ele quase sempre chega antes.
+  - O aviso saía antes de o resultado estar gravado, porque o lote do outbox grava só no
+    fim. Quem pedia a miniatura nesse intervalo recebia 404 e ficava com o cartão ou com
+    a imagem original.
+  - O job do `files.attachment.ready` atualiza só o anexo original. A cópia feita
+    enquanto ele estava `Pending` não tinha job nenhum.
+  - O fim do lote grava com o tenant da última linha. Se ela era de outro tenant, o RLS
+    escondia o anexo e o lote inteiro era desfeito, a cada nova tentativa.
+- Arquivos: `src/VibeChat.Infrastructure/Outbox/OutboxProcessor.cs`,
+  `src/VibeChat.Infrastructure/Messaging/MessageWriter.cs` (`ForwardAsync`),
+  `modules/Files/FilesDomain.cs` (`BuildThumbnailKey`),
+  `apps/web/src/app/core/services/known-thumbnails.ts`, `message-runtime.ts`,
+  `thread.store.ts` e `chat-hub-payload.ts`.
+- Resultado esperado: a miniatura aparece sem recarregar, na ordem que for, no canal, na
+  thread e no encaminhamento, e o autor mantém o número de páginas.
+- Fora da correção:
+  - cópias que já estavam presas em `Pending` no banco continuam assim;
+  - com a varredura de malware ligada (vem desligada), o `AttachmentScanCompleted` também
+    chega antes da mensagem, que leva o `PendingScan` da hora do envio. Pela leitura da
+    web, quem recebe fica em "Verificando arquivo" até recarregar.
+- Risk class: R2.
+- Owner automático: Files (C) + Frontend (D).
+- Critério de resolução: com duas sessões abertas, quem recebe vê a miniatura do PDF e
+  da imagem nas duas ordens; os testes novos falham sem a correção; finding `Done`.
 
 ### BUG-033 — Paleta reaberta perde o foco para o campo de mensagem
 

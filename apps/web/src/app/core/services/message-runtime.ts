@@ -7,6 +7,7 @@ import { ThreadStore } from './thread.store';
 import { PushNotificationService } from './push-notification.service';
 import { editLifecycle, messagingPolicyOf } from '../../shared/messaging/messaging-policy';
 import { ChatMessage, PollSummary } from '../../shared/models/chat.models';
+import { KnownThumbnails } from './known-thumbnails';
 import { idsEqual } from './message-sync';
 import {
   ChannelPaginationState,
@@ -56,6 +57,7 @@ export class MessageRuntime {
   private scrollRequestVersion = 0;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly readCursor: ReadCursorScheduler;
+  private readonly thumbnails = new KnownThumbnails();
 
   constructor(private readonly host: MessageRuntimeHost) {
     this.readCursor = new ReadCursorScheduler((channelId, seq) => this.persistReadCursor(channelId, seq));
@@ -229,6 +231,7 @@ export class MessageRuntime {
     height?: number | null;
     pageCount?: number | null;
   }): void {
+    this.thumbnails.remember(event.attachmentId, event);
     this.host.messages.update((list) => applyThumbnailToMessages(list, event));
   }
 
@@ -268,7 +271,7 @@ export class MessageRuntime {
   }
 
   private normalize(message: ChatMessage): ChatMessage {
-    return normalizeChannelMessage(message, this.host.auth.profile()?.id);
+    return this.thumbnails.complete(normalizeChannelMessage(message, this.host.auth.profile()?.id));
   }
 
   private timelineDeps() {

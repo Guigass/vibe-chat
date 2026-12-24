@@ -137,8 +137,9 @@ public sealed class BackendUnitTests
         AttachmentPolicies.IsWithinThumbnailInputLimits(100, 100).Should().BeTrue();
         AttachmentPolicies.IsWithinThumbnailInputLimits(9000, 100).Should().BeFalse();
         AttachmentPolicies.IsWithinThumbnailInputLimits(5000, 5001).Should().BeFalse();
-        var key = AttachmentPolicies.BuildThumbnailKey(TenantId.New(), ChannelId.New(), Guid.NewGuid());
-        key.Should().EndWith("/thumb.webp");
+        // Imports keep many files in one folder: two originals must never share a thumbnail.
+        AttachmentPolicies.BuildThumbnailKey("import/tenant/job/a").Should().Be("import/tenant/job/_thumb/a");
+        AttachmentPolicies.SanitizeFileName("_thumb").Should().Be("thumb");
     }
 
     [Fact]

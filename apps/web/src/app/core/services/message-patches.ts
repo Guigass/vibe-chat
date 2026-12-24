@@ -4,6 +4,7 @@ import {
   PollSummary,
 } from '../../shared/models/chat.models';
 import { mergeRemotePoll } from '../../shared/polls/poll-summary';
+import { withThumbnail } from './known-thumbnails';
 import { compareMessagesBySeq, idsEqual, isOwnAuthor, markReplyQuotesDeleted, mergeMessagesById } from './message-sync';
 
 export interface ChannelPaginationState {
@@ -176,13 +177,7 @@ export function applyThumbnailToMessages(
     const attachments = m.attachments.map((a) => {
       if (!idsEqual(a.id, event.attachmentId)) return a;
       changed = true;
-      return {
-        ...a,
-        thumbnailStatus: event.thumbnailStatus,
-        width: event.width ?? a.width,
-        height: event.height ?? a.height,
-        pageCount: event.pageCount ?? a.pageCount,
-      };
+      return withThumbnail(a, event);
     });
     return changed ? { ...m, attachments } : m;
   });

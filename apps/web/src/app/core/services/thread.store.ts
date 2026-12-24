@@ -5,6 +5,7 @@ import { ChatHubService } from './chat-hub.service';
 import { ChannelStore } from './channel.store';
 import { editLifecycle, messagingPolicyOf } from '../../shared/messaging/messaging-policy';
 import { ChatMessage, ChatThread } from '../../shared/models/chat.models';
+import { KnownThumbnails } from './known-thumbnails';
 import { compareMessagesBySeq, gapFillAfterSeq, idsEqual, mergeMessagesById } from './message-sync';
 import {
   ThreadPatchState,
@@ -39,6 +40,7 @@ export class ThreadStore {
   private readonly openSignal = signal(false);
   private readonly replyTargetSignal = signal<ChatMessage | null>(null);
   private readonly editingMessageSignal = signal<ChatMessage | null>(null);
+  private readonly thumbnails = new KnownThumbnails();
   private gapFillInFlight = false;
 
   readonly active = this.activeSignal.asReadonly();
@@ -76,7 +78,7 @@ export class ThreadStore {
       const thread = await this.api.openThread(channelId, messageId);
       const detailed = await this.api.getThread(thread.id);
       const replies = await this.api.getThreadMessages(thread.id);
-      this.activeSignal.set(detailed);
+      this.setActive(detailed);
       this.messagesSignal.set(replies.map((m) => this.normalize(m)));
     } catch {
       this.activeSignal.set(null);
@@ -97,7 +99,7 @@ export class ThreadStore {
         this.api.getThread(threadId),
         this.api.getThreadMessages(threadId),
       ]);
-      this.activeSignal.set(detailed);
+      this.setActive(detailed);
       this.messagesSignal.set(replies.map((m) => this.normalize(m)));
     } catch {
       this.activeSignal.set(null);
@@ -208,7 +210,7 @@ export class ThreadStore {
         ),
       );
       const detailed = await this.api.getThread(thread.id);
-      this.activeSignal.set(detailed);
+      this.setActive(detailed);
     } catch {
       // best-effort
     } finally {
@@ -315,7 +317,7 @@ export class ThreadStore {
   }
 
   private ingestRemote(message: ChatMessage): void {
-    ingestThreadMessage(this.patchState(), message);
+    ingestThreadMessage(this.patchState(), this.thumbnails.complete(message));
   }
 
   private applyDelete(messageId: string): void {
@@ -357,6 +359,7 @@ export class ThreadStore {
     height?: number | null;
     pageCount?: number | null;
   }): void {
+    this.thumbnails.remember(event.attachmentId, event);
     applyThreadThumbnail(this.patchState(), event);
   }
 
@@ -375,7 +378,13 @@ export class ThreadStore {
   }
 
   private normalize(message: ChatMessage): ChatMessage {
-    return normalizeThreadMessage(message, this.auth.profile()?.id);
+    return this.thumbnails.complete(normalizeThreadMessage(message, this.auth.profile()?.id));
+  }
+
+  /** The parent message comes inside the thread and does not go through normalize. */
+  private setActive(thread: ChatThread): void {
+    const parent = thread.parentMessage;
+    this.activeSignal.set(parent ? { ...thread, parentMessage: this.thumbnails.complete(parent) } : thread);
   }
 
   private patchState(): ThreadPatchState {

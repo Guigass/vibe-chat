@@ -1,6 +1,7 @@
 import { AnnouncementSummary, ChatMessage, MessagePluginCard } from '../../shared/models/chat.models';
 import { mapPollSummary } from '../../shared/polls/poll-summary';
 import { AvailabilityKind, UserStatusStateName } from '../../shared/status/user-status';
+import { mapAttachment } from '../api/api-mappers';
 import { MessageCreatedPayload } from './chat-hub.types';
 
 export function coerceHubPayload<T extends object>(
@@ -80,12 +81,8 @@ export function mapMessageCreated(
         }
       : null,
     attachments: (payload.attachments ?? []).map((a) => ({
-      id: String(a.id),
-      fileName: a.fileName,
-      contentType: a.contentType,
-      sizeBytes: a.sizeBytes,
+      ...mapAttachment(a),
       status: a.status ?? 'Ready',
-      scanStatus: a.scanStatus ?? null,
     })),
     poll: mapPollSummary(payload.poll),
     announcement: mapAnnouncementPayload(payload.announcement),
