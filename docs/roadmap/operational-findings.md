@@ -411,7 +411,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 
   | Arquivo | Antes | Depois |
   |---|---|---|
-  | PNG de 64×64 com 1000 blocos de texto comprimido, 7,5 MB | 4,59 GB | 61 MB |
+  | PNG de 64×64 com 1000 blocos de texto comprimido, 7,4 MB | 4,59 GB | 61 MB |
   | PNG de 24000×24000, 2,1 MB | 2,25 GB | 45 MB |
   | GIF de 4000×4000 com 30 quadros, 0,5 KB | 1,93 GB | 122 MB |
   | WebP de 16×16 com um quadro que declara 12000×12000, 0,1 KB | 1,70 GB | 38 MB |
