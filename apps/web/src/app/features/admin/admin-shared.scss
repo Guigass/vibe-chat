@@ -318,6 +318,12 @@
   cursor: not-allowed;
 }
 
+/* Ocupado continua com o foco: desligar o botao no meio da acao o soltava. */
+.admin-btn[aria-busy='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 .admin-chip {
   display: inline-block;
   margin: 0 var(--vc-space-1) var(--vc-space-1) 0;
@@ -334,10 +340,48 @@
   border-color: var(--vc-border);
 }
 
+/* Argumentos inteiros para quem aprova, sem esticar a linha da tabela. */
+.admin-args {
+  min-width: 15rem;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+/* O nome da tool e a primeira coisa que quem aprova le: numa coluna espremida
+   saia "cri / ar_ / ped / ido". */
+.admin-tool {
+  min-width: 8rem;
+}
+
+/* Os campos de uma tool sao os mesmos da seguinte: sem um traco, a resposta de
+   uma encostava no nome da outra. */
+.admin-form--tool {
+  margin-block-start: var(--vc-space-4);
+  padding-block-start: var(--vc-space-4);
+  border-block-start: 1px solid var(--vc-border);
+}
+
+.admin-decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-2);
+  margin-block: var(--vc-space-2) 0;
+}
+
 .mono {
   font-family: var(--vc-font-mono);
   font-size: var(--vc-text-sm);
   overflow-wrap: anywhere;
+}
+
+/* O schema de uma tool vem numa linha so: sem dobrar, esticava a pagina toda para o lado. */
+pre.mono {
+  white-space: pre-wrap;
+}
+
+/* A resposta que se traz para dentro da tela nao encosta na borda. */
+[vcInView] {
+  scroll-margin-block: var(--vc-space-4);
 }
 
 .sr-only {

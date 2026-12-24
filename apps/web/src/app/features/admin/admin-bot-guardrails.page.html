@@ -1,0 +1,242 @@
+<article class="admin-panel" data-testid="bot-guardrails-page">
+  <p class="admin-panel__lead">{{ ui.botGuardLead }}</p>
+
+  @if (loading()) {
+    <p class="admin-loading" role="status">{{ ui.botGuardLoading }}</p>
+  } @else if (disabled()) {
+    <vc-empty-state data-testid="bot-guardrails-disabled" role="status" [title]="ui.botGuardDisabled" [level]="2" />
+  } @else if (denied()) {
+    <p class="admin-error" role="alert">{{ ui.botGuardForbidden }}</p>
+  } @else if (loadError()) {
+    <p class="admin-error" role="alert">{{ ui.botGuardError }}</p>
+  } @else {
+    <form class="admin-form" (submit)="$event.preventDefault(); simulate()">
+      <vc-select [label]="ui.botGuardScope" [value]="botId()" [disabled]="busy().size > 0" (valueChange)="selectBot($event)">
+        <option value="">{{ ui.botGuardScopeDefault }}</option>
+        @for (bot of bots(); track bot.id) {
+          <option [value]="bot.id">{{ bot.name }}</option>
+        }
+      </vc-select>
+
+      @if (errorAt('scope'); as text) {
+        <p class="admin-error" role="alert" vcInView>{{ text }}</p>
+        <p><button type="button" class="admin-btn admin-btn--ghost" id="guard-retry" (click)="reloadPolicy()">{{ ui.retry }}</button></p>
+      } @else if (!policy()) {
+        <p class="admin-loading" role="status">{{ ui.botGuardLoading }}</p>
+      } @else {
+        @if (stopped(); as text) {
+          <p class="admin-error" role="status" data-testid="bot-guardrails-stopped">{{ text }}</p>
+        }
+        <p id="guard-version" tabindex="-1" data-testid="bot-guardrails-version">{{ scopeNote() }}</p>
+        <p class="admin-note">{{ ui.botGuardListHint }}</p>
+
+        @for (key of ruleKeys; track key) {
+          <fieldset class="admin-bloco admin-bloco--par" [attr.aria-labelledby]="'guard-' + key">
+            <h3 [id]="'guard-' + key">{{ ruleLabels[key] }}</h3>
+            <vc-input
+              [label]="ui.botGuardAllow"
+              [controlId]="'guard-' + key + '-allow'"
+              [value]="form().rules[key].allow"
+              [error]="fieldError(key + '-allow')"
+              (valueChange)="setRule(key, 'allow', $event)"
+              (blurred)="touch(key + '-allow')"
+            />
+            <vc-input
+              [label]="ui.botGuardDeny"
+              [controlId]="'guard-' + key + '-deny'"
+              [value]="form().rules[key].deny"
+              [error]="fieldError(key + '-deny')"
+              (valueChange)="setRule(key, 'deny', $event)"
+              (blurred)="touch(key + '-deny')"
+            />
+          </fieldset>
+        }
+
+        <fieldset class="admin-bloco admin-bloco--par" aria-labelledby="guard-limits">
+          <h3 id="guard-limits">{{ ui.botGuardLimits }}</h3>
+          @for (key of limitKeys; track key) {
+            <vc-input
+              [label]="limitLabels[key]"
+              [controlId]="'guard-' + key"
+              [value]="form().limits[key]"
+              [error]="fieldError(key)"
+              (valueChange)="setLimit(key, $event)"
+              (blurred)="touch(key)"
+            />
+          }
+          <vc-input
+            [label]="ui.botGuardApprovalTtl"
+            controlId="guard-approvalTtlSeconds"
+            [value]="form().approvalTtlSeconds"
+            [error]="fieldError('approvalTtlSeconds')"
+            (valueChange)="setTtl($event)"
+            (blurred)="touch('approvalTtlSeconds')"
+          />
+          <vc-checkbox
+            [label]="ui.botGuardRequireCitations"
+            [checked]="form().requireCitations"
+            (changed)="setCitations($any($event.target).checked)"
+          />
+        </fieldset>
+
+        <fieldset class="admin-bloco admin-bloco--par" aria-labelledby="guard-simulation">
+          <h3 id="guard-simulation">{{ ui.botGuardSimulate }}</h3>
+          <vc-input [label]="ui.botGuardTool" [value]="tool()" (valueChange)="setSimulationInput('tool', $event)" />
+          <vc-input [label]="ui.botGuardDestination" [value]="destination()" (valueChange)="setSimulationInput('destination', $event)" />
+          <vc-select [label]="ui.botGuardImpact" [value]="impact()" (valueChange)="setSimulationInput('impact', $event)">
+            <option value="read">{{ ui.botGuardImpactRead }}</option>
+            <option value="write_reversible">{{ ui.botGuardImpactReversible }}</option>
+            <option value="write_high_impact">{{ ui.botGuardImpactHigh }}</option>
+            <option value="external_communication">{{ ui.botGuardImpactExternal }}</option>
+          </vc-select>
+          <vc-input [label]="ui.botGuardDataClass" [value]="dataClass()" (valueChange)="setSimulationInput('dataClass', $event)" />
+        </fieldset>
+
+        @if (simulation(); as result) {
+          <div data-testid="bot-guardrails-simulation" role="status" vcInView>
+            <p>
+              {{ ui.botGuardCurrent }}: {{ decisionText(result.current) }}
+              @if (result.current.outcome === 'deny') {
+                <span class="mono">{{ result.current.reasonCode }}</span>
+              }
+            </p>
+            @if (result.draft; as draft) {
+              <p>
+                {{ ui.botGuardDraft }}: {{ decisionText(draft) }}
+                @if (draft.outcome === 'deny') {
+                  <span class="mono">{{ draft.reasonCode }}</span>
+                }
+              </p>
+            }
+            <p>{{ ui.botGuardChanged }} {{ changedText(result.changed) }}</p>
+          </div>
+        }
+
+        <p>
+          <button type="submit" class="admin-btn admin-btn--ghost" [attr.aria-busy]="busy().has('form')">{{ ui.botGuardSimulate }}</button>
+          <button type="button" class="admin-btn" data-testid="bot-guardrails-publish" [disabled]="!simulation()" (click)="publish()">{{ ui.botGuardPublish }}</button>
+        </p>
+        @if (errorAt('form'); as text) {
+          <p class="admin-error" role="alert" vcInView>{{ text }}</p>
+          @if (actionError()?.conflict) {
+            <p><button type="button" class="admin-btn admin-btn--ghost" (click)="reloadPolicy()">{{ ui.botGuardDiscardReload }}</button></p>
+          }
+        }
+        @if (published()) {
+          <p class="admin-feedback" id="guard-published" tabindex="-1" role="status" vcInView>{{ ui.botGuardPublished }}</p>
+        }
+      }
+    </form>
+
+    @if (policy(); as current) {
+      <section>
+        <h2 class="admin-section">{{ ui.botGuardKill }}</h2>
+        <p class="admin-note">{{ ui.botGuardKillNote }}</p>
+        <!-- O aviso do topo nao se ve daqui, e o botao sozinho so troca de nome. -->
+        @if (stopped(); as text) {
+          <p class="admin-error" data-testid="bot-guardrails-kill-state">{{ text }}</p>
+        }
+        <p>
+          <button type="button" class="admin-btn" data-testid="bot-guardrails-kill" [attr.aria-busy]="busy().has('kill')" (click)="toggleKill()">
+            {{ killed() ? ui.botGuardKillOff : ui.botGuardKillOn }}
+          </button>
+        </p>
+        @if (errorAt('kill'); as text) {
+          <p class="admin-error" role="alert" vcInView>{{ text }}</p>
+        }
+      </section>
+
+      @if (current.versions.length > 1) {
+        <section>
+          <h2 class="admin-section" id="guard-versions" tabindex="-1">{{ ui.botGuardVersions }}</h2>
+          <p class="admin-note" role="status" data-testid="bot-guardrails-active">{{ scopeNote() }}</p>
+          <p class="admin-decide">
+            @for (item of current.versions; track item.version) {
+              <button type="button" class="admin-btn admin-btn--ghost" [disabled]="item.version === current.currentVersion" (click)="rollback(item.version)">
+                {{ ui.botGuardRestore }} {{ item.version }}
+              </button>
+            }
+          </p>
+          @if (errorAt('versions'); as text) {
+            <p class="admin-error" role="alert" vcInView>{{ text }}</p>
+          }
+        </section>
+      }
+    }
+
+    <section>
+      <h2 class="admin-section" id="approvals" tabindex="-1">{{ ui.botGuardApprovals }}</h2>
+      <p class="admin-note">{{ ui.botGuardApprovalsNote }}</p>
+      @if (waiting(); as call) {
+        <p class="admin-note">
+          <a routerLink="/admin/mcp" data-testid="bot-guardrails-back">{{ ui.botGuardBackToCall }}</a>&ngsp;<span class="mono">{{ call.toolName }}</span>
+        </p>
+      }
+      @if (errorAt('approvals'); as text) {
+        <p class="admin-error" role="alert" vcInView>{{ text }}</p>
+      }
+      @if (approvals().length === 0) {
+        <vc-empty-state [inline]="true" [title]="ui.botGuardNoApprovals" />
+      } @else {
+        <div class="admin-table-wrap admin-table-wrap--scroll">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>{{ ui.botGuardTool }} · {{ ui.botGuardServer }}</th>
+                <th>{{ ui.botGuardImpact }}</th>
+                <th>{{ ui.botGuardBot }} · {{ ui.botGuardRequester }}</th>
+                <th>{{ ui.botGuardTarget }}</th>
+                <th>{{ ui.botGuardExpiresAt }}</th>
+                <th>{{ ui.botGuardArguments }}</th>
+                <th>{{ ui.botAuditStatus }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of approvals(); track item.id) {
+                <tr>
+                  <td class="admin-tool">
+                    <div class="mono">{{ item.toolName }}</div>
+                    <div class="admin-note">{{ item.serverName ?? '—' }}</div>
+                  </td>
+                  <td>{{ impactLabel(item.impact) }}</td>
+                  <td>
+                    <div>{{ botName(item.botId) }}</div>
+                    <div class="admin-note">{{ item.requesterName ?? '—' }}</div>
+                  </td>
+                  <td>{{ item.channelName ?? item.channelId ?? '—' }}</td>
+                  <td>{{ item.expiresAt | date: 'short' }}</td>
+                  <td><div class="mono admin-args" tabindex="0">{{ preview(item.arguments) }}</div></td>
+                  <td>
+                    {{ approvalLabel(item.status) }}
+                    @if (item.status === 'pending') {
+                      <div class="admin-decide">
+                        <button type="button" class="admin-btn" data-testid="bot-guardrails-approve" [attr.aria-busy]="busy().has('approvals')" (click)="decide(item.id, true)">{{ ui.botGuardApprove }}</button>
+                        <button type="button" class="admin-btn admin-btn--ghost" [attr.aria-busy]="busy().has('approvals')" (click)="decide(item.id, false)">{{ ui.botGuardReject }}</button>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section>
+      <h2 class="admin-section">{{ ui.botGuardFindings }}</h2>
+      @if (findings().length === 0) {
+        <vc-empty-state [inline]="true" [title]="ui.botGuardNoFindings" />
+      } @else {
+        <ul>
+          @for (item of findings(); track $index) {
+            <li>
+              {{ item.occurredAt | date: 'short' }} · {{ botName(item.detail.botId) }} · {{ reasonText(item.detail.reasonCode) || ui.botGuardDenied }}
+              <span class="mono">{{ item.detail.reasonCode }} {{ item.detail.toolName }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</article>

@@ -36,6 +36,7 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | A1 | A regra de alvo WCAG forçava **toda** caixa de checkbox a 24×24 — 1,7× a altura do próprio rótulo — sem ganhar área clicável, porque o alvo é o rótulo. | corrigido |
 | A2 | Metade dos campos das Configurações passava de 700px, o maior com **1137px** — uma linha que ninguém lê. | corrigido |
 | A3 | As Configurações não tinham hierarquia: 4.600px, 15 seções, títulos de seção e de bloco separados por **2 pixels** (16,8 e 14,72), mesmo peso e mesma cor. O estilo das classes morava em três lugares e o `<style>` do próprio template vencia os outros. | corrigido: estilo só no compartilhado; seção 20px, bloco 12px caixa-alta muted — salto de 1,14x para **1,67x** |
+| A4 | **Servidores MCP** e **Guardrails de bots** (B-160): os defeitos graves saíram no próprio PR; onze menores ficaram. | aberto — lista em [As telas de bots](#as-telas-de-bots-o-que-ficou-por-fazer) |
 
 ## O que já foi medido e está de pé
 
@@ -2787,3 +2788,23 @@ regra de não haver cores escritas à mão nos componentes, e reprovou o
 *comentário* da correção acima. O teste não distingue comentário de código, e
 faz bem: o próximo a copiar aquela linha copia um hex. O comentário diz agora o
 mesmo sem escrever nenhum.
+
+## As telas de bots: o que ficou por fazer
+
+Servidores MCP e Guardrails de bots, clicadas e medidas em 1280 e em 375 px no PR
+do B-160. O que impedia de usar foi corrigido lá. Isto é o que sobrou, do que mais
+pesa para o que menos pesa:
+
+| # | onde | o que acontece |
+| --- | --- | --- |
+| BT1 | MCP | Uma tool nunca classificada nasce em **Leitura** no seletor. Aprovar sem olhar libera a execução sem passar por uma pessoa. |
+| BT2 | MCP | **Conceder ao bot** não confirma, e a tela não mostra quem já tem acesso a cada tool, nem deixa tirar. |
+| BT3 | MCP | Bot e Canal pedem o **id** digitado. Os nomes existem nas duas telas vizinhas. |
+| BT4 | Guardrails | No telefone, **Aprovar** e **Recusar** ficam 866 px para a direita, dentro de uma tabela que rola de lado numa caixa de 315. |
+| BT5 | Guardrails | Trocar de escopo joga fora a edição sem avisar. |
+| BT6 | Guardrails | Interromper e restaurar agem no primeiro clique, sem confirmação. |
+| BT7 | Guardrails | As versões só têm número. A API já devolve a data (`publishedAt`); o autor está no banco e não vem. |
+| BT8 | Guardrails | Um pedido que vence com a tela aberta continua a oferecer Aprovar. O servidor recusa e a tela explica, mas só depois do clique. |
+| BT9 | MCP | O estado do servidor aparece como verbo: "Ativar" e "Desativar" onde devia ler-se "Ativo" e "Desativado". |
+| BT10 | MCP | Os argumentos são um campo só para todas as tools: o que se escreve em uma aparece nas outras. |
+| BT11 | as duas | Os campos de número não pedem o teclado numérico no telefone, e nos formulários com blocos (também em Skills de bots) o título salta de `h1` para `h3`. |

@@ -33,7 +33,8 @@ public sealed record McpCallRequest(
     Guid? ChannelId,
     Guid? UserId,
     string? Classification,
-    bool Confirmed);
+    bool Confirmed,
+    Guid? ApprovalId = null);
 
 public sealed class McpServerService(
     VibeChatDbContext db,
@@ -47,7 +48,8 @@ public sealed class McpServerService(
     RuntimeSecretProtector secrets,
     IConnectorAddressLookup lookup,
     IMcpTransport transport,
-    ILogger<McpServerService> logger)
+    ILogger<McpServerService> logger,
+    VibeChat.Infrastructure.Ai.BotGuardrailService guardrails)
 {
     public async Task<McpCommandResult> ListAsync(Workspace workspace, CancellationToken ct)
     {
@@ -440,8 +442,11 @@ public sealed class McpServerService(
             return Ok(new { id = grant.Id, revokedAt = grant.RevokedAt });
         }, ct);
 
-    public Task<McpCommandResult> CallAsync(Workspace workspace, UserId actor, McpCallRequest input, string key, string hash, CancellationToken ct) =>
-        MutateAsync(workspace, key, hash, async () =>
+    public Task<McpCommandResult> CallAsync(Workspace workspace, UserId actor, McpCallRequest input, string key, string hash, CancellationToken ct)
+    {
+        // Set once an approval is spent: from there on the caller cannot undo what gets recorded.
+        var spent = false;
+        return MutateAsync(workspace, key, hash, async () =>
         {
             var server = await FindTrackedAsync(workspace.Id, input.ServerId, ct);
             if (server is null)
@@ -485,7 +490,10 @@ public sealed class McpServerService(
                 return Fail(403, McpErrors.ToolNotGranted);
             }
 
-            var blocked = McpPolicies.ImpactBlock(tool.ImpactClass, writes.Value.Enabled, input.Confirmed);
+            // With guardrails on, a boolean "confirmed" is never enough: writes need the flag and a bound approval.
+            var blocked = guardrails.Enabled
+                ? McpPolicies.GuardedImpactBlock(tool.ImpactClass, writes.Value.Enabled)
+                : McpPolicies.ImpactBlock(tool.ImpactClass, writes.Value.Enabled, input.Confirmed);
             if (blocked is not null)
             {
                 Touch(server, actor, AuditActions.McpCall, blocked, tool.Name, tool.SchemaHash, clock.UtcNow);
@@ -514,6 +522,37 @@ public sealed class McpServerService(
                 return Fail(429, circuit);
             }
 
+            BotGateRequest? gate = null;
+            if (guardrails.Enabled)
+            {
+                gate = new BotGateRequest(
+                    BotGates.PreTool,
+                    input.BotId,
+                    ToolName: tool.Name,
+                    ServerId: server.Id,
+                    Impact: tool.ImpactClass,
+                    Destination: new Uri(server.Endpoint).Host,
+                    DataClass: classification,
+                    Text: input.Arguments?.ToJsonString(),
+                    ChannelId: input.ChannelId,
+                    Usage: new BotUsage(Turns: 1, ToolCalls: 1, Depth: 1));
+                var refused = await GateToolAsync(workspace, actor, input, tool, gate, ct);
+                if (refused is not null)
+                {
+                    return refused;
+                }
+
+                if (tool.ImpactClass != McpImpact.Read)
+                {
+                    // The consumption is committed before anything leaves: a dropped request never revives it.
+                    await db.SaveChangesAsync(ct);
+                    await RlsSession.CommitAsync(db, ct);
+                    spent = true;
+                    ct = CancellationToken.None;
+                    await PrepareAsync(workspace, ct);
+                }
+            }
+
             var rpc = await RpcAsync(server, "tools/call", new JsonObject
             {
                 ["name"] = tool.Name,
@@ -529,11 +568,37 @@ public sealed class McpServerService(
 
             var text = ReadToolText(rpc.Result);
             var screened = McpPolicies.ScreenResult(text, options.Value.MaxResultBytes);
+            if (screened is null && gate is not null)
+            {
+                var after = await guardrails.EvaluateAsync(
+                    workspace.TenantId, workspace.Id, gate with { Gate = BotGates.PostTool, Impact = null, Destination = null, Text = text }, ct);
+                if (after.Denied)
+                {
+                    screened = after.ReasonCode;
+                }
+            }
+
+            // A write that ran is reported as run; only its response is withheld.
+            var withheld = spent && screened is not null && !RemoteReportedError(rpc.Result);
             ApplyCircuit(server, ConnectorPolicies.RecordSuccess(), now);
             server.LastError = screened;
             server.UpdatedAt = now;
             Touch(server, actor, AuditActions.McpCall, screened ?? "ok", tool.Name, tool.SchemaHash, now);
             await db.SaveChangesAsync(ct);
+            if (withheld)
+            {
+                return Ok(new
+                {
+                    status = "ok",
+                    toolName = tool.Name,
+                    schemaHash = tool.SchemaHash,
+                    impactClass = tool.ImpactClass,
+                    approvalRequired = false,
+                    text = (string?)null,
+                    outputWithheld = screened
+                });
+            }
+
             if (screened is not null)
             {
                 return new McpCommandResult(422, screened, new { error = screened, approvalRequired = false });
@@ -548,7 +613,8 @@ public sealed class McpServerService(
                 approvalRequired = false,
                 text
             });
-        }, ct);
+        }, ct, () => spent);
+    }
 
     private async Task<(string? Protocol, string? Error)> InitializeAsync(McpServer server, CancellationToken ct)
     {
@@ -667,9 +733,12 @@ public sealed class McpServerService(
         return new McpCommandResult(status, error, new { error });
     }
 
+    private static bool RemoteReportedError(JsonObject? result) =>
+        result?["isError"] is JsonValue flag && flag.TryGetValue<bool>(out var failed) && failed;
+
     private static string? ReadToolText(JsonObject? result)
     {
-        if (result?["isError"] is JsonValue flag && flag.TryGetValue<bool>(out var failed) && failed)
+        if (RemoteReportedError(result))
         {
             return null;
         }
@@ -697,7 +766,61 @@ public sealed class McpServerService(
         server.UpdatedAt = now;
     }
 
-    private async Task<McpCommandResult> MutateAsync(Workspace workspace, string key, string hash, Func<Task<McpCommandResult>> action, CancellationToken ct)
+    private async Task<McpCommandResult?> GateToolAsync(
+        Workspace workspace, UserId actor, McpCallRequest input, McpTool tool, BotGateRequest gate, CancellationToken ct)
+    {
+        var decision = await guardrails.EvaluateAsync(workspace.TenantId, workspace.Id, gate, ct);
+        if (decision.Denied)
+        {
+            return new McpCommandResult(403, decision.ReasonCode, new
+            {
+                error = decision.ReasonCode,
+                toolName = tool.Name,
+                policyVersion = decision.PolicyVersion,
+                approvalRequired = false
+            });
+        }
+
+        if (decision.Outcome != BotGuardrailOutcomes.RequireApproval)
+        {
+            return null;
+        }
+
+        var arguments = input.Arguments ?? new JsonObject();
+        var scope = new VibeChat.Infrastructure.Ai.BotApprovalScope(
+            input.BotId,
+            tool.ServerId,
+            tool.Name,
+            tool.SchemaHash,
+            tool.ImpactClass ?? string.Empty,
+            decision.PolicyVersion,
+            input.ChannelId,
+            BotApprovalBinding.Target(input.ChannelId, input.UserId, gate.DataClass ?? string.Empty),
+            BotApprovalBinding.Hash(McpPolicies.Canonical(arguments)),
+            actor);
+        if (input.ApprovalId is Guid approvalId)
+        {
+            var reason = await guardrails.ConsumeApprovalAsync(workspace, approvalId, scope, ct);
+            return reason is null ? null : new McpCommandResult(403, reason, new { error = reason, toolName = tool.Name, approvalRequired = true });
+        }
+
+        var policy = decision.PolicyVersion;
+        var ttl = await guardrails.ApprovalTtlAsync(workspace, input.BotId, policy, ct);
+        var request = await guardrails.RequestApprovalAsync(workspace, scope, ttl, arguments.ToJsonString(), ct);
+        return new McpCommandResult(403, McpErrors.ApprovalRequired, new
+        {
+            error = McpErrors.ApprovalRequired,
+            approvalRequired = true,
+            approvalRequestId = request.Id,
+            approvalStatus = request.Status,
+            toolName = tool.Name,
+            impactClass = tool.ImpactClass,
+            expiresAt = request.ExpiresAt
+        });
+    }
+
+    private async Task<McpCommandResult> MutateAsync(
+        Workspace workspace, string key, string hash, Func<Task<McpCommandResult>> action, CancellationToken ct, Func<bool>? mustPersist = null)
     {
         await PrepareAsync(workspace, ct);
         var storeKey = $"mcp:{workspace.Id.Value:N}:{key}";
@@ -716,6 +839,11 @@ public sealed class McpServerService(
         }
 
         var result = await action();
+        if (mustPersist?.Invoke() == true)
+        {
+            ct = CancellationToken.None;
+        }
+
         if (result.Error is null && result.Body is not null)
         {
             await idempotency.StoreAsync(new IdempotencyRecord(

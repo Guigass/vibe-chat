@@ -84,6 +84,13 @@ public static class AuditActions
     public const string McpApprove = "integration.mcp.approve";
     public const string McpGrant = "integration.mcp.grant";
     public const string McpCall = "integration.mcp.call";
+    public const string BotPolicyPublish = "ai.bot.policy.publish";
+    public const string BotPolicyRollback = "ai.bot.policy.rollback";
+    public const string BotKillSwitch = "ai.bot.policy.kill";
+    public const string BotGuardrailDeny = "ai.bot.guardrail.deny";
+    public const string BotApprovalRequest = "ai.bot.approval.request";
+    public const string BotApprovalDecide = "ai.bot.approval.decide";
+    public const string BotApprovalConsume = "ai.bot.approval.consume";
     public const string DeveloperCredentialCreate = "developer.credential.create";
     public const string DeveloperCredentialRotate = "developer.credential.rotate";
     public const string DeveloperCredentialRevoke = "developer.credential.revoke";

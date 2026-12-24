@@ -8,7 +8,7 @@
   } @else if (denied()) {
     <p class="admin-error" role="alert" data-testid="mcp-denied">{{ ui.mcpDenied }}</p>
   } @else if (loadError()) {
-    <p class="admin-error" role="alert">{{ ui.mcpError }}</p>
+    <p class="admin-error" role="alert">{{ ui.botGuardError }}</p>
   } @else {
     <p>
       <button type="button" class="admin-btn" (click)="startCreate()">{{ ui.mcpCreate }}</button>
@@ -39,6 +39,9 @@
           </tbody>
         </table>
       </div>
+    }
+    @if (errorAt('list'); as text) {
+      <p class="admin-error" role="alert" vcInView>{{ text }}</p>
     }
 
     @if (!selected()) {
@@ -80,6 +83,9 @@
         </fieldset>
         <p class="admin-note">{{ ui.mcpNoSecret }}</p>
         <vc-button type="submit">{{ ui.aiBotSave }}</vc-button>
+        @if (errorAt('form'); as text) {
+          <p class="admin-error" role="alert" vcInView>{{ text }}</p>
+        }
       </form>
     } @else {
       <section data-testid="mcp-detail">
@@ -98,11 +104,14 @@
           <button type="button" class="admin-btn admin-btn--ghost" (click)="setEnabled(false)">{{ ui.mcpDisable }}</button>
           <button type="button" class="admin-btn admin-btn--ghost" (click)="pedirRevogacao()">{{ ui.mcpRevoke }}</button>
         </p>
+        @if (errorAt('server'); as text) {
+          <p class="admin-error" role="alert" vcInView>{{ text }}</p>
+        }
 
         @for (tool of selected()!.tools; track tool.id) {
-          <section class="admin-form" [attr.data-testid]="'mcp-tool-' + tool.name">
+          <section class="admin-form admin-form--tool" [attr.data-testid]="'mcp-tool-' + tool.name">
             <h3>{{ tool.name }}</h3>
-            <p>{{ statusLabel(tool.status) }} · {{ ui.mcpImpact }} {{ tool.impactClass || '—' }} · {{ ui.mcpCalls }} {{ tool.callCount }}</p>
+            <p>{{ statusLabel(tool.status) }} · {{ ui.mcpImpact }} {{ impactLabel(tool.impactClass) }} · {{ ui.mcpCalls }} {{ tool.callCount }}</p>
             @if (tool.approvalRequired) {
               <p class="admin-error" role="status">{{ ui.mcpApprovalRequired }}</p>
             }
@@ -114,8 +123,8 @@
             }
             <vc-select
               [label]="ui.mcpImpact"
-              [value]="impact()"
-              (valueChange)="impact.set($event)"
+              [value]="impactOf(tool)"
+              (valueChange)="chooseImpact(tool, $event)"
               [options]="opcoesImpacto"
             />
             <p>
@@ -123,7 +132,8 @@
             </p>
             <vc-input [label]="ui.aiKnowledgeBotId"
               [value]="botId()"
-              (valueChange)="botId.set($event)"
+              (valueChange)="botId.set($event); callFields.set(null)"
+              [error]="callFields()?.toolId === tool.id ? callFields()!.bot : ''"
             />
             <vc-select
               [label]="ui.aiSkillClassification"
@@ -140,33 +150,48 @@
             </p>
             <vc-textarea [label]="ui.mcpArguments"
               [value]="argumentsText()"
-              (valueChange)="argumentsText.set($event)"
+              (valueChange)="argumentsText.set($event); callFields.set(null)"
+              [error]="callFields()?.toolId === tool.id ? callFields()!.args : ''"
             />
             <p>
-              <button type="button" class="admin-btn" (click)="call(tool)">{{ ui.mcpCall }}</button>
+              <button type="button" class="admin-btn" [attr.aria-busy]="calling()" (click)="call(tool)">{{ ui.mcpCall }}</button>
             </p>
-          </section>
-        }
-
-        @if (callResult(); as result) {
-          <p data-testid="mcp-call" [class.admin-error]="result.approvalRequired || result.error" [class.admin-feedback]="!result.error">
-            @if (result.approvalRequired) {
-              {{ ui.mcpApprovalRequired }}
-            } @else if (result.text) {
-              {{ result.text }}
-            } @else if (result.error) {
-              {{ ui.mcpError }}
+            @if (errorAt(tool.id); as text) {
+              <p class="admin-error" role="alert" vcInView>{{ text }}</p>
             }
-          </p>
+            <!-- Junto do botao: no fim da pagina, abaixo de todas as tools, a
+                 resposta ficava fora da tela. -->
+            @if (callResult(); as result) {
+              @if (result.toolId === tool.id) {
+                <div id="mcp-call" vcInView tabindex="-1" data-testid="mcp-call" [attr.role]="result.error && !result.approved ? 'alert' : 'status'">
+                  @if (result.approved) {
+                    <p class="admin-feedback">{{ ui.mcpApprovalReady }}</p>
+                    <p class="admin-note">{{ validUntil(result.expiresAt) }}</p>
+                  } @else if (result.waiting) {
+                    <p class="admin-error">{{ result.error === 'BotApprovalNotPending' ? ui.mcpApprovalWaiting : ui.mcpApprovalRequired }}</p>
+                    <p class="admin-note">{{ ui.mcpApprovalNext }} {{ validUntil(result.expiresAt) }}</p>
+                    @if (ctx.canAccessArea('botGuardrails')) {
+                      <a routerLink="/admin/bot-guardrails" fragment="approvals">{{ ui.mcpOpenApprovals }}</a>
+                    }
+                  } @else if (result.approvalRequired) {
+                    <p class="admin-error">{{ ui.mcpApprovalRequired }}</p>
+                  } @else if (result.error; as code) {
+                    <p class="admin-error">{{ reasonText(code) || ui.mcpCallFailed }} <span class="mono">{{ code }}</span></p>
+                  } @else if (result.outputWithheld) {
+                    <p class="admin-error">{{ ui.mcpOutputWithheld }} <span class="mono">{{ result.outputWithheld }}</span></p>
+                  } @else {
+                    <p class="admin-feedback">{{ result.text }}</p>
+                  }
+                </div>
+              }
+            }
+          </section>
         }
       </section>
     }
 
     @if (saved()) {
-      <p class="admin-feedback" role="status">{{ ui.mcpSaved }}</p>
-    }
-    @if (actionError()) {
-      <p class="admin-error" role="alert">{{ actionError() }}</p>
+      <p class="admin-feedback" role="status" vcInView>{{ ui.mcpSaved }}</p>
     }
   }
 </article>

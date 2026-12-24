@@ -319,6 +319,16 @@ public static partial class BotAuditPolicies
         return SecretPattern.Replace(value, "[redacted]");
     }
 
+    /// <summary>
+    /// Same redaction as the audit trail, without its size cap: an approver has to see everything
+    /// that will be sent. The MCP argument limit already bounds it.
+    /// </summary>
+    public static string RedactArguments(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return RedactNode(document.RootElement).GetRawText();
+    }
+
     public static bool MayPurgeTranscript(DateTimeOffset expiresAt, DateTimeOffset now, bool legalHold) =>
         !legalHold && expiresAt <= now;
 

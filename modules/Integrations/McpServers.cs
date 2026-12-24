@@ -425,6 +425,15 @@ public static class McpPolicies
         _ => McpErrors.ToolNotApproved
     };
 
+    /// <summary>B-160: impact classes that write are allowed past here only to reach policy and approval.</summary>
+    public static string? GuardedImpactBlock(string? impact, bool writesEnabled) => impact switch
+    {
+        McpImpact.Read => null,
+        McpImpact.WriteReversible or McpImpact.WriteHighImpact or McpImpact.ExternalCommunication =>
+            writesEnabled ? null : McpErrors.WriteDisabled,
+        _ => McpErrors.ToolNotApproved
+    };
+
     public static bool ScopeAllows(BotMcpGrant grant, string toolName, string schemaHash, Guid? channelId, Guid? userId, string classification)
     {
         if (grant.RevokedAt is not null
