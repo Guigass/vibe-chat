@@ -5,6 +5,8 @@ using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
+using SixLabors.ImageSharp.Memory;
+using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SkiaSharp;
 using VibeChat.Files;
@@ -23,6 +25,12 @@ public sealed record AttachmentThumbnailCodecResult(
 /// <summary>CPU-bound thumbnail codec — ImageSharp for images, PDFtoImage for PDF page 1.</summary>
 public static class AttachmentThumbnailCodec
 {
+    private const int PdfRenderDpi = 300;
+
+    // The largest image we accept, at the 4 bytes per pixel of Rgba32, rounded up.
+    private const int AllocationLimitMegabytes =
+        (int)(AttachmentPolicies.ThumbnailMaxInputPixels * 4 / (1024 * 1024)) + 1;
+
     // ImageSharp picks the decoder from the bytes, not from the declared content type, and nothing checks
     // those bytes while Files:MalwareScan is off. Registering only the formats we accept keeps the
     // TIFF, BMP, TGA, PBM and QOI decoders out of reach of an upload.
@@ -33,19 +41,33 @@ public static class AttachmentThumbnailCodec
             new JpegConfigurationModule(),
             new WebpConfigurationModule(),
             new GifConfigurationModule())
+        {
+            // Load does not always allocate the dimensions Identify reads: each frame of an animated WebP
+            // declares its own size. This caps every buffer, whatever the header says.
+            MemoryAllocator = MemoryAllocator.Create(new MemoryAllocatorOptions
+            {
+                AllocationLimitMegabytes = AllocationLimitMegabytes
+            })
+        },
+        // The thumbnail is a still and the web animates the original (B-090). Every extra frame would cost
+        // another full canvas.
+        MaxFrames = 1
     };
 
     public static AttachmentThumbnailCodecResult FromImage(Stream input)
     {
         try
         {
-            using var image = Image.Load(UploadDecoderOptions, input);
-            if (!AttachmentPolicies.IsWithinThumbnailInputLimits(image.Width, image.Height))
+            // Identify reads the header; Load would put every pixel in memory before we could refuse.
+            var info = Image.Identify(UploadDecoderOptions, input);
+            if (!AttachmentPolicies.IsWithinThumbnailInputLimits(info.Width, info.Height))
             {
                 return new AttachmentThumbnailCodecResult(
-                    false, null, image.Width, image.Height, null, "InputTooLarge");
+                    false, null, info.Width, info.Height, null, "InputTooLarge");
             }
 
+            input.Position = 0; // storage returns the object already in memory, so it can be read twice
+            using var image = Image.Load<Rgba32>(UploadDecoderOptions, input);
             var originalWidth = image.Width;
             var originalHeight = image.Height;
             ResizeToMaxEdge(image, AttachmentPolicies.ThumbnailMaxEdgePx);
@@ -58,6 +80,10 @@ public static class AttachmentThumbnailCodec
         catch (UnknownImageFormatException)
         {
             return new AttachmentThumbnailCodecResult(false, null, 0, 0, null, "UnsupportedImage");
+        }
+        catch (InvalidImageContentException ex) when (ex.InnerException is InvalidMemoryOperationException)
+        {
+            return new AttachmentThumbnailCodecResult(false, null, 0, 0, null, "InputTooLarge");
         }
         catch (Exception ex)
         {
@@ -78,19 +104,24 @@ public static class AttachmentThumbnailCodec
             }
 
 #pragma warning disable CA1416 // PDFtoImage supports linux/windows/macos — our Docker runtime targets
-            var pageCount = PDFtoImage.Conversion.GetPageCount(pdfBytes);
-            if (pageCount <= 0)
+            var pageSizes = PDFtoImage.Conversion.GetPageSizes(pdfBytes);
+            var pageCount = pageSizes.Count;
+            if (pageCount == 0)
             {
                 return new AttachmentThumbnailCodecResult(false, null, 0, 0, 0, "EmptyPdf");
             }
 
-            using var skBitmap = PDFtoImage.Conversion.ToImage(pdfBytes, page: 0);
-#pragma warning restore CA1416
-            if (!AttachmentPolicies.IsWithinThumbnailInputLimits(skBitmap.Width, skBitmap.Height))
+            // A page can declare any size, and ToImage allocates its whole bitmap before drawing.
+            var renderedWidth = (int)(pageSizes[0].Width * (PdfRenderDpi / 72f));
+            var renderedHeight = (int)(pageSizes[0].Height * (PdfRenderDpi / 72f));
+            if (!AttachmentPolicies.IsWithinThumbnailInputLimits(renderedWidth, renderedHeight))
             {
                 return new AttachmentThumbnailCodecResult(
-                    false, null, skBitmap.Width, skBitmap.Height, pageCount, "InputTooLarge");
+                    false, null, renderedWidth, renderedHeight, pageCount, "InputTooLarge");
             }
+
+            using var skBitmap = PDFtoImage.Conversion.ToImage(pdfBytes, page: 0, options: new(Dpi: PdfRenderDpi));
+#pragma warning restore CA1416
 
             using var encoded = skBitmap.Encode(SKEncodedImageFormat.Png, 90);
             using var pngStream = new MemoryStream();

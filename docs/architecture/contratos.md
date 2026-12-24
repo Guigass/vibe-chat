@@ -833,7 +833,8 @@ de `Clean` ou release). No caminho sem scan, o `complete` segue direto. Anexos
 `image/*` e `application/pdf` entram com `thumbnailStatus=Pending`; o worker
 gera a miniatura no processamento deste outbox (nunca no hot path do envio).
 Das imagens, só PNG, JPEG, WebP e GIF são decodificados; as outras terminam em
-`Failed`.
+`Failed`, assim como imagem ou página de PDF acima de 8192 px de lado ou de 25
+milhões de pixels. A miniatura de uma animação é o primeiro quadro, parado.
 
 ### `AttachmentThumbnailReady` (SignalR)
 

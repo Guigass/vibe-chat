@@ -105,7 +105,10 @@ Falha move para `Rejected` e agenda remoção.
 Jobs derivados:
 
 - thumbnail (B-090): WebP lado maior 640 px; PNG, JPEG, WebP, GIF + 1ª página
-  PDF. O decoder sai dos bytes, não do tipo declarado; outro formato vira `Failed`;
+  PDF. O decoder sai dos bytes, não do tipo declarado; outro formato vira `Failed`.
+  Acima de 8192 px de lado ou de 25 milhões de pixels também vira `Failed`, e isso
+  é checado antes de decodificar (no PDF, pelo tamanho da página a 300 DPI). De uma
+  animação, só o primeiro quadro é decodificado;
   `ThumbnailStatus` Pending→Ready|Failed; disparado por `files.attachment.ready`;
 - preview seguro;
 - waveform;

@@ -53,6 +53,8 @@ do download.
 - Visualizador com foco preso, `Esc` para fechar e foco devolvido à bolha.
 - `alt` da imagem usa o nome do arquivo; decorativo nunca.
 - GIF anima só no hover; com `prefers-reduced-motion`, permanece no primeiro frame.
+- WebP e PNG animados ficam parados na timeline e animam no visualizador, que abre o
+  original.
 
 ## Multi-tenant e authZ
 
@@ -79,7 +81,8 @@ miniatura junto com o original — incluir no teste de purge.
 
 ## Riscos
 
-- Imagem gigante estourando memória do worker → limite de dimensão de entrada e recusa
-  acima dele.
+- Imagem gigante estourando memória do worker → limite de dimensão de entrada, checado
+  antes de decodificar, e recusa acima dele. De uma animação, só o primeiro frame é
+  decodificado.
 - Miniatura como vetor de conteúdo malicioso → gerar a partir do decode, nunca copiar
   bytes do original.
