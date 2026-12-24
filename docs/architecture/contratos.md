@@ -133,7 +133,7 @@ Matriz endpoint × gate: [`docs/security/authz-matriz.md`](../security/authz-mat
 | ConversationId | Guid | Channel root ou thread |
 | Body | string | Markdown restrito (B-081): `**negrito**`, `*itálico*`, `~~riscado~~`, `` `código` ``, bloco ` ``` ` com linguagem opcional, `> citação`, listas `-`/`1.`, URLs `http(s)://…` auto-link no cliente; renderização só no web — persistência/busca/export/auditoria usam o texto original; máx. **8000** code units UTF-16 (`MessageBodyPolicies.MaxLength`); vazio permitido somente com `AttachmentIds` prontos |
 | ContentType | string | `text/plain` inicial |
-| IdempotencyKey | string | Obrigatório no cliente |
+| IdempotencyKey | string | Obrigatório no cliente. Reenvio com a mesma chave devolve a mensagem já criada, também quando os dois pedidos chegam juntos: o segundo espera o primeiro terminar |
 | AttachmentIds | Guid[] | Opcional |
 | ClientMessageId | Guid? | Eco para UI otimista |
 
@@ -162,6 +162,31 @@ Matriz endpoint × gate: [`docs/security/authz-matriz.md`](../security/authz-mat
 | Reactions | ReactionSummaryDto[] | `{ emoji, count, me }` agregado |
 
 `ReplyToMessageId` de outro canal → 400 `ReplyToDifferentChannel`. Inexistente → 400 `ReplyToNotFound`. Soft-delete da original: `replyTo.deleted = true`, preview vazio (UI: “Mensagem removida”).
+
+### Geração do `seq`
+
+`seq` conta as mensagens de uma conversa em `messaging.conversation_sequences`
+(PK `(TenantId, ConversationId)`). Canal, DM, thread e tópico têm cada um a sua
+conta, que começa em 1, não repete e não pula número. Pular também é defeito: as
+não lidas saem de `LastSequence - LastReadSeq`, e um número sem mensagem vira uma
+não lida que a pessoa nunca encontra.
+
+- Quem grava mensagem pede o número a `IConversationSequenceStore`, na transação
+  do próprio pedido: envio, encaminhamento, movimentação, enquete, mensagem de
+  sistema, importação e backup. Ninguém calcula `seq` por fora.
+- `NextAsync` trava a linha da conversa até o commit e cria a linha se for a
+  primeira mensagem. Mensagens que chegam juntas entram em fila, e todas são
+  aceitas com números seguidos. Conversas diferentes não esperam umas pelas
+  outras (BUG-037).
+- O número só é gasto no `SaveChanges` que grava a mensagem. Pedido recusado ou
+  com erro não deixa buraco.
+- Transação que escreve em mais de uma conversa trava todas de uma vez, com
+  `LockAsync`. A trava segue a ordem do id, e por isso dois encaminhamentos com
+  destinos em ordem inversa não entram em deadlock.
+- Entre a trava e o commit só cabe o que grava a mensagem. Redis, MinIO, HTTP,
+  varredura de anexo, a espera pela linha de um anexo e qualquer recusa vêm
+  antes. A resposta lê antes o que puder: depois da trava fica só o que depende
+  da mensagem gravada (anexos, enquete e comunicado).
 
 ### Histórico paginado (B-089)
 
@@ -200,7 +225,7 @@ Membership + RLS idênticos ao histórico anterior; `seq` de outro canal nunca v
 | IdempotencyKey | string | Obrigatório; reenvio não duplica o fan-out |
 
 - Membership na origem **e** em cada destino; qualquer destino inválido → **403** e **nenhum** envio parcial.
-- Cria uma mensagem nova por destino (`seq` + outbox `MessageCreated` próprios).
+- Cria uma mensagem nova por destino (`seq` + outbox `MessageCreated` próprios). As conversas de destino são travadas juntas, na ordem do id.
 - Anexos por **referência**: novas linhas em `files.attachments` com o mesmo `StorageKey`; `ReferenceCount` compartilhado. Índice de `StorageKey` **não** é único.
 - Miniatura da cópia (B-090): se a do original já está pronta, a cópia nasce com ela e nenhum `AttachmentThumbnailReady` sai; os campos chegam no `MessageCreated`. Se ainda está `Pending`, a cópia ganha o próprio `files.attachment.ready`.
 - Audit `message.forward` com origem e destinos.
@@ -245,7 +270,7 @@ Flag `Messaging:History:Enabled` default **false**. Off → edição não grava 
 | Colunas | `MovedFromMessageId/ChannelId` no destino; `MovedToMessageId/ChannelId` na origem |
 | `GET …/messages/{messageId}/history` | `message.read` + `message.history.read`. `{ versions: [{ version, body, actorUserId, createdAt }], currentBody, editedAt }`. Política oculta → **403** `HistoryHidden` (admin `workspace.admin` lê e audita `message.history.read`) |
 | `GET …/messages/{messageId}/move` | `message.read`. `{ destination, origin }` com `{ accessible }` e, só se membro, `channelId`, `messageId`, `sequence`. Sem body |
-| `POST …/messages/{messageId}/move` | `message.move` + membership nos dois canais do mesmo workspace. Body `{ idempotencyKey, targetChannelId, scope?: "message"\|"thread", leaveTombstone? }`. Origem vira `<system:moved>` (ou soft-delete se `leaveTombstone=false`). Destino recebe mensagem nova e `seq` novo. Replay da mesma chave devolve o mesmo destino |
+| `POST …/messages/{messageId}/move` | `message.move` + membership nos dois canais do mesmo workspace. Body `{ idempotencyKey, targetChannelId, scope?: "message"\|"thread", leaveTombstone? }`. Origem vira `<system:moved>` (ou soft-delete se `leaveTombstone=false`). Destino recebe mensagem nova e `seq` novo. Replay da mesma chave devolve o mesmo destino. Dois pedidos ao mesmo tempo para a mesma mensagem: o segundo espera e recebe o mesmo destino (mesma chave) ou `AlreadyMoved` |
 | Erros | `SameChannel` 400, `InvalidMoveScope` 400, `NoThread` 400, `MessageHasThread` 409, `AlreadyMoved` 409, `MessageNotMovable` 409, `IdempotencyConflict` 409. Canal de outro tenant → **403** e nenhuma linha |
 | Hub | `MessageMoved` no destino, com os anexos da cópia (sem push/webhook). Origem: `MessageEdited` do tombstone ou `MessageDeleted` |
 | Export | `message-versions.json` no ZIP de workspace. Purge de retenção apaga versões e moves com a mensagem |
@@ -438,7 +463,7 @@ Definição declarativa em `automation.definitions`. Versão publicada imutável
 | `POST …/enable` / `disable` | Desligar impede runs novos. Ligar zera o circuito |
 | `POST …/dry-run` | Plano sem efeito externo |
 | `POST …/trigger` e `POST …/hooks` | Idempotentes por evento. Hook anônimo com `X-Automation-Token`. Token inválido → **404** |
-| Efeitos | Retry usa a mesma chave e não duplica mensagem, tarefa ou notificação. Loop na profundidade 3 grava `automation.loop_stopped`. Conector inexistente → `ConnectorNotAllowed` sem rede |
+| Efeitos | Retry usa a mesma chave e não duplica mensagem, tarefa ou notificação. A mensagem é confirmada no banco antes da ação seguinte. Loop na profundidade 3 grava `automation.loop_stopped`. Conector inexistente → `ConnectorNotAllowed` sem rede |
 | Eventos | Outbox `automation.created`, `automation.published`, `automation.enabled`, `automation.disabled`, `automation.notified`, `automation.loop_stopped`, `automation.circuit_open`, `automation.rate_limited`. Payload sem body e sem segredo |
 
 ### Incident rooms (B-126)

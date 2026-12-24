@@ -15,9 +15,11 @@ namespace VibeChat.Infrastructure;
 internal sealed class ImportPublisher(
     VibeChatDbContext db,
     IObjectStorage storage,
-    IClock clock)
+    IClock clock,
+    IConversationSequenceStore sequences)
 {
-    private readonly Dictionary<Guid, ConversationSequence> sequencesSeen = [];
+    private readonly List<Message> added = [];
+
     public async Task<ImportCommandResult> PublishAsync(
         Workspace workspace,
         UserId actor,
@@ -55,8 +57,9 @@ internal sealed class ImportPublisher(
             var authors = await PublishPrincipalsAsync(job, document, maps, cancellationToken);
             var spaces = await PublishSpacesAsync(workspace, job, document, maps, cancellationToken);
             var channels = await PublishChannelsAsync(workspace, actor, job, document, maps, spaces, cancellationToken);
-            var messages = await PublishMessagesAsync(workspace.TenantId, job, document, maps, authors, channels, cancellationToken);
+            var messages = PublishMessages(workspace.TenantId, job, document, maps, authors, channels);
             await PublishAttachmentsAsync(workspace.TenantId, job, document, maps, messages, uploaded, cancellationToken);
+            await NumberMessagesAsync(workspace.TenantId, cancellationToken);
             ImportPolicies.StripPayloads(document);
             job.CanonicalJson = JsonSerializer.Serialize(document, WorkspaceImportService.Json);
             job.Status = ImportStatus.Published;
@@ -317,14 +320,13 @@ internal sealed class ImportPublisher(
         return result;
     }
 
-    private async Task<Dictionary<string, MessageId>> PublishMessagesAsync(
+    private Dictionary<string, MessageId> PublishMessages(
         TenantId tenantId,
         ImportJobRecord job,
         CanonicalImport document,
         List<ImportIdMapRecord> maps,
         Dictionary<string, UserId> authors,
-        Dictionary<string, ChannelId> channels,
-        CancellationToken cancellationToken)
+        Dictionary<string, ChannelId> channels)
     {
         var result = new Dictionary<string, MessageId>(StringComparer.Ordinal);
         var roots = document.Messages
@@ -338,8 +340,7 @@ internal sealed class ImportPublisher(
                 continue;
             }
 
-            var id = await AddMessageAsync(tenantId, job, maps, message, channelId, channelId, null, author, cancellationToken);
-            result[message.ExternalId] = id;
+            result[message.ExternalId] = AddMessage(tenantId, maps, message, channelId, null, author);
         }
 
         foreach (var thread in document.Threads)
@@ -383,33 +384,20 @@ internal sealed class ImportPublisher(
                     continue;
                 }
 
-                var replyId = await AddMessageAsync(
-                    tenantId,
-                    job,
-                    maps,
-                    reply,
-                    channelId,
-                    new ChannelId(threadId),
-                    threadId,
-                    replyAuthor,
-                    cancellationToken);
-                result[reply.ExternalId] = replyId;
+                result[reply.ExternalId] = AddMessage(tenantId, maps, reply, new ChannelId(threadId), threadId, replyAuthor);
             }
         }
 
         return result;
     }
 
-    private async Task<MessageId> AddMessageAsync(
+    private MessageId AddMessage(
         TenantId tenantId,
-        ImportJobRecord job,
         List<ImportIdMapRecord> maps,
         CanonicalMessage message,
-        ChannelId parentChannelId,
         ChannelId conversationId,
         Guid? threadId,
-        UserId author,
-        CancellationToken cancellationToken)
+        UserId author)
     {
         var map = Map(maps, ImportResourceTypes.Message, message.ExternalId);
         if (map?.CanonicalId is Guid existing)
@@ -417,20 +405,19 @@ internal sealed class ImportPublisher(
             return new MessageId(existing);
         }
 
-        var sequence = await NextSequenceAsync(tenantId, conversationId, cancellationToken);
         var id = new MessageId(Guid.NewGuid());
-        db.Messages.Add(new Message
+        var row = new Message
         {
             Id = id,
             TenantId = tenantId,
             ConversationId = conversationId,
             AuthorId = author,
-            Sequence = sequence,
             Body = message.Body,
             ThreadId = threadId,
             CreatedAt = message.CreatedAt
-        });
-        _ = parentChannelId;
+        };
+        db.Messages.Add(row);
+        added.Add(row);
         if (map is not null)
         {
             map.CanonicalId = id.Value;
@@ -438,6 +425,19 @@ internal sealed class ImportPublisher(
         }
 
         return id;
+    }
+
+    /// <summary>
+    /// Runs after the uploads: an import can write to a channel in use, which stays locked from here to the
+    /// commit (BUG-037).
+    /// </summary>
+    private async Task NumberMessagesAsync(TenantId tenantId, CancellationToken cancellationToken)
+    {
+        await sequences.LockAsync(tenantId, added.Select(x => x.ConversationId).ToArray(), cancellationToken);
+        foreach (var message in added)
+        {
+            message.Sequence = await sequences.NextAsync(tenantId, message.ConversationId, cancellationToken);
+        }
     }
 
     private async Task PublishAttachmentsAsync(
@@ -575,29 +575,6 @@ internal sealed class ImportPublisher(
         maps.Where(x => x.ResourceType == type && x.Disposition == disposition && x.CanonicalId is not null)
             .Select(x => x.CanonicalId!.Value)
             .ToArray();
-
-    private async Task<long> NextSequenceAsync(TenantId tenantId, ChannelId conversationId, CancellationToken cancellationToken)
-    {
-        if (sequencesSeen.TryGetValue(conversationId.Value, out var tracked))
-        {
-            tracked.LastSequence++;
-            return tracked.LastSequence;
-        }
-
-        var sequence = db.ConversationSequences.Local.FirstOrDefault(x => x.TenantId == tenantId && x.ConversationId == conversationId)
-            ?? await db.ConversationSequences.FirstOrDefaultAsync(
-                x => x.TenantId == tenantId && x.ConversationId == conversationId,
-                cancellationToken);
-        if (sequence is null)
-        {
-            sequence = new ConversationSequence { TenantId = tenantId, ConversationId = conversationId, LastSequence = 0 };
-            db.ConversationSequences.Add(sequence);
-        }
-
-        sequence.LastSequence++;
-        sequencesSeen[conversationId.Value] = sequence;
-        return sequence.LastSequence;
-    }
 
     private static string HistoricalSubject(Guid jobId, string externalId)
     {

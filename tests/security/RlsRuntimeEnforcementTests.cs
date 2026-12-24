@@ -218,4 +218,40 @@ public sealed class RlsRuntimeEnforcementTests(VibeChatApiFactory factory)
 
         await crossInsert.Should().ThrowAsync<PostgresException>("WITH CHECK must reject TenantId != app.tenant_id");
     }
+
+    /// <summary>BUG-037 — raw SQL creates and locks the counter behind <c>seq</c>, and RLS still has the last word.</summary>
+    [Fact]
+    public async Task Runtime_with_tenant_a_cannot_lock_or_create_the_message_counter_of_tenant_b()
+    {
+        var foreignTenant = TenantId.New();
+        var inUse = ChannelId.New();
+        await using (var db = factory.CreateMigratorDbContext())
+        {
+            db.ConversationSequences.Add(new ConversationSequence
+            {
+                TenantId = foreignTenant,
+                ConversationId = inUse,
+                LastSequence = 7
+            });
+            await db.SaveChangesAsync();
+        }
+
+        foreach (var conversation in new[] { inUse, ChannelId.New() })
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+            tenant.SetTenant(SeedData.DemoTenantId);
+            await RlsSession.EnsureAppliedAsync(
+                scope.ServiceProvider.GetRequiredService<VibeChatDbContext>(), tenant, CancellationToken.None);
+            var sequences = scope.ServiceProvider.GetRequiredService<IConversationSequenceStore>();
+
+            var next = () => sequences.NextAsync(foreignTenant, conversation, CancellationToken.None);
+
+            (await next.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);
+        }
+
+        await using var after = factory.CreateMigratorDbContext();
+        var counters = await after.ConversationSequences.IgnoreQueryFilters().Where(x => x.TenantId == foreignTenant).ToListAsync();
+        counters.Should().ContainSingle().Which.LastSequence.Should().Be(7);
+    }
 }

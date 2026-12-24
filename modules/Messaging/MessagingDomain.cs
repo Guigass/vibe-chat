@@ -622,9 +622,20 @@ public interface IPollWriter
     Task CloseAsync(TenantId tenantId, UserId userId, MessageId pollId, bool asAdmin, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Source of <c>seq</c>. Both calls lock the conversation until the open transaction ends, so whatever is
+/// slow, or can still refuse the message, belongs before them (BUG-037).
+/// </summary>
 public interface IConversationSequenceStore
 {
+    /// <summary>Next number of the conversation. It is only spent when the caller saves the message.</summary>
     Task<long> NextAsync(TenantId tenantId, ChannelId conversationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Locks several conversations at once, always in the same order. Call it before <see cref="NextAsync"/>
+    /// when one transaction writes to more than one: locking one by one can deadlock with another writer.
+    /// </summary>
+    Task LockAsync(TenantId tenantId, IReadOnlyCollection<ChannelId> conversationIds, CancellationToken cancellationToken);
 }
 
 public interface IMessageWriter

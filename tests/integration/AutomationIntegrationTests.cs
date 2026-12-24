@@ -239,6 +239,39 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
         duplicated.Should().Be(0);
     }
 
+    /// <summary>BUG-037 — a post holds its conversation until the commit, and a connector can take seconds.</summary>
+    [Fact]
+    public async Task Post_is_committed_before_the_next_action_calls_a_connector()
+    {
+        await QuiesceAutomationsAsync();
+        using var demo = Client("demo");
+        var marker = $"antes-{Guid.NewGuid():N}"[..18];
+        var created = await CreateAsync(demo, "Aviso e conector", PostMessage(marker, CallConnector));
+        await PostOk<AutomationDto>(demo, $"{Path(created.Id)}/publish");
+        await DrainBacklogAsync();
+        await PostOk<AutomationDto>(demo, $"{Path(created.Id)}/enable");
+        var visible = false;
+        var connector = new ConnectorDouble(async () =>
+        {
+            await using var others = factory.CreateMigratorDbContext();
+            visible = await others.Messages.IgnoreQueryFilters().AnyAsync(row => row.Body == marker);
+        });
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<VibeChatDbContext>();
+        var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+        tenant.SetTenant(SeedData.DemoTenantId);
+        await RlsSession.EnsureAppliedAsync(db, tenant, CancellationToken.None);
+        var definition = await db.AutomationDefinitions.SingleAsync(row => row.Id == created.Id);
+        var signal = new AutomationSignal(
+            "message", "created", $"antes-{Guid.NewGuid():N}", ChannelId, null, null, null, "created", 0, null);
+        var run = await ActivatorUtilities.CreateInstance<AutomationService>(scope.ServiceProvider, connector)
+            .TryEnqueueAsync(definition, signal, AutomationRunMode.Live, execute: true, CancellationToken.None);
+
+        run!.Status.Should().Be(AutomationRunStatus.Succeeded);
+        visible.Should().BeTrue("everybody else writing to the channel would wait for the connector");
+    }
+
     private async Task EnqueueOnceAsync(Guid automationId, string eventId)
     {
         using var scope = factory.Services.CreateScope();
@@ -410,7 +443,12 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
 
     private static string Path(Guid id) => $"/api/v1/workspaces/{WorkspaceId}/automations/{id}";
 
-    private static string PostMessage(string body) =>
+    private const string CallConnector =
+        """
+        , { "type": "call_connector", "capability": "automation.connector", "connectorId": "5f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f" }
+        """;
+
+    private static string PostMessage(string body, string thenActions = "") =>
         $$"""
         {
           "contractVersion": "automation.definition.v1",
@@ -426,11 +464,28 @@ public sealed class AutomationIntegrationTests(VibeChatApiFactory factory)
             "state": "",
             "userIds": [],
             "connectorId": null
-          } ],
+          } {{thenActions}} ],
           "channelIds": [ "{{ChannelId}}" ],
           "secretRefs": []
         }
         """;
 
     private sealed record AutomationDto(Guid Id, Guid? IdentityUserId, string? WebhookToken, string[] Capabilities);
+
+    private sealed class ConnectorDouble(Func<Task> onCall) : IOutboundWebhookDispatcher
+    {
+        public async Task<WebhookPingResult> DeliverAllowlistedAsync(
+            TenantId tenantId, Guid endpointId, string eventName, string payloadJson, CancellationToken cancellationToken)
+        {
+            await onCall();
+            return new WebhookPingResult(true, 200, null, 204, null);
+        }
+
+        public Task TryDispatchAsync(
+            TenantId tenantId, string eventName, Guid deliveryId, string payloadJson, Guid channelId, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<WebhookPingResult> PingAsync(TenantId tenantId, Guid endpointId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
 }

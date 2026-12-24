@@ -7,6 +7,7 @@ using VibeChat.Audit;
 using VibeChat.BuildingBlocks;
 using VibeChat.Files;
 using VibeChat.Conversations;
+using VibeChat.Messaging;
 using VibeChat.SharedKernel;
 using VibeChat.Tenancy;
 
@@ -18,7 +19,8 @@ public sealed class WorkspaceImportService(
     VibeChatDbContext db,
     IAuditWriter audit,
     IClock clock,
-    IObjectStorage storage)
+    IObjectStorage storage,
+    IConversationSequenceStore sequences)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -212,10 +214,10 @@ public sealed class WorkspaceImportService(
     }
 
     public Task<ImportCommandResult> PublishAsync(Workspace workspace, UserId actor, Guid importId, CancellationToken cancellationToken) =>
-        new ImportPublisher(db, storage, clock).PublishAsync(workspace, actor, importId, Audit, cancellationToken);
+        new ImportPublisher(db, storage, clock, sequences).PublishAsync(workspace, actor, importId, Audit, cancellationToken);
 
     public Task<ImportCommandResult> RollbackAsync(Workspace workspace, UserId actor, Guid importId, bool confirm, CancellationToken cancellationToken) =>
-        new ImportPublisher(db, storage, clock).RollbackAsync(workspace, actor, importId, confirm, Audit, cancellationToken);
+        new ImportPublisher(db, storage, clock, sequences).RollbackAsync(workspace, actor, importId, confirm, Audit, cancellationToken);
 
     public Task<ImportJobRecord?> FindAsync(Workspace workspace, Guid importId, CancellationToken cancellationToken) =>
         FindJobAsync(workspace, importId, cancellationToken);

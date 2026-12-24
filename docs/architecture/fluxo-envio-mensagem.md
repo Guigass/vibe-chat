@@ -22,7 +22,9 @@ sequenceDiagram
   API->>MSG: SendMessageCommand
   MSG->>MSG: Autoriza membership
   MSG->>PG: BEGIN
-  MSG->>PG: Upsert idempotency / insert message + next seq
+  MSG->>PG: Trava a chave de idempotência e procura o resultado
+  MSG->>PG: Trava a conversa e lê o último seq
+  MSG->>PG: Insert message + seq + idempotency
   MSG->>OB: Insert OutboxEvent MessageCreated
   MSG->>PG: COMMIT
   API-->>C: 201 MessageDto (id, seq, …)
@@ -41,10 +43,14 @@ sequenceDiagram
 
 Na mesma transação PostgreSQL:
 
-1. Reservar/atribuir `seq`
-2. Inserir `message`
-3. Inserir `outbox_event`
-4. Registrar chave de idempotência
+1. Travar a chave de idempotência; se ela já tem resultado, devolver esse resultado
+2. Conferir cota e anexos e resolver as menções
+3. Travar a conversa e tomar o próximo `seq`
+4. Inserir `message`, `outbox_event` e a chave de idempotência
+
+A conversa fica travada do passo 3 até o commit, e as mensagens que chegam nesse
+intervalo esperam. Por isso o que demora, ou ainda pode recusar o pedido, fica no
+passo 2. Regras em [contratos.md](contratos.md#geração-do-seq).
 
 Se o commit falhar, o cliente pode retentar com a mesma key.
 
@@ -53,6 +59,7 @@ Se o commit falhar, o cliente pode retentar com a mesma key.
 | Cenário | Comportamento |
 |---------|---------------|
 | Mesma key, mesmo payload | Retorna mensagem existente (200/201 idempotente) |
+| Mesma key, dois pedidos ao mesmo tempo | O segundo espera o primeiro e recebe a mesma mensagem |
 | Mesma key, payload diferente | 409 Conflict |
 | Sem key | Aceito apenas se política permitir; preferir exigir key no cliente |
 

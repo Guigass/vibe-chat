@@ -725,6 +725,11 @@ internal static class ConversationsEndpoints
                 return Results.BadRequest(new { error = "TooManyAttachments", max = maxAttachments });
             }
 
+            // Read before the send, which locks the thread until the request ends (BUG-037).
+            var effectiveReplyTo = request.ReplyToMessageId ?? thread.ParentMessageId.Value;
+            var replyToById = await LoadReplyToByIdsAsync(db, [new MessageId(effectiveReplyTo)], ct);
+            replyToById.TryGetValue(effectiveReplyTo, out var replyTo);
+
             try
             {
                 var result = await writer.SendAsync(new SendMessageCommand(
@@ -734,33 +739,15 @@ internal static class ConversationsEndpoints
                     new MessageId(request.MessageId),
                     request.IdempotencyKey,
                     normalizedBody,
-                    request.ReplyToMessageId is null ? new MessageId(thread.ParentMessageId.Value) : new MessageId(request.ReplyToMessageId.Value),
+                    new MessageId(effectiveReplyTo),
                     thread.Id,
                     request.AttachmentIds,
                     RequiresAcknowledgement: request.RequiresAcknowledgement,
                     AcknowledgeBy: request.AcknowledgeBy), ct);
 
-                var attachments = await db.Attachments.AsNoTracking()
-                    .Where(x => x.MessageId == result.MessageId)
-                    .OrderBy(x => x.CreatedAt)
-                    .Select(x => new AttachmentResponse(
-                        x.Id,
-                        x.FileName,
-                        x.ContentType,
-                        x.SizeBytes,
-                        x.Status.ToString(),
-                        x.Kind.ToString(),
-                        x.DurationMs,
-                        x.Waveform,
-                        x.ThumbnailStatus != null ? x.ThumbnailStatus.ToString() : null,
-                        x.Width,
-                        x.Height,
-                        x.PageCount))
-                    .ToArrayAsync(ct);
-
-                var effectiveReplyTo = request.ReplyToMessageId ?? thread.ParentMessageId.Value;
-                var replyToById = await LoadReplyToByIdsAsync(db, [new MessageId(effectiveReplyTo)], ct);
-                replyToById.TryGetValue(effectiveReplyTo, out var replyTo);
+                var attachments = hasAttachments
+                    ? await LoadSentAttachmentsAsync(db, channel.Id, result.MessageId, ct)
+                    : [];
 
                 return Results.Accepted(
                     $"/api/v1/threads/{thread.Id}/messages?after={result.Sequence - 1}",

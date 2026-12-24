@@ -347,6 +347,15 @@ public sealed class AutomationService(
                 failed = true;
                 transient = AutomationPolicies.IsTransient(error);
             }
+
+            if (action.item.Type == AutomationPolicies.ActionPostMessage)
+            {
+                // A post holds its conversation until the commit (BUG-037), and the next action, or the next
+                // run of the batch, may wait seconds on a connector. The step key keeps a retry from posting twice.
+                await db.SaveChangesAsync(ct);
+                await RlsSession.CommitAsync(db, ct);
+                await RlsSession.EnsureAppliedAsync(db, tenant, ct);
+            }
         }
 
         if (!failed)
