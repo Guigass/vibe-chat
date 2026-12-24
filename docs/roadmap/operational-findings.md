@@ -40,6 +40,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 |----|-----------|-----------|------------|--------|----------|
 | OPS-E2E-HOVER | CI / E2E | `realtime-events.spec.ts:64` estoura 90 s no menu da mensagem: falhou na 1ª tentativa em `main` (`6f77e7e`, run 50141343297) e passou na 2ª | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — mouse e clique se repetem juntos até o menu abrir, e o clique não rola a lista |
 | OPS-E2E-CATCHUP | CI / E2E | `catch-up.spec.ts` exige `catch-up-ai` mesmo com o resumo vazio; em banco novo falha 2 de 2 | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — o spec limita o resumo a um canal próprio e cobre o vazio e o com itens |
+| OPS-E2E-HISTORY | CI / E2E | `timeline-history-scroll.spec.ts` sobe a lista antes de o histórico chegar; falhou 1 de 2 rodadas locais, com `scrollTop` em 2661 (esperado &lt;80) | Medium | Resolved | [#254](https://github.com/Guigass/vibe-chat/pull/254) — o spec usa um canal próprio e espera a última mensagem aparecer antes de subir |
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c`: save concorrente de página estoura unique de `page_versions` e vira HTTP 500 | Critical | Resolved | `SaveChanges` mapeia a corrida para 409 `KnowledgeVersionConflict`; o perdedor não grava |
 | OPS-INT-B125 | CI / integração | `main` RED pós-#199: retry de automação conta o eco depth-1 como segundo run live | Critical | Resolved | Asserção por `eventId` + drain explícito do eco antes do disable |
 | OPS-INT-MULTIHOST | CI / integração | CI do PR #242: dois testes de `LiveNotesIntegrationTests` falham por sorteio porque outro host vivo da suíte pega o evento do teste | High | Resolved | [#253](https://github.com/Guigass/vibe-chat/pull/253) — segura o processador do host da coleção, encerra o host `local` antes do `failing` e não deixa host vivo depois do teste |
@@ -109,6 +110,32 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   1. `catch-up.spec.ts` passa sozinho em banco novo e dentro da suíte completa;
   2. os dois estados são conferidos na mesma rodada.
 - Rollback: reverter o PR; ele só muda testes.
+
+### OPS-E2E-HISTORY
+
+- Status: **Resolved** — [#254](https://github.com/Guigass/vibe-chat/pull/254).
+- Observado em: rodadas locais do [#249](https://github.com/Guigass/vibe-chat/pull/249)
+  em 2026-12-24, com a máquina carregada; `timeline-history-scroll.spec.ts` falhou
+  1 de 2, com `scrollTop` em 2661 (esperado < 80).
+- Base/head SHA: `cda41d6d9a0d22b71f0993e20d779ae2011e7638` (#248).
+- Reprodução: o spec esperava só o título do canal, que aparece antes do
+  histórico, e já subia a lista. Quando o histórico chega, a timeline vai para a
+  mensagem mais recente. Isso é o certo ao abrir uma conversa, mas desfaz a
+  subida. O `networkidle` do login costuma esconder a corrida, porque espera o
+  histórico do canal inicial. Sem ele, o spec antigo falhou 2 de 2.
+- Resultado esperado: o spec só sobe a lista com a conversa já carregada, e não
+  depende do que há no banco.
+- Resultado atual: o spec cria um canal com uma mensagem do Bob e espera essa
+  mensagem aparecer na tela antes de subir. O canal próprio evita dois casos do
+  `#geral`: vazio em banco novo; e com mais de 50 mensagens, em que chegar ao topo
+  carrega a página anterior e muda o `scrollTop` de propósito.
+- Impacto: falha intermitente na CI. O produto não é afetado.
+- Risk class: R1 (só teste).
+- Owner automático: Build + QA.
+- Critério de resolução:
+  1. o spec passa com o histórico atrasado em 1 s e sem o `networkidle`;
+  2. sem a espera pela mensagem, a mesma rodada falha.
+- Rollback: reverter a mudança do spec; o produto não depende dela.
 
 ### OPS-E2E-KNOWLEDGE
 
