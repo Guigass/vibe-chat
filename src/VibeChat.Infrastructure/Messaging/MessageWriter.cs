@@ -401,18 +401,7 @@ public sealed class MessageWriter(
                 createdAt = now,
                 mentionedUserIds = mentionContext.MentionedUserIds,
                 mentionKinds = mentionContext.MentionKinds,
-                attachments = attachments.Select(x => new
-                {
-                    id = x.Id,
-                    fileName = x.FileName,
-                    contentType = x.ContentType,
-                    sizeBytes = x.SizeBytes,
-                    kind = x.Kind.ToString(),
-                    durationMs = x.DurationMs,
-                    waveform = x.Waveform,
-                    status = x.Status.ToString(),
-                    scanStatus = x.ScanStatus == null ? null : x.ScanStatus.ToString()
-                })
+                attachments = AttachmentEvents.Describe(attachments)
             })
         });
 
@@ -737,42 +726,11 @@ public sealed class MessageWriter(
                     createdAt = now,
                     mentionedUserIds = mentionContext.MentionedUserIds,
                     mentionKinds = mentionContext.MentionKinds,
-                    attachments = clonedAttachments.Select(x => new
-                    {
-                        id = x.Id,
-                        fileName = x.FileName,
-                        contentType = x.ContentType,
-                        sizeBytes = x.SizeBytes,
-                        kind = x.Kind.ToString(),
-                        durationMs = x.DurationMs,
-                        waveform = x.Waveform,
-                        status = x.Status.ToString(),
-                        scanStatus = x.ScanStatus == null ? null : x.ScanStatus.ToString()
-                    })
+                    attachments = AttachmentEvents.Describe(clonedAttachments)
                 })
             });
 
-            // BUG-034: the job of the original updates only the original. A copy made while the
-            // thumbnail is Pending needs its own job, or it stays Pending forever.
-            foreach (var pending in clonedAttachments.Where(x => x.ThumbnailStatus == ThumbnailStatus.Pending))
-            {
-                outbox.Add(new OutboxMessage
-                {
-                    TenantId = command.TenantId,
-                    Type = "files.attachment.ready",
-                    Payload = JsonSerializer.Serialize(new
-                    {
-                        tenantId = command.TenantId.Value,
-                        channelId = targetId.Value,
-                        attachmentId = pending.Id,
-                        fileName = pending.FileName,
-                        contentType = pending.ContentType,
-                        sizeBytes = pending.SizeBytes,
-                        readyAt = pending.ReadyAt,
-                        thumbnailStatus = pending.ThumbnailStatus.ToString()
-                    })
-                });
-            }
+            AttachmentEvents.RequestThumbnails(outbox, clonedAttachments);
 
             created.Add(new ForwardedMessageResult(messageId, targetId, sequence, now));
             VibeChatMetrics.MessagesSent.Add(1);

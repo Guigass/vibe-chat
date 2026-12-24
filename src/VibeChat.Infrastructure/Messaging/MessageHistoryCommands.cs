@@ -151,7 +151,7 @@ public static class MessageHistoryCommands
 
         Message? destinationRoot = null;
         MessageThread? destinationThread = null;
-        var copies = new List<(Message Piece, Message Copy)>(moving.Length);
+        var copies = new List<(Message Piece, Message Copy, List<Attachment> Files)>(moving.Length);
         foreach (var piece in moving)
         {
             var isReply = destinationRoot is not null && piece.Id != root.Id && normalizedScope == MessageHistoryPolicies.ScopeThread;
@@ -170,7 +170,7 @@ public static class MessageHistoryCommands
             };
             db.Messages.Add(copy);
             await CopyVersionsAsync(db, piece, copy, actorId, now, ct);
-            await CopyAttachmentsAsync(db, piece, copy, destinationChannel.Id, ct);
+            var files = await CopyAttachmentsAsync(db, piece, copy, destinationChannel.Id, ct);
 
             if (!isReply && normalizedScope == MessageHistoryPolicies.ScopeThread && thread is not null && piece.Id == root.Id)
             {
@@ -188,12 +188,12 @@ public static class MessageHistoryCommands
             }
 
             destinationRoot ??= copy;
-            copies.Add((piece, copy));
+            copies.Add((piece, copy, files));
         }
 
         // Numbered only after every read above: the destination stays locked from here to the commit (BUG-037).
         await sequences.LockAsync(source.TenantId, copies.Select(x => x.Copy.ConversationId).ToArray(), ct);
-        foreach (var (piece, copy) in copies)
+        foreach (var (piece, copy, files) in copies)
         {
             var isReply = copy.ConversationId != destinationChannel.Id;
             copy.Sequence = await sequences.NextAsync(source.TenantId, copy.ConversationId, ct);
@@ -230,9 +230,11 @@ public static class MessageHistoryCommands
                     body = copy.Body,
                     createdAt = copy.CreatedAt,
                     movedFromMessageId = piece.Id.Value,
-                    movedFromChannelId = sourceChannel.Id.Value
+                    movedFromChannelId = sourceChannel.Id.Value,
+                    attachments = AttachmentEvents.Describe(files)
                 })
             });
+            AttachmentEvents.RequestThumbnails(outbox, files);
 
             if (tombstone)
             {
@@ -381,7 +383,7 @@ public static class MessageHistoryCommands
         CreatedAt = version.CreatedAt
     };
 
-    private static async Task CopyAttachmentsAsync(
+    private static async Task<List<Attachment>> CopyAttachmentsAsync(
         VibeChatDbContext db,
         Message source,
         Message destination,
@@ -390,7 +392,9 @@ public static class MessageHistoryCommands
     {
         var attachments = await db.Attachments
             .Where(x => x.MessageId == source.Id && x.Status == AttachmentStatus.Ready)
+            .OrderBy(x => x.CreatedAt)
             .ToListAsync(ct);
+        var copies = new List<Attachment>(attachments.Count);
         foreach (var attachment in attachments)
         {
             var siblings = await db.Attachments
@@ -402,7 +406,7 @@ public static class MessageHistoryCommands
                 sibling.ReferenceCount = next;
             }
 
-            db.Attachments.Add(new Attachment
+            copies.Add(new Attachment
             {
                 Id = Guid.NewGuid(),
                 TenantId = attachment.TenantId,
@@ -428,6 +432,9 @@ public static class MessageHistoryCommands
                 ReadyAt = attachment.ReadyAt
             });
         }
+
+        db.Attachments.AddRange(copies);
+        return copies;
     }
 
     private static (MessageMoveSuccess? Success, MessageHistoryFailure? Failure) Fail(string error, int status) =>

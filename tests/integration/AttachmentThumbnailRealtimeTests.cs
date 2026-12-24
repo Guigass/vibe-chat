@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -18,7 +19,7 @@ using VibeChat.TestHost;
 
 namespace VibeChat.IntegrationTests;
 
-/// <summary>BUG-034 — whoever receives the message sees the thumbnail without reloading the page.</summary>
+/// <summary>BUG-034 and BUG-035 — whoever receives the message sees the thumbnail without reloading the page.</summary>
 [Collection(IntegrationCollection.Name)]
 public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory) : IAsyncLifetime
 {
@@ -40,14 +41,15 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
     private Func<string, Task> _beforeStoring = _ => Task.CompletedTask;
     private WebApplicationFactory<Program> _host = null!;
     private HttpClient _alice = null!;
+    private HttpClient _demo = null!;
     private IAsyncDisposable _collectionHold = null!;
 
     // Only the tests take from the queue: the collection host, which shares this database, is
     // held, and the recording host has no dispatcher.
     public async Task InitializeAsync()
     {
-        _heard = new RecordingPublisher(async id =>
-            (await _alice.GetAsync($"{Channel}/attachments/{id}/thumbnail")).StatusCode);
+        _heard = new RecordingPublisher(async (channelId, id) =>
+            (await _alice.GetAsync($"/api/v1/channels/{channelId.Value}/attachments/{id}/thumbnail")).StatusCode);
         _host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.Remove(services.Single(x => x.ImplementationType == typeof(OutboxDispatcher)));
@@ -58,6 +60,8 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
         }));
         _alice = _host.CreateClient();
         _alice.DefaultRequestHeaders.Add("X-Dev-User", "alice");
+        _demo = _host.CreateClient();
+        _demo.DefaultRequestHeaders.Add("X-Dev-User", "demo");
         // Last here and first to go: a hold that leaks stops the whole collection.
         _collectionHold = await factory.Services.GetRequiredService<OutboxProcessor>()
             .HoldBatchAsync(CancellationToken.None);
@@ -67,6 +71,7 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
     {
         await _collectionHold.DisposeAsync();
         _alice.Dispose();
+        _demo.Dispose();
         await _host.DisposeAsync();
     }
 
@@ -130,13 +135,63 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
         var copyId = forwarded.Messages.Single().Attachments!.Single().Id;
         ShouldEndReady(copyId);
 
-        await using var db = factory.CreateMigratorDbContext();
-        var rows = await db.Attachments.IgnoreQueryFilters()
-            .Where(x => x.Id == attachmentId || x.Id == copyId)
-            .ToListAsync();
+        var rows = await AttachmentsAsync(x => x.Id == attachmentId || x.Id == copyId);
         rows.Should().HaveCount(2).And.OnlyContain(x => x.ThumbnailStatus == ThumbnailStatus.Ready);
         // One object for both rows: the purge (B-047) deletes it with the last of them.
         rows.Select(x => x.ThumbnailKey).Distinct().Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("message", Ready.BeforeSend)]
+    [InlineData("message", Ready.BeforeEvent)]
+    [InlineData("message", Ready.AfterEvent)]
+    [InlineData("thread", Ready.BeforeSend)]
+    [InlineData("thread", Ready.BeforeEvent)]
+    [InlineData("thread", Ready.AfterEvent)]
+    public async Task Moved_message_reaches_the_destination_with_its_files(string scope, Ready ready)
+    {
+        var originals = new List<Guid> { await UploadPdfAsync() };
+        var root = await SendAsync(Channel, [.. originals]);
+        if (scope == "thread")
+        {
+            var thread = await PostAsync<IdDto>($"{Channel}/messages/{root.Id}/threads", new { });
+            originals.Add(await UploadPdfAsync());
+            await SendAsync($"/api/v1/threads/{thread.Id}", originals[^1]);
+        }
+
+        if (ready == Ready.BeforeSend)
+        {
+            await DrainAsync();
+        }
+
+        var copies = await MoveAsync(root.Id, scope);
+        copies.Should().HaveSameCount(originals);
+        if (ready == Ready.AfterEvent)
+        {
+            foreach (var id in copies)
+            {
+                await SetAttemptsAsync(id, 20);
+            }
+
+            await DrainAsync();
+            foreach (var id in copies)
+            {
+                _heard.About(id).Select(x => x.State.ThumbnailStatus).Should().Equal("Pending");
+                await SetAttemptsAsync(id, 0);
+            }
+        }
+
+        await DrainAsync();
+
+        foreach (var id in copies)
+        {
+            _heard.About(id).Should().Contain(x => x.Event == "MessageMoved" && x.State.FileName == "contrato.pdf");
+            ShouldEndReady(id);
+        }
+
+        var rows = await AttachmentsAsync(x => originals.Contains(x.Id) || copies.Contains(x.Id));
+        rows.Should().OnlyContain(x => x.ThumbnailStatus == ThumbnailStatus.Ready);
+        rows.Select(x => x.ThumbnailKey).Distinct().Should().HaveSameCount(originals);
     }
 
     [Fact]
@@ -192,6 +247,35 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
 
         ShouldEndReady(first);
         ShouldEndReady(second);
+    }
+
+    [Fact]
+    public async Task Moving_a_message_does_not_wait_for_its_thumbnail()
+    {
+        var original = await UploadPdfAsync();
+        var message = await SendAsync(Channel, original);
+        var storing = new TaskCompletionSource();
+        var goOn = new TaskCompletionSource();
+        BeforeStoring(original, () =>
+        {
+            storing.TrySetResult();
+            return goOn.Task;
+        });
+
+        var drain = DrainAsync();
+        await storing.Task.WaitAsync(Patience);
+        List<Guid> copies;
+        try
+        {
+            copies = await MoveAsync(message.Id, "message").WaitAsync(Patience);
+        }
+        finally
+        {
+            goOn.SetResult();
+            await drain;
+        }
+
+        ShouldEndReady(copies.Should().ContainSingle().Subject);
     }
 
     [Fact]
@@ -278,11 +362,33 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
         return $"/api/v1/threads/{thread.Id}";
     }
 
-    private async Task<T> PostAsync<T>(string path, object body)
+    /// <summary>Moves to a new channel. Returns the files of the destination.</summary>
+    private async Task<List<Guid>> MoveAsync(Guid messageId, string scope)
     {
-        var response = await _alice.PostAsJsonAsync(path, body);
+        var target = await PostAsync<IdDto>(
+            _demo,
+            $"/api/v1/workspaces/{SeedData.DemoWorkspaceId.Value}/channels",
+            new { name = $"move-{Guid.NewGuid():N}"[..28], type = "Public" });
+        await PostAsync<JsonNode>(
+            _demo,
+            $"{Channel}/messages/{messageId}/move",
+            new { idempotencyKey = $"idem-{Guid.NewGuid():N}", targetChannelId = target.Id, scope });
+        return (await AttachmentsAsync(x => x.ChannelId == new ChannelId(target.Id))).ConvertAll(x => x.Id);
+    }
+
+    private Task<T> PostAsync<T>(string path, object body) => PostAsync<T>(_alice, path, body);
+
+    private static async Task<T> PostAsync<T>(HttpClient client, string path, object body)
+    {
+        var response = await client.PostAsJsonAsync(path, body);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<T>(Json))!;
+    }
+
+    private async Task<List<Attachment>> AttachmentsAsync(Expression<Func<Attachment, bool>> where)
+    {
+        await using var db = factory.CreateMigratorDbContext();
+        return await db.Attachments.IgnoreQueryFilters().Where(where).ToListAsync();
     }
 
     private Task<int> ProcessBatchAsync() =>
@@ -338,7 +444,7 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
     /// What a client in the channel hears about each attachment, and what the API answers if the
     /// client asks for the thumbnail at that moment.
     /// </summary>
-    private sealed class RecordingPublisher(Func<Guid, Task<HttpStatusCode>> askForThumbnail) : IChatPublisher
+    private sealed class RecordingPublisher(Func<ChannelId, Guid, Task<HttpStatusCode>> askForThumbnail) : IChatPublisher
     {
         private readonly ConcurrentQueue<Heard> _all = new();
 
@@ -351,7 +457,8 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
             {
                 await KeepAsync(payload["attachmentId"], payload);
             }
-            else if (message.EventName == "MessageCreated" && payload["attachments"] is JsonArray attachments)
+            else if (message.EventName is "MessageCreated" or "MessageMoved"
+                && payload["attachments"] is JsonArray attachments)
             {
                 foreach (var attachment in attachments)
                 {
@@ -366,7 +473,7 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
                     attachmentId,
                     message.EventName,
                     state.Deserialize<StateDto>(Json)!,
-                    await askForThumbnail(attachmentId)));
+                    await askForThumbnail(message.ChannelId, attachmentId)));
             }
         }
     }
@@ -399,7 +506,7 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
     }
 
     private sealed record Heard(Guid AttachmentId, string Event, StateDto State, HttpStatusCode Thumbnail);
-    private sealed record StateDto(string? ThumbnailStatus, int? Width, int? Height, int? PageCount);
+    private sealed record StateDto(string? FileName, string? ThumbnailStatus, int? Width, int? Height, int? PageCount);
     private sealed record UploadDto(Guid AttachmentId, string UploadUrl);
     private sealed record IdDto(Guid Id);
     private sealed record MessageDto(Guid Id, IdDto[]? Attachments);
