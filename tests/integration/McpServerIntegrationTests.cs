@@ -117,6 +117,11 @@ public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
         var version = await db.AiBotVersions.IgnoreQueryFilters().Where(x => x.BotId == bot).ToListAsync();
         version.Should().OnlyContain(item => item.McpToolGrantIds.Length == 0);
 
+        // Rows the collection host claimed and has not committed yet are skipped by this
+        // drain and still read as pending. The hold waits that batch out.
+        await using var collectionHold = await factory.Services
+            .GetRequiredService<OutboxProcessor>()
+            .HoldBatchAsync(CancellationToken.None);
         var processor = host.Services.GetRequiredService<OutboxProcessor>();
         for (var i = 0; i < 8 && await processor.ProcessBatchAsync(CancellationToken.None) > 0; i++)
         {

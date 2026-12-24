@@ -42,6 +42,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-E2E-CATCHUP | CI / E2E | `catch-up.spec.ts` exige `catch-up-ai` mesmo com o resumo vazio; em banco novo falha 2 de 2 | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — o spec limita o resumo a um canal próprio e cobre o vazio e o com itens |
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c`: save concorrente de página estoura unique de `page_versions` e vira HTTP 500 | Critical | Resolved | `SaveChanges` mapeia a corrida para 409 `KnowledgeVersionConflict`; o perdedor não grava |
 | OPS-INT-B125 | CI / integração | `main` RED pós-#199: retry de automação conta o eco depth-1 como segundo run live | Critical | Resolved | Asserção por `eventId` + drain explícito do eco antes do disable |
+| OPS-INT-MULTIHOST | CI / integração | CI do PR #242: dois testes de `LiveNotesIntegrationTests` falham por sorteio porque outro host vivo da suíte pega o evento do teste | High | Resolved | [#253](https://github.com/Guigass/vibe-chat/pull/253) — segura o processador do host da coleção, encerra o host `local` antes do `failing` e não deixa host vivo depois do teste |
 | OPS-INT-AUTO-DUP | CI / integração | `main` RED em `6a8aa0e`: corrida no insert de `automation.runs` vira 23505 no lote do outbox; o loop conta ecos a mais | Critical | Resolved | Perdedor adota o run vencedor; outbox trava a linha com `SKIP LOCKED`; drain esvazia a fila e desliga automações anteriores |
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
 | OPS-E2E-AXE-FADE | CI / E2E | `accessibility.spec.ts` (escuro) acusa `color-contrast` na mensagem pai da thread: 1 falha no #246 (17/12) e 2 no #248, com contraste diferente a cada tentativa | Medium | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — o axe media no meio do fade de entrada; `scan()` espera a mensagem carregar e as animações finitas |
@@ -145,6 +146,52 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   2. `knowledge.spec.ts` passa sem skip, timeout maior ou retry extra;
   3. finding marcado Resolved.
 - Rollback: reverter o `catch`; o token de concorrência e o índice único permanecem.
+
+### OPS-INT-MULTIHOST
+
+- Status: **Resolved** — [#253](https://github.com/Guigass/vibe-chat/pull/253).
+  Cada teste encerra os hosts que cria, e os que dependem de quem processa o
+  evento seguram o processador do host da coleção.
+- Observado em: CI `Build & test` do PR #242, head `9afc68d9` (run
+  [46416560785](https://github.com/Guigass/vibe-chat/actions/runs/46416560785)),
+  em `LiveNotesIntegrationTests`:
+  `Local_provider_does_not_egress_and_failure_keeps_the_recording` com o resumo
+  vazio e `Review_confirms_a_cited_note_and_delete_keeps_the_recording` com a
+  nota ainda em `queued`. O mesmo run teve duas falhas de `Automation`, que não
+  foram reproduzidas com hosts concorrentes e ficam fora deste finding.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: a suíte divide um Postgres, e cada host vivo roda o próprio
+  `OutboxDispatcher` (750 ms). Com `Task.Delay(3000)` antes de
+  `DrainAsync(failing)`, `Local_provider…` falha 5 de 5. Em 4 delas o host da
+  coleção, sem provider, grava `LiveTranscriptionUnavailable`; em 1 o host
+  `local`, ainda vivo, termina a nota em `ready`. Há um segundo modo: enquanto
+  outro host está com o lote aberto, o dreno do teste pula a linha
+  (`SKIP LOCKED`) e lê o estado antigo.
+- Resultado esperado: o desfecho vem do host que o teste configurou.
+- Resultado atual: `LiveNotes`, o rescan de `MalwareScan` e o grant de leitura
+  de `McpServer` seguram o host da coleção com `HoldBatchAsync`.
+  `Local_provider…` encerra o `local` antes de criar o `failing`. Três hosts de
+  `ChatBackup` e `StorageLifecycle`, que ficavam vivos até o fim da suíte, são
+  encerrados com o teste.
+- Regra para teste novo: um host vivo é um despachante vivo. Guarde o host em
+  `using`; descartar só o cliente não encerra o host. Se o resultado depende de
+  quem processa a fila, segure também o host da coleção.
+- Impacto: falso vermelho no CI. Com o lote de outro host aberto, o laboratório
+  repete a mensagem de mais duas falhas: a miniatura de `MessageFlow` (`main` em
+  `00894411`, run
+  [49356793287](https://github.com/Guigass/vibe-chat/actions/runs/49356793287))
+  e `OutboxNaoPrendeAFila` (PR #246, run
+  [50108400820](https://github.com/Guigass/vibe-chat/actions/runs/50108400820)).
+  O log do CI não diz qual host estava com o evento, então nessas duas a causa é
+  provável, não provada.
+- Risk class: R1 (testes de integração; sem schema, authZ ou contrato novo).
+- Owner automático: Build.
+- Critério de resolução:
+  1. com 3 s de atraso antes do dreno, os testes afetados passam em todas as
+     rodadas;
+  2. nenhum host criado por teste continua vivo depois dele;
+  3. finding marcado Resolved.
+- Rollback: reverter os testes; o código de produção não mudou.
 
 ### OPS-INT-AUTO-DUP
 

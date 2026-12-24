@@ -22,8 +22,9 @@ public sealed class StorageLifecycleIntegrationTests(VibeChatApiFactory factory)
     [Fact]
     public async Task Flag_off_hides_storage_routes()
     {
-        using var client = factory.WithWebHostBuilder(builder =>
-            builder.UseSetting("Features:StorageLifecycle:Enabled", "false")).CreateClient();
+        using var disabledHost = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Features:StorageLifecycle:Enabled", "false"));
+        using var client = disabledHost.CreateClient();
         client.DefaultRequestHeaders.Add("X-Dev-User", "demo");
 
         var response = await client.GetAsync(UsagePath());
