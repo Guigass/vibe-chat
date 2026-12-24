@@ -3,7 +3,14 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { openUserSession, selectChannelGeral, resetProfileLocale } from '../helpers/auth';
 import { openMessageMoreMenu, clickMessageMenuItem } from '../helpers/message-actions';
 
+/** Content fades in on entry: a scan that lands mid-fade reports a contrast nobody reads. */
+async function settleAnimations(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().every((animation) =>
+    animation.playState !== 'running' || animation.effect?.getComputedTiming().endTime === Infinity));
+}
+
 async function scan(page: Page, info: TestInfo, name: string) {
+  await settleAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -63,6 +70,7 @@ for (const theme of ['light', 'dark'] as const) {
       await openMessageMoreMenu(bubble, session.page);
       await clickMessageMenuItem(session.page, /thread/i);
       await expect(session.page.locator('vc-thread-panel')).toBeVisible();
+      await expect(session.page.locator('.thread__parent')).toContainText(body);
       await scan(session.page, info, `${theme}-thread`);
       await session.page.goto('/admin');
       await expect(session.page.locator('.admin-shell')).toBeVisible();

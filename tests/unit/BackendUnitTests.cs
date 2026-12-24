@@ -169,6 +169,49 @@ public sealed class BackendUnitTests
     }
 
     [Theory]
+    [InlineData("png")]
+    [InlineData("jpg")]
+    [InlineData("webp")]
+    [InlineData("gif")]
+    public void Attachment_thumbnail_codec_decodes_every_accepted_image_format(string extension)
+    {
+        using var input = EncodeSampleImage(extension);
+
+        var result = AttachmentThumbnailCodec.FromContent(input, "image/png");
+
+        result.Error.Should().BeNull();
+        result.Success.Should().BeTrue();
+        (result.Width, result.Height).Should().Be((32, 16));
+    }
+
+    [Theory]
+    [InlineData("tiff")]
+    [InlineData("bmp")]
+    [InlineData("tga")]
+    [InlineData("pbm")]
+    [InlineData("qoi")]
+    public void Attachment_thumbnail_codec_never_decodes_other_formats_declared_as_png(string extension)
+    {
+        using var input = EncodeSampleImage(extension);
+
+        var result = AttachmentThumbnailCodec.FromContent(input, "image/png");
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().Be("UnsupportedImage");
+    }
+
+    private static MemoryStream EncodeSampleImage(string extension)
+    {
+        var formats = SixLabors.ImageSharp.Configuration.Default.ImageFormatsManager;
+        formats.TryFindFormatByFileExtension(extension, out var format).Should().BeTrue();
+        using var image = new SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgba32>(32, 16);
+        var encoded = new MemoryStream();
+        image.Save(encoded, formats.GetEncoder(format!));
+        encoded.Position = 0;
+        return encoded;
+    }
+
+    [Theory]
     [InlineData("see https://example.com/path?q=1 more", "https://example.com/path?q=1")]
     [InlineData("no link here", null)]
     [InlineData("ftp://example.com/x", null)]

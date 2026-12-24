@@ -1,5 +1,9 @@
 using Microsoft.Extensions.Logging;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Gif;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Processing;
 using SkiaSharp;
@@ -19,11 +23,23 @@ public sealed record AttachmentThumbnailCodecResult(
 /// <summary>CPU-bound thumbnail codec — ImageSharp for images, PDFtoImage for PDF page 1.</summary>
 public static class AttachmentThumbnailCodec
 {
+    // ImageSharp picks the decoder from the bytes, not from the declared content type, and nothing checks
+    // those bytes while Files:MalwareScan is off. Registering only the formats we accept keeps the
+    // TIFF, BMP, TGA, PBM and QOI decoders out of reach of an upload.
+    private static readonly DecoderOptions UploadDecoderOptions = new()
+    {
+        Configuration = new Configuration(
+            new PngConfigurationModule(),
+            new JpegConfigurationModule(),
+            new WebpConfigurationModule(),
+            new GifConfigurationModule())
+    };
+
     public static AttachmentThumbnailCodecResult FromImage(Stream input)
     {
         try
         {
-            using var image = Image.Load(input);
+            using var image = Image.Load(UploadDecoderOptions, input);
             if (!AttachmentPolicies.IsWithinThumbnailInputLimits(image.Width, image.Height))
             {
                 return new AttachmentThumbnailCodecResult(
