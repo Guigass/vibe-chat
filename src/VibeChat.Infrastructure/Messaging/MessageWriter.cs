@@ -227,7 +227,7 @@ public sealed class MessageWriter(
             AttachmentIds = attachmentIds
         };
         var hash = MessageIdempotency.ComputeRequestHash(normalized);
-        var existing = await idempotencyStore.FindAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
+        var existing = await idempotencyStore.ClaimAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
         if (existing is not null)
         {
             var idempotentResult = JsonSerializer.Deserialize<MessageSendResult>(existing.ResultJson)!;
@@ -245,9 +245,11 @@ public sealed class MessageWriter(
         Attachment[] attachments = [];
         if (attachmentIds.Length > 0)
         {
+            // The outbox keeps the rows it scanned until its batch ends, after calls to push services and webhooks.
+            // The wait for them belongs here, before the conversation is locked (BUG-037).
             attachments = await dbContext.Attachments
-                .Where(x => attachmentIds.Contains(x.Id)
-                    && x.TenantId == command.TenantId
+                .FromSql($"""SELECT * FROM files.attachments WHERE "Id" = ANY ({attachmentIds}) ORDER BY "Id" FOR UPDATE""")
+                .Where(x => x.TenantId == command.TenantId
                     && x.ChannelId == parentChannelId
                     && x.UploadedBy == command.UserId
                     && x.MessageId == null)
@@ -295,6 +297,19 @@ public sealed class MessageWriter(
             }
         }
 
+        var mentionContext = await BuildMentionsAsync(
+            command.TenantId,
+            parentChannelId,
+            command.UserId,
+            body,
+            cancellationToken);
+
+        var authorName = await dbContext.UserProfiles.AsNoTracking()
+            .Where(x => x.Id == command.UserId)
+            .Select(x => x.DisplayName)
+            .FirstOrDefaultAsync(cancellationToken) ?? command.UserId.Value.ToString();
+
+        // The conversation stays locked from here to the commit (BUG-037).
         var sequence = await sequences.NextAsync(command.TenantId, conversationId, cancellationToken);
         var now = clock.UtcNow;
 
@@ -314,6 +329,8 @@ public sealed class MessageWriter(
         dbContext.Messages.Add(message);
         if (topic is not null)
         {
+            // Loaded before the lock: the previous sender may have just joined the participants.
+            await dbContext.Entry(topic).ReloadAsync(cancellationToken);
             topic.LastActivityAt = now;
             topic.ParticipantIds = TopicPolicies.RememberParticipant(topic.ParticipantIds, command.UserId.Value);
             await AdvanceTopicReadCursorAsync(command.TenantId, conversationId, command.UserId, sequence, now, cancellationToken);
@@ -324,36 +341,16 @@ public sealed class MessageWriter(
             attachment.MessageId = message.Id;
         }
 
-        var mentionContext = await BuildMentionsAsync(
-            command.TenantId,
-            parentChannelId,
-            message.Id,
-            command.UserId,
-            body,
-            now,
-            cancellationToken);
+        AddMentions(mentionContext, message);
 
         // B-102: replying/being mentioned in a thread auto-follows it, in this same transaction.
         if (threadId is Guid subscribedThreadId)
         {
-            await UpsertThreadSubscriptionAsync(
-                command.TenantId, subscribedThreadId, parentChannelId, command.UserId,
-                ThreadSubscriptionSource.Reply, sequence, now, cancellationToken);
-
-            foreach (var mentionedUserId in mentionContext.MentionedUserIds)
-            {
-                await UpsertThreadSubscriptionAsync(
-                    command.TenantId, subscribedThreadId, parentChannelId, new UserId(mentionedUserId),
-                    ThreadSubscriptionSource.Mention, null, now, cancellationToken);
-            }
+            await FollowThreadAsync(
+                message, subscribedThreadId, parentChannelId, mentionContext.MentionedUserIds, cancellationToken);
         }
 
         var result = new MessageSendResult(message.Id, message.Sequence, message.CreatedAt, false);
-
-        var authorName = await dbContext.UserProfiles.AsNoTracking()
-            .Where(x => x.Id == command.UserId)
-            .Select(x => x.DisplayName)
-            .FirstOrDefaultAsync(cancellationToken) ?? command.UserId.Value.ToString();
 
         var announcementSnapshot = parentChannel.Type == ChannelType.Announcement
             ? new
@@ -483,7 +480,7 @@ public sealed class MessageWriter(
             TargetChannelIds = targetIds,
             Comment = comment
         });
-        var existing = await idempotencyStore.FindAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
+        var existing = await idempotencyStore.ClaimAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
         if (existing is not null)
         {
             var idempotentResult = JsonSerializer.Deserialize<ForwardMessageResult>(existing.ResultJson)!;
@@ -617,6 +614,25 @@ public sealed class MessageWriter(
             threadId = source.ThreadId
         };
 
+        var mentions = new Dictionary<ChannelId, MentionBuildResult>(targetIds.Length);
+        foreach (var targetId in targetIds)
+        {
+            mentions[targetId] = await BuildMentionsAsync(
+                command.TenantId, targetId, command.UserId, body, cancellationToken);
+        }
+
+        // Rows that share each blob: the ones already saved plus, below, the copies made for each target.
+        var storageKeys = sourceAttachments.Select(x => x.StorageKey).Distinct().ToArray();
+        var sharing = storageKeys.Length == 0
+            ? []
+            : (await dbContext.Attachments
+                .Where(x => x.TenantId == command.TenantId && storageKeys.Contains(x.StorageKey))
+                .ToListAsync(cancellationToken))
+                .GroupBy(x => x.StorageKey)
+                .ToDictionary(x => x.Key, x => x.ToList());
+
+        // The targets stay locked from here to the commit (BUG-037).
+        await sequences.LockAsync(command.TenantId, targetIds, cancellationToken);
         var now = clock.UtcNow;
         var created = new List<ForwardedMessageResult>(targetIds.Length);
 
@@ -656,22 +672,11 @@ public sealed class MessageWriter(
             var clonedAttachments = new List<Attachment>(sourceAttachments.Length);
             foreach (var original in sourceAttachments)
             {
-                var siblings = await dbContext.Attachments
-                    .Where(x => x.TenantId == command.TenantId && x.StorageKey == original.StorageKey)
-                    .ToListAsync(cancellationToken);
-                var pendingClones = dbContext.ChangeTracker.Entries<Attachment>()
-                    .Where(e => e.State == EntityState.Added && e.Entity.StorageKey == original.StorageKey)
-                    .Select(e => e.Entity)
-                    .ToList();
-                var nextCount = AttachmentReferencePolicies.CountAfterAdd(siblings.Count + pendingClones.Count);
+                var siblings = sharing[original.StorageKey];
+                var nextCount = AttachmentReferencePolicies.CountAfterAdd(siblings.Count);
                 foreach (var sibling in siblings)
                 {
                     sibling.ReferenceCount = nextCount;
-                }
-
-                foreach (var pending in pendingClones)
-                {
-                    pending.ReferenceCount = nextCount;
                 }
 
                 var clone = new Attachment
@@ -700,17 +705,12 @@ public sealed class MessageWriter(
                     ReadyAt = original.ReadyAt ?? now
                 };
                 dbContext.Attachments.Add(clone);
+                siblings.Add(clone);
                 clonedAttachments.Add(clone);
             }
 
-            var mentionContext = await BuildMentionsAsync(
-                command.TenantId,
-                targetId,
-                messageId,
-                command.UserId,
-                body,
-                now,
-                cancellationToken);
+            var mentionContext = mentions[targetId];
+            AddMentions(mentionContext, message);
 
             outbox.Add(new OutboxMessage
             {
@@ -804,21 +804,24 @@ public sealed class MessageWriter(
 
     private sealed record MentionBuildResult(
         IReadOnlyList<Guid> MentionedUserIds,
-        IReadOnlyList<string> MentionKinds);
+        IReadOnlyList<string> MentionKinds,
+        IReadOnlyList<MessageMention> Rows);
 
+    /// <summary>
+    /// Resolves who is mentioned. It may refuse the message and it asks Redis who is online, so it runs before
+    /// the conversation is locked; <see cref="AddMentions"/> records the rows once the message exists.
+    /// </summary>
     private async Task<MentionBuildResult> BuildMentionsAsync(
         TenantId tenantId,
         ChannelId channelId,
-        MessageId messageId,
         UserId authorId,
         string body,
-        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var parsedTokens = MentionTokens.ParseBody(body);
         if (parsedTokens.Count == 0)
         {
-            return new MentionBuildResult([], []);
+            return new MentionBuildResult([], [], []);
         }
 
         var memberIds = await dbContext.ChannelMembers.AsNoTracking()
@@ -865,11 +868,9 @@ public sealed class MessageWriter(
                     {
                         Id = Guid.NewGuid(),
                         TenantId = tenantId,
-                        MessageId = messageId,
                         ChannelId = channelId,
                         MentionedUserId = userId,
-                        Kind = MentionKind.User,
-                        CreatedAt = now
+                        Kind = MentionKind.User
                     });
                     break;
 
@@ -879,11 +880,9 @@ public sealed class MessageWriter(
                     {
                         Id = Guid.NewGuid(),
                         TenantId = tenantId,
-                        MessageId = messageId,
                         ChannelId = channelId,
                         MentionedUserId = null,
-                        Kind = MentionKind.Here,
-                        CreatedAt = now
+                        Kind = MentionKind.Here
                     });
 
                     var online = await presence.GetStatusesAsync(tenantId, memberIds, cancellationToken);
@@ -902,11 +901,9 @@ public sealed class MessageWriter(
                             {
                                 Id = Guid.NewGuid(),
                                 TenantId = tenantId,
-                                MessageId = messageId,
                                 ChannelId = channelId,
                                 MentionedUserId = memberId,
-                                Kind = MentionKind.User,
-                                CreatedAt = now
+                                Kind = MentionKind.User
                             });
                         }
                     }
@@ -923,11 +920,9 @@ public sealed class MessageWriter(
                     {
                         Id = Guid.NewGuid(),
                         TenantId = tenantId,
-                        MessageId = messageId,
                         ChannelId = channelId,
                         MentionedUserId = null,
-                        Kind = MentionKind.Channel,
-                        CreatedAt = now
+                        Kind = MentionKind.Channel
                     });
 
                     foreach (var memberId in memberIds)
@@ -943,11 +938,9 @@ public sealed class MessageWriter(
                             {
                                 Id = Guid.NewGuid(),
                                 TenantId = tenantId,
-                                MessageId = messageId,
                                 ChannelId = channelId,
                                 MentionedUserId = memberId,
-                                Kind = MentionKind.User,
-                                CreatedAt = now
+                                Kind = MentionKind.User
                             });
                         }
                     }
@@ -955,51 +948,61 @@ public sealed class MessageWriter(
             }
         }
 
-        if (rows.Count > 0)
-        {
-            dbContext.MessageMentions.AddRange(rows);
-        }
-
         return new MentionBuildResult(
             mentionedUsers.Select(x => x.Value).ToArray(),
-            mentionKinds.ToArray());
+            mentionKinds.ToArray(),
+            rows);
+    }
+
+    private void AddMentions(MentionBuildResult mentions, Message message)
+    {
+        foreach (var row in mentions.Rows)
+        {
+            row.MessageId = message.Id;
+            row.CreatedAt = message.CreatedAt;
+        }
+
+        dbContext.MessageMentions.AddRange(mentions.Rows);
     }
 
     /// <summary>
-    /// B-102: find-or-create a thread follow. Never lowers <see cref="ThreadSubscription.LastReadSeq"/> —
-    /// callers pass null when the event (e.g. a mention) shouldn't mark anything as read.
+    /// B-102: find-or-create the follow of the author and of everyone mentioned. Never lowers
+    /// <see cref="ThreadSubscription.LastReadSeq"/>, and only the author has read up to this message.
+    /// It needs the conversation locked, or two replies at once would create the same row, so it is one
+    /// query whatever the number of mentions.
     /// </summary>
-    private async Task UpsertThreadSubscriptionAsync(
-        TenantId tenantId,
+    private async Task FollowThreadAsync(
+        Message reply,
         Guid threadId,
         ChannelId channelId,
-        UserId userId,
-        ThreadSubscriptionSource source,
-        long? bumpLastReadSeqTo,
-        DateTimeOffset now,
+        IReadOnlyList<Guid> mentionedUserIds,
         CancellationToken cancellationToken)
     {
-        var existing = await dbContext.ThreadSubscriptions
-            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.ThreadId == threadId && x.UserId == userId, cancellationToken);
-        if (existing is null)
+        var followers = mentionedUserIds.Select(x => new UserId(x)).Prepend(reply.AuthorId).Distinct().ToArray();
+        var subscriptions = await dbContext.ThreadSubscriptions
+            .Where(x => x.TenantId == reply.TenantId && x.ThreadId == threadId && followers.Contains(x.UserId))
+            .ToDictionaryAsync(x => x.UserId, cancellationToken);
+        foreach (var userId in followers)
         {
-            dbContext.ThreadSubscriptions.Add(new ThreadSubscription
+            var readUpTo = userId == reply.AuthorId ? reply.Sequence : 0;
+            if (!subscriptions.TryGetValue(userId, out var subscription))
             {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                UserId = userId,
-                ThreadId = threadId,
-                ChannelId = channelId,
-                Source = source,
-                LastReadSeq = bumpLastReadSeqTo ?? 0,
-                CreatedAt = now
-            });
-            return;
-        }
-
-        if (bumpLastReadSeqTo is long seq && seq > existing.LastReadSeq)
-        {
-            existing.LastReadSeq = seq;
+                dbContext.ThreadSubscriptions.Add(new ThreadSubscription
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = reply.TenantId,
+                    UserId = userId,
+                    ThreadId = threadId,
+                    ChannelId = channelId,
+                    Source = userId == reply.AuthorId ? ThreadSubscriptionSource.Reply : ThreadSubscriptionSource.Mention,
+                    LastReadSeq = readUpTo,
+                    CreatedAt = reply.CreatedAt
+                });
+            }
+            else if (readUpTo > subscription.LastReadSeq)
+            {
+                subscription.LastReadSeq = readUpTo;
+            }
         }
     }
 

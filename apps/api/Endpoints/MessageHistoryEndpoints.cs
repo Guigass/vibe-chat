@@ -128,6 +128,7 @@ internal static class MessageHistoryEndpoints
             ITenantContext tenant,
             IPermissionChecker permissions,
             IConversationSequenceStore sequences,
+            IIdempotencyStore idempotency,
             IOutboxWriter outbox,
             IAuditWriter audit,
             IOptions<MessageHistoryOptions> options,
@@ -159,6 +160,8 @@ internal static class MessageHistoryEndpoints
                 return Results.Forbid();
             }
 
+            // One move at a time per message: a second request waits here and reads what the first one left.
+            await idempotency.ClaimAsync(sourceChannel.TenantId, $"move:{messageId:N}", ct);
             var message = await FindMessageInChannelAsync(db, sourceChannel.Id, new MessageId(messageId), ct);
             if (message is null || message.DeletedAt is not null)
             {

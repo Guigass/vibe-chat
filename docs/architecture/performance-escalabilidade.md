@@ -27,6 +27,33 @@ ciclo e cada um na própria transação: gerar miniatura é lento, e quem envia 
 arquivo espera a transação que o travou. Upload devolve URL pré-assinada; o byte
 não passa por `SendMessage`.
 
+### Envios simultâneos na mesma conversa
+
+As mensagens de uma conversa entram em fila: a linha dela fica travada do `seq` ao
+commit ([contratos.md](contratos.md#geração-do-seq)). Conversas diferentes não
+esperam umas pelas outras.
+
+Amostra de 2026-12-24 (BUG-037): API em memória e Postgres real em contêiner, um
+canal, 20 pessoas, máquina dividida com outras cargas. O p95 conta só as
+mensagens aceitas.
+
+| Chegada no canal | Antes: recusadas | Antes: p95 | Com a fila: recusadas | Com a fila: p95 |
+|------------------|------------------|------------|-----------------------|-----------------|
+| Uma por vez | 0% | 188 ms | 0% | 206 ms |
+| 5 msg/s | 11,5% | 276 ms | 0% | 174 ms |
+| 10 msg/s | 30,3% | 247 ms | 0% | 381 ms |
+| 20 msg/s | 51,3% | 376 ms | 0% | 664 ms |
+
+Uma por vez, a diferença é ruído: em seis rodadas a mediana variou de -10% a +4%.
+Cada mensagem travou a conversa por 25 ms em média, o que dá perto de 40 msg/s
+por conversa nessa máquina. Até 10 msg/s o envio cabe nos 400 ms do orçamento. A
+20 msg/s, o ritmo planejado para a instalação inteira concentrado em uma conversa
+só, o p95 passa do orçamento, mas nenhuma mensagem é recusada. Com a CPU saturada
+por outras cargas, a fila pesa antes: 1,4 s a 10 msg/s e 5,4 s a 20 msg/s.
+
+Réplica de API não aumenta esse limite, porque a fila é da conversa. O que aumenta
+é tirar trabalho do trecho travado ou acelerar o commit do Postgres.
+
 ## Como a instalação cresce
 
 | Peça | Limite hoje | Alavanca |

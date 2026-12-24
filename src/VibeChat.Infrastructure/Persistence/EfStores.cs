@@ -67,6 +67,22 @@ public sealed class EfIdempotencyStore(VibeChatDbContext dbContext, IClock clock
             : new IdempotencyRecord(entry.TenantId, entry.Key, entry.RequestHash, entry.ResultJson, entry.CreatedAt);
     }
 
+    public async Task<IdempotencyRecord?> ClaimAsync(TenantId tenantId, string key, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Claiming an idempotency key requires an open transaction.");
+        }
+
+        // Two statements on purpose: the lookup needs a snapshot from after the wait to see what the first
+        // request committed.
+        var name = $"idempotency:{tenantId.Value}:{key}";
+        await dbContext.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))",
+            cancellationToken);
+        return await FindAsync(tenantId, key, cancellationToken);
+    }
+
     public Task StoreAsync(IdempotencyRecord record, CancellationToken cancellationToken)
     {
         dbContext.IdempotencyEntries.Add(new IdempotencyEntry

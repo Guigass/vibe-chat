@@ -398,6 +398,33 @@ internal static class MessagingEndpointHelpers
         return flat[..(maxLength - 1)] + "…";
     }
 
+    /// <summary>
+    /// Attachments of a message just sent. The channel is there for the index: by message alone the query goes
+    /// through every attachment of the tenant, with the conversation locked (BUG-037).
+    /// </summary>
+    internal static Task<AttachmentResponse[]> LoadSentAttachmentsAsync(
+        VibeChatDbContext db,
+        ChannelId channelId,
+        MessageId messageId,
+        CancellationToken ct) =>
+        db.Attachments.AsNoTracking()
+            .Where(x => x.ChannelId == channelId && x.MessageId == messageId)
+            .OrderBy(x => x.CreatedAt)
+            .Select(x => new AttachmentResponse(
+                x.Id,
+                x.FileName,
+                x.ContentType,
+                x.SizeBytes,
+                x.Status.ToString(),
+                x.Kind.ToString(),
+                x.DurationMs,
+                x.Waveform,
+                x.ThumbnailStatus != null ? x.ThumbnailStatus.ToString() : null,
+                x.Width,
+                x.Height,
+                x.PageCount))
+            .ToArrayAsync(ct);
+
     internal static async Task<Dictionary<Guid, ReplyToResponse>> LoadReplyToByIdsAsync(
         VibeChatDbContext db,
         IEnumerable<MessageId?> replyToIds,

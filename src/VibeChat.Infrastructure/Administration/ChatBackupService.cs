@@ -455,20 +455,29 @@ public sealed class ChatBackupService(
 
         var plan = await PlanImportAsync(workspace, read, cancellationToken);
         var now = clock.UtcNow;
-        var inserted = 0;
         var known = plan.Existing.ToHashSet();
-        foreach (var message in read.Messages.OrderBy(x => x.CreatedAt).ThenBy(x => x.Sequence))
+        var fresh = read.Messages
+            .Where(x => plan.Accepted.Contains(x.Id) && !known.Contains(x.Id) && x.Body.Length <= ChatBackupLimits.MaxBodyLength)
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.Sequence)
+            .DistinctBy(x => x.Id)
+            .ToArray();
+        known.UnionWith(fresh.Select(x => x.Id));
+
+        var includeBytes = read.IncludeAttachments && await ContentAuditEnabledAsync(workspace, cancellationToken);
+        var stored = 0;
+        if (includeBytes)
         {
-            if (!plan.Accepted.Contains(message.Id) || known.Contains(message.Id))
-            {
-                continue;
-            }
+            stored = await StoreAttachmentsAsync(workspace, actor, read, known, cancellationToken);
+        }
 
-            if (message.Body.Length > ChatBackupLimits.MaxBodyLength)
-            {
-                continue;
-            }
-
+        // Scans and uploads are done: the conversations stay locked from here to the commit (BUG-037).
+        await sequences.LockAsync(
+            workspace.TenantId,
+            fresh.Select(x => new ChannelId(x.ConversationId)).ToArray(),
+            cancellationToken);
+        foreach (var message in fresh)
+        {
             var conversationId = new ChannelId(message.ConversationId);
             var sequence = await sequences.NextAsync(workspace.TenantId, conversationId, cancellationToken);
             var author = plan.Authors.Contains(message.AuthorId) ? new UserId(message.AuthorId) : actor;
@@ -509,15 +518,6 @@ public sealed class ChatBackupService(
                     createdAt = message.CreatedAt
                 })
             });
-            known.Add(message.Id);
-            inserted++;
-        }
-
-        var includeBytes = read.IncludeAttachments && await ContentAuditEnabledAsync(workspace, cancellationToken);
-        var stored = 0;
-        if (includeBytes)
-        {
-            stored = await StoreAttachmentsAsync(workspace, actor, read, known, cancellationToken);
         }
 
         var run = new ChatBackupRun
@@ -533,7 +533,7 @@ public sealed class ChatBackupService(
             FinishedAt = clock.UtcNow
         };
         db.ChatBackupRuns.Add(run);
-        audit.Add(Audit(workspace, actor, AuditActions.ChatBackupImport, read.PackageId, new { stage = "execute", inserted, stored }));
+        audit.Add(Audit(workspace, actor, AuditActions.ChatBackupImport, read.PackageId, new { stage = "execute", inserted = fresh.Length, stored }));
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -544,7 +544,7 @@ public sealed class ChatBackupService(
             return ChatBackupOutcome.Fail(ChatBackupErrors.CrossTenant);
         }
 
-        return ChatBackupOutcome.Ok(new { idempotent = false, runId = run.Id, inserted, attachments = stored });
+        return ChatBackupOutcome.Ok(new { idempotent = false, runId = run.Id, inserted = fresh.Length, attachments = stored });
     }
 
     private async Task<ChatBackupOutcome> RunScheduledCoreAsync(Guid jobId, string idempotencyKey, CancellationToken cancellationToken)

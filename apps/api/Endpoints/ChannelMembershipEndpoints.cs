@@ -192,6 +192,8 @@ internal static class ChannelMembershipEndpoints
             EntityId = channel.Id.ToString(),
             MetadataJson = JsonSerializer.Serialize(new { channelId, userId = request.UserId })
         });
+        // Channel and member rows first, conversation last, like RemoveMember and Leave: mixed orders deadlock.
+        await db.SaveChangesAsync(ct);
         await AppendMembershipSystemEventAsync(
             db,
             sequences,
@@ -276,6 +278,9 @@ internal static class ChannelMembershipEndpoints
             EntityId = channel.Id.ToString(),
             MetadataJson = JsonSerializer.Serialize(new { channelId, userId })
         });
+        await db.SaveChangesAsync(ct);
+        // Waits on Redis and on the other API hosts, so it comes before the conversation is locked (BUG-037).
+        await EvictAsync(presence, hub, channel.TenantId, channel.Id, targetId, ct);
         await AppendMembershipSystemEventAsync(
             db,
             sequences,
@@ -288,7 +293,6 @@ internal static class ChannelMembershipEndpoints
             SystemEventTokens.MemberRemoveBody(userId),
             ct);
         await db.SaveChangesAsync(ct);
-        await EvictAsync(presence, hub, channel.TenantId, channel.Id, targetId, ct);
         return Results.NoContent();
     }
 
@@ -347,6 +351,9 @@ internal static class ChannelMembershipEndpoints
             EntityId = channel.Id.ToString(),
             MetadataJson = JsonSerializer.Serialize(new { channelId, userId = profile.Id.Value })
         });
+        await db.SaveChangesAsync(ct);
+        // Waits on Redis and on the other API hosts, so it comes before the conversation is locked (BUG-037).
+        await EvictAsync(presence, hub, channel.TenantId, channel.Id, profile.Id, ct);
         await AppendMembershipSystemEventAsync(
             db,
             sequences,
@@ -359,7 +366,6 @@ internal static class ChannelMembershipEndpoints
             SystemEventTokens.MemberLeaveBody(profile.Id.Value),
             ct);
         await db.SaveChangesAsync(ct);
-        await EvictAsync(presence, hub, channel.TenantId, channel.Id, profile.Id, ct);
         return Results.NoContent();
     }
 
