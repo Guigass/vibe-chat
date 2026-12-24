@@ -21,6 +21,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c` (#227): `knowledge.spec.ts:38` não acha `knowledge-conflict`; PATCH concorrente devolve 500 no índice `IX_page_versions_TenantId_PageId_Version` | Critical | **Resolved** — corrida de versão vira 409 `KnowledgeVersionConflict` sem gravar | — |
 | OPS-QA-AUDIT | Permissão da automação | Token QA recebe 403 em comment/approve | High | External action | Conceder `pull-requests: write`; `actions:write` apenas se re-run for desejado |
 | SEC-REVIEW-TEMPLATE | Cobertura de segurança | `privacy_guard` do template usa caminho interno inexistente e heurísticas de outro stack | High | External action | Substituir pelo prompt versionado `05-security-review.prompt.md` |
+| SEC-IMAGESHARP-KEY | Dependências | `SixLabors.ImageSharp` 3.1.11 tem 4 advisories High; a versão corrigida (3.2.0) exige chave de licença no build Release | High | External action | Dono pede a chave gratuita para open source **ou** aprova trocar por SkiaSharp (MIT). O caminho alcançável por upload já foi fechado |
 | OPS-REQUIRED-CHECK | Branch protection | O check de segurança ainda depende de disciplina do prompt | Critical | External action | Tornar `VibeChat Security Review` um required check |
 | OPS-DOC-CHECKER | Integridade documental | Contrato e baseline DOC-006 existem, mas a CI ainda não executa checker offline | Medium | Open | Implementar as regras de `qualidade-documental.md` sem alterar prioridade das waves |
 | OPS-PR-DRAFT | Tooling de PR | `open_git_pr` pode criar draft | Medium | Mitigated | Prompts convertem imediatamente para ready; monitorar |
@@ -37,10 +38,15 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 
 | ID | Categoria | Evidência | Severidade | Status | Resolução |
 |----|-----------|-----------|------------|--------|----------|
+| OPS-E2E-HOVER | CI / E2E | `realtime-events.spec.ts:64` estoura 90 s no menu da mensagem: falhou na 1ª tentativa em `main` (`6f77e7e`, run 50141343297) e passou na 2ª | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — mouse e clique se repetem juntos até o menu abrir, e o clique não rola a lista |
+| OPS-E2E-CATCHUP | CI / E2E | `catch-up.spec.ts` exige `catch-up-ai` mesmo com o resumo vazio; em banco novo falha 2 de 2 | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — o spec limita o resumo a um canal próprio e cobre o vazio e o com itens |
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c`: save concorrente de página estoura unique de `page_versions` e vira HTTP 500 | Critical | Resolved | `SaveChanges` mapeia a corrida para 409 `KnowledgeVersionConflict`; o perdedor não grava |
 | OPS-INT-B125 | CI / integração | `main` RED pós-#199: retry de automação conta o eco depth-1 como segundo run live | Critical | Resolved | Asserção por `eventId` + drain explícito do eco antes do disable |
+| OPS-INT-MULTIHOST | CI / integração | CI do PR #242: dois testes de `LiveNotesIntegrationTests` falham por sorteio porque outro host vivo da suíte pega o evento do teste | High | Resolved | [#253](https://github.com/Guigass/vibe-chat/pull/253) — segura o processador do host da coleção, encerra o host `local` antes do `failing` e não deixa host vivo depois do teste |
 | OPS-INT-AUTO-DUP | CI / integração | `main` RED em `6a8aa0e`: corrida no insert de `automation.runs` vira 23505 no lote do outbox; o loop conta ecos a mais | Critical | Resolved | Perdedor adota o run vencedor; outbox trava a linha com `SKIP LOCKED`; drain esvazia a fila e desliga automações anteriores |
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
+| OPS-E2E-AXE-FADE | CI / E2E | `accessibility.spec.ts` (escuro) acusa `color-contrast` na mensagem pai da thread: 1 falha no #246 (17/12) e 2 no #248, com contraste diferente a cada tentativa | Medium | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — o axe media no meio do fade de entrada; `scan()` espera a mensagem carregar e as animações finitas |
+| SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; ImageSharp segue em `SEC-IMAGESHARP-KEY` |
 | SEC-RLS-RUNTIME | Isolamento multi-tenant | Roles `vibechat_migrator`/`vibechat_app`/`vibechat_backup`, FORCE+WITH CHECK, `RlsSession` SET LOCAL, testes runtime | Critical | Resolved | PR #72 + #73 — roles/FORCE + SET LOCAL na txn + validação de role app |
 | OPS-E2E-B097 | CI / E2E | `main` RED pós-#142: timeline-anchor (distância ~2780) + history-scroll (scrollTop ~3200) | Critical | Resolved | #145 lista com cache; #149 `releaseBottom()` no scroll sintético |
 | OPS-E2E-B098 | CI / E2E | `main` RED pós-#146: 15 specs — `heading` `#geral` hidden (caixa 0×n) | Critical | Resolved | Título `min-width: 6.5rem`; `.shell__search` com `flex: 0 1` + `min-width: 10rem` |
@@ -48,6 +54,60 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-E2E-B100 | CI / E2E | `main` RED pós-#156 (B-100 i18n): Chrome `en-US` + poluição de perfil Alice + paleta/settings i18n | Critical | Resolved | [#158](https://github.com/Guigass/vibe-chat/pull/158) — pin Playwright `locale: pt-BR`; reset de perfil; locators bilíngues; `cdkFocusInitial`; option ativa no `vc-locale-control` |
 
 ## Formato de detalhe
+
+### OPS-E2E-HOVER
+
+- Status: **Resolved** — [#249](https://github.com/Guigass/vibe-chat/pull/249).
+- Observado em: CI `E2E (Playwright)` de `main` em `6f77e7e` (run
+  [50141343297](https://github.com/Guigass/vibe-chat/actions/runs/50141343297)),
+  `realtime-events.spec.ts:64`, no helper `clickMessageToolbarButton`. Voltou a
+  acontecer localmente em 2026-12-24, também em `openMessageMoreMenu`.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: a barra de ações da mensagem só existe com o mouse em cima e tem uma
+  transição de 120 ms. Os helpers passavam o mouse uma vez e depois só clicavam.
+  Se o clique pega a barra em movimento, o Playwright tenta de novo e, por padrão,
+  rola a lista (`scrollIntoView`). A bolha sai de baixo do mouse, a barra some e
+  ninguém passa o mouse outra vez: `timeline__list intercepts pointer events` e
+  depois `element is not visible` até os 90 s. Só ocorre com o canal cheio, porque
+  a lista precisa ter para onde rolar.
+- Resultado esperado: o menu abre mesmo que a lista role no meio do caminho.
+- Resultado atual: `openMessageMoreMenu` repete mouse e clique como uma unidade,
+  com 2 s por passo e 15 s no total, e clica com `scroll: "none"`.
+  `clickMessageToolbarButton` passou a usá-lo. Nenhum limite nem número de
+  tentativas aumentou.
+- Impacto: cada ocorrência gasta a única nova tentativa do CI. Duas seguidas deixam
+  a `main` vermelha e param o build diário. O produto não é afetado.
+- Risk class: R1 (só teste).
+- Owner automático: Build + QA.
+- Critério de resolução:
+  1. `timeline-toolbar-layout.spec.ts` abre o menu com a lista rolando logo depois
+     do hover; com o helper antigo esse teste falha;
+  2. `realtime-events.spec.ts` passa 20 vezes seguidas com `--retries=0` e o canal
+     cheio;
+  3. `E2E (Playwright)` verde, sem skip, limite maior ou tentativa extra.
+- Rollback: reverter o PR; ele só muda testes.
+
+### OPS-E2E-CATCHUP
+
+- Status: **Resolved** — [#249](https://github.com/Guigass/vibe-chat/pull/249).
+- Observado em: rodada local com banco novo em 2026-12-24; `catch-up.spec.ts:18`
+  falhou 2 de 2. No CI passava, porque os specs anteriores deixam itens para a Alice.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: rodar só `specs/catch-up.spec.ts` em banco novo. O spec sempre exigia
+  `catch-up-ai`, mas desde o #246 a página só o desenha quando o resumo tem itens.
+  No vazio, o mesmo texto é a descrição de `catch-up-empty`.
+- Resultado esperado: o spec passa em qualquer ordem e confere cada estado.
+- Resultado atual: o spec cria um canal e limita o resumo da Alice a ele
+  (`channelIds`). Confere o vazio, o Bob escreve no canal, e confere a lista com um
+  item. No fim, devolve as preferências da Alice.
+- Impacto: o resultado dependia do que os outros specs deixavam no banco. O produto
+  não é afetado.
+- Risk class: R1 (só teste).
+- Owner automático: Build + QA.
+- Critério de resolução:
+  1. `catch-up.spec.ts` passa sozinho em banco novo e dentro da suíte completa;
+  2. os dois estados são conferidos na mesma rodada.
+- Rollback: reverter o PR; ele só muda testes.
 
 ### OPS-E2E-KNOWLEDGE
 
@@ -86,6 +146,52 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   2. `knowledge.spec.ts` passa sem skip, timeout maior ou retry extra;
   3. finding marcado Resolved.
 - Rollback: reverter o `catch`; o token de concorrência e o índice único permanecem.
+
+### OPS-INT-MULTIHOST
+
+- Status: **Resolved** — [#253](https://github.com/Guigass/vibe-chat/pull/253).
+  Cada teste encerra os hosts que cria, e os que dependem de quem processa o
+  evento seguram o processador do host da coleção.
+- Observado em: CI `Build & test` do PR #242, head `9afc68d9` (run
+  [46416560785](https://github.com/Guigass/vibe-chat/actions/runs/46416560785)),
+  em `LiveNotesIntegrationTests`:
+  `Local_provider_does_not_egress_and_failure_keeps_the_recording` com o resumo
+  vazio e `Review_confirms_a_cited_note_and_delete_keeps_the_recording` com a
+  nota ainda em `queued`. O mesmo run teve duas falhas de `Automation`, que não
+  foram reproduzidas com hosts concorrentes e ficam fora deste finding.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: a suíte divide um Postgres, e cada host vivo roda o próprio
+  `OutboxDispatcher` (750 ms). Com `Task.Delay(3000)` antes de
+  `DrainAsync(failing)`, `Local_provider…` falha 5 de 5. Em 4 delas o host da
+  coleção, sem provider, grava `LiveTranscriptionUnavailable`; em 1 o host
+  `local`, ainda vivo, termina a nota em `ready`. Há um segundo modo: enquanto
+  outro host está com o lote aberto, o dreno do teste pula a linha
+  (`SKIP LOCKED`) e lê o estado antigo.
+- Resultado esperado: o desfecho vem do host que o teste configurou.
+- Resultado atual: `LiveNotes`, o rescan de `MalwareScan` e o grant de leitura
+  de `McpServer` seguram o host da coleção com `HoldBatchAsync`.
+  `Local_provider…` encerra o `local` antes de criar o `failing`. Três hosts de
+  `ChatBackup` e `StorageLifecycle`, que ficavam vivos até o fim da suíte, são
+  encerrados com o teste.
+- Regra para teste novo: um host vivo é um despachante vivo. Guarde o host em
+  `using`; descartar só o cliente não encerra o host. Se o resultado depende de
+  quem processa a fila, segure também o host da coleção.
+- Impacto: falso vermelho no CI. Com o lote de outro host aberto, o laboratório
+  repete a mensagem de mais duas falhas: a miniatura de `MessageFlow` (`main` em
+  `00894411`, run
+  [49356793287](https://github.com/Guigass/vibe-chat/actions/runs/49356793287))
+  e `OutboxNaoPrendeAFila` (PR #246, run
+  [50108400820](https://github.com/Guigass/vibe-chat/actions/runs/50108400820)).
+  O log do CI não diz qual host estava com o evento, então nessas duas a causa é
+  provável, não provada.
+- Risk class: R1 (testes de integração; sem schema, authZ ou contrato novo).
+- Owner automático: Build.
+- Critério de resolução:
+  1. com 3 s de atraso antes do dreno, os testes afetados passam em todas as
+     rodadas;
+  2. nenhum host criado por teste continua vivo depois dele;
+  3. finding marcado Resolved.
+- Rollback: reverter os testes; o código de produção não mudou.
 
 ### OPS-INT-AUTO-DUP
 
@@ -183,6 +289,75 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   2. o evento bloqueado não gera run;
   3. finding marcado Resolved.
 - Rollback: reverter o teste; o comportamento de loop/depth permanece o de B-125.
+
+### SEC-DEPS-AUDIT
+
+- Status: **Resolved** — [#248](https://github.com/Guigass/vibe-chat/pull/248).
+  O ImageSharp ficou de fora e segue em `SEC-IMAGESHARP-KEY`.
+- Observado em: job `Dependency audit notes` do CI de `main`. Ele roda com
+  `|| true`: lista as vulnerabilidades e termina verde.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: `dotnet list VibeChat.slnx package --vulnerable --include-transitive`
+  e, em `apps/web`, `npm audit --omit=dev`. Nesse SHA, em 2026-12-24, há alta em
+  4 pacotes NuGet (ImageSharp, `SignalR.Common`, `SignalR.StackExchangeRedis` e
+  `Microsoft.Bcl.Cryptography`) e em 5 npm (`@angular/router`, `fast-uri`,
+  `parse5`, `ws` e `zod`).
+- Resultado esperado: nenhuma alta nas dependências de produção.
+- Resultado atual: corrigido sem major e sem `npm audit fix --force`.
+  - `Microsoft.AspNetCore.SignalR.*` 10.0.10 → 10.0.16; o `MessagePack` corrigido
+    vem junto.
+  - `Microsoft.Bcl.Cryptography` 10.0.2 → 10.0.16, por referência direta em
+    `VibeChat.Infrastructure`. Ele chega pelo JwtBearer, e mesmo o
+    `Microsoft.IdentityModel.Tokens` mais novo ainda pede a 10.0.2.
+  - Angular 22.1.0 → 22.2.7, com CLI e build em 22.2.8. A CLI fixa a versão do
+    `zod`, por isso subiu junto (`zod` 4.6.6).
+  - `fast-uri` 3.1.9, `parse5` 8.1.1 e `ws` 7.5.16.
+  - Resta uma moderada no npm: `semver` 7.8.5 (GHSA-rfgr-cjwv-66j6), fixado pela
+    CLI 22.2.x. É ferramenta de build.
+- Impacto: os advisories da Microsoft são de negação de serviço. No npm o risco era
+  menor: as altas do `@angular/router` só valem com SSR, que o projeto não usa, e
+  `fast-uri`, `parse5`, `ws` e `zod` não entram no bundle do navegador.
+- Risk class: R2.
+- Owner automático: Security + Build.
+- Critério de resolução:
+  1. as duas auditorias sem alta, fora o ImageSharp;
+  2. CI verde, incluindo E2E.
+- Rollback: revert do PR; os lockfiles e csproj voltam juntos.
+
+### SEC-IMAGESHARP-KEY
+
+- Status: **External action** — falta a chave de licença ou a decisão de trocar a
+  biblioteca. O caminho alcançável por upload foi fechado em
+  [#248](https://github.com/Guigass/vibe-chat/pull/248).
+- Observado em: mesma auditoria de `SEC-DEPS-AUDIT`.
+- Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
+- Reprodução: subir o ImageSharp para 3.2.0 ou 3.2.1 em
+  `src/VibeChat.Infrastructure/VibeChat.Infrastructure.csproj` e rodar
+  `dotnet build -c Release`. Falha com `No Six Labors license found`; em Debug é só
+  aviso. O texto da licença não mudou desde a 3.1.11, o que mudou foi a checagem.
+- Resultado esperado: ImageSharp corrigido ou fora do projeto.
+- Resultado atual: segue em 3.1.11, então a auditoria continua mostrando 4 altas
+  (GHSA-v76p-62qx-wwq2, GHSA-j9gm-c75j-xc9q, GHSA-jjfr-hcj7-qf5w e
+  GHSA-j3p4-wp97-rph4) e 2 moderadas (GHSA-wmxv-xphr-5c9g e
+  GHSA-gwg2-r3hj-4w44).
+- Impacto: o ImageSharp escolhe o decoder pelos bytes, e nada confere os bytes com
+  `Files:MalwareScan` desligado, que é o padrão. Um TIFF enviado como `image/png`
+  chegava ao decoder de TIFF do worker, onde estão GHSA-v76p (escrita fora do
+  buffer) e GHSA-wmxv. Agora só PNG, JPEG, WebP e GIF são decodificados. As outras
+  quatro dependem de APIs que o código não chama: encoder de TIFF,
+  `HistogramEqualization` e `IccProfile.Entries`.
+- Risk class: R2; pedir a chave é R4.
+- Owner automático: Security + Backend.
+- Critério de resolução, um dos dois:
+  1. o dono pede em <https://licensing.sixlabors.com/> a chave gratuita para
+     projetos open source, para o assembly `VibeChat.Infrastructure`, e o ImageSharp
+     sobe para uma versão corrigida. Segundo o
+     [anúncio de 2026-10-09](https://sixlabors.com/posts/security-support-and-license-enforcement/),
+     essa chave pode ficar no repositório público; ela vence e precisa ser renovada;
+  2. o ImageSharp sai e as miniaturas passam para o SkiaSharp (MIT), que já vem com
+     o PDFtoImage.
+- Rollback: tirar a restrição de decoders reabre o caminho do TIFF; só fazer isso
+  com o ImageSharp já corrigido.
 
 ### SEC-RLS-RUNTIME
 

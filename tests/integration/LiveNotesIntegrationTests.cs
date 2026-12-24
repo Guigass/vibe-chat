@@ -17,9 +17,25 @@ namespace VibeChat.IntegrationTests;
 
 /// <summary>B-149 — transcription waits for consent, cites time, and leaves the recording intact.</summary>
 [Collection(IntegrationCollection.Name)]
-public sealed class LiveNotesIntegrationTests(VibeChatApiFactory factory)
+public sealed class LiveNotesIntegrationTests(VibeChatApiFactory factory) : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private IAsyncDisposable? _collectionHold;
+
+    // Every live host runs its own OutboxDispatcher over this database. The collection
+    // host has no transcription provider, so a note it claims ends as
+    // failed / TranscriptionUnavailable instead of what the test host would write.
+    public async Task InitializeAsync() =>
+        _collectionHold = await factory.Services.GetRequiredService<OutboxProcessor>()
+            .HoldBatchAsync(CancellationToken.None);
+
+    public async Task DisposeAsync()
+    {
+        if (_collectionHold is not null)
+        {
+            await _collectionHold.DisposeAsync();
+        }
+    }
 
     [Fact]
     public async Task Decline_and_disabled_flag_never_send_audio()
@@ -163,6 +179,11 @@ public sealed class LiveNotesIntegrationTests(VibeChatApiFactory factory)
             await alice.PostAsync($"/api/v1/channels/{channelId}/live/sessions/{sessionId}/leave", null);
         }
 
+        // Left alive, the local host can claim the next event and finish the note as ready.
+        alice.Dispose();
+        demo.Dispose();
+        local.Dispose();
+
         using var failing = NotesHost(factory, enabled: true, provider: MeetingAiRules.ProviderExternal, fail: true);
         using var demoFail = Client(failing, "demo");
         using var aliceFail = Client(failing, "alice");
@@ -272,7 +293,11 @@ public sealed class LiveNotesIntegrationTests(VibeChatApiFactory factory)
     {
         using var scope = host.Services.CreateScope();
         var processor = scope.ServiceProvider.GetRequiredService<OutboxProcessor>();
-        await processor.ProcessBatchAsync(CancellationToken.None);
+        // A batch is the 20 oldest rows, and with the collection host held only this
+        // host clears what earlier tests left ahead of the event.
+        for (var i = 0; i < 80 && await processor.ProcessBatchAsync(CancellationToken.None) > 0; i++)
+        {
+        }
     }
 
     private static WebApplicationFactory<Program> NotesHost(

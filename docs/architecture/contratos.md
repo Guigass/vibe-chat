@@ -845,6 +845,8 @@ Metadados prontos / vírus scan ok (quando a flag de scan está ligada, só depo
 de `Clean` ou release). No caminho sem scan, o `complete` segue direto. Anexos
 `image/*` e `application/pdf` entram com `thumbnailStatus=Pending`; o worker
 gera a miniatura no processamento deste outbox (nunca no hot path do envio).
+Das imagens, só PNG, JPEG, WebP e GIF são decodificados; as outras terminam em
+`Failed`.
 
 ### `AttachmentThumbnailReady` (SignalR)
 
