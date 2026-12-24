@@ -44,6 +44,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
 | OPS-E2E-AXE-FADE | CI / E2E | `accessibility.spec.ts` (escuro) acusa `color-contrast` na mensagem pai da thread: 1 falha no #246 (17/12) e 2 no #248, com contraste diferente a cada tentativa | Medium | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — o axe media no meio do fade de entrada; `scan()` espera a mensagem carregar e as animações finitas |
 | SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; ImageSharp segue em `SEC-IMAGESHARP-KEY` |
+| SEC-DEPS-DEV | Dependências | `npm audit` de `apps/web` contando desenvolvimento: 4 críticas e 18 altas, que o job `Dependency audit notes` não mostra porque usa `--omit=dev` | High | Resolved | [#251](https://github.com/Guigass/vibe-chat/pull/251) — sai o `@spartan-ng/cli`; `@angular/build` 22.3.2, `undici` 7.30.5 e `vitest` 4.1.12. Auditoria zerada |
 | SEC-RLS-RUNTIME | Isolamento multi-tenant | Roles `vibechat_migrator`/`vibechat_app`/`vibechat_backup`, FORCE+WITH CHECK, `RlsSession` SET LOCAL, testes runtime | Critical | Resolved | PR #72 + #73 — roles/FORCE + SET LOCAL na txn + validação de role app |
 | OPS-E2E-B097 | CI / E2E | `main` RED pós-#142: timeline-anchor (distância ~2780) + history-scroll (scrollTop ~3200) | Critical | Resolved | #145 lista com cache; #149 `releaseBottom()` no scroll sintético |
 | OPS-E2E-B098 | CI / E2E | `main` RED pós-#146: 15 specs — `heading` `#geral` hidden (caixa 0×n) | Critical | Resolved | Título `min-width: 6.5rem`; `.shell__search` com `flex: 0 1` + `min-width: 10rem` |
@@ -220,6 +221,41 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   1. as duas auditorias sem alta, fora o ImageSharp;
   2. CI verde, incluindo E2E.
 - Rollback: revert do PR; os lockfiles e csproj voltam juntos.
+
+### SEC-DEPS-DEV
+
+- Status: **Resolved** — [#251](https://github.com/Guigass/vibe-chat/pull/251),
+  em cima do [#248](https://github.com/Guigass/vibe-chat/pull/248).
+- Observado em: `npm audit` de `apps/web` contando desenvolvimento. O job
+  `Dependency audit notes` roda com `--omit=dev` e não mostra nenhuma delas.
+- Base/head SHA: `922ac59a1a12438c209d01d77a8b875038a2babb` (#248).
+- Reprodução: `npm audit --package-lock-only` em `apps/web`. Nesse SHA, em
+  2026-12-24: 4 críticas, 18 altas, 23 moderadas e 1 baixa.
+- Resultado esperado: nenhuma crítica nem alta, contando desenvolvimento.
+- Resultado atual: 0 vulnerabilidades, com e sem `--omit=dev`. Nenhum alerta do
+  Dependabot aberto na `main` para o lockfile da web continua com este. Sem major em
+  dependência direta, sem `overrides` e sem `--force`.
+  - O `@spartan-ng/cli` saiu do `package.json`; 19 dos 22 pacotes com crítica ou
+    alta vinham dele. O `npm uninstall` deixa 25 pacotes do Nx presos por peer
+    opcional do `vite` (`less`, `terser`, `probe-image-size`), que saíram do lockfile
+    também. Como rodar o gerador sem instalar:
+    [`dependencias.md`](../operations/dependencias.md).
+  - `@angular/build` e `@angular/cli` 22.2.8 → 22.3.2. A 22.2.x fixa o `vite` 8.3.5;
+    a 22.3.2 traz o 8.3.8 (GHSA-p4f5-76q4-ffq7) e o `semver` 7.8.6, a moderada que
+    faltava em `SEC-DEPS-AUDIT`. O Angular de produção continua em 22.2.7.
+  - `undici` 7.28.0 → 7.30.5, na faixa do `jsdom`, e `vitest` 4.1.10 → 4.1.12.
+- Impacto: nada disso vai para a imagem final, que é nginx com arquivos estáticos. O
+  risco era de quem desenvolve: a falha do `vite` exige dev server exposto na rede, e
+  o `npm start` escuta em `0.0.0.0`. Em contêiner isolado, o `npm start` desse SHA
+  entregou um arquivo de fora do projeto; com o `vite` 8.3.8, a mesma requisição
+  recebe 403.
+- Risk class: R1 (ferramentas de build da web).
+- Owner automático: Security + Build.
+- Critério de resolução:
+  1. `npm audit` sem crítica nem alta, contando desenvolvimento;
+  2. os pacotes que entram no bundle do navegador nas mesmas versões;
+  3. CI verde, incluindo E2E.
+- Rollback: revert do PR; `package.json` e lockfile voltam juntos.
 
 ### SEC-IMAGESHARP-KEY
 
