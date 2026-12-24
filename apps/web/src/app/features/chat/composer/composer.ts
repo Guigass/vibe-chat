@@ -201,7 +201,8 @@ export class Composer {
     });
 
     effect(() => {
-      if (this.palette.composerFocusTick() <= 0) return;
+      if (!this.palette.composerFocusDue()) return;
+      this.palette.consumeComposerFocus();
       queueMicrotask(() => this.state.textarea()?.focus());
     });
 
