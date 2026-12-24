@@ -46,6 +46,9 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
        calar a fila inteira -- ver ClaimPendingAsync. */
     private const int MaxAttempts = 20;
 
+    // A large photo takes most of a second, and the messages wait for this batch.
+    private const int ThumbnailsPerBatch = 5;
+
     // Hosted OutboxDispatcher and an explicit drain share this singleton.
     // A second process (worker, or another test host) does not. The batch also
     // takes FOR UPDATE SKIP LOCKED so those hosts skip rows already claimed.
@@ -56,7 +59,11 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         await _batchGate.WaitAsync(cancellationToken);
         try
         {
-            return await ProcessBatchCoreAsync(cancellationToken);
+            // BUG-034: clients ask for the thumbnail as soon as they hear that it is ready, and a
+            // batch commits only after its last row. So thumbnails commit first, in a batch of
+            // their own, and the next one announces them.
+            var thumbnails = await ProcessBatchCoreAsync(thumbnails: true, cancellationToken);
+            return thumbnails + await ProcessBatchCoreAsync(thumbnails: false, cancellationToken);
         }
         finally
         {
@@ -91,7 +98,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         }
     }
 
-    private async Task<int> ProcessBatchCoreAsync(CancellationToken cancellationToken)
+    private async Task<int> ProcessBatchCoreAsync(bool thumbnails, CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<VibeChatDbContext>();
@@ -106,7 +113,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         tenant.SetJobRole("outbox");
         await RlsSession.EnsureAppliedAsync(dbContext, tenant, cancellationToken);
 
-        var messages = await ClaimPendingAsync(dbContext, cancellationToken);
+        var messages = await ClaimPendingAsync(dbContext, thumbnails, cancellationToken);
 
         foreach (var outbox in messages)
         {
@@ -406,6 +413,11 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                     _ => outbox.Type
                 };
 
+                if (outbox.Type == nameof(MessageCreatedEvent))
+                {
+                    await RefreshThumbnailsAsync(dbContext, root, tenantId, channelId, cancellationToken);
+                }
+
                 // Fan-out realtime first — search reindex must not block MessageCreated/edit/delete (B-070).
                 // Publish JsonNode so SignalR emits a JSON object the JS client can ingest.
                 await publisher.PublishAsync(new RealtimeMessage(eventName, tenantId, channelId, payloadNode), cancellationToken);
@@ -570,7 +582,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await RlsSession.CommitAsync(dbContext, cancellationToken);
-        if (!SiemTestDoubles.PauseBackgroundDrain)
+        if (!thumbnails && !SiemTestDoubles.PauseBackgroundDrain)
         {
             try
             {
@@ -589,6 +601,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
 
     private static async Task<OutboxMessage[]> ClaimPendingAsync(
         VibeChatDbContext dbContext,
+        bool thumbnails,
         CancellationToken cancellationToken)
     {
         var ids = new List<Guid>(20);
@@ -602,8 +615,9 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                 FROM building_blocks.outbox_messages
                 WHERE "ProcessedAt" IS NULL
                   AND "Attempts" < @maxAttempts
+                  AND ("Type" = 'files.attachment.ready') = @thumbnails
                 ORDER BY "OccurredAt"
-                LIMIT 20
+                LIMIT @limit
                 FOR UPDATE SKIP LOCKED
                 """;
             // Sem este teto, uma linha que falha sempre nunca sai da pagina: o
@@ -615,6 +629,14 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             limite.ParameterName = "maxAttempts";
             limite.Value = MaxAttempts;
             command.Parameters.Add(limite);
+            var type = command.CreateParameter();
+            type.ParameterName = "thumbnails";
+            type.Value = thumbnails;
+            command.Parameters.Add(type);
+            var size = command.CreateParameter();
+            size.ParameterName = "limit";
+            size.Value = thumbnails ? ThumbnailsPerBatch : 20;
+            command.Parameters.Add(size);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
@@ -647,6 +669,37 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             .ToArray())
         {
             entry.State = EntityState.Detached;
+        }
+    }
+
+    /// <summary>
+    /// BUG-034: the payload is written when the message is sent, and AttachmentThumbnailReady may
+    /// go out before it. Publishes the state of now; the stored payload (webhooks, plugins) stays.
+    /// </summary>
+    private static async Task RefreshThumbnailsAsync(
+        VibeChatDbContext dbContext,
+        JsonObject root,
+        TenantId tenantId,
+        ChannelId channelId,
+        CancellationToken cancellationToken)
+    {
+        if (root["attachments"] is not JsonArray { Count: > 0 } items)
+        {
+            return;
+        }
+
+        var byId = items.OfType<JsonObject>().ToDictionary(x => x["id"]!.GetValue<Guid>());
+        var ids = byId.Keys.ToArray();
+        var attachments = await dbContext.Attachments.AsNoTracking().IgnoreQueryFilters()
+            .Where(x => x.TenantId == tenantId && x.ChannelId == channelId && ids.Contains(x.Id))
+            .ToListAsync(cancellationToken);
+        foreach (var attachment in attachments)
+        {
+            var item = byId[attachment.Id];
+            item["thumbnailStatus"] = attachment.ThumbnailStatus?.ToString();
+            item["width"] = attachment.Width;
+            item["height"] = attachment.Height;
+            item["pageCount"] = attachment.PageCount;
         }
     }
 
@@ -685,20 +738,27 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             var generator = services.GetRequiredService<AttachmentThumbnailGenerator>();
             await generator.TryGenerateAsync(attachment, cancellationToken);
 
-            var thumbPayload = JsonNode.Parse(JsonSerializer.Serialize(new
+            dbContext.OutboxMessages.Add(new OutboxMessage
             {
-                tenantId = tenantId.Value,
-                channelId = channelId.Value,
-                attachmentId = attachment.Id,
-                thumbnailStatus = attachment.ThumbnailStatus?.ToString(),
-                width = attachment.Width,
-                height = attachment.Height,
-                pageCount = attachment.PageCount,
-                thumbnailKey = attachment.ThumbnailKey
-            }))!;
-            await publisher.PublishAsync(
-                new RealtimeMessage("AttachmentThumbnailReady", tenantId, channelId, thumbPayload),
-                cancellationToken);
+                TenantId = tenantId,
+                Type = "AttachmentThumbnailReady",
+                // The place of the upload in the queue: ahead of the message that carries it.
+                OccurredAt = outbox.OccurredAt,
+                Payload = JsonSerializer.Serialize(new
+                {
+                    tenantId = tenantId.Value,
+                    channelId = channelId.Value,
+                    attachmentId = attachment.Id,
+                    thumbnailStatus = attachment.ThumbnailStatus?.ToString(),
+                    width = attachment.Width,
+                    height = attachment.Height,
+                    pageCount = attachment.PageCount,
+                    thumbnailKey = attachment.ThumbnailKey
+                })
+            });
+            // Now, while the session is on this tenant: after a row of another one, RLS hides the
+            // attachment and the whole batch is undone.
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         outbox.ProcessedAt = now;

@@ -173,8 +173,11 @@ public static class AttachmentPolicies
     public static string BuildStorageKey(TenantId tenantId, ChannelId channelId, Guid attachmentId, string safeFileName) =>
         $"tenants/{tenantId.Value:N}/channels/{channelId.Value:N}/{attachmentId:N}/{safeFileName}";
 
-    public static string BuildThumbnailKey(TenantId tenantId, ChannelId channelId, Guid attachmentId) =>
-        $"tenants/{tenantId.Value:N}/channels/{channelId.Value:N}/{attachmentId:N}/{ThumbnailFileName}";
+    /// <summary>
+    /// Rows that share an original (B-085) share its thumbnail, so the purge (B-047) finds both
+    /// from the last row. The whole key counts: imports and backups keep many files per folder.
+    /// </summary>
+    public static string BuildThumbnailKey(string storageKey) => $"{storageKey}.{ThumbnailFileName}";
 
     public static bool IsThumbnailEligible(string contentType)
     {

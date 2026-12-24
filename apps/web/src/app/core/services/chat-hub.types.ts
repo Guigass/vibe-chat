@@ -1,5 +1,6 @@
 import { PollSummary, PresenceStatus, ReactionSummary } from '../../shared/models/chat.models';
 import { AvailabilityKind, UserStatusBody } from '../../shared/status/user-status';
+import type { AttachmentDto } from '../api/api-mappers';
 
 export const AWAY_GRACE_MS = 120_000;
 
@@ -61,14 +62,7 @@ export interface MessageCreatedPayload {
   movedFromChannelId?: string;
   mentionedUserIds?: string[];
   mentionKinds?: string[];
-  attachments?: Array<{
-    id: string;
-    fileName: string;
-    contentType: string;
-    sizeBytes: number;
-    status?: string;
-    scanStatus?: string | null;
-  }>;
+  attachments?: AttachmentDto[];
   poll?: unknown;
   announcement?: unknown;
 }

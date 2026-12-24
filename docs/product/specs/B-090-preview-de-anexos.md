@@ -44,7 +44,12 @@ lado maior de 640 px. **Nunca** no hot path do envio.
 `GET .../attachments/{id}/thumbnail` devolve URL presignada da miniatura; mesma authZ
 do download.
 
-`contratos.md`: campos, endpoint e o job do worker.
+Quem recebe a mensagem vê a miniatura sem recarregar (BUG-034). O job grava a miniatura
+antes de avisar. Ela pode ficar pronta antes ou depois de o `MessageCreated` sair, então
+esse evento leva o estado do anexo no momento da publicação, e o cliente guarda o
+`AttachmentThumbnailReady` que chegar antes da mensagem.
+
+`contratos.md`: campos, endpoint, eventos e o job do worker.
 
 ## UX
 
@@ -71,6 +76,8 @@ miniatura junto com o original — incluir no teste de purge.
 - [x] Miniatura falhada → `Failed`; bolha cai no cartão de arquivo
 - [x] Miniatura de outro tenant → 403
 - [x] Purge (B-047) remove original e miniatura
+- [x] Com o canal aberto, a miniatura aparece sem recarregar, na ordem que for: canal,
+  thread e encaminhamento (BUG-034)
 
 ## Testes
 
@@ -78,6 +85,11 @@ miniatura junto com o original — incluir no teste de purge.
 - Integration: `complete` do upload enfileira o job; status vira `Ready`.
 - Security: presign de miniatura cross-tenant → 403.
 - Integration (B-047): purge remove original **e** miniatura.
+- Integration: quem recebe termina com a miniatura, pronta antes do envio, antes do evento
+  ou depois dele; a cópia encaminhada também; e todo evento que diz `Ready` já encontra a
+  miniatura no `GET`.
+- Integration: o lote que termina em outro tenant não perde a miniatura.
+- Unit (web): `MessageCreated` e `AttachmentThumbnailReady` nas duas ordens, canal e thread.
 
 ## Riscos
 
