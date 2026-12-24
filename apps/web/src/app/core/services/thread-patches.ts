@@ -1,5 +1,6 @@
 import { WritableSignal } from '@angular/core';
 import { ChatMessage, ChatThread } from '../../shared/models/chat.models';
+import { withThumbnail } from './known-thumbnails';
 import { idsEqual, markReplyQuotesDeleted, upsertRemoteMessage, findMessageByCorrelators } from './message-sync';
 
 export interface ThreadPatchState {
@@ -189,13 +190,7 @@ export function applyThreadThumbnail(
       const attachments = m.attachments.map((a) => {
         if (!idsEqual(a.id, event.attachmentId)) return a;
         changed = true;
-        return {
-          ...a,
-          thumbnailStatus: event.thumbnailStatus,
-          width: event.width ?? a.width,
-          height: event.height ?? a.height,
-          pageCount: event.pageCount ?? a.pageCount,
-        };
+        return withThumbnail(a, event);
       });
       return changed ? { ...m, attachments } : m;
     });

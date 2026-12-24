@@ -286,10 +286,7 @@ public sealed class AttachmentThumbnailGenerator(
             return false;
         }
 
-        var thumbKey = AttachmentPolicies.BuildThumbnailKey(
-            attachment.TenantId,
-            attachment.ChannelId,
-            attachment.Id);
+        var thumbKey = AttachmentPolicies.BuildThumbnailKey(attachment.StorageKey);
         await using var upload = new MemoryStream(codec.WebpBytes, writable: false);
         await storage.PutObjectAsync(
             thumbKey,

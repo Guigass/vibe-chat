@@ -752,6 +752,28 @@ public sealed class MessageWriter(
                 })
             });
 
+            // BUG-034: the job of the original updates only the original. A copy made while the
+            // thumbnail is Pending needs its own job, or it stays Pending forever.
+            foreach (var pending in clonedAttachments.Where(x => x.ThumbnailStatus == ThumbnailStatus.Pending))
+            {
+                outbox.Add(new OutboxMessage
+                {
+                    TenantId = command.TenantId,
+                    Type = "files.attachment.ready",
+                    Payload = JsonSerializer.Serialize(new
+                    {
+                        tenantId = command.TenantId.Value,
+                        channelId = targetId.Value,
+                        attachmentId = pending.Id,
+                        fileName = pending.FileName,
+                        contentType = pending.ContentType,
+                        sizeBytes = pending.SizeBytes,
+                        readyAt = pending.ReadyAt,
+                        thumbnailStatus = pending.ThumbnailStatus.ToString()
+                    })
+                });
+            }
+
             created.Add(new ForwardedMessageResult(messageId, targetId, sequence, now));
             VibeChatMetrics.MessagesSent.Add(1);
         }
