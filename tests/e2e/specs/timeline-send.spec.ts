@@ -21,14 +21,15 @@ async function post(
 }
 
 /**
- * Own channel with more history than the window shows. Alice has read it all:
+ * Own channel with more history than the window shows. The reader has seen it all:
  * with anything unread it would open at the divider, not at the end. The name
  * sorts after `geral`, the channel other specs expect the app to open first.
  */
 async function createLongChannel(
   request: APIRequestContext,
+  reader: DemoUser,
 ): Promise<{ id: string; name: string }> {
-  const headers = { 'X-Dev-User': 'alice' };
+  const headers = { 'X-Dev-User': reader };
   const created = await request.post(CHANNELS_URL, {
     headers,
     data: { name: `rolagem-${Date.now()}`, type: 'Public' },
@@ -37,7 +38,7 @@ async function createLongChannel(
   const channel = await created.json();
   let last = { sequence: 0 };
   for (let i = 1; i <= 5; i++) {
-    last = await post(request, 'alice', channel.id, `antiga-${i} ${TALL}`);
+    last = await post(request, reader, channel.id, `antiga-${i} ${TALL}`);
   }
   const read = await request.put(`${API_BASE_URL}/api/v1/channels/${channel.id}/read-cursor`, {
     headers,
@@ -103,7 +104,7 @@ test.describe(`timeline while sending (${AUTH_MODE})`, () => {
   test.skip(AUTH_MODE === 'demo', 'Own channel and held requests need the API (devauth|oidc)');
 
   test('a message goes in at the end and stays in full view', async ({ browser, request }) => {
-    const channel = await createLongChannel(request);
+    const channel = await createLongChannel(request, 'alice');
     const { context, page } = await openUserSession(browser, 'alice');
     await openAtTheEnd(page, channel.name);
     await slowDraftDelete(page);
@@ -130,8 +131,10 @@ test.describe(`timeline while sending (${AUTH_MODE})`, () => {
     browser,
     request,
   }) => {
-    const channel = await createLongChannel(request);
-    const { context, page } = await openUserSession(browser, 'alice');
+    // Bob reads, because this one needs the hub: other specs open Alice's page so
+    // often that her calls for the minute may be gone, and then nothing arrives.
+    const channel = await createLongChannel(request, 'bob');
+    const { context, page } = await openUserSession(browser, 'bob');
     await openAtTheEnd(page, channel.name);
 
     await readHistory(page);
@@ -145,7 +148,7 @@ test.describe(`timeline while sending (${AUTH_MODE})`, () => {
     // lands above it. It counts as new, and the confirmation does not.
     await readHistory(page);
     await expect(jump(page)).toHaveText(/recente\s*$/);
-    await post(request, 'bob', channel.id, `dele-${Date.now()}`);
+    await post(request, 'alice', channel.id, `dela-${Date.now()}`);
     await expect(jump(page)).toHaveText(/· 1\s*$/);
     release();
     await expect(mine).toHaveAttribute('data-status', 'persisted');
