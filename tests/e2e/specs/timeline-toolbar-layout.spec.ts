@@ -287,6 +287,10 @@ test.describe(`timeline toolbar layout (${AUTH_MODE})`, () => {
   test("message menu still opens when the list scrolls right after the hover", async ({
     browser,
   }) => {
+    test.skip(
+      AUTH_MODE === "demo",
+      "Persisted messages require API (devauth|oidc)",
+    );
     const { context, page } = await openUserSession(browser, "demo");
     await selectChannelGeral(page);
     const bubble = await sendMessage(page, `toolbar-scroll-${Date.now()}`);
