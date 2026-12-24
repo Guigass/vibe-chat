@@ -27,6 +27,7 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-036 | Timeline / envio  | Mensagem em envio aparece acima do histórico, e a lista pode parar antes do fim | Média      | **Done** — PR #256 |
 | BUG-033 | Paleta / composer | Paleta reaberta antes do histórico perde o foco para o campo de mensagem | Média      | **Done** — PR #254 |
 | BUG-032 | Shell / perfil    | Drawer de membro não fecha com Escape; o backdrop bloqueia a página  | Baixa      | **Done** — PR #245 |
 | BUG-031 | Shell / knowledge | Knowledge base abre fora do grid do shell, no canto inferior esquerdo | Média      | **Done** — PR #245 |
@@ -54,6 +55,51 @@ Regras do registro:
 | BUG-018 | Timeline / scroll | Scroll não fica colado no fim ao enviar/receber (às vezes)           | Média      | Done                                         |
 
 ## Detalhamento
+
+### BUG-036 — Mensagem em envio aparece acima do histórico, e a lista pode parar antes do fim
+
+- Status: **Done** — PR #256, em três partes:
+  1. a mensagem em envio entra no fim da lista, onde vai ficar, e a que falhou
+     continua onde estava (`compareMessagesBySeq`);
+  2. a lista vai para o fim no mesmo quadro em que cresce, e não no seguinte
+     (`TimelineStickyBottomPin`, `TimelineScrollAnchorController`);
+  3. o que acabou de chegar é decidido mensagem a mensagem, e não pela última
+     linha (`TimelineArrivals`).
+
+  Coberto por testes unitários e pelo E2E `timeline-send.spec.ts`, que retém o
+  envio e atrasa a exclusão do rascunho. Sem qualquer uma das partes, ele falha.
+- Severidade: **Média**. Quem envia não vê a própria mensagem durante o envio e,
+  às vezes, nem depois. Não é **Alta**: nada se perde, e descer a lista mostra a
+  mensagem. Não é **Baixa**: acontecia em todo envio num canal com rolagem.
+- Observado em: 2026-12-24, stack isolada em Docker, `main` em `ca02dc6`, UI em
+  pt-BR. Passos: abrir um canal com mais mensagens do que cabem na janela e
+  enviar uma. Esperado: ela aparece no fim, e a lista fica lá. Observado:
+  - em 24 de 24 envios, a mensagem ficou na primeira posição da lista, fora da
+    tela, até o servidor confirmar;
+  - em 7 desses 24, a lista parou a 45 ou 115 px do fim, com 3 a 10% da mensagem
+    visível; em 5, com o botão "Ir para a mais recente" na tela;
+  - quem lia o histórico e enviava a primeira mensagem da página continuou lá em
+    6 de 6 vezes, a mais de 500 px do fim.
+- Causa:
+  1. a mensagem só recebe `seq` do servidor. Sem ele, contava como 0 e ia para o
+     começo. A última linha não mudava, e a lista tratava a entrada como página
+     antiga: não rolava;
+  2. enviar esvazia o campo de texto, a janela da lista cresce e o navegador muda
+     o `scrollTop` sozinho. A lista só ia para o fim no quadro seguinte, e o
+     evento de rolagem chegava antes: parecia que a pessoa tinha saído do fim;
+  3. com a mensagem em envio no lugar certo, a última linha deixa de dizer se
+     chegou algo: a mensagem de outra pessoa entra acima dela.
+- Arquivos: `message-sync.ts`, `message-commands.ts` e `thread-send.ts` em
+  `apps/web/src/app/core/services/`; `timeline.ts`, `timeline-scroll.ts` e
+  `timeline-arrivals.ts` em `apps/web/src/app/features/chat/timeline/`.
+- Resultado esperado: a mensagem aparece inteira no fim da lista assim que é
+  enviada e não sai de lá na confirmação. Quem lê o histórico só vai para o fim
+  com o próprio envio; o que os outros mandam é contado no botão.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: com o envio retido, a mensagem é a última e está inteira
+  na tela; depois da confirmação, continua assim e sem o botão "Ir para a mais
+  recente"; os testes novos falham sem a correção; finding `Done`.
 
 ### BUG-033 — Paleta reaberta perde o foco para o campo de mensagem
 

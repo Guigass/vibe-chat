@@ -7,6 +7,14 @@ import {
 import { clickMessageToolbarButton } from "../helpers/message-actions";
 import { sendButtonName } from "../helpers/ui-copy";
 
+async function openGeral(page: Page): Promise<void> {
+  await selectChannelGeral(page);
+  // OPS-E2E-TOOLBAR: o titulo aparece antes do historico. Uma bolha enviada
+  // antes dele fica sozinha na lista e, quando ele chega, junta-se ao grupo da
+  // mensagem anterior: encolhe e muda de lugar no meio das medidas.
+  await expect(page.locator("article[data-message-id]").first()).toBeVisible();
+}
+
 async function sendMessage(page: Page, body: string): Promise<Locator> {
   const composer = page.locator("vc-composer textarea").first();
   await composer.fill(body);
@@ -203,7 +211,7 @@ test.describe(`timeline toolbar layout (${AUTH_MODE})`, () => {
   }) => {
     const session = await openUserSession(browser, "demo");
     const { page } = session;
-    await selectChannelGeral(page);
+    await openGeral(page);
 
     const suffix = Date.now();
     const multiline = `toolbar-long-${suffix} — Lorem Ipsum is simply dummy text of the printing and typesetting industry. This message is intentionally long enough to verify that the bubble grows, wraps comfortably and keeps its actions attached to the same corner without choosing a side from mine/theirs state.`;
@@ -259,7 +267,7 @@ test.describe(`timeline toolbar layout (${AUTH_MODE})`, () => {
     await expectMessageMenuStable(page, shortBubble);
 
     const aliceSession = await openUserSession(browser, "alice");
-    await selectChannelGeral(aliceSession.page);
+    await openGeral(aliceSession.page);
     const receivedText = `toolbar-theirs-${suffix}`;
     await sendMessage(aliceSession.page, receivedText);
     const receivedBubble = page
@@ -292,7 +300,7 @@ test.describe(`timeline toolbar layout (${AUTH_MODE})`, () => {
       "Persisted messages require API (devauth|oidc)",
     );
     const { context, page } = await openUserSession(browser, "demo");
-    await selectChannelGeral(page);
+    await openGeral(page);
     const bubble = await sendMessage(page, `toolbar-scroll-${Date.now()}`);
     // Da para onde rolar mesmo com o canal quase vazio.
     await page.addStyleTag({

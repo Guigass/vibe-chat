@@ -40,6 +40,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-E2E-HOVER | CI / E2E | `realtime-events.spec.ts:64` estoura 90 s no menu da mensagem: falhou na 1ª tentativa em `main` (`6f77e7e`, run 50141343297) e passou na 2ª | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — mouse e clique se repetem juntos até o menu abrir, e o clique não rola a lista |
 | OPS-E2E-CATCHUP | CI / E2E | `catch-up.spec.ts` exige `catch-up-ai` mesmo com o resumo vazio; em banco novo falha 2 de 2 | Medium | Resolved | [#249](https://github.com/Guigass/vibe-chat/pull/249) — o spec limita o resumo a um canal próprio e cobre o vazio e o com itens |
 | OPS-E2E-HISTORY | CI / E2E | `timeline-history-scroll.spec.ts` sobe a lista antes de o histórico chegar; falhou 1 de 2 rodadas locais, com `scrollTop` em 2661 (esperado &lt;80) | Medium | Resolved | [#254](https://github.com/Guigass/vibe-chat/pull/254) — o spec usa um canal próprio e espera a última mensagem aparecer antes de subir |
+| OPS-E2E-TOOLBAR | CI / E2E | `timeline-toolbar-layout.spec.ts` falha com exatos 8 px de diferença no `y` da bolha: 1 de 8 repetições em `main` (`55776d4`), escondido na CI pelo `retries: 1` | Medium | Resolved | [#256](https://github.com/Guigass/vibe-chat/pull/256) — a lista parava antes do fim depois do envio, defeito do produto (BUG-036); e o spec passou a esperar o histórico antes de enviar |
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c`: save concorrente de página estoura unique de `page_versions` e vira HTTP 500 | Critical | Resolved | `SaveChanges` mapeia a corrida para 409 `KnowledgeVersionConflict`; o perdedor não grava |
 | OPS-INT-B125 | CI / integração | `main` RED pós-#199: retry de automação conta o eco depth-1 como segundo run live | Critical | Resolved | Asserção por `eventId` + drain explícito do eco antes do disable |
 | OPS-INT-MULTIHOST | CI / integração | CI do PR #242: dois testes de `LiveNotesIntegrationTests` falham por sorteio porque outro host vivo da suíte pega o evento do teste | High | Resolved | [#253](https://github.com/Guigass/vibe-chat/pull/253) — segura o processador do host da coleção, encerra o host `local` antes do `failing` e não deixa host vivo depois do teste |
@@ -137,6 +138,42 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   1. o spec passa com o histórico atrasado em 1 s e sem o `networkidle`;
   2. sem a espera pela mensagem, a mesma rodada falha.
 - Rollback: reverter a mudança do spec; o produto não depende dela.
+
+### OPS-E2E-TOOLBAR
+
+- Status: **Resolved** — [#256](https://github.com/Guigass/vibe-chat/pull/256).
+  Eram duas causas: a lista, corrigida no BUG-036 (`docs/product/bug-findings.md`),
+  e o spec, que agora espera o histórico antes de enviar.
+- Observado em: rodada completa local do
+  [#255](https://github.com/Guigass/vibe-chat/pull/255) em 2026-12-24 (39 de 40).
+  Em `main`, sem aquele PR, o spec falhou em 1 de 8 repetições, em
+  `expectMessageMenuStable`: o `y` da bolha mudou 8 px entre duas medidas.
+- Base/head SHA: `55776d4b295b3808d35d276887718acf6fa983ee` (#252).
+- Reprodução: a primeira mensagem longa de uma página nova.
+  1. Lista: depois do envio, ela parava antes do fim e deixava a bolha quase toda
+     escondida. Para passar o mouse, o Playwright trazia a bolha até a borda da
+     janela, a 8 px do fim: o `padding-bottom` da lista. A lista ainda rolava
+     esses 8 px, às vezes depois da primeira medida.
+  2. Spec: o título do canal aparece antes do histórico. Enviada antes dele, a
+     bolha fica sozinha na lista, com nome e hora. Quando ele chega, ela entra no
+     grupo da mensagem anterior, é recriada e encolhe 33,5 px. Com a lista já
+     corrigida, derrubou 5 de 20 repetições numa máquina carregada. Com o
+     histórico solto entre as duas medidas, o spec falhava sempre, também em
+     `main`.
+
+  A CI repete o teste uma vez (`retries: 1`) e escondia os dois casos.
+- Resultado esperado: a lista já está no fim quando a mensagem aparece, e a bolha
+  não se move entre as medidas.
+- Resultado atual: a mensagem entra no fim, inteira na tela, e a lista não rola
+  mais depois disso. O spec só envia com o histórico na tela.
+- Impacto: falha intermitente na CI. O produto também era afetado: ver BUG-036.
+- Risk class: R1.
+- Owner automático: Build + QA.
+- Critério de resolução:
+  1. o spec passa 30 vezes seguidas com `--retries=0`;
+  2. passa também com o histórico 1,5 s atrasado e sem o `networkidle` do login;
+  3. `timeline-send.spec.ts` falha se uma das partes da correção for desfeita.
+- Rollback: reverter o PR; volta a falha intermitente, e com ela o BUG-036.
 
 ### OPS-E2E-KNOWLEDGE
 

@@ -108,6 +108,19 @@ describe('timeline scroll anchoring', () => {
     expect(scroller.scrollTop).toBe(640);
   });
 
+  it('goes to the end at once, before a scroll event that is already due (BUG-036)', () => {
+    const scroller = document.createElement('section');
+    dimension(scroller, 'scrollHeight', () => 970);
+    scroller.scrollTop = 203;
+    const anchored = vi.fn();
+    const controller = new TimelineScrollAnchorController(scroller);
+
+    controller.anchor({ kind: 'bottom' }, anchored);
+    expect(scroller.scrollTop).toBe(970);
+    expect(anchored).toHaveBeenCalledTimes(1);
+    controller.cancel();
+  });
+
   it('reapplies the anchor after late list resize and stops after cancellation', () => {
     const scroller = document.createElement('section');
     const list = document.createElement('div');
@@ -283,6 +296,27 @@ describe('timeline sticky bottom (BUG-018)', () => {
     vi.advanceTimersByTime(16);
     expect(scroller.scrollTop).toBe(1400);
 
+    pin.destroy();
+  });
+
+  it('re-pins in the frame that changed the layout, only while latched (BUG-036)', () => {
+    const scroller = document.createElement('section');
+    let height = 693;
+    dimension(scroller, 'scrollHeight', () => height);
+
+    const pin = new TimelineStickyBottomPin(() => scroller);
+    pin.setPinned(true);
+    vi.advanceTimersByTime(16);
+
+    height = 970;
+    scroller.scrollTop = 301;
+    resizeCallbacks[0]([], {} as ResizeObserver);
+    expect(scroller.scrollTop).toBe(970);
+
+    pin.setPinned(false);
+    scroller.scrollTop = 301;
+    resizeCallbacks[0]([], {} as ResizeObserver);
+    expect(scroller.scrollTop).toBe(301);
     pin.destroy();
   });
 
