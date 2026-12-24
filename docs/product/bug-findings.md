@@ -28,6 +28,7 @@ Regras do registro:
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
 | BUG-036 | Timeline / envio  | Mensagem em envio aparece acima do histórico, e a lista pode parar antes do fim | Média      | **Done** — PR #256 |
+| BUG-035 | Timeline / anexos | Mensagem movida chega sem os anexos no canal de destino até recarregar a página | Média      | **Done** — PR #257 |
 | BUG-034 | Timeline / anexos | Miniatura do anexo não aparece para quem recebe até recarregar a página | Média      | **Done** — PR #255 |
 | BUG-033 | Paleta / composer | Paleta reaberta antes do histórico perde o foco para o campo de mensagem | Média      | **Done** — PR #254 |
 | BUG-032 | Shell / perfil    | Drawer de membro não fecha com Escape; o backdrop bloqueia a página  | Baixa      | **Done** — PR #245 |
@@ -101,6 +102,42 @@ Regras do registro:
 - Critério de resolução: com o envio retido, a mensagem é a última e está inteira
   na tela; depois da confirmação, continua assim e sem o botão "Ir para a mais
   recente"; os testes novos falham sem a correção; finding `Done`.
+
+### BUG-035 — Mensagem movida chega sem os anexos no canal de destino
+
+- Status: **Done** — PR #257. O `MessageMoved` leva os anexos da cópia, com a miniatura
+  lida na hora de publicar, como o `MessageCreated` (BUG-034). A cópia de um anexo com a
+  miniatura ainda `Pending` ganha o próprio job. Envio, encaminhamento e movimentação
+  montam essa parte no mesmo lugar, `AttachmentEvents`. Coberto por testes de integração:
+  mensagem e thread, com a miniatura pronta antes do envio, antes do evento e depois dele,
+  e a mensagem movida no meio da geração, que não espera por ela.
+- Severidade: **Média**. Quem está no canal de destino não sabe que a mensagem tem arquivo
+  até recarregar. Não é **Alta**: recarregar resolve, menos quando a mensagem é movida
+  antes de a miniatura do original ficar pronta, coisa de um ou dois segundos. Não é
+  **Baixa**: acontece com toda mensagem movida que tem anexo.
+- Observado em: 2026-12-24, stack isolada em Docker, no código do PR #255, Alice
+  (Moderator) e Bob via DevAuth, Bob com o canal de destino aberto, UI em pt-BR. Passos:
+  Alice envia uma imagem e um PDF e move a mensagem, ou a thread, com a miniatura pronta
+  ou ainda `Pending`. Esperado: Bob vê a imagem, a página do PDF e o número de páginas.
+  Observado: só o texto, em 8 de 8. Recarregar resolve com a miniatura pronta; com ela
+  `Pending`, 4 de 4 ficam no bloco cinza, que não abre o arquivo. O painel da thread
+  movida busca as mensagens ao abrir, então nele só o bloco cinza aparece.
+- Causa: duas.
+  - O payload do `MessageMoved` não levava `attachments`, e a web monta a mensagem só com
+    o que vem no evento.
+  - A cópia herda o `ThumbnailStatus`, e o job do `files.attachment.ready` atualiza só o
+    anexo original. A cópia feita enquanto ele estava `Pending` não tinha job nenhum.
+- Arquivos: `src/VibeChat.Infrastructure/Messaging/MessageHistoryCommands.cs`,
+  `MessageWriter.cs`, `src/VibeChat.Infrastructure/Files/AttachmentEvents.cs` e
+  `src/VibeChat.Infrastructure/Outbox/OutboxProcessor.cs`.
+- Resultado esperado: a mensagem movida aparece com a imagem, o PDF e o número de páginas
+  sem recarregar, no canal e na thread.
+- Fora da correção: cópias que já estavam presas em `Pending` no banco continuam assim.
+- Risk class: R2.
+- Owner automático: Messaging + Files (C).
+- Critério de resolução: com duas sessões abertas, quem está no destino vê a imagem e o PDF
+  da mensagem movida, com a miniatura pronta e ainda pendente; os testes novos falham sem a
+  correção; finding `Done`.
 
 ### BUG-034 — Miniatura do anexo não aparece para quem recebe até recarregar
 

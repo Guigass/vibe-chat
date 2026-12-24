@@ -77,7 +77,7 @@ miniatura junto com o original — incluir no teste de purge.
 - [x] Miniatura de outro tenant → 403
 - [x] Purge (B-047) remove original e miniatura
 - [x] Com o canal aberto, a miniatura aparece sem recarregar, na ordem que for: canal,
-  thread e encaminhamento (BUG-034)
+  thread e encaminhamento (BUG-034); e na mensagem movida (BUG-035)
 
 ## Testes
 
@@ -86,11 +86,11 @@ miniatura junto com o original — incluir no teste de purge.
 - Security: presign de miniatura cross-tenant → 403.
 - Integration (B-047): purge remove original **e** miniatura.
 - Integration: quem recebe termina com a miniatura, pronta antes do envio, antes do evento
-  ou depois dele; a cópia encaminhada também; e todo evento que diz `Ready` já encontra a
-  miniatura no `GET`.
+  ou depois dele; a cópia encaminhada e a movida também; e todo evento que diz `Ready` já
+  encontra a miniatura no `GET`.
 - Integration: o lote que termina em outro tenant não perde a miniatura; o envio não espera
-  a miniatura de outro arquivo; e uma miniatura que falha não segura as outras nem as
-  mensagens.
+  a miniatura de outro arquivo, nem a movimentação a da própria mensagem; e uma miniatura
+  que falha não segura as outras nem as mensagens.
 - Unit (web): `MessageCreated` e `AttachmentThumbnailReady` nas duas ordens, canal e thread.
 
 ## Riscos

@@ -44,13 +44,14 @@ versões; admin break-glass auditado.
 - [ ] Toda edição cria versão.
 - [ ] Move preserva evidência sem quebrar `seq`.
 - [ ] Usuário sem destino não recebe conteúdo.
+- [x] Quem está no destino vê a mensagem com os anexos, sem recarregar (BUG-035).
 - [ ] Delete/hold/export cobrem versões.
 - [ ] Move cross-tenant é impossível.
 
 ## Testes
 
-Integration de versões/move/idempotência; security origem/destino; export/hold;
-E2E de histórico e redirect.
+Integration de versões/move/idempotência e dos anexos no `MessageMoved`; security
+origem/destino; export/hold; E2E de histórico e redirect.
 
 ## Riscos
 

@@ -247,7 +247,7 @@ Flag `Messaging:History:Enabled` default **false**. Off → edição não grava 
 | `GET …/messages/{messageId}/move` | `message.read`. `{ destination, origin }` com `{ accessible }` e, só se membro, `channelId`, `messageId`, `sequence`. Sem body |
 | `POST …/messages/{messageId}/move` | `message.move` + membership nos dois canais do mesmo workspace. Body `{ idempotencyKey, targetChannelId, scope?: "message"\|"thread", leaveTombstone? }`. Origem vira `<system:moved>` (ou soft-delete se `leaveTombstone=false`). Destino recebe mensagem nova e `seq` novo. Replay da mesma chave devolve o mesmo destino |
 | Erros | `SameChannel` 400, `InvalidMoveScope` 400, `NoThread` 400, `MessageHasThread` 409, `AlreadyMoved` 409, `MessageNotMovable` 409, `IdempotencyConflict` 409. Canal de outro tenant → **403** e nenhuma linha |
-| Hub | `MessageMoved` no destino (sem push/webhook). Origem: `MessageEdited` do tombstone ou `MessageDeleted` |
+| Hub | `MessageMoved` no destino, com os anexos da cópia (sem push/webhook). Origem: `MessageEdited` do tombstone ou `MessageDeleted` |
 | Export | `message-versions.json` no ZIP de workspace. Purge de retenção apaga versões e moves com a mensagem |
 
 ### Soft-delete Message
@@ -782,9 +782,32 @@ Evento de realtime `MessageMoved` no canal de destino. Não entra na lista de we
   "authorId": "…",
   "body": "texto copiado",
   "movedFromMessageId": "…",
-  "movedFromChannelId": "…"
+  "movedFromChannelId": "…",
+  "attachments": [
+    {
+      "id": "…",
+      "fileName": "contrato.pdf",
+      "contentType": "application/pdf",
+      "sizeBytes": 14234,
+      "kind": "File",
+      "durationMs": null,
+      "waveform": null,
+      "status": "Ready",
+      "scanStatus": null,
+      "thumbnailStatus": "Ready",
+      "width": 595,
+      "height": 842,
+      "pageCount": 2
+    }
+  ]
 }
 ```
+
+`attachments` são as cópias no destino, com `id` próprio e o formato do `MessageCreated`;
+lista vazia quando a mensagem não tem arquivo. A miniatura também segue o `MessageCreated`:
+os quatro últimos campos são lidos na hora de publicar. Se a do original já está pronta, a
+cópia nasce com ela e nenhum `AttachmentThumbnailReady` sai; se ainda está `Pending`, a
+cópia ganha o próprio `files.attachment.ready` (BUG-035).
 
 ### `messaging.message.edited`
 
@@ -915,6 +938,7 @@ Nomes de eventos hub (cliente):
 |--------|--------|
 | `MessageCreated` | Nova mensagem — payload inclui `messageId`, `clientMessageId` (mesmo UUID do `messageId` do comando), `channelId`, `conversationId`, `threadId?`, `parentMessageId?`, `replyToMessageId?`, `replyTo?`, `forwardedFromMessageId?`, `forwardedFromChannelId?`, `forwardedFrom?`, `sequence`, `authorId`, `body`, menções/anexos; em enquete, `poll` agregado. Cada anexo leva `thumbnailStatus?`, `width?`, `height?` e `pageCount?` lidos do banco na hora de publicar, não na do envio; o payload de webhook não os tem |
 | `PollChanged` | Voto, desvoto ou encerramento de enquete (B-096) — `messageId`, `channelId`, `poll` (mesmo shape do history) |
+| `MessageMoved` | Mensagem movida, no canal de destino (B-114) — payload em `messaging.message.moved`, com os anexos |
 | `MessageEdited` | Edição |
 | `MessageDeleted` | Soft delete |
 | `ReactionChanged` | Toggle de reação (payload com resumo agregado) |
