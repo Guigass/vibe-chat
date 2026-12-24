@@ -38,9 +38,9 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.17.0" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.17.0" />
     <PackageReference Include="PDFtoImage" Version="5.1.1" />
-    <!-- PDFtoImage brings both. Keep the two on the same version: one is the binding, the other the native library it calls. -->
-    <PackageReference Include="SkiaSharp" Version="3.119.0" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.0" />
+    <!-- Raise the two together: one is the binding, the other the native library it calls. PDFtoImage alone would bring 3.119.0, with older native decoders. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
     <PackageReference Include="StackExchange.Redis" Version="3.1.3" />
     <PackageReference Include="Lib.Net.Http.WebPush" Version="3.3.1" />
     <PackageReference Include="YDotNet" Version="0.6.0" />

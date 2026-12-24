@@ -405,8 +405,8 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   - O dono decidiu em 2026-12-24 que nada que exija chave de licença entra no
     projeto, nem com chave gratuita. A regra está em
     [`dependencias.md`](../operations/dependencias.md).
-  - O SkiaSharp 3.119.0 já vinha com o PDFtoImage. Agora é referência direta, junto
-    com a biblioteca nativa de Linux, na mesma versão.
+  - O SkiaSharp já vinha com o PDFtoImage. Agora é referência direta, junto com a
+    biblioteca nativa de Linux, as duas na 3.119.4.
   - A lista de formatos continua fechada em PNG, JPEG, WebP e GIF. O Skia passa ao
     leitor de RAW de câmera tudo o que não reconhece, então os primeiros bytes são
     conferidos antes de o arquivo chegar a ele.
@@ -434,20 +434,21 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 - Base/head SHA: `922ac59a1a12438c209d01d77a8b875038a2babb` (#248).
 - Reprodução: `AttachmentThumbnailCodecTests` contra o gerador desse SHA; falham os
   testes de tamanho, de quadros, de texto comprimido e de página de PDF. Pico de
-  memória do processo, com um arquivo por vez:
+  memória do processo, com um arquivo por vez, e o "Depois" já na imagem final do
+  worker:
 
   | Arquivo | Antes | Depois |
   |---|---|---|
   | PNG de 64×64 com 1000 blocos de texto comprimido, 7,4 MB | 4,59 GB | 61 MB |
-  | PNG de 24000×24000, 2,1 MB | 2,25 GB | 45 MB |
-  | GIF de 4000×4000 com 30 quadros, 0,5 KB | 1,93 GB | 122 MB |
-  | WebP de 16×16 com um quadro que declara 12000×12000, 0,1 KB | 1,70 GB | 38 MB |
-  | PDF com página de 3840 pt, 0,2 KB | 1,03 GB | 46 MB |
+  | PNG de 24000×24000, 2,1 MB | 2,25 GB | 47 MB |
+  | GIF de 4000×4000 com 30 quadros, 0,5 KB | 1,93 GB | 125 MB |
+  | WebP de 16×16 com um quadro que declara 12000×12000, 0,1 KB | 1,70 GB | 39 MB |
+  | PDF com página de 3840 pt, 0,2 KB | 1,03 GB | 48 MB |
 
 - Resultado esperado: a imagem acima do limite é recusada sem ser decodificada, e
   nem quadros nem texto multiplicam a memória.
 - Resultado atual: a última coluna da tabela. Entre as imagens aceitas, o pior caso
-  medido é um PNG entrelaçado de 16 bits com 5000×5000: 360 MB.
+  medido é um PNG entrelaçado de 16 bits com 5000×5000: 362 MB.
   - O tamanho sai do cabeçalho (`SKCodec.Info`), antes de decodificar.
   - Só o primeiro quadro é decodificado, em um único bitmap.
   - Do PNG só passam os blocos que mudam a aparência. O decoder descompacta cada

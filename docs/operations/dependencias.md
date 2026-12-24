@@ -72,6 +72,11 @@ conhece a versão do pacote, então uma falha em uma delas pode não aparecer al
 
 - `SkiaSharp` e `SkiaSharp.NativeAssets.Linux.NoDependencies` sobem juntos, na mesma
   versão: um é o binding, o outro é a biblioteca que ele chama.
+- Os dois ficam na 3.119.4, acima da 3.119.0 que o `PDFtoImage` traz sozinho. O Skia é
+  o mesmo (m119), mas a libpng embutida passa da 1.6.44 para a 1.6.58, e a auditoria
+  não enxerga essa diferença.
+- O `SkiaSharp.NativeAssets.WebAssembly` continua na 3.119.0. Só o `PDFtoImage` o pede,
+  e o servidor não o usa.
 - Na revisão de dependências, ver também se saiu versão nova dos dois, mesmo com a
   auditoria limpa.
 
