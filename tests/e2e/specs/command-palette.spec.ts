@@ -1,6 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { AUTH_MODE, openUserSession, selectChannelGeral } from '../helpers/auth';
 import { sendButtonName, shortcutsHeading } from '../helpers/ui-copy';
+
+async function openPalette(page: Page): Promise<void> {
+  // Dispatch on window so Chromium's omnibox Ctrl+K does not steal focus.
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'k',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(page.getByTestId('command-palette')).toBeVisible();
+}
 
 /**
  * B-099: paleta de comandos e navegação só pelo teclado.
@@ -27,19 +42,8 @@ test.describe(`command palette (${AUTH_MODE})`, () => {
     await selectChannelGeral(alice.page);
 
     for (const hop of hops) {
-      // Dispatch on window so Chromium's omnibox Ctrl+K does not steal focus.
-      await alice.page.evaluate(() => {
-        window.dispatchEvent(
-          new KeyboardEvent('keydown', {
-            key: 'k',
-            ctrlKey: true,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      });
+      await openPalette(alice.page);
       const palette = alice.page.getByTestId('command-palette');
-      await expect(palette).toBeVisible();
       const query = alice.page.getByTestId('command-palette-query');
       await query.click();
       await expect(query).toBeFocused();
@@ -72,5 +76,48 @@ test.describe(`command palette (${AUTH_MODE})`, () => {
     await expect(alice.page.getByTestId('shortcut-sheet')).toHaveCount(0);
 
     await alice.context.close();
+  });
+
+  // BUG-033: escolher uma conversa pede o foco para o campo de mensagem, mas só
+  // depois do histórico. Com a paleta já reaberta, esse pedido tem de esperar.
+  test('reopened palette keeps the focus when the history arrives late', async ({ browser }) => {
+    test.skip(AUTH_MODE === 'demo', 'The offline demo has no history request to hold');
+    const { context, page } = await openUserSession(browser, 'alice');
+    await selectChannelGeral(page);
+    const palette = page.getByTestId('command-palette');
+    const query = page.getByTestId('command-palette-query');
+    const composer = page.locator('vc-composer textarea').first();
+
+    // Segura o histórico até a paleta reabrir: é a rede lenta, sem depender de
+    // quão lenta está a máquina.
+    let releaseHistory = () => {};
+    const historyReleased = new Promise<void>((resolve) => (releaseHistory = resolve));
+    await context.route('**/channels/*/messages*', async (route) => {
+      await historyReleased;
+      await route.fallback();
+    });
+
+    await openPalette(page);
+    await query.fill('bob');
+    await palette.getByRole('option', { name: /bob/i }).first().click();
+    await expect(page.getByRole('heading', { name: /bob/i })).toBeVisible();
+    const loading = page.locator('.timeline__loading');
+    await expect(loading).toBeVisible();
+
+    await openPalette(page);
+    await expect(query).toBeFocused();
+    releaseHistory();
+    await expect(loading).toHaveCount(0);
+
+    await page.keyboard.type('demo');
+    await expect(query).toHaveValue('demo');
+    await expect(composer).toHaveValue('');
+
+    // Desistir da paleta leva ao campo que a escolha tinha pedido.
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+    await expect(composer).toBeFocused();
+
+    await context.close();
   });
 });

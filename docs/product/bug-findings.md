@@ -27,6 +27,7 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-033 | Paleta / composer | Paleta reaberta antes do histórico perde o foco para o campo de mensagem | Média      | **Done** — PR #254 |
 | BUG-032 | Shell / perfil    | Drawer de membro não fecha com Escape; o backdrop bloqueia a página  | Baixa      | **Done** — PR #245 |
 | BUG-031 | Shell / knowledge | Knowledge base abre fora do grid do shell, no canto inferior esquerdo | Média      | **Done** — PR #245 |
 | BUG-030 | Login / Keycloak  | Volume novo: id de client duplicado; Keycloak reinicia e o OIDC não sobe | Média      | Aberto                                       |
@@ -53,6 +54,40 @@ Regras do registro:
 | BUG-018 | Timeline / scroll | Scroll não fica colado no fim ao enviar/receber (às vezes)           | Média      | Done                                         |
 
 ## Detalhamento
+
+### BUG-033 — Paleta reaberta perde o foco para o campo de mensagem
+
+- Status: **Done** — PR #254. O pedido de foco do campo de mensagem agora espera
+  o overlay fechar (`composerFocusDue` em `CommandPaletteService`). Com a paleta
+  ou a folha de atalhos aberta, o foco fica nela; quando ela fecha, vai para o
+  campo da conversa escolhida. Escolher outro item descarta o pedido anterior.
+  Coberto por testes unitários no serviço, na paleta e no composer, e pelo E2E
+  `command-palette.spec.ts`, que segura o histórico.
+- Severidade: **Média**. O que a pessoa digita cai na conversa recém-aberta, e
+  Enter envia o texto como mensagem. Não é **Alta**: só acontece se a paleta for
+  reaberta antes de o histórico chegar, e nada fica bloqueado. Não é **Baixa**:
+  uma busca pode virar mensagem para outra pessoa.
+- Observado em: 2026-12-24, stack isolada em Docker, `main` em `cda41d6`, Alice via
+  DevAuth, UI em pt-BR. Passos: Ctrl+K, escolher o Bob, Ctrl+K de novo antes de a
+  conversa carregar, digitar. Esperado: o texto entra na paleta. Observado, com o
+  histórico retido: o foco foi para o `textarea` com a paleta aberta, e `demo`
+  virou rascunho para o Bob. Em outra rodada, `geral` e Enter enviaram a mensagem
+  `geral`. Na suíte E2E, era a falha intermitente de `command-palette.spec.ts:45`
+  em máquina carregada.
+- Causa: `execute()` (pessoa) e `openChannel()` em `command-palette.ts`, e
+  `cycleActiveChannel()` em `shell.page.ts` (Alt+↑/↓), chamam
+  `requestComposerFocus()` depois de `await messages.loadChannel(...)`. O efeito
+  do composer focava o campo na hora, sem olhar se havia overlay aberto.
+- Arquivos: `apps/web/src/app/core/services/command-palette.service.ts`
+  (`composerFocusDue`, `consumeComposerFocus`, `closePalette`),
+  `apps/web/src/app/features/chat/composer/composer.ts` (efeito de foco).
+- Resultado esperado: a paleta aberta mantém o foco, por mais que o histórico
+  demore. Ao fechar com Escape, o foco vai para o campo da conversa escolhida.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: com o histórico retido, a paleta reaberta mantém o foco
+  e recebe o que é digitado; Escape leva o foco ao campo de mensagem; os testes
+  novos falham sem a correção; finding `Done`.
 
 ### BUG-032 — Drawer de perfil de membro não fecha com Escape
 
