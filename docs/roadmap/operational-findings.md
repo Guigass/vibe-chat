@@ -21,7 +21,6 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c` (#227): `knowledge.spec.ts:38` não acha `knowledge-conflict`; PATCH concorrente devolve 500 no índice `IX_page_versions_TenantId_PageId_Version` | Critical | **Resolved** — corrida de versão vira 409 `KnowledgeVersionConflict` sem gravar | — |
 | OPS-QA-AUDIT | Permissão da automação | Token QA recebe 403 em comment/approve | High | External action | Conceder `pull-requests: write`; `actions:write` apenas se re-run for desejado |
 | SEC-REVIEW-TEMPLATE | Cobertura de segurança | `privacy_guard` do template usa caminho interno inexistente e heurísticas de outro stack | High | External action | Substituir pelo prompt versionado `05-security-review.prompt.md` |
-| SEC-IMAGESHARP-KEY | Dependências | `SixLabors.ImageSharp` 3.1.11 tem 4 advisories High; a versão corrigida (3.2.0) exige chave de licença no build Release | High | External action | Dono pede a chave gratuita para open source **ou** aprova trocar por SkiaSharp (MIT). O caminho alcançável por upload já foi fechado |
 | OPS-REQUIRED-CHECK | Branch protection | O check de segurança ainda depende de disciplina do prompt | Critical | External action | Tornar `VibeChat Security Review` um required check |
 | OPS-DOC-CHECKER | Integridade documental | Contrato e baseline DOC-006 existem, mas a CI ainda não executa checker offline | Medium | Open | Implementar as regras de `qualidade-documental.md` sem alterar prioridade das waves |
 | OPS-PR-DRAFT | Tooling de PR | `open_git_pr` pode criar draft | Medium | Mitigated | Prompts convertem imediatamente para ready; monitorar |
@@ -46,10 +45,11 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-INT-AUTO-DUP | CI / integração | `main` RED em `6a8aa0e`: corrida no insert de `automation.runs` vira 23505 no lote do outbox; o loop conta ecos a mais | Critical | Resolved | Perdedor adota o run vencedor; outbox trava a linha com `SKIP LOCKED`; drain esvazia a fila e desliga automações anteriores |
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
 | OPS-E2E-AXE-FADE | CI / E2E | `accessibility.spec.ts` (escuro) acusa `color-contrast` na mensagem pai da thread: 1 falha no #246 (17/12) e 2 no #248, com contraste diferente a cada tentativa | Medium | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — o axe media no meio do fade de entrada; `scan()` espera a mensagem carregar e as animações finitas |
-| SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; ImageSharp segue em `SEC-IMAGESHARP-KEY` |
+| SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; o ImageSharp saiu depois, em `SEC-IMAGESHARP-KEY` |
 | SEC-DEPS-DEV | Dependências | `npm audit` de `apps/web` contando desenvolvimento: 4 críticas e 18 altas, que o job `Dependency audit notes` não mostra porque usa `--omit=dev` | High | Resolved | [#251](https://github.com/Guigass/vibe-chat/pull/251) — sai o `@spartan-ng/cli`; `@angular/build` 22.3.2, `undici` 7.30.5 e `vitest` 4.1.12. Auditoria zerada |
 | SEC-RLS-RUNTIME | Isolamento multi-tenant | Roles `vibechat_migrator`/`vibechat_app`/`vibechat_backup`, FORCE+WITH CHECK, `RlsSession` SET LOCAL, testes runtime | Critical | Resolved | PR #72 + #73 — roles/FORCE + SET LOCAL na txn + validação de role app |
-| SEC-THUMBNAIL-MEMORY | Anexos / worker | A miniatura decodifica o anexo inteiro antes de checar o limite: um GIF de 0,5 KB leva o worker a 1,93 GB | High | Resolved | [#252](https://github.com/Guigass/vibe-chat/pull/252) — tamanho lido do cabeçalho antes de decodificar; só o primeiro quadro é lido |
+| SEC-IMAGESHARP-KEY | Dependências | `SixLabors.ImageSharp` 3.1.11 tem 4 advisories High; a versão corrigida (3.2.0) exige chave de licença no build Release | High | Resolved | [#252](https://github.com/Guigass/vibe-chat/pull/252) — o ImageSharp saiu e as miniaturas usam o SkiaSharp (MIT). Por decisão do dono, nada que exija chave entra no projeto |
+| SEC-THUMBNAIL-MEMORY | Anexos / worker | A miniatura decodifica o anexo inteiro antes de checar o limite: um GIF de 0,5 KB leva o worker a 1,93 GB | High | Resolved | [#252](https://github.com/Guigass/vibe-chat/pull/252) — formato e tamanho conferidos antes de decodificar; só o primeiro quadro é lido; texto comprimido do PNG é descartado; PDF desenhado no tamanho da miniatura |
 | OPS-E2E-B097 | CI / E2E | `main` RED pós-#142: timeline-anchor (distância ~2780) + history-scroll (scrollTop ~3200) | Critical | Resolved | #145 lista com cache; #149 `releaseBottom()` no scroll sintético |
 | OPS-E2E-B098 | CI / E2E | `main` RED pós-#146: 15 specs — `heading` `#geral` hidden (caixa 0×n) | Critical | Resolved | Título `min-width: 6.5rem`; `.shell__search` com `flex: 0 1` + `min-width: 10rem` |
 | OPS-E2E-B099 | CI / E2E | `main` RED pós-#151: paleta sem foco + gitleaks `keys:` no histórico | Critical | Resolved | [#154](https://github.com/Guigass/vibe-chat/pull/154) — foco no input; E2E sem omnibox; `combo` + allowlist `.gitleaks.toml` |
@@ -295,7 +295,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 ### SEC-DEPS-AUDIT
 
 - Status: **Resolved** — [#248](https://github.com/Guigass/vibe-chat/pull/248).
-  O ImageSharp ficou de fora e segue em `SEC-IMAGESHARP-KEY`.
+  O ImageSharp ficou de fora e saiu do projeto em `SEC-IMAGESHARP-KEY`.
 - Observado em: job `Dependency audit notes` do CI de `main`. Ele roda com
   `|| true`: lista as vulnerabilidades e termina verde.
 - Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
@@ -322,7 +322,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 - Risk class: R2.
 - Owner automático: Security + Build.
 - Critério de resolução:
-  1. as duas auditorias sem alta, fora o ImageSharp;
+  1. as duas auditorias sem alta; a do ImageSharp fica para `SEC-IMAGESHARP-KEY`;
   2. CI verde, incluindo E2E.
 - Rollback: revert do PR; os lockfiles e csproj voltam juntos.
 
@@ -363,38 +363,41 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 
 ### SEC-IMAGESHARP-KEY
 
-- Status: **External action** — falta a chave de licença ou a decisão de trocar a
-  biblioteca. O caminho alcançável por upload foi fechado em
-  [#248](https://github.com/Guigass/vibe-chat/pull/248).
+- Status: **Resolved** — [#252](https://github.com/Guigass/vibe-chat/pull/252). O
+  ImageSharp saiu do projeto e as miniaturas usam o SkiaSharp (MIT).
 - Observado em: mesma auditoria de `SEC-DEPS-AUDIT`.
 - Base/head SHA: `6f77e7eeb5616b220c619f65021cc151a25a3d87` (#246).
-- Reprodução: subir o ImageSharp para 3.2.0 ou 3.2.1 em
-  `src/VibeChat.Infrastructure/VibeChat.Infrastructure.csproj` e rodar
-  `dotnet build -c Release`. Falha com `No Six Labors license found`; em Debug é só
-  aviso. O texto da licença não mudou desde a 3.1.11, o que mudou foi a checagem.
+- Reprodução: nesse SHA,
+  `dotnet list VibeChat.slnx package --vulnerable --include-transitive` mostra o
+  ImageSharp 3.1.11 com 4 altas (GHSA-v76p-62qx-wwq2, GHSA-j9gm-c75j-xc9q,
+  GHSA-jjfr-hcj7-qf5w e GHSA-j3p4-wp97-rph4) e 2 moderadas (GHSA-wmxv-xphr-5c9g e
+  GHSA-gwg2-r3hj-4w44). Subir para a versão corrigida não resolvia: a partir da
+  3.2.0, `dotnet build -c Release` falha com `No Six Labors license found`.
 - Resultado esperado: ImageSharp corrigido ou fora do projeto.
-- Resultado atual: segue em 3.1.11, então a auditoria continua mostrando 4 altas
-  (GHSA-v76p-62qx-wwq2, GHSA-j9gm-c75j-xc9q, GHSA-jjfr-hcj7-qf5w e
-  GHSA-j3p4-wp97-rph4) e 2 moderadas (GHSA-wmxv-xphr-5c9g e
-  GHSA-gwg2-r3hj-4w44).
-- Impacto: o ImageSharp escolhe o decoder pelos bytes, e nada confere os bytes com
+- Resultado atual: a mesma auditoria não mostra nenhum pacote.
+  - O dono decidiu em 2026-12-24 que nada que exija chave de licença entra no
+    projeto, nem com chave gratuita. A regra está em
+    [`dependencias.md`](../operations/dependencias.md).
+  - O SkiaSharp 3.119.0 já vinha com o PDFtoImage. Agora é referência direta, junto
+    com a biblioteca nativa de Linux, na mesma versão.
+  - A lista de formatos continua fechada em PNG, JPEG, WebP e GIF. O Skia passa ao
+    leitor de RAW de câmera tudo o que não reconhece, então os primeiros bytes são
+    conferidos antes de o arquivo chegar a ele.
+- Impacto: o ImageSharp escolhia o decoder pelos bytes, e nada confere os bytes com
   `Files:MalwareScan` desligado, que é o padrão. Um TIFF enviado como `image/png`
   chegava ao decoder de TIFF do worker, onde estão GHSA-v76p (escrita fora do
-  buffer) e GHSA-wmxv. Agora só PNG, JPEG, WebP e GIF são decodificados. As outras
-  quatro dependem de APIs que o código não chama: encoder de TIFF,
-  `HistogramEqualization` e `IccProfile.Entries`.
-- Risk class: R2; pedir a chave é R4.
+  buffer) e GHSA-wmxv. O [#248](https://github.com/Guigass/vibe-chat/pull/248) fechou
+  esse caminho, e o #252 tirou a biblioteca. As outras quatro dependiam de APIs que o
+  código não chamava.
+- Risk class: R2.
 - Owner automático: Security + Backend.
-- Critério de resolução, um dos dois:
-  1. o dono pede em <https://licensing.sixlabors.com/> a chave gratuita para
-     projetos open source, para o assembly `VibeChat.Infrastructure`, e o ImageSharp
-     sobe para uma versão corrigida. Segundo o
-     [anúncio de 2026-10-09](https://sixlabors.com/posts/security-support-and-license-enforcement/),
-     essa chave pode ficar no repositório público; ela vence e precisa ser renovada;
-  2. o ImageSharp sai e as miniaturas passam para o SkiaSharp (MIT), que já vem com
-     o PDFtoImage.
-- Rollback: tirar a restrição de decoders reabre o caminho do TIFF; só fazer isso
-  com o ImageSharp já corrigido.
+- Critério de resolução:
+  1. a auditoria do NuGet sem nenhum pacote;
+  2. nenhuma referência ao ImageSharp em código, teste ou `.csproj`;
+  3. TIFF, BMP, WBMP, TGA, PBM, QOI e DNG declarados como PNG recusados em teste;
+  4. CI verde.
+- Rollback: o revert do PR traz de volta o ImageSharp 3.1.11, com as vulnerabilidades
+  e a restrição de decoders do #248.
 
 ### SEC-THUMBNAIL-MEMORY
 
@@ -402,18 +405,28 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 - Observado em: `AttachmentThumbnailCodec`, no worker, durante o teste do #248. Já
   existia desde a entrega da miniatura (B-090).
 - Base/head SHA: `922ac59a1a12438c209d01d77a8b875038a2babb` (#248).
-- Reprodução: `AttachmentThumbnailLimitsTests` contra esse SHA; 8 dos 9 testes
-  falham. Pico de memória do processo com um arquivo por vez: PNG de 24000×24000
-  (2,1 MB), 2,25 GB; GIF de 4000×4000 com 30 quadros (0,5 KB), 1,93 GB; PDF com
-  página de 3840 pt (0,2 KB), 1,03 GB.
-- Resultado esperado: a imagem acima do limite é recusada sem ser decodificada, e o
-  número de quadros não multiplica a memória.
-- Resultado atual: os mesmos arquivos ficam em 52, 122 e 51 MB.
-  - O tamanho sai do cabeçalho (`Image.Identify`), antes de decodificar.
-  - Só o primeiro quadro é decodificado (`MaxFrames = 1`).
-  - Um WebP animado declara um tamanho por quadro, que o cabeçalho não mostra. O
-    alocador do ImageSharp recusa qualquer buffer maior que o da maior imagem aceita.
-  - A página do PDF é medida antes de ser renderizada.
+- Reprodução: `AttachmentThumbnailCodecTests` contra o gerador desse SHA; falham os
+  testes de tamanho, de quadros, de texto comprimido e de página de PDF. Pico de
+  memória do processo, com um arquivo por vez:
+
+  | Arquivo | Antes | Depois |
+  |---|---|---|
+  | PNG de 64×64 com 1000 blocos de texto comprimido, 7,5 MB | 4,59 GB | 61 MB |
+  | PNG de 24000×24000, 2,1 MB | 2,25 GB | 45 MB |
+  | GIF de 4000×4000 com 30 quadros, 0,5 KB | 1,93 GB | 122 MB |
+  | WebP de 16×16 com um quadro que declara 12000×12000, 0,1 KB | 1,70 GB | 38 MB |
+  | PDF com página de 3840 pt, 0,2 KB | 1,03 GB | 46 MB |
+
+- Resultado esperado: a imagem acima do limite é recusada sem ser decodificada, e
+  nem quadros nem texto multiplicam a memória.
+- Resultado atual: a última coluna da tabela. Entre as imagens aceitas, o pior caso
+  medido é um PNG entrelaçado de 16 bits com 5000×5000: 360 MB.
+  - O tamanho sai do cabeçalho (`SKCodec.Info`), antes de decodificar.
+  - Só o primeiro quadro é decodificado, em um único bitmap.
+  - Do PNG só passam os blocos que mudam a aparência. O decoder descompacta cada
+    bloco de texto, de até 8 MB, ao abrir o arquivo.
+  - A página do PDF é desenhada direto no tamanho da miniatura. Antes era desenhada a
+    300 DPI e reduzida.
 - Impacto: quem pode enviar anexo conseguia derrubar o worker. Em um contêiner de
   1 GB, o GIF de 0,5 KB mata o processo. O `compose.yaml` não limita a memória do
   worker, então ali o consumo só para no limite do host. O limite de 8192 px e 25
@@ -422,8 +435,9 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 - Risk class: R2.
 - Owner automático: Security + Backend.
 - Critério de resolução:
-  1. testes de imagem grande demais, de quadros e de página de PDF verdes;
-  2. miniaturas de imagens paradas dentro do limite sem mudança visível;
+  1. testes de tamanho, de quadros, de texto comprimido e de página de PDF verdes;
+  2. miniaturas de imagens paradas dentro do limite sem mudança visível, fora a foto
+     com rotação no EXIF, que passa a sair em pé;
   3. CI verde.
 - Rollback: revert do PR; não há migration nem configuração nova.
 

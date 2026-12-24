@@ -52,13 +52,28 @@ no Quay (`quay.io/minio/minio`) retornam `unauthorized` no GitHub Actions.
 Init do bucket no Compose: `amazon/aws-cli:2.27.50` (`MINIO_MC_IMAGE`) — `minio/mc`
 também foi removido.
 
-## Exceção documentada — ImageSharp 3.1.11
+## Licença — nada que exija chave
 
-O `SixLabors.ImageSharp` fica em 3.1.11 mesmo com advisories corrigidos na 3.2.0.
-A partir da 3.2.0 o pacote exige uma chave de licença no build, e sem ela o build
-Release falha (`No Six Labors license found`). Não contornar a checagem pelo
-MSBuild. Situação, mitigação e como sair disso: `SEC-IMAGESHARP-KEY` em
-[`operational-findings.md`](../roadmap/operational-findings.md).
+Só entra dependência open source, e nenhuma que exija chave de licença, nem quando a
+chave é gratuita. É decisão do dono, de 2026-12-24, no mesmo critério de D-15
+(PrimeNG), em [`decisoes-pendentes.md`](../roadmap/decisoes-pendentes.md).
+
+- Conferir a licença da **versão exata** que vai entrar: ela pode mudar de uma versão
+  para a outra.
+- Se uma dependência em uso passar a exigir chave, trocar por outra. Foi o caso do
+  ImageSharp na 3.2.0: `SEC-IMAGESHARP-KEY`, em
+  [`operational-findings.md`](../roadmap/operational-findings.md).
+
+## Bibliotecas nativas das miniaturas
+
+O `SkiaSharp` e o `PDFtoImage` decodificam com bibliotecas em C e C++ que vêm dentro
+dos pacotes, como libpng, libjpeg-turbo, libwebp e PDFium. A auditoria do NuGet só
+conhece a versão do pacote, então uma falha em uma delas pode não aparecer ali.
+
+- `SkiaSharp` e `SkiaSharp.NativeAssets.Linux.NoDependencies` sobem juntos, na mesma
+  versão: um é o binding, o outro é a biblioteca que ele chama.
+- Na revisão de dependências, ver também se saiu versão nova dos dois, mesmo com a
+  auditoria limpa.
 
 ## Gerador do spartan/ui — fora do `package.json`
 

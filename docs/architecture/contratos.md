@@ -833,8 +833,10 @@ de `Clean` ou release). No caminho sem scan, o `complete` segue direto. Anexos
 `image/*` e `application/pdf` entram com `thumbnailStatus=Pending`; o worker
 gera a miniatura no processamento deste outbox (nunca no hot path do envio).
 Das imagens, só PNG, JPEG, WebP e GIF são decodificados; as outras terminam em
-`Failed`, assim como imagem ou página de PDF acima de 8192 px de lado ou de 25
-milhões de pixels. A miniatura de uma animação é o primeiro quadro, parado.
+`Failed`, assim como imagem acima de 8192 px de lado ou de 25 milhões de pixels, e
+página de PDF acima de 14.400 pontos de lado, o máximo do formato. A miniatura de
+uma animação é o primeiro quadro, parado. A rotação do EXIF é aplicada: `width` e
+`height` são os da foto em pé.
 
 ### `AttachmentThumbnailReady` (SignalR)
 

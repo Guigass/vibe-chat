@@ -41,8 +41,10 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
 1. **HTTP API** — IDOR, mass assignment, injection
 2. **SignalR hub** — join em grupos sem authZ; message spoofing
 3. **Uploads MinIO** — MIME spoofing, zip bombs, URLs pré-assinadas vazadas,
-   imagem pequena em bytes e enorme em pixels ou quadros. A miniatura confere o
-   tamanho antes de decodificar e lê só o primeiro quadro.
+   imagem pequena em bytes e enorme em pixels, quadros ou texto comprimido. A
+   miniatura confere formato e tamanho antes de decodificar, lê só o primeiro
+   quadro e descarta os blocos de texto do PNG. Os decoders são nativos (C e C++),
+   dentro do SkiaSharp e do PDFtoImage: uma falha neles atinge o worker.
    Com `Files:MalwareScan:Enabled` (B-131 / ADR-040, off por default) o download
    espera `Clean`; EICAR, MIME divergente e ZIP hostil vão para quarentena do
    tenant. Release exige `file.quarantine.manage` e audit. Scanner ausente não
@@ -54,7 +56,9 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
    policy sem `FORCE`/`WITH CHECK`
 6. **Redis** — sem AUTH em rede exposta; flush
 7. **AI provider** — exfiltração de contexto de prompts
-8. **Supply chain** — deps npm/nuget
+8. **Supply chain** — deps npm/nuget, e as bibliotecas nativas dentro dos pacotes
+   NuGet, que a auditoria não enxerga
+   ([`dependencias.md`](../operations/dependencias.md))
 9. **Admin settings / integrações** — leitura de secrets por membro; escrita de tokens via API (R-17)
 10. **Auditoria de conversa** — leitura privilegiada de DMs/soft-deletes por quem não é membro do canal (R-18)
 11. **Export de workspace** — download ZIP com conteúdo (incl. soft-delete) por quem não é `workspace.admin` ou cross-tenant
