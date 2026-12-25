@@ -4,7 +4,7 @@ import { sealChannelText } from '../e2ee/e2ee-channel';
 import { ui } from '../i18n/strings';
 import { versionOf, type OfflineQueuePort } from '../offline/offline-engine';
 import { ChatMessage, PollSummary } from '../../shared/models/chat.models';
-import { idsEqual, replyPreviewText } from './message-sync';
+import { idsEqual, maxSeqForChannel, replyPreviewText } from './message-sync';
 import {
   applyAnnouncementToMessages,
   applyPollToMessages,
@@ -161,7 +161,12 @@ export async function sendChannelMessage(
     deps.recordSuccessfulSend();
     return true;
   } catch {
-    deps.updateMessages((list) => patchMessageByClientId(list, clientMessageId, { status: 'failed' }));
+    deps.updateMessages((list) =>
+      patchMessageByClientId(list, clientMessageId, {
+        status: 'failed',
+        failedAfterSeq: maxSeqForChannel(list, channel.id),
+      }),
+    );
     if (replyTarget) deps.setReplyTarget(replyTarget);
     return false;
   } finally {

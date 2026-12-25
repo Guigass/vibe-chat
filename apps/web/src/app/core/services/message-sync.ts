@@ -15,9 +15,21 @@ export function isOwnAuthor(
   return idsEqual(authorUserId, me);
 }
 
-/** Timeline order: sequence, then createdAt. */
+/**
+ * Timeline order: sequence, then createdAt. A message has no sequence until the
+ * server accepts it: on its way it goes last, where it will land, and a failed
+ * one stays where it was. Never above the history (BUG-036).
+ */
 export function compareMessagesBySeq(a: ChatMessage, b: ChatMessage): number {
-  return (a.seq ?? 0) - (b.seq ?? 0) || a.createdAt.localeCompare(b.createdAt);
+  return timelinePlace(a) - timelinePlace(b) || a.createdAt.localeCompare(b.createdAt);
+}
+
+function timelinePlace(message: ChatMessage): number {
+  const seq = message.seq ?? 0;
+  if (seq > 0) return seq;
+  return message.failedAfterSeq === undefined
+    ? Number.MAX_SAFE_INTEGER
+    : message.failedAfterSeq + 0.5;
 }
 
 /** Highest persisted sequence for a channel (ignores optimistic/sending without seq). */

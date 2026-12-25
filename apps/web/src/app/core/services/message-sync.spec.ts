@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ChatMessage } from '../../shared/models/chat.models';
 import {
   bumpChannelParentForThreadReply,
+  compareMessagesBySeq,
   findMessageByCorrelators,
   gapFillAfterSeq,
   hasSeqGap,
@@ -29,6 +30,50 @@ function msg(partial: Partial<ChatMessage> & Pick<ChatMessage, 'id' | 'channelId
 }
 
 describe('message-sync', () => {
+  describe('timeline order (BUG-036)', () => {
+    const order = (...messages: ChatMessage[]) =>
+      messages.sort(compareMessagesBySeq).map((m) => m.id);
+    const persisted = (seq: number) =>
+      msg({ id: `seq-${seq}`, channelId: 'c1', seq, createdAt: `2026-01-01T00:00:0${seq}.000Z` });
+    const waiting = (id: string, createdAt: string, extra: Partial<ChatMessage> = {}) =>
+      msg({ id, channelId: 'c1', status: 'sending', createdAt, ...extra });
+
+    it('puts a message on its way after the history, whatever the local clock says', () => {
+      const early = waiting('mine', '2020-01-01T00:00:00.000Z');
+      expect(order(early, persisted(2), persisted(1))).toEqual(['seq-1', 'seq-2', 'mine']);
+      expect(order(waiting('mine', '2020-01-01T00:00:00.000Z', { seq: 0 }), persisted(1))).toEqual([
+        'seq-1',
+        'mine',
+      ]);
+    });
+
+    it('orders messages on their way by the time they were sent', () => {
+      const second = waiting('second', '2026-01-01T00:01:02.000Z');
+      const first = waiting('first', '2026-01-01T00:01:01.000Z');
+      expect(order(second, persisted(1), first)).toEqual(['seq-1', 'first', 'second']);
+    });
+
+    it('keeps a failed message where it was while others land after it', () => {
+      const failed = waiting('failed', '2026-01-01T00:01:00.000Z', {
+        status: 'failed',
+        failedAfterSeq: 2,
+      });
+      const retry = waiting('retry', '2026-01-01T00:02:00.000Z');
+      expect(order(retry, persisted(3), failed, persisted(2), persisted(1))).toEqual([
+        'seq-1',
+        'seq-2',
+        'failed',
+        'seq-3',
+        'retry',
+      ]);
+    });
+
+    it('follows the sequence as soon as the server gives one', () => {
+      const late = waiting('late', '2026-01-01T00:01:00.000Z', { seq: 2, failedAfterSeq: 5 });
+      expect(order(persisted(3), late, persisted(1))).toEqual(['seq-1', 'late', 'seq-3']);
+    });
+  });
+
   it('maxSeqForChannel ignores other channels and missing seq', () => {
     const messages = [
       msg({ id: '1', channelId: 'c1', seq: 3 }),

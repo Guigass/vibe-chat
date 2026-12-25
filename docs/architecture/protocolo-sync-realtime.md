@@ -90,6 +90,9 @@ Regras:
 
 Receber SignalR não promove `Pending` para `Sent` sem correspondência inequívoca.
 
+Sem `seq`, a mensagem é desenhada depois de todo o histórico; a que falhou fica
+onde estava quando falhou. O `seq` do servidor define o lugar definitivo.
+
 ## Cursor e sincronização incremental
 
 O endpoint de sync retorna:

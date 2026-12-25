@@ -17,6 +17,11 @@ export function shouldStickTimelineToBottom(
  * Keeps the scroller glued to the latest message while the user is latched at
  * the bottom. Late layout (images, audio waves, grouping) only re-pins when
  * still enabled — user scroll away calls setPinned(false).
+ *
+ * It re-pins in the frame that changed the layout, not in the next one. Sending
+ * shrinks the composer and the browser moves scrollTop to make up for it; that
+ * scroll event comes first in the next frame, and short of the end it reads as
+ * the user leaving (BUG-036).
  */
 export class TimelineStickyBottomPin {
   private resizeObserver: ResizeObserver | null = null;
@@ -62,7 +67,10 @@ export class TimelineStickyBottomPin {
     if (!scroller) return;
 
     if (!this.resizeObserver) {
-      this.resizeObserver = new ResizeObserver(() => this.schedulePin());
+      this.resizeObserver = new ResizeObserver(() => {
+        if (this.pinned) applyTimelineScrollAnchor(scroller, { kind: 'bottom' });
+        this.schedulePin();
+      });
       this.resizeObserver.observe(scroller);
     }
 
@@ -187,7 +195,9 @@ export class TimelineScrollAnchorController {
     this.expiryTimer = setTimeout(() => {
       this.finish(generation, this.anchored ? onSettled : onExpired);
     }, ANCHOR_LIFETIME_MS);
-    this.scheduleFrame(apply);
+    // The end is already there to go to; see TimelineStickyBottomPin (BUG-036).
+    if (request.kind === 'bottom') apply();
+    else this.scheduleFrame(apply);
   }
 
   cancel(): void {

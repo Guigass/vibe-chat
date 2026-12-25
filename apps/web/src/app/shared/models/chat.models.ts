@@ -242,6 +242,8 @@ export interface ChatMessage {
   movedFromChannelId?: string | null;
   movedFromSequence?: number | null;
   seq?: number;
+  /** Client-only: last sequence on screen when the send failed. Keeps the bubble where it was. */
+  failedAfterSeq?: number;
   status: MessageStatus;
   mine: boolean;
   attachments?: MessageAttachment[];

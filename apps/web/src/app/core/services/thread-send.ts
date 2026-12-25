@@ -94,7 +94,10 @@ export async function sendThreadMessage(deps: ThreadSendDeps, body: string): Pro
     // replyCount is bumped when the outbox/hub event arrives (or by MessageStore)
     return true;
   } catch {
-    patchThreadByClientId(deps.state, clientMessageId, { status: 'failed' });
+    patchThreadByClientId(deps.state, clientMessageId, {
+      status: 'failed',
+      failedAfterSeq: Math.max(0, ...deps.state.messages().map((m) => m.seq ?? 0)),
+    });
     return false;
   } finally {
     deps.setSending(false);

@@ -31,6 +31,7 @@ import {
   type TimelineStackItem,
 } from './timeline-items';
 import { idsEqual, isOwnAuthor } from '../../../core/services/message-sync';
+import { TimelineArrivals } from './timeline-arrivals';
 import {
   TimelineScrollAnchorController,
   TimelineStickyBottomPin,
@@ -279,8 +280,7 @@ export class Timeline {
   private readonly frozenUnreadAfterSeq = signal<number | null>(null);
   private readonly unreadDismissed = signal(false);
   private lastChannelId: string | null = null;
-  private lastMessageCount = 0;
-  private lastTailId: string | null = null;
+  private readonly arrivals = new TimelineArrivals();
   private wasLoading = false;
 
   readonly timelineItems = computed((): TimelineItem[] =>
@@ -306,8 +306,7 @@ export class Timeline {
 
       if (channelId !== this.lastChannelId) {
         this.lastChannelId = channelId;
-        this.lastMessageCount = list.length;
-        this.lastTailId = list.at(-1)?.id ?? null;
+        this.arrivals.open(list);
         this.newWhileAway.set(0);
         this.unreadDismissed.set(false);
         this.unreadSnapshot.set(opened);
@@ -324,21 +323,12 @@ export class Timeline {
         return;
       }
 
-      if (list.length === this.lastMessageCount) return;
-
-      const added = Math.max(0, list.length - this.lastMessageCount);
-      const wasEmpty = this.lastMessageCount === 0;
-      const nextTailId = list.at(-1)?.id ?? null;
-      const prependOnly =
-        this.loadingOlder || (added > 0 && !!this.lastTailId && nextTailId === this.lastTailId);
-      const incoming = !prependOnly && added > 0 ? list.slice(-added) : [];
-      const ownArrival = incoming.some((m) => isOwnAuthor(m.authorUserId, this.auth.profile()?.id));
-      this.lastMessageCount = list.length;
-      this.lastTailId = nextTailId;
+      const wasEmpty = this.arrivals.empty;
+      const incoming = this.arrivals.take(list);
       this.ensureFrozenUnreadDivider(list);
+      if (!incoming.length) return;
 
-      if (prependOnly) return;
-
+      const ownArrival = incoming.some((m) => isOwnAuthor(m.authorUserId, this.auth.profile()?.id));
       // Latch before microtask: after DOM growth, remasuring distance falsely
       // reports "away" even when the user was stuck at the bottom (BUG-018).
       const stick = shouldStickTimelineToBottom(ownArrival, this.nearBottom());
@@ -362,7 +352,7 @@ export class Timeline {
           this.messages.markViewedLatest();
           this.clearActiveUnread();
         } else {
-          this.newWhileAway.update((n) => n + added);
+          this.newWhileAway.update((n) => n + incoming.length);
           this.setNearBottom(false);
           this.messages.setViewingLatest(false);
         }
@@ -574,6 +564,9 @@ export class Timeline {
     this.ensureFrozenUnreadDivider(this.messages.forActiveChannel());
     const divider = el.querySelector<HTMLElement>('.timeline__unread');
     if (divider) {
+      // The pin would reach the end first, in this same frame, and going past the
+      // divider takes it off the screen.
+      this.stickyBottomPin.setPinned(false);
       this.anchorTimeline(
         el,
         {
