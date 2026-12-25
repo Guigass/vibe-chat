@@ -17,6 +17,8 @@ public static class McpServerStatus
     public const string Disabled = "disabled";
     public const string Enabled = "enabled";
     public const string Revoked = "revoked";
+
+    /// <summary>Only in rows from older versions, which wrote it after a single failed call. Reads as enabled.</summary>
     public const string Unhealthy = "unhealthy";
 }
 
@@ -308,6 +310,15 @@ public static class McpPolicies
 
         return decision.ErrorCode == "DnsRebinding" ? McpErrors.DnsRebinding : McpErrors.EgressBlocked;
     }
+
+    /// <summary>A failed call never switches a server off: the circuit pauses it, and only a person disables it.</summary>
+    public static bool IsOn(string status) => status is McpServerStatus.Enabled or McpServerStatus.Unhealthy;
+
+    public static string ShownStatus(string status) => IsOn(status) ? McpServerStatus.Enabled : status;
+
+    /// <summary>The call ceiling is per UTC day, so the counter of another day is worth zero.</summary>
+    public static int CallsToday(McpTool tool, DateTimeOffset now) =>
+        tool.LastCallAt is { } last && last.UtcDateTime.Date == now.UtcDateTime.Date ? tool.CallCount : 0;
 
     public static string? AcceptProtocol(string? version) =>
         SupportedProtocols.Contains(version ?? string.Empty, StringComparer.Ordinal) ? null : McpErrors.ProtocolRejected;

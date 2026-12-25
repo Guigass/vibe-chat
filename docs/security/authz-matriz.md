@@ -439,7 +439,7 @@ inventário vazio. A matriz é conferida por método HTTP + path.
 | POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/publish` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Versão imutável |
 | POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/disable` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Autoria passada permanece |
 | POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollback` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Não apaga versões |
-| GET | `/workspaces/{workspaceId:guid}/ai/bots` | permission | `message.read` | ✓ | ✓ | ✓ | Só publicados invocáveis; sem prompt |
+| GET | `/workspaces/{workspaceId:guid}/ai/bots` | permission | `message.read` | ✓ | ✓ | ✓ | Só publicados invocáveis; sem prompt. Com `channelId`, só os que podem responder ali a quem pede; runtime off → 404 `BotRuntimeDisabled` |
 | POST | `/workspaces/{workspaceId:guid}/ai/bots/{botId:guid}/invocations` | permission | `message.read` | ✓ | ✓ | ✓ | Não chama modelo; desativado → 409 |
 | GET | `/admin/ai/skills/workspaces/{workspaceId:guid}` | permission | `ai.skill.manage` | ✗ | ✗ | ✓ | B-156; flag off → 404 `AiBotsDisabled` |
 | POST | `/admin/ai/skills/workspaces/{workspaceId:guid}` | permission | `ai.skill.manage` | ✗ | ✗ | ✓ | Idempotency-Key; sem código nem segredo |
@@ -491,6 +491,9 @@ inventário vazio. A matriz é conferida por método HTTP + path.
 | GET | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/approvals` | permission | `ai.bot.approve` | ✗ | ✗ | ✓ | Só canais que o aprovador acessa |
 | POST | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/approvals/{approvalId:guid}/decision` | permission | `ai.bot.approve` | ✗ | ✗ | ✓ | Outro tenant → 404 |
 | GET | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/findings` | permission | `ai.audit.read` | ✗ | ✓ | ✓ | Ids e reason code |
+| POST | `/bots/{botId:guid}/runs` | permission | `message.send` | ✓ | ✗ | ✓ | B-161; autor precisa ter acesso ao canal e o canal estar no escopo da versão; flag off → 404 `BotRuntimeDisabled` |
+| GET | `/bots/{botId:guid}/runs/{runId:guid}` | permission | `message.read` | ✓ | ✓ | ✓ | Quem perguntou ou `ai.audit.read`; outro membro → 404 |
+| POST | `/bots/{botId:guid}/runs/{runId:guid}/cancel` | permission | `message.read` | ✓ | ✓ | ✓ | Só quem perguntou; terminal → 409 |
 | POST | `/dev/seed` | exempt | AllowAnonymous lab | — | — | — | Só Development |
 | GET | `/workspaces/{workspaceId:guid}/compliance/access` | permission | `workspace.read` | ✓ | ✓ | ✓ | B-129; flag off → 404 `LegalHoldDisabled` |
 | GET | `/workspaces/{workspaceId:guid}/compliance/grants` | permission | `workspace.admin` | ✗ | ✗ | ✓ | Lista nomeações |

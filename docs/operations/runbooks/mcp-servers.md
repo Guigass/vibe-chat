@@ -21,12 +21,17 @@ MCP. `Features:BotToolWrites:Enabled` também nasce false e só libera a classe
   rede privada. A chamada não sai.
 - `TokenRevoked` ou `AudienceMismatch`: o envelope foi limpo ou o vínculo de
   audiência não bate. A resposta não devolve o token.
+- `TokenRejected`: o servidor MCP não aceitou o token. Troque-o.
 - `McpSchemaDrift`: o `tools/list` mudou o hash. A tool antiga não executa.
 - `McpHighImpactDenied` e `McpExternalCommunicationDenied`: negados até a
   confirmação humana de B-160.
 - `McpResultQuarantined` ou `McpResultTooLarge`: o texto remoto não é gravado
   nem devolvido.
-- Circuito aberto: cinco falhas seguidas pausam o servidor por um minuto.
+- `McpCallQuotaExceeded`: a tool passou de `Features__Mcp__MaxCallsPerTool` chamadas
+  (1000) no dia. O dia é UTC e a contagem recomeça sozinha; para mais, aumente a
+  chave na API e no Worker.
+- `CircuitOpen`: três falhas seguidas pausaram o servidor por um minuto. Trocar o token
+  encerra a pausa. Nenhuma falha o desliga; quem desliga é uma pessoa.
 
 ## Rollback
 

@@ -80,10 +80,10 @@ mínimo e escrita desligada.
 
 Aceite coberto por `tests/unit/BotGuardrailTests.cs`,
 `tests/integration/BotGuardrailIntegrationTests.cs` e
-`tests/security/BotGuardrailSecurityTests.cs`. Os gates `input`, `context`,
-`output` e `post_run` ficam prontos para o runtime de B-161 chamar; hoje o
-caminho executável é a tool MCP. O E2E deny→approve→execute é o teste de
-integração, pela API.
+`tests/security/BotGuardrailSecurityTests.cs`. O runtime de B-161 chama os gates
+`input`, `context` e `output`; `pre_tool` e `post_tool` rodam em toda chamada de
+tool MCP; `post_run` ainda não tem quem o chame. O E2E deny→approve→execute é o
+teste de integração, pela API.
 
 Na tela, quem pede aprova e executa numa janela só: a chamada em espera fica na
 memória da aba entre **Servidores MCP** e **Guardrails de bots**. Toda recusa traz

@@ -106,6 +106,7 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
     public DbSet<BotKnowledgeIngestionJob> BotKnowledgeIngestionJobs => Set<BotKnowledgeIngestionJob>();
     public DbSet<BotKnowledgeGrant> BotKnowledgeGrants => Set<BotKnowledgeGrant>();
     public DbSet<BotRun> BotRuns => Set<BotRun>();
+    public DbSet<BotConversationRun> BotConversationRuns => Set<BotConversationRun>();
     public DbSet<BotRunStep> BotRunSteps => Set<BotRunStep>();
     public DbSet<BotToolCall> BotToolCalls => Set<BotToolCall>();
     public DbSet<BotApproval> BotApprovals => Set<BotApproval>();
@@ -1867,6 +1868,34 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
             entity.Property(x => x.IdempotencyKey).HasMaxLength(80);
             entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.IdempotencyKey }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.CreatedAt });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotConversationRun>(entity =>
+        {
+            entity.ToTable("bot_conversation_runs", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.ActorUserId).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.ChannelId).HasConversion(v => v.Value, v => new ChannelId(v));
+            entity.Property(x => x.Trigger).HasMaxLength(16);
+            entity.Property(x => x.Question).HasMaxLength(4000);
+            entity.Property(x => x.Status).HasMaxLength(24);
+            entity.Property(x => x.StopReason).HasMaxLength(32);
+            entity.Property(x => x.ErrorCode).HasMaxLength(BotRuntimePolicies.MaxErrorLength);
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(BotRuntimePolicies.IdempotencyKeyLength);
+            entity.Property(x => x.RequestHash).HasMaxLength(64);
+            entity.Property(x => x.CitationsJson).HasColumnType("jsonb");
+            entity.Property(x => x.PendingToolJson).HasColumnType("jsonb");
+            entity.Property(x => x.ProgressJson).HasColumnType("jsonb");
+            entity.Property(x => x.CostUsd).HasPrecision(18, 8);
+            entity.Property(x => x.ToolsUsed).HasColumnType("text[]");
+            entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.IdempotencyKey }).IsUnique();
+            entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.Status });
+            entity.HasIndex(x => new { x.Status, x.LeaseUntil });
+            entity.HasIndex(x => new { x.TenantId, x.ResultMessageId });
+            entity.HasIndex(x => new { x.TenantId, x.BotId, x.CreatedAt });
             entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
         });
 

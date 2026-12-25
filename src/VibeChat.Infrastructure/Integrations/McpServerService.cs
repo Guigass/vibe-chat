@@ -34,7 +34,8 @@ public sealed record McpCallRequest(
     Guid? UserId,
     string? Classification,
     bool Confirmed,
-    Guid? ApprovalId = null);
+    Guid? ApprovalId = null,
+    Guid? RunId = null);
 
 public sealed class McpServerService(
     VibeChatDbContext db,
@@ -305,7 +306,9 @@ public sealed class McpServerService(
             auth.Resource = server.Endpoint;
             auth.Secret = secrets.Protect(input.Token!.Trim(), McpPolicies.CredentialKind, server.TenantId, server.WorkspaceId, auth.Id.ToString("N"), now);
             auth.UpdatedAt = now;
-            server.UpdatedAt = now;
+
+            // The failures that paused the server were about the token before this one.
+            ApplyCircuit(server, ConnectorPolicies.RecordSuccess(), now);
             Touch(server, actor, AuditActions.McpRotate, server.Status, string.Empty, string.Empty, now);
             await db.SaveChangesAsync(ct);
             return Ok(await DetailAsync(server, ct));
@@ -459,7 +462,7 @@ public sealed class McpServerService(
                 return Fail(409, McpErrors.ServerRevoked);
             }
 
-            if (server.Status != McpServerStatus.Enabled)
+            if (!McpPolicies.IsOn(server.Status))
             {
                 return Fail(409, McpErrors.ServerDisabled);
             }
@@ -511,7 +514,7 @@ public sealed class McpServerService(
                 return Fail(400, argumentError);
             }
 
-            if (tool.CallCount >= Math.Max(1, options.Value.MaxCallsPerTool))
+            if (McpPolicies.CallsToday(tool, clock.UtcNow) >= Math.Max(1, options.Value.MaxCallsPerTool))
             {
                 return Fail(429, McpErrors.CallQuotaExceeded);
             }
@@ -559,7 +562,7 @@ public sealed class McpServerService(
                 ["arguments"] = input.Arguments ?? new JsonObject()
             }, ct);
             var now = clock.UtcNow;
-            tool.CallCount += 1;
+            tool.CallCount = McpPolicies.CallsToday(tool, now) + 1;
             tool.LastCallAt = now;
             if (rpc.Error is not null)
             {
@@ -677,26 +680,17 @@ public sealed class McpServerService(
             ["params"] = parameters
         };
         var result = await transport.SendAsync(new McpHttpRequest(new Uri(server.Endpoint), body.ToJsonString(), token, TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 1, 15))), ct);
-        if (result.ErrorCode is not null)
+        var failure = result.ErrorCode ?? result.StatusCode switch
+        {
+            200 => null,
+            >= 300 and < 400 => McpErrors.EgressBlocked,
+            401 or 403 => McpErrors.TokenRejected,
+            _ => McpErrors.CallFailed
+        };
+        if (failure is not null)
         {
             ApplyCircuit(server, ConnectorPolicies.RecordFailure(server.FailureCount, clock.UtcNow), clock.UtcNow);
-            return (null, result.ErrorCode);
-        }
-
-        if (result.StatusCode is >= 300 and < 400)
-        {
-            return (null, McpErrors.EgressBlocked);
-        }
-
-        if (result.StatusCode is 401 or 403)
-        {
-            return (null, McpErrors.TokenRejected);
-        }
-
-        if (result.StatusCode != 200)
-        {
-            ApplyCircuit(server, ConnectorPolicies.RecordFailure(server.FailureCount, clock.UtcNow), clock.UtcNow);
-            return (null, McpErrors.CallFailed);
+            return (null, failure);
         }
 
         var payload = McpPolicies.UnwrapRpc(result.ContentType, result.Body);
@@ -725,7 +719,6 @@ public sealed class McpServerService(
     {
         var now = clock.UtcNow;
         server.LastError = error;
-        server.Status = server.Status == McpServerStatus.Enabled ? McpServerStatus.Unhealthy : server.Status;
         server.UpdatedAt = now;
         Touch(server, actor, AuditActions.McpCall, error, string.Empty, string.Empty, now);
         await db.SaveChangesAsync(ct);
@@ -795,7 +788,7 @@ public sealed class McpServerService(
             tool.ImpactClass ?? string.Empty,
             decision.PolicyVersion,
             input.ChannelId,
-            BotApprovalBinding.Target(input.ChannelId, input.UserId, gate.DataClass ?? string.Empty),
+            BotApprovalBinding.Target(input.ChannelId, input.UserId, gate.DataClass ?? string.Empty, input.RunId),
             BotApprovalBinding.Hash(McpPolicies.Canonical(arguments)),
             actor);
         if (input.ApprovalId is Guid approvalId)
@@ -911,7 +904,7 @@ public sealed class McpServerService(
             endpoint = server.Endpoint,
             transport = server.Transport,
             protocolVersion = server.ProtocolVersion,
-            status = server.Status,
+            status = McpPolicies.ShownStatus(server.Status),
             allowlist = server.Allowlist,
             circuit = server.Circuit,
             failureCount = server.FailureCount,
@@ -938,7 +931,7 @@ public sealed class McpServerService(
                     approvedSchemaHash = tool.ApprovedSchemaHash,
                     previousSchemaHash = previous?.SchemaHash,
                     inputSchema = current?.SchemaJson,
-                    callCount = tool.CallCount,
+                    callCount = McpPolicies.CallsToday(tool, clock.UtcNow),
                     lastCallAt = tool.LastCallAt,
                     approvalRequired = McpImpact.NeedsHumanApproval(tool.ImpactClass)
                 };
@@ -969,7 +962,7 @@ public sealed class McpServerService(
         id = server.Id,
         name = server.Name,
         endpoint = server.Endpoint,
-        status = server.Status,
+        status = McpPolicies.ShownStatus(server.Status),
         protocolVersion = server.ProtocolVersion,
         lastError = server.LastError
     };

@@ -1,5 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import { ui } from '../../../core/i18n/strings';
+import { formatMentionPreview } from '../../markdown/mention-tokens';
 import { ChatMessage } from '../../models/chat.models';
 
 @Component({
@@ -10,6 +11,11 @@ import { ChatMessage } from '../../models/chat.models';
 })
 export class MessageQuote {
   readonly message = input.required<ChatMessage>();
+  readonly mentionLabels = input<Record<string, string>>({});
   readonly quoteClick = output<string>();
   readonly ui = ui;
+
+  previewText(preview: string): string {
+    return formatMentionPreview(preview, this.mentionLabels());
+  }
 }

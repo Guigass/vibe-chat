@@ -287,7 +287,9 @@ public sealed class BotKnowledgeService(
             return Ok(new { id = grant.Id, botId = grant.BotId, sourceId = grant.SourceId, revokedAt = grant.RevokedAt });
         }, ct);
 
-    public async Task<BotKnowledgeCommandResult> RetrieveAsync(Workspace workspace, Guid botId, string? query, CancellationToken ct)
+    /// <param name="grantIds">Only the sources behind these grants, the ones a published version was given. Null reads them all.</param>
+    public async Task<BotKnowledgeCommandResult> RetrieveAsync(
+        Workspace workspace, Guid botId, string? query, Guid[]? grantIds, CancellationToken ct)
     {
         await PrepareAsync(workspace, ct);
         var text = (query ?? string.Empty).Trim();
@@ -303,7 +305,8 @@ public sealed class BotKnowledgeService(
         }
 
         var grants = await db.BotKnowledgeGrants.AsNoTracking()
-            .Where(x => x.WorkspaceId == workspace.Id && x.BotId == botId && x.RevokedAt == null)
+            .Where(x => x.WorkspaceId == workspace.Id && x.BotId == botId && x.RevokedAt == null
+                && (grantIds == null || grantIds.Contains(x.Id)))
             .Select(x => x.SourceId)
             .ToListAsync(ct);
         var sources = await db.BotKnowledgeSources.AsNoTracking()

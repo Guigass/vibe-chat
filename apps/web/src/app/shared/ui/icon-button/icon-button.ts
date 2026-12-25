@@ -12,6 +12,7 @@ import { VcTooltip } from '../tooltip/tooltip';
       type="button"
       [disabled]="disabled()"
       [attr.aria-pressed]="pressed()"
+      [attr.aria-expanded]="expanded()"
       [attr.aria-label]="label()"
       [attr.title]="overlayTooltip() ? null : label()"
       [vcTooltip]="overlayTooltip() ? label() : null"
@@ -74,6 +75,8 @@ export class IconButton {
   readonly label = input.required<string>();
   /** Null for an ordinary button; true/false make it a toggle. */
   readonly pressed = input<boolean | null>(null);
+  /** Null unless the button opens something: then a screen reader has to hear whether it is open. */
+  readonly expanded = input<boolean | null>(null);
   readonly disabled = input(false);
   /** When true, show BrnTooltip instead of native title (compact rail). */
   readonly overlayTooltip = input(false);

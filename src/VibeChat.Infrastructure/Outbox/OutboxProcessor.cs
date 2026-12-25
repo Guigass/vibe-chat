@@ -55,9 +55,10 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     private const int RowsPerBatch = 20;
 
     // A large photo takes most of a second, and the messages wait for all of these.
-    private const int FileJobsPerBatch = 5;
+    private const int JobsPerBatch = 5;
 
-    private static readonly string[] FileJobTypes = [AttachmentScanRunner.RequestedEvent, "files.attachment.ready"];
+    private static readonly string[] JobTypes =
+        [AttachmentScanRunner.RequestedEvent, "files.attachment.ready", VibeChat.Infrastructure.Ai.BotRuntimeIntake.QuestionEvent];
 
     // Hosted OutboxDispatcher and an explicit drain share this singleton.
     // A second process (worker, or another test host) does not. The batch also
@@ -72,8 +73,8 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             // BUG-034, BUG-040: clients ask for the file as soon as they hear of its scan or its
             // thumbnail, and only the commit shows them the change. So the file jobs commit first,
             // and the other rows announce them.
-            var processed = await ProcessRowsAsync(fileJobs: true, FileJobsPerBatch, cancellationToken);
-            processed += await ProcessRowsAsync(fileJobs: false, RowsPerBatch, cancellationToken);
+            var processed = await ProcessRowsAsync(jobs: true, JobsPerBatch, cancellationToken);
+            processed += await ProcessRowsAsync(jobs: false, RowsPerBatch, cancellationToken);
             await DrainSiemAsync(cancellationToken);
             return processed;
         }
@@ -88,12 +89,13 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     /// waits for the outer one and holds the inner one, a deadlock that Postgres does not see.
     /// <para>
     /// A file job has its own: what it saves locks the attachment until the commit, and sending
-    /// that file waits for the lock. The other rows share one while they are of the same tenant,
+    /// that file waits for the lock. A question for a bot (B-161) has its own for the same reason:
+    /// asking another one waits for its lock. The other rows share one while they are of the same tenant,
     /// because RLS refuses what a row changed once the session has moved to the next tenant
     /// (BUG-040). When one cannot be saved its rows stay in the queue, and the next one still runs.
     /// </para>
     /// </summary>
-    private async Task<int> ProcessRowsAsync(bool fileJobs, int limit, CancellationToken cancellationToken)
+    private async Task<int> ProcessRowsAsync(bool jobs, int limit, CancellationToken cancellationToken)
     {
         var processed = 0;
         var tried = new List<Guid>();
@@ -103,8 +105,8 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             try
             {
                 var rows = await ProcessTransactionAsync(
-                    fileJobs,
-                    fileJobs ? 1 : limit - before,
+                    jobs,
+                    jobs ? 1 : limit - before,
                     tried,
                     cancellationToken);
                 if (rows == 0)
@@ -183,7 +185,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     /// </para>
     /// </summary>
     private async Task<int> ProcessTransactionAsync(
-        bool fileJobs,
+        bool jobs,
         int limit,
         List<Guid> tried,
         CancellationToken cancellationToken)
@@ -201,7 +203,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         tenant.SetJobRole("outbox");
         await RlsSession.EnsureAppliedAsync(dbContext, tenant, cancellationToken);
 
-        var claimed = await ClaimPendingAsync(dbContext, fileJobs, limit, tried, cancellationToken);
+        var claimed = await ClaimPendingAsync(dbContext, jobs, limit, tried, cancellationToken);
         if (claimed.Length == 0)
         {
             return 0;
@@ -404,6 +406,15 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                         outbox.Error = "ScanRetry";
                     }
 
+                    continue;
+                }
+
+                if (outbox.Type == VibeChat.Infrastructure.Ai.BotRuntimeIntake.QuestionEvent)
+                {
+                    var questions = scope.ServiceProvider.GetRequiredService<VibeChat.Infrastructure.Ai.BotRuntimeIntake>();
+                    await questions.AcceptAsync(outbox.Payload, cancellationToken);
+                    outbox.ProcessedAt = now;
+                    outbox.Error = null;
                     continue;
                 }
 
@@ -682,6 +693,23 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                     }
                 }
 
+                // B-161: a mention of a bot, or a direct message to one, leaves a row of its own, saved with this one.
+                if (outbox.Type == nameof(MessageCreatedEvent))
+                {
+                    try
+                    {
+                        var questions = scope.ServiceProvider.GetRequiredService<VibeChat.Infrastructure.Ai.BotRuntimeIntake>();
+                        await questions.EnqueueAsync(outbox, root, cancellationToken);
+                    }
+                    catch (Exception botEx)
+                    {
+                        logger.LogWarning(
+                            botEx,
+                            "Bot question not read from outbox {OutboxMessageId}; realtime already published",
+                            outbox.Id);
+                    }
+                }
+
                 outbox.ProcessedAt = now;
                 outbox.Error = null;
             }
@@ -712,7 +740,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     /// </summary>
     private static async Task<PendingRow[]> ClaimPendingAsync(
         VibeChatDbContext dbContext,
-        bool fileJobs,
+        bool jobs,
         int limit,
         List<Guid> tried,
         CancellationToken cancellationToken)
@@ -729,7 +757,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                 FROM building_blocks.outbox_messages
                 WHERE "ProcessedAt" IS NULL
                   AND "Attempts" < @maxAttempts
-                  AND ("Type" = ANY (@fileJobTypes)) = @fileJobs
+                  AND ("Type" = ANY (@jobTypes)) = @jobs
                   AND "Id" <> ALL (@tried)
                 ORDER BY "OccurredAt"
                 LIMIT @limit
@@ -745,12 +773,12 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             limite.Value = MaxAttempts;
             command.Parameters.Add(limite);
             var types = command.CreateParameter();
-            types.ParameterName = "fileJobTypes";
-            types.Value = FileJobTypes;
+            types.ParameterName = "jobTypes";
+            types.Value = JobTypes;
             command.Parameters.Add(types);
             var kind = command.CreateParameter();
-            kind.ParameterName = "fileJobs";
-            kind.Value = fileJobs;
+            kind.ParameterName = "jobs";
+            kind.Value = jobs;
             command.Parameters.Add(kind);
             var skip = command.CreateParameter();
             skip.ParameterName = "tried";

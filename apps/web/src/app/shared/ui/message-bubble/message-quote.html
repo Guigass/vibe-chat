@@ -8,7 +8,7 @@
                     (click)="quoteClick.emit(cite.messageId)"
                   >
                     <strong>{{ cite.authorName }}</strong>
-                    <span>{{ cite.preview }}</span>
+                    <span>{{ previewText(cite.preview) }}</span>
                   </button>
                 }
               }

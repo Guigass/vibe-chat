@@ -5,6 +5,7 @@ import {
   encodeMentionPlainText,
   filterMentionItems,
   formatMentionPlainText,
+  formatMentionPreview,
   insertMentionToken,
   parseMentionTokens,
   userMentionToken,
@@ -30,6 +31,15 @@ describe('mention tokens', () => {
     const text = `hey ${userMentionToken(userId)} <@here>`;
     expect(formatMentionPlainText(text, { [userId]: 'Bob' })).toBe(`hey @Bob ${ui.mentionHere}`);
     expect(formatMentionPlainText(userMentionToken(userId), {})).toBe(ui.mentionUser);
+  });
+
+  it('quotes names, and never the half of a token that a cut preview ends in', () => {
+    const labels = { '55555555-5555-5555-5555-555555555555': 'Bob' };
+    const whole = `${userMentionToken('55555555-5555-5555-5555-555555555555')} pode ver?`;
+    expect(formatMentionPreview(whole, labels)).toBe('@Bob pode ver?');
+    expect(formatMentionPreview('fala com <@55555555-55…', labels)).toBe('fala com …');
+    expect(formatMentionPreview('fala com <@…', labels)).toBe('fala com …');
+    expect(formatMentionPreview('a <b> c…', labels)).toBe('a <b> c…');
   });
 
   it('inserts mention token replacing query', () => {

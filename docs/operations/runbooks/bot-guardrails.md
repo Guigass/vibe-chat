@@ -5,8 +5,9 @@
 
 ## Ligar
 
-1. Ligue a flag. Sem política publicada, toda chamada de tool é negada
-   (`NoPolicy`).
+1. Ligue a flag. Sem política publicada, toda chamada de tool é negada e
+   nenhum bot responde (`NoPolicy`): publique a política antes de ligar em
+   produção.
 2. Em **Guardrails de bots**, preencha as listas, simule e publique. Um bot sem
    política própria usa a padrão do workspace: a tela mostra a versão herdada e
    abre o rascunho com ela.
@@ -25,9 +26,10 @@ aprovações**, aprove e use **Voltar à chamada em espera**; teste de novo. A
 chamada fica só na memória da aba: recarregar a página apaga.
 
 A aprovação vale uma vez, inclusive quando a chamada remota falha ou a conexão
-cai: peça outra. Resposta 200 com `outputWithheld` quer dizer que a escrita **foi
-executada**; não repita. `BotApprovalMismatch` indica argumentos, alvo, schema ou
-política diferentes.
+cai: peça outra. Pedida por um bot numa conversa (B-161), vale só para aquela
+pergunta: a mesma ação em duas perguntas são dois pedidos. Resposta 200 com
+`outputWithheld` quer dizer que a escrita **foi executada**; não repita.
+`BotApprovalMismatch` indica argumentos, alvo, schema ou política diferentes.
 
 ## Parar agora
 
@@ -37,13 +39,15 @@ política diferentes.
   `{ "kind": "server" | "tool", "serverId": "…", "toolName": "…", "active": true }`.
 - Instância: `Features__BotGuardrails__InstanceKill=true`. Tenant:
   `Features__BotGuardrails__KilledTenantIds__0=<tenantId>`. Os dois exigem
-  restart da API.
+  restart da API e do Worker, que é quem responde pelos bots (B-161).
 
 ## Investigar
 
 `GET …/findings` (`ai.audit.read`) lista as negativas recentes com gate e reason
 code. `EvaluatorUnavailable` indica falha do avaliador ou política ilegível: o
-efeito é negar; veja o log da API.
+efeito é negar; veja o log da API. Uma pergunta a um bot não é recusada por isso: o
+Worker tenta de novo. Esperar a vez, quando o bot já responde o máximo que a política
+deixa, não aparece aqui.
 
 ## Rollback
 

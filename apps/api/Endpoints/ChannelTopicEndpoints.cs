@@ -583,7 +583,8 @@ internal static class ChannelTopicEndpoints
                 message.AuthorId.Value,
                 profile != null ? profile.DisplayName : message.AuthorId.Value.ToString(),
                 message.Body,
-                message.CreatedAt))
+                message.CreatedAt,
+                db.IntegrationBots.Any(bot => bot.TenantId == message.TenantId && bot.UserId == message.AuthorId)))
             .Take(take)
             .ToListAsync(ct);
         return Results.Ok(messages);
@@ -878,4 +879,5 @@ public sealed record TopicMessageResponse(
     Guid AuthorId,
     string AuthorName,
     string Body,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool AuthorIsBot = false);

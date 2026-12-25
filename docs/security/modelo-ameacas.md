@@ -810,3 +810,28 @@ byte e scan; contraste ≥ 3:1 nas duas superfícies; `productName` fixo
 Ver também: [`multi-tenant.md`](multi-tenant.md) e
 [`ciclo-vida-dados.md`](ciclo-vida-dados.md),
 [`horizonte-ambicioso.md`](../roadmap/horizonte-ambicioso.md).
+
+## Runtime conversacional de bots (B-161)
+
+Superfície implementada, R3. Ameaças: resposta duplicada ou efeito de tool repetido
+numa queda; autoridade que sobrevive à saída do canal, ao desligamento do bot ou
+à revogação de grant; bot lendo o canal por ter sido mencionado; loop bot↔bot e
+custo descontrolado; run de outro usuário ou tenant lido ou cancelado; prompt
+injection por fonte, contexto ou resultado de tool; falha de provedor derrubando o
+chat; proteção ligada só na API, longe do Worker que responde; pergunta ou trecho de
+fonte guardado além do necessário. Controles: flag off; run durável com RLS `FORCE`;
+criação só grava e o Worker executa; versão congelada; autoridade, política, fontes e
+tools relidas a cada passo e antes de publicar; tentativa e lease gravados antes do
+trabalho; mensagem final com id e chave fixos; tool só por `CallAsync` (grant, schema,
+política, aprovação por escrita e por pergunta, idempotência por passo); escrita sem
+confirmação encerra e não se repete, e depois que uma escrita sai ninguém é convidado
+a perguntar de novo; contexto limitado ao que quem perguntou vê, até a pergunta e sem nomes;
+texto de fora entra delimitado, e menção escrita pelo modelo vira texto; DLP e policy
+pack em tudo que entra e sai, com guardrails ligados ou não; profundidade,
+concorrência e gasto diário com código estável; leitura do run só do autor ou de
+`ai.audit.read`; citação sem o texto da fonte e run apagado depois de
+`RetentionDays`; teste de arquitetura que exige no Worker toda chave que a API
+recebe. Resíduo aceito: a detecção de injection segue heurística (B-160); o provedor
+de IA recebe a pergunta e o contexto escolhido, pela flag e pela política do
+workspace; uma escrita pode terminar sem confirmação e pedir conferência humana.
+ADR-072.

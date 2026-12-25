@@ -70,6 +70,27 @@ public sealed class McpServerTests
     }
 
     [Fact]
+    public void A_failed_call_does_not_switch_a_server_off()
+    {
+        McpPolicies.IsOn(McpServerStatus.Enabled).Should().BeTrue();
+        McpPolicies.IsOn(McpServerStatus.Unhealthy).Should().BeTrue("older versions wrote it after a single failure");
+        McpPolicies.IsOn(McpServerStatus.Disabled).Should().BeFalse();
+        McpPolicies.IsOn(McpServerStatus.Revoked).Should().BeFalse();
+        McpPolicies.ShownStatus(McpServerStatus.Unhealthy).Should().Be(McpServerStatus.Enabled);
+        McpPolicies.ShownStatus(McpServerStatus.Disabled).Should().Be(McpServerStatus.Disabled);
+    }
+
+    [Fact]
+    public void The_call_ceiling_starts_again_every_day()
+    {
+        var noon = DateTimeOffset.Parse("2026-12-25T12:00:00Z");
+        var tool = new McpTool { CallCount = 200, LastCallAt = noon };
+        McpPolicies.CallsToday(tool, noon.AddHours(11)).Should().Be(200);
+        McpPolicies.CallsToday(tool, noon.AddHours(12)).Should().Be(0, "it is already another day in UTC");
+        McpPolicies.CallsToday(new McpTool(), noon).Should().Be(0);
+    }
+
+    [Fact]
     public void Mcp_manage_stays_with_workspace_admins()
     {
         RolePermissionCatalog.For(Role.Admin).Should().Contain(Permissions.Integration.McpManage);

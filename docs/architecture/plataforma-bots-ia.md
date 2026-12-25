@@ -291,8 +291,9 @@ Invocações iniciais:
 - ação “Perguntar ao bot” com contexto escolhido pelo usuário.
 
 O run é assíncrono, idempotente e cancelável, com número máximo de turnos,
-tools, tokens e duração. A resposta final entra em Messaging usando
-idempotência + `seq` + outbox e mostra:
+tools, tokens e duração, e com gasto diário por bot. Quem responde é o Worker:
+flags, limites e proteções precisam valer lá, não só na API. A resposta final entra
+em Messaging usando idempotência + `seq` + outbox e mostra:
 
 - identidade do bot;
 - estado de geração/tool;
@@ -328,6 +329,7 @@ versão e kill switch sem apagar histórico.
 | Vetor Qdrant | Projeção rebuildable; remove/reindex com a origem |
 | MCP credential | Secret store; revoke/rotate; nunca exportar |
 | Tool result | Efêmero por default; persistência explícita herda classificação |
+| Pergunta (run conversacional) | Apagada `RetentionDays` depois de encerrar, salvo hold; resposta segue a mensagem |
 | BotRun metadata/audit | Retenção de audit; sem conteúdo integral por default |
 | Transcript opcional | ACL/classificação/retention próprias e export governado |
 | Evaluation dataset | Sintético por default; dado real exige mesma ACL/lifecycle |
@@ -341,9 +343,11 @@ versão e kill switch sem apagar histórico.
 - `Features:BotAudit:Enabled` — instance, false.
 - `Features:BotTranscript:Enabled` — instance, false.
 - `Features:BotGuardrails:Enabled` — instance, false.
+- `Features:BotRuntime:Enabled` — instance, false (API e Worker).
 
 Desligar knowledge mantém o bot sem RAG; desligar MCP remove tools; desligar
-writes preserva consultas; desligar bots não afeta chat nem autoria passada.
+writes preserva consultas; desligar bots cala o runtime e não afeta chat nem autoria
+passada.
 
 ## Ordem de entrega
 

@@ -65,7 +65,7 @@
               <p class="vc-msg__deleted">{{ ui.bubbleRemoved }}</p>
             } @else {
               <vc-message-forward [message]="message()" />
-              <vc-message-quote [message]="message()" (quoteClick)="quoteClick.emit($event)" />
+              <vc-message-quote [message]="message()" [mentionLabels]="mentionLabels()" (quoteClick)="quoteClick.emit($event)" />
               @if (message().announcement; as announcement) {
                 <vc-announcement-card
                   [announcement]="announcement"

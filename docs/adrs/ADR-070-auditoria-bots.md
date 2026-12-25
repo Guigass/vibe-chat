@@ -35,6 +35,8 @@ e rollback que não apaga o chat.
    B-132.
 7. Purge apaga transcript vencido e não apaga run, tool, aprovação nem audit.
    Hold ativo no workspace preserva o transcript.
+8. `MaxRunsPerWorkspace` limita o que outros sistemas enviam. O que o runtime de
+   B-161 registra não conta nele, e as chaves `botrun:` são só do runtime.
 
 Create, publish, disable, grant e revoke de bot, skill, fonte e MCP continuam
 no `audit.audit_events` já gravado por B-155…B-158. O detalhe da execução

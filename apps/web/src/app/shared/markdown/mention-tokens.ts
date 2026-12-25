@@ -176,6 +176,11 @@ export function formatMentionPlainText(
   return result + source.slice(cursor);
 }
 
+/** A message quoted in one line: names instead of tokens, and no half token where the preview was cut. */
+export function formatMentionPreview(preview: string, labels: Record<string, string>): string {
+  return formatMentionPlainText(preview, labels).replace(/<@[0-9a-zA-Z-]*…$/, '…');
+}
+
 export interface MentionAutocompleteItem {
   kind: 'user' | MentionSpecial;
   userId?: string;

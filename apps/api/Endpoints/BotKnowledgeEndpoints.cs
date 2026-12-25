@@ -62,7 +62,7 @@ internal static class BotKnowledgeEndpoints
         var botId = body.TryGetProperty("botId", out var bot) && bot.TryGetGuid(out var id) ? id : Guid.Empty;
         var query = body.TryGetProperty("query", out var value) ? value.GetString() : null;
         return await RunAsync(workspaceId, http, db, tenant, clock, options, service, (svc, workspace, _, token) =>
-            svc.RetrieveAsync(workspace, botId, query, token), ct);
+            svc.RetrieveAsync(workspace, botId, query, null, token), ct);
     }
 
     private static Task<IResult> PauseAsync(Guid workspaceId, Guid sourceId, JsonElement body, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock, IOptions<BotKnowledgeOptions> options, BotKnowledgeService service, CancellationToken ct) =>

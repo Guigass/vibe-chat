@@ -44,6 +44,29 @@ public sealed class ComposeConfigCatalogTests
         apiBlock.Should().Contain("Seed__Enabled: ${SEED_ENABLED:-false}");
     }
 
+    /// <summary>B-161: bots answer in the worker, so a protection switched on only in the API would not hold for them.</summary>
+    [Theory]
+    [InlineData("compose.yaml")]
+    [InlineData("compose.dev.yaml")]
+    public void Every_switch_a_bot_run_obeys_reaches_the_worker_wherever_it_reaches_the_api(string file)
+    {
+        string[] obeyed =
+        [
+            "Ai__OpenRouter__ApiKey", "RuntimeSettings__", "Features__AiBots__Enabled", "Features__BotAudit__Enabled",
+            "Features__BotGuardrails__", "Features__BotKnowledge__Enabled", "Features__BotRuntime__", "Features__BotToolWrites__",
+            "Features__DelegatedAdmin__Enabled", "Features__Dlp__Enabled", "Features__Mcp__Enabled", "Features__Mcp__TimeoutSeconds",
+            "Features__Mcp__MaxResultBytes", "Features__Mcp__MaxCallsPerTool", "Features__PolicyPacks__Enabled"
+        ];
+        var compose = ReadRepoFile(file);
+
+        var api = Settings("api").Where(line => obeyed.Any(name => line.StartsWith(name, StringComparison.Ordinal))).ToArray();
+        api.Should().NotBeEmpty();
+        Settings("worker").Should().Contain(api);
+
+        string[] Settings(string service) => ExtractServiceEnvironmentBlock(compose, service)
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    }
+
     [Fact]
     public void Staging_realm_emits_subject_and_imports_temporary_admin_without_committed_password()
     {

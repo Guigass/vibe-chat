@@ -50,7 +50,7 @@ internal static class BotAuditEndpoints
         }
 
         return await ReadAsync(workspaceId, http, db, tenant, clock, options, service, (svc, workspace, profile, token) =>
-            svc.RecordAsync(workspace, profile.Id, body, HeaderKey(http), hash, token), ct);
+            svc.RecordAsync(workspace, profile.Id, body, HeaderKey(http), hash, capped: true, token), ct);
     }
 
     private static async Task<IResult> PurgeAsync(Guid workspaceId, JsonElement body, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock, IOptions<BotAuditOptions> options, BotAuditService service, CancellationToken ct)
