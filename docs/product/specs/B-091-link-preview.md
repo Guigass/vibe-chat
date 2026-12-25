@@ -81,6 +81,8 @@ requisição para URL fornecida pelo usuário (SSRF). Controles obrigatórios:
 - Unit (worker): normalização de URL, parser de OG, allowlist de esquema, guarda de IP.
 - Security: bateria de SSRF (IP privado, DNS rebinding, redirect chain, `file://`).
 - Integration: outbox dispara o job; preview aparece no history.
+- Integration: quem ouve o `LinkPreviewReady` já encontra a imagem no `GET`, com o preview
+  novo e com o do cache (BUG-040).
 - Security: remover preview de mensagem alheia → 403.
 
 ## Riscos

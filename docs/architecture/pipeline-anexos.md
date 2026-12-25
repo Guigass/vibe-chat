@@ -98,6 +98,8 @@ Falha move para `Rejected` e agenda remoção.
 - `PendingScan`, `Quarantined` e `ScanFailed` não baixam no default seguro.
 - Release manual exige capability segregada, justificativa e audit.
 - Re-scan é idempotente.
+- O aviso do resultado só sai depois de ele estar gravado, e quem recebe a mensagem
+  termina com ele, qualquer que seja a ordem dos dois eventos (BUG-040).
 - EICAR é permitido somente em ambiente de teste isolado.
 
 ## Preview e transformação

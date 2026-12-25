@@ -6,7 +6,6 @@ using Microsoft.Extensions.Options;
 using VibeChat.Audit;
 using VibeChat.BuildingBlocks;
 using VibeChat.Files;
-using VibeChat.Realtime;
 using VibeChat.SharedKernel;
 
 namespace VibeChat.Infrastructure;
@@ -22,7 +21,6 @@ public static class AttachmentScanRunner
     public static async Task<bool> TryCompleteAsync(
         IServiceProvider services,
         VibeChatDbContext db,
-        IChatPublisher publisher,
         OutboxMessage outbox,
         CancellationToken cancellationToken)
     {
@@ -57,14 +55,14 @@ public static class AttachmentScanRunner
 
         if (!options.Enabled || scanner is NullMalwareScanner)
         {
-            await FinishAsync(attachment, new MalwareScanResult(AttachmentScanStatus.ScanFailed, scanner.Engine, scanner.SignatureVersion, "ScannerMissing"), options, clock, db, audit, publisher, cancellationToken);
+            Finish(attachment, new MalwareScanResult(AttachmentScanStatus.ScanFailed, scanner.Engine, scanner.SignatureVersion, "ScannerMissing"), options, clock, db, audit, outbox.OccurredAt);
             return true;
         }
 
         await using var stream = await storage.GetObjectAsync(attachment.StorageKey, cancellationToken);
         if (stream is null)
         {
-            await FinishAsync(attachment, new MalwareScanResult(AttachmentScanStatus.ScanFailed, scanner.Engine, scanner.SignatureVersion, "ObjectMissing"), options, clock, db, audit, publisher, cancellationToken);
+            Finish(attachment, new MalwareScanResult(AttachmentScanStatus.ScanFailed, scanner.Engine, scanner.SignatureVersion, "ObjectMissing"), options, clock, db, audit, outbox.OccurredAt);
             return true;
         }
 
@@ -79,19 +77,18 @@ public static class AttachmentScanRunner
             return false;
         }
 
-        await FinishAsync(attachment, result, options, clock, db, audit, publisher, cancellationToken);
+        Finish(attachment, result, options, clock, db, audit, outbox.OccurredAt);
         return true;
     }
 
-    private static async Task FinishAsync(
+    private static void Finish(
         Attachment attachment,
         MalwareScanResult result,
         MalwareScanOptions options,
         IClock clock,
         VibeChatDbContext db,
         IAuditWriter audit,
-        IChatPublisher publisher,
-        CancellationToken cancellationToken)
+        DateTimeOffset requestedAt)
     {
         var now = clock.UtcNow;
         attachment.ScanEngine = Trim(result.Engine, 32);
@@ -115,6 +112,7 @@ public static class AttachmentScanRunner
             {
                 TenantId = attachment.TenantId,
                 Type = "files.attachment.ready",
+                OccurredAt = now,
                 Payload = JsonSerializer.Serialize(new
                 {
                     tenantId = attachment.TenantId.Value,
@@ -162,18 +160,22 @@ public static class AttachmentScanRunner
             })
         });
 
-        var payload = JsonNode.Parse(JsonSerializer.Serialize(new
+        db.OutboxMessages.Add(new OutboxMessage
         {
-            tenantId = attachment.TenantId.Value,
-            channelId = attachment.ChannelId.Value,
-            attachmentId = attachment.Id,
-            status = attachment.Status.ToString(),
-            scanStatus = attachment.ScanStatus?.ToString(),
-            scanReason = attachment.ScanReason
-        }))!;
-        await publisher.PublishAsync(
-            new RealtimeMessage("AttachmentScanCompleted", attachment.TenantId, attachment.ChannelId, payload),
-            cancellationToken);
+            TenantId = attachment.TenantId,
+            Type = "AttachmentScanCompleted",
+            // The place of the upload in the queue: ahead of the message that carries it.
+            OccurredAt = requestedAt,
+            Payload = JsonSerializer.Serialize(new
+            {
+                tenantId = attachment.TenantId.Value,
+                channelId = attachment.ChannelId.Value,
+                attachmentId = attachment.Id,
+                status = attachment.Status.ToString(),
+                scanStatus = attachment.ScanStatus?.ToString(),
+                scanReason = attachment.ScanReason
+            })
+        });
     }
 
     private static string? Trim(string? value, int max)

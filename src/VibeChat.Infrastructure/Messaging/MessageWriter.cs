@@ -245,8 +245,8 @@ public sealed class MessageWriter(
         Attachment[] attachments = [];
         if (attachmentIds.Length > 0)
         {
-            // The outbox keeps the rows it scanned until its batch ends, after calls to push services and webhooks.
-            // The wait for them belongs here, before the conversation is locked (BUG-037).
+            // The outbox holds a file while it saves the scan or the thumbnail. The wait for that belongs here,
+            // before the conversation is locked (BUG-037).
             attachments = await dbContext.Attachments
                 .FromSql($"""SELECT * FROM files.attachments WHERE "Id" = ANY ({attachmentIds}) ORDER BY "Id" FOR UPDATE""")
                 .Where(x => x.TenantId == command.TenantId

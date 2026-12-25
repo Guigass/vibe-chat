@@ -5,7 +5,7 @@ import { ChatHubService } from './chat-hub.service';
 import { ChannelStore } from './channel.store';
 import { editLifecycle, messagingPolicyOf } from '../../shared/messaging/messaging-policy';
 import { ChatMessage, ChatThread } from '../../shared/models/chat.models';
-import { KnownThumbnails } from './known-thumbnails';
+import { KnownAttachments } from './known-attachments';
 import { compareMessagesBySeq, gapFillAfterSeq, idsEqual, mergeMessagesById } from './message-sync';
 import {
   ThreadPatchState,
@@ -40,7 +40,7 @@ export class ThreadStore {
   private readonly openSignal = signal(false);
   private readonly replyTargetSignal = signal<ChatMessage | null>(null);
   private readonly editingMessageSignal = signal<ChatMessage | null>(null);
-  private readonly thumbnails = new KnownThumbnails();
+  private readonly attachments = new KnownAttachments();
   private gapFillInFlight = false;
 
   readonly active = this.activeSignal.asReadonly();
@@ -317,7 +317,7 @@ export class ThreadStore {
   }
 
   private ingestRemote(message: ChatMessage): void {
-    ingestThreadMessage(this.patchState(), this.thumbnails.complete(message));
+    ingestThreadMessage(this.patchState(), this.attachments.complete(message));
   }
 
   private applyDelete(messageId: string): void {
@@ -348,6 +348,7 @@ export class ThreadStore {
     scanStatus: string | null;
     scanReason?: string | null;
   }): void {
+    this.attachments.rememberScan(event.attachmentId, event);
     applyThreadScan(this.patchState(), event);
   }
 
@@ -359,7 +360,7 @@ export class ThreadStore {
     height?: number | null;
     pageCount?: number | null;
   }): void {
-    this.thumbnails.remember(event.attachmentId, event);
+    this.attachments.rememberThumbnail(event.attachmentId, event);
     applyThreadThumbnail(this.patchState(), event);
   }
 
@@ -378,13 +379,13 @@ export class ThreadStore {
   }
 
   private normalize(message: ChatMessage): ChatMessage {
-    return this.thumbnails.complete(normalizeThreadMessage(message, this.auth.profile()?.id));
+    return this.attachments.complete(normalizeThreadMessage(message, this.auth.profile()?.id));
   }
 
   /** The parent message comes inside the thread and does not go through normalize. */
   private setActive(thread: ChatThread): void {
     const parent = thread.parentMessage;
-    this.activeSignal.set(parent ? { ...thread, parentMessage: this.thumbnails.complete(parent) } : thread);
+    this.activeSignal.set(parent ? { ...thread, parentMessage: this.attachments.complete(parent) } : thread);
   }
 
   private patchState(): ThreadPatchState {
