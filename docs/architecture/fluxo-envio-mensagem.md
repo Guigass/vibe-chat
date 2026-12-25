@@ -71,8 +71,9 @@ Se o commit falhar, o cliente pode retentar com a mesma key.
 
 ### Falha do worker
 
-- Outbox permanece `processed_at IS NULL`
-- Retry com backoff + dead-letter após N tentativas
+- Outbox permanece `processed_at IS NULL`, e o próximo ciclo tenta de novo
+- Após 20 tentativas a linha sai da fila e fica pendente, com o erro gravado. A tentativa
+  é gravada antes do trabalho, então conta também quando o processo morre (BUG-045)
 - Mensagem já está persistida — usuário que deu refresh vê o histórico mesmo antes do fan-out
 
 ## Fluxo de presença / typing (paralelo)

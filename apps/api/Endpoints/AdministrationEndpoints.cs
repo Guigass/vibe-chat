@@ -37,7 +37,10 @@ internal static class AdministrationEndpoints
             var (_, membershipTenant) = access.Value;
             var stats = await dashboard.GetStatsAsync(ct);
             var online = await presence.CountOnlineAsync(membershipTenant, ct);
-            var failures = await db.OutboxMessages.IgnoreQueryFilters().CountAsync(x => x.ProcessedAt == null && x.Attempts > 0, ct);
+            // An attempt counts from its start. The one still running is not a failure.
+            var failures = await db.OutboxMessages.IgnoreQueryFilters().CountAsync(
+                x => x.ProcessedAt == null && x.Attempts > (x.Error == OutboxProcessor.Unfinished ? 1 : 0),
+                ct);
             var report = await health.CheckHealthAsync(ct);
             string MapHealth(string name) => report.Entries.TryGetValue(name, out var entry)
                 ? entry.Status switch

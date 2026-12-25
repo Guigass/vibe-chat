@@ -47,6 +47,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | OPS-INT-AUTO-DUP | CI / integração | `main` RED em `6a8aa0e`: corrida no insert de `automation.runs` vira 23505 no lote do outbox; o loop conta ecos a mais | Critical | Resolved | Perdedor adota o run vencedor; outbox trava a linha com `SKIP LOCKED`; drain esvazia a fila e desliga automações anteriores |
 | OPS-INT-AUTO-MISS | CI / integração | PR #234 `d6e26f8`: `Two_processors_do_not_duplicate_the_live_run` espera 1 run e acha 0 | Critical | Resolved | O teste commita a transação de RLS e drena o backlog antes do lote de 20 |
 | OPS-UNIT-CLAMAV | CI / unidade | `main` RED em `f71c960` (run 51677042504, 1ª tentativa): `Clamav_found_response_quarantines` espera `Quarantined` e recebe `ScanFailed`; repetido, falha 38 de 3.000 | Medium | Resolved | [#259](https://github.com/Guigass/vibe-chat/pull/259) — o servidor falso lê o envio inteiro antes de responder, como o clamd |
+| OPS-OUTBOX-CRASH | Outbox / API e worker | O evento que derruba o processo não conta tentativa: em teste, depois de 21 quedas `Attempts` ainda é 0, e a linha seguinte nunca sai (BUG-045) | High | Resolved | [#261](https://github.com/Guigass/vibe-chat/pull/261) — a tentativa é gravada antes do trabalho; na vigésima a linha sai da fila e as outras seguem |
 | OPS-E2E-AXE-FADE | CI / E2E | `accessibility.spec.ts` (escuro) acusa `color-contrast` na mensagem pai da thread: 1 falha no #246 (17/12) e 2 no #248, com contraste diferente a cada tentativa | Medium | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — o axe media no meio do fade de entrada; `scan()` espera a mensagem carregar e as animações finitas |
 | SEC-DEPS-AUDIT | Dependências | Job `Dependency audit notes` lista vulnerabilidades altas em NuGet e npm e termina verde; ninguém era avisado | High | Resolved | [#248](https://github.com/Guigass/vibe-chat/pull/248) — bumps sem major; o ImageSharp saiu depois, em `SEC-IMAGESHARP-KEY` |
 | SEC-DEPS-DEV | Dependências | `npm audit` de `apps/web` contando desenvolvimento: 4 críticas e 18 altas, que o job `Dependency audit notes` não mostra porque usa `--omit=dev` | High | Resolved | [#251](https://github.com/Guigass/vibe-chat/pull/251) — sai o `@spartan-ng/cli`; `@angular/build` 22.3.2, `undici` 7.30.5 e `vitest` 4.1.12. Auditoria zerada |
@@ -383,6 +384,58 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   1. o teste passa 3.000 vezes seguidas;
   2. finding marcado Resolved.
 - Rollback: reverter o teste; volta a falha intermitente.
+
+### OPS-OUTBOX-CRASH
+
+- Status: **Resolved** — [#261](https://github.com/Guigass/vibe-chat/pull/261).
+  A tentativa é gravada antes do trabalho, então conta mesmo quando o processo morre
+  ou quando a gravação do fim falha. É o BUG-045 (`docs/product/bug-findings.md`).
+- Observado em: leitura do código depois do
+  [#252](https://github.com/Guigass/vibe-chat/pull/252), reproduzida em teste de
+  integração com Postgres real em 2026-12-24.
+- Base/head SHA: `937930dfe262ed8190fa2cbe2bf70420b63dac69` (#260).
+- Reprodução: `OutboxUnfinishedAttemptTests` contra o código desse SHA. A fila tem três
+  linhas, e a do meio nunca chega ao fim:
+
+  | Linha do meio | Rodadas | `Attempts` | Linha de antes | Linha de depois |
+  |---|---|---|---|---|
+  | derruba o processo | 21 quedas | 0 | sai 21 vezes, nunca gravada | nunca sai |
+  | derruba o processo, e é tarefa de arquivo | 21 quedas | 0 | nunca sai | nunca sai |
+  | não consegue ser gravada | 25 ciclos | 0 | sai 25 vezes, nunca gravada | sai 25 vezes, nunca gravada |
+
+  `Attempts` era gravado na mesma transação do trabalho. Quando ela era desfeita, a
+  tentativa sumia junto, e o teto de 20 nunca chegava. O `compose.yaml` religa o
+  processo, que pegava de novo a mesma linha, a mais antiga. Em ensaio com a API e o
+  worker de verdade, religados pelo Docker, foram 40 quedas em pouco mais de 4 min, e
+  `Attempts` ainda era 0.
+- Resultado esperado: a linha conta a tentativa, sai da fila na vigésima, e as outras
+  são entregues.
+- Resultado atual: nos três casos a linha do meio chega a 20 e sai da fila, e as outras
+  são entregues. No mesmo ensaio foram 20 quedas em pouco mais de 2 min, 7 da API e 13 do
+  worker, e depois tudo voltou ao normal.
+  - Uma transação curta reserva as linhas, soma a tentativa, grava `AttemptNotFinished`
+    em `Error` e faz commit. A seguinte trava as mesmas linhas e faz o trabalho. É uma
+    depois da outra, nunca uma dentro da outra (BUG-040).
+  - A linha que já deixou duas tentativas pela metade passa a ir sozinha, e o log avisa.
+    As vizinhas saem até 3 vezes, e não mais a cada volta.
+  - Entre as duas transações outro processo pode pegar as linhas. Só um deles faz o
+    trabalho, mas os dois contam a tentativa. Com dois processos no ritmo de produção,
+    27 de 1.430 linhas contaram duas, e nenhuma saiu duas vezes.
+- Impacto: uma linha assim derrubava a API e o worker em sequência e segurava as
+  mensagens de todos os tenants, e reiniciar não resolvia. Hoje não se conhece evento que
+  derrube o processo: o último, um anexo que esgotava a memória, foi fechado no
+  `SEC-THUMBNAIL-MEMORY`.
+- Fora da correção: até a linha sair da fila são 20 quedas, somadas as da API e as do
+  worker, e as mensagens atrasam nesse tempo. O anexo cuja tarefa derruba o processo
+  fica sem miniatura, ou em "Verificando arquivo".
+- Risk class: R2 (entrega de eventos; sem schema, authZ ou contrato novo).
+- Owner automático: Build.
+- Critério de resolução:
+  1. `OutboxUnfinishedAttemptTests` passa, e falha no SHA de origem;
+  2. dois processos na mesma fila não fazem o mesmo trabalho duas vezes;
+  3. finding marcado Resolved.
+- Rollback: reverter o PR. Não há migration, e a versão anterior lê
+  `AttemptNotFinished` como um erro qualquer.
 
 ### SEC-DEPS-AUDIT
 

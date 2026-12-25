@@ -1883,6 +1883,10 @@ public interface IOutboxProcessor
 
 `IOutboxWriter` é chamado **dentro** da unidade de trabalho do módulo de origem.
 
+Uma linha é tentada até 20 vezes. `Attempts` sobe antes do trabalho, em uma transação
+própria, e `Error` recebe `AttemptNotFinished` até a tentativa terminar. O valor fica quando
+o processo morre ou quando o resultado não pode ser gravado (BUG-045).
+
 ---
 
 ## Versionamento

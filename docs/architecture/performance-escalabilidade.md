@@ -26,7 +26,8 @@ pendentes (`ProcessedAt`, `OccurredAt`), com uma transação para cada tenant: o
 RLS barra o que uma linha mudou se a sessão já passou ao tenant seguinte
 (BUG-040). Antes delas vão as varreduras e as miniaturas, até 5 por ciclo e cada
 uma na própria transação: são lentas, e quem envia o arquivo espera a transação
-que o travou. Upload devolve URL pré-assinada; o byte não passa por
+que o travou. Antes de cada transação vem outra, curta, que grava a tentativa das
+mesmas linhas (BUG-045). Upload devolve URL pré-assinada; o byte não passa por
 `SendMessage`.
 
 ### Envios simultâneos na mesma conversa

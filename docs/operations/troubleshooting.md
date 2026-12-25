@@ -80,6 +80,30 @@
 - Após reconnect: re-`JoinChannel` **e** gap-fill por history (B-070)
 - Se edit/delete/reação falham mas send às vezes funciona: checar eventos de hub correspondentes
 
+### Sintoma: a API ou o worker cai, volta e cai de novo
+
+- Um evento do outbox pode ser a causa: o processo volta, pega a mesma linha e cai outra
+  vez. Cada queda conta uma tentativa, e na vigésima a linha sai da fila sozinha (BUG-045).
+  Até lá as mensagens atrasam
+- Da terceira tentativa em diante o log avisa antes de cada uma, com o id e o tipo da
+  linha: `Outbox message … goes alone, its last attempt did not finish`
+- Para ver as linhas que saíram da fila sem ser entregues, conecte com o `POSTGRES_USER`
+  (o RLS esconde as linhas da role da aplicação):
+
+  ```sql
+  SELECT "Id", "TenantId", "Type", "Attempts", "Error", "OccurredAt"
+  FROM building_blocks.outbox_messages
+  WHERE "ProcessedAt" IS NULL AND "Attempts" >= 20
+  ORDER BY "OccurredAt";
+  ```
+
+- `Error` = `AttemptNotFinished`: a última tentativa não terminou. O processo caiu no meio,
+  ou o resultado não pôde ser gravado; neste caso o log traz
+  `outbox rows could not be saved` com o motivo. Em linha com menos de 20 tentativas, pode
+  ser só a que está em andamento
+- Corrija a causa antes de zerar `Attempts` para a linha voltar à fila. Senão ela derruba o
+  processo de novo
+
 ### Sintoma: vejo meu próprio “digitando…”
 
 - Hub deve usar `Clients.OthersInGroup` em `SendTyping` (B-071 / W6-2)

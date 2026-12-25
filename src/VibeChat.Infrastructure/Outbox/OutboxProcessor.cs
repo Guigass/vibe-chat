@@ -46,6 +46,12 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
        calar a fila inteira -- ver ClaimPendingAsync. */
     private const int MaxAttempts = 20;
 
+    /// <summary>
+    /// The error of a row while an attempt runs. It stays when the process dies or the rows cannot
+    /// be saved.
+    /// </summary>
+    public const string Unfinished = "AttemptNotFinished";
+
     private const int RowsPerBatch = 20;
 
     // A large photo takes most of a second, and the messages wait for all of these.
@@ -169,6 +175,12 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     /// <summary>
     /// Handles the oldest rows that are not in <paramref name="tried"/>, all of one tenant, and
     /// adds them to it.
+    /// <para>
+    /// BUG-045: the attempt is committed before the work. A row that kills the process, or that
+    /// cannot be saved, undoes the transaction of the work, and would never run out of attempts.
+    /// That commit lets go of the rows, so they are locked again for the work, except those that
+    /// another process took in between.
+    /// </para>
     /// </summary>
     private async Task<int> ProcessTransactionAsync(
         bool fileJobs,
@@ -189,15 +201,37 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         tenant.SetJobRole("outbox");
         await RlsSession.EnsureAppliedAsync(dbContext, tenant, cancellationToken);
 
-        var messages = await ClaimPendingAsync(dbContext, fileJobs, limit, tried, cancellationToken);
-        if (messages.Length == 0)
+        var claimed = await ClaimPendingAsync(dbContext, fileJobs, limit, tried, cancellationToken);
+        if (claimed.Length == 0)
         {
             return 0;
         }
 
-        tried.AddRange(messages.Select(x => x.Id));
-        tenant.SetTenant(messages[0].TenantId);
+        if (GoesAlone(claimed[0]))
+        {
+            logger.LogWarning(
+                "Outbox message {OutboxMessageId} ({OutboxType}) goes alone, its last attempt did not finish: attempt {Attempt} of {MaxAttempts}",
+                claimed[0].Id,
+                claimed[0].Type,
+                claimed[0].Attempts + 1,
+                MaxAttempts);
+        }
+
+        var ids = claimed.Select(x => x.Id).ToArray();
+        tried.AddRange(ids);
+        tenant.SetTenant(new TenantId(claimed[0].TenantId));
         await RlsSession.EnsureAppliedAsync(dbContext, tenant, cancellationToken);
+        var messages = await dbContext.OutboxMessages
+            .FromSql($"""
+                SELECT *
+                FROM building_blocks.outbox_messages
+                WHERE "Id" = ANY ({ids})
+                  AND "ProcessedAt" IS NULL
+                ORDER BY "OccurredAt"
+                FOR UPDATE SKIP LOCKED
+                """)
+            .IgnoreQueryFilters()
+            .ToArrayAsync(cancellationToken);
 
         foreach (var outbox in messages)
         {
@@ -367,7 +401,6 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                     }
                     else
                     {
-                        outbox.Attempts++;
                         outbox.Error = "ScanRetry";
                     }
 
@@ -654,7 +687,6 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             }
             catch (Exception ex)
             {
-                outbox.Attempts++;
                 outbox.Error = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
                 logger.LogWarning(ex, "Outbox message {OutboxMessageId} processing failed", outbox.Id);
             }
@@ -665,76 +697,61 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         return messages.Length;
     }
 
-    private static async Task<OutboxMessage[]> ClaimPendingAsync(
+    private sealed record PendingRow(Guid Id, Guid TenantId, string Type, int Attempts, string? Error);
+
+    /// <summary>
+    /// A row that may be what kills the process, or what cannot be saved: the others would lose
+    /// their attempts with it. The first attempt left unfinished says nothing yet. The process may
+    /// have been stopped, or another one has just claimed the row.
+    /// </summary>
+    private static bool GoesAlone(PendingRow row) => row.Error == Unfinished && row.Attempts > 1;
+
+    /// <summary>
+    /// Takes the oldest rows that are not in <paramref name="tried"/>, all of one tenant, and
+    /// commits one more attempt for each. They come back as they were before that.
+    /// </summary>
+    private static async Task<PendingRow[]> ClaimPendingAsync(
         VibeChatDbContext dbContext,
         bool fileJobs,
         int limit,
         List<Guid> tried,
         CancellationToken cancellationToken)
     {
-        var ids = new List<Guid>(limit);
-        var connection = dbContext.Database.GetDbConnection();
-        await using (var command = connection.CreateCommand())
-        {
-            command.Transaction = dbContext.Database.CurrentTransaction?.GetDbTransaction();
-            command.CommandText =
-                """
-                SELECT "Id", "TenantId"
+        // Sem o teto de tentativas, uma linha que falha sempre nunca sai da pagina: o
+        // lote vem ordenado pela mais antiga, e vinte dessas bastam para calar a fila
+        // toda enquanto o processo viver. Com ele, a linha tenta, desiste e deixa passar
+        // quem vem atras -- fica pendente com o erro registado, a espera de quem a venha
+        // ler.
+        var pending = await dbContext.Database
+            .SqlQuery<PendingRow>($"""
+                SELECT "Id", "TenantId", "Type", "Attempts", "Error"
                 FROM building_blocks.outbox_messages
                 WHERE "ProcessedAt" IS NULL
-                  AND "Attempts" < @maxAttempts
-                  AND ("Type" = ANY (@fileJobTypes)) = @fileJobs
-                  AND "Id" <> ALL (@tried)
+                  AND "Attempts" < {MaxAttempts}
+                  AND ("Type" = ANY ({FileJobTypes})) = {fileJobs}
+                  AND "Id" <> ALL ({tried})
                 ORDER BY "OccurredAt"
-                LIMIT @limit
+                LIMIT {limit}
                 FOR UPDATE SKIP LOCKED
-                """;
-            // Sem este teto, uma linha que falha sempre nunca sai da pagina: o
-            // lote vem ordenado pela mais antiga, e vinte dessas bastam para
-            // calar a fila toda enquanto o processo viver. Com ele, a linha
-            // tenta, desiste e deixa passar quem vem atras -- fica pendente com
-            // o erro registado, a espera de quem a venha ler.
-            var limite = command.CreateParameter();
-            limite.ParameterName = "maxAttempts";
-            limite.Value = MaxAttempts;
-            command.Parameters.Add(limite);
-            var types = command.CreateParameter();
-            types.ParameterName = "fileJobTypes";
-            types.Value = FileJobTypes;
-            command.Parameters.Add(types);
-            var kind = command.CreateParameter();
-            kind.ParameterName = "fileJobs";
-            kind.Value = fileJobs;
-            command.Parameters.Add(kind);
-            var skip = command.CreateParameter();
-            skip.ParameterName = "tried";
-            skip.Value = tried.ToArray();
-            command.Parameters.Add(skip);
-            var size = command.CreateParameter();
-            size.ParameterName = "limit";
-            size.Value = limit;
-            command.Parameters.Add(size);
-            Guid? tenantId = null;
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                tenantId ??= reader.GetGuid(1);
-                if (reader.GetGuid(1) == tenantId)
-                {
-                    ids.Add(reader.GetGuid(0));
-                }
-            }
-        }
-
-        if (ids.Count == 0)
+                """)
+            .ToArrayAsync(cancellationToken);
+        if (pending.Length == 0)
         {
             return [];
         }
 
-        return await dbContext.OutboxMessages.IgnoreQueryFilters()
+        var oldest = pending[0];
+        var claimed = GoesAlone(oldest)
+            ? [oldest]
+            : pending.Where(x => x.TenantId == oldest.TenantId).TakeWhile(x => !GoesAlone(x)).ToArray();
+        var ids = claimed.Select(x => x.Id).ToArray();
+        await dbContext.OutboxMessages.IgnoreQueryFilters()
             .Where(x => ids.Contains(x.Id))
-            .OrderBy(x => x.OccurredAt)
-            .ToArrayAsync(cancellationToken);
+            .ExecuteUpdateAsync(
+                row => row.SetProperty(x => x.Attempts, x => x.Attempts + 1).SetProperty(x => x.Error, Unfinished),
+                cancellationToken);
+        await RlsSession.CommitAsync(dbContext, cancellationToken);
+        return claimed;
     }
 
     private static void DetachAddedAutomations(VibeChatDbContext dbContext)

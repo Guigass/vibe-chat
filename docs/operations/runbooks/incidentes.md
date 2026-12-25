@@ -67,6 +67,7 @@ Suspeita cross-tenant?
 |---------|------|
 | Redis down | App degrada presence/typing/backplane — restaurar Redis; API deve continuar com Postgres |
 | Worker parado | Outbox acumula — subir worker; inspecionar dead-letter |
+| API ou worker caindo em sequência | Pode ser um evento do outbox — ver “cai, volta e cai de novo” em troubleshooting Mensagens |
 | MinIO down | Chat texto ok; anexos falham — restaurar MinIO / credenciais |
 | Outbox lag | Escalar worker; checar handler lento (IA **não** pode estar no hot path de send) |
 
