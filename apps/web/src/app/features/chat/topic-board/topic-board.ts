@@ -1,5 +1,6 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { MarkdownBody } from '../../../shared/markdown/markdown-body';
+import { Badge } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Input as VcInput } from '../../../shared/ui/input/input';
@@ -17,7 +18,7 @@ import { idsEqual } from '../../../core/services/message-sync';
 @Component({
   selector: 'vc-topic-board',
   standalone: true,
-  imports: [Button, EmptyState, MarkdownBody, Select, Textarea, VcInput],
+  imports: [Badge, Button, EmptyState, MarkdownBody, Select, Textarea, VcInput],
   templateUrl: './topic-board.html',
   styleUrl: './topic-board.css',
 })
@@ -77,6 +78,7 @@ export class TopicBoard {
           authorName: message.authorName,
           body: message.body,
           createdAt: message.createdAt,
+          authorIsBot: message.authorIsBot,
         }];
       });
     });

@@ -24,7 +24,7 @@ usuário saiu do canal. R3 exige flag off, RLS, threat model e rollback.
    expired`; `running → waiting_approval → queued` quando uma pessoa decide, e
    `running → queued` para tentar de novo. Só quem pega o run na fila trabalha nele.
    Estado terminal nunca sai.
-3. **Três entradas, um caminho.** O painel "Perguntar ao bot" chama
+3. **Três entradas, um caminho.** O painel "Perguntar a um bot" chama
    `POST /api/v1/bots/{botId}/runs`. Uma menção no canal e uma mensagem em conversa
    direta com o bot viram run depois do commit da mensagem, pelo outbox
    (`BotRuntimeIntake`). As três só gravam o run; o Worker (`BotRuntimeDispatcher`,

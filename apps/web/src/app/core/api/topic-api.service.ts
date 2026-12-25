@@ -30,6 +30,7 @@ export interface TopicMessage {
   authorName: string;
   body: string;
   createdAt: string;
+  authorIsBot?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

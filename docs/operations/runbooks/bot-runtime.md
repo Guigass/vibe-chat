@@ -1,7 +1,7 @@
 # Runtime conversacional de bots
 
 `Features:BotRuntime:Enabled` nasce **false**. Desligada, `/api/v1/bots/{id}/runs`
-responde 404 `BotRuntimeDisabled`, o botão "Perguntar ao bot" some e o Worker não
+responde 404 `BotRuntimeDisabled`, o botão "Perguntar a um bot" some e o Worker não
 processa nada. O chat segue. ADR-072.
 
 ## Ligar
@@ -29,7 +29,7 @@ Revogar vale na hora.
 
 | Entrada | O que o bot lê da conversa | Onde responde |
 |---------|----------------------------|---------------|
-| Botão "Perguntar ao bot" | De 0 a 20 mensagens, à escolha | Na conversa aberta, citando quem perguntou |
+| Botão "Perguntar a um bot" | De 0 a 20 mensagens, à escolha | Na conversa aberta, citando quem perguntou |
 | Menção no canal | Só a mensagem a que a menção responde | Em resposta à menção |
 | Conversa direta com o bot | As 10 anteriores | Em resposta à mensagem |
 
@@ -78,6 +78,9 @@ Chaves em `Features__BotRuntime__*`, iguais na API e no Worker:
 | `LeaseSeconds` | 120 | Quanto um run fica preso a um Worker que caiu |
 | `MaxDepth` | 1 | Perguntas em cadeia sobre respostas de bot |
 | `RetentionDays` | 30 | Runs encerrados, com a pergunta, são apagados depois disso (mínimo 2) |
+
+O `compose.yaml` não repassa `MaxActiveRunsPerWorkspace`, `MaxAttempts`, `LeaseSeconds`
+e `MaxDepth`: para mudar uma delas, declare-a na API e no Worker num override do Compose.
 
 A limpeza roda no Worker de hora em hora, só com a flag ligada, e pula workspace sob
 legal hold. A trilha de B-159 fica: ela não tem o texto.

@@ -27,7 +27,10 @@ const topic = (id: string, title: string): TopicItem => ({
 const alice = '44444444-4444-4444-4444-444444444444';
 const channel = signal<{ id: string; layout: string }>({ id: 'ch-1', layout: 'Topics' });
 
-async function board(messages: { id: string; authorName: string; body: string }[] = []) {
+type Line = { id: string; authorName: string; body: string; authorIsBot?: boolean };
+
+async function board(messages: Line[] = []) {
+  let arrive: (message: object) => void = () => undefined;
   const openDirectMessage = vi.fn().mockResolvedValue({ id: 'dm-1' });
   const loadChannel = vi.fn().mockResolvedValue(undefined);
   await TestBed.configureTestingModule({
@@ -51,12 +54,20 @@ async function board(messages: { id: string; authorName: string; body: string }[
       },
       { provide: MessageStore, useValue: { loadChannel } },
       { provide: AuthService, useValue: { profile: () => ({ id: 'u-bob' }) } },
-      { provide: ChatHubService, useValue: { onMessage: () => () => undefined } },
+      {
+        provide: ChatHubService,
+        useValue: {
+          onMessage: (handler: typeof arrive) => {
+            arrive = handler;
+            return () => undefined;
+          },
+        },
+      },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(TopicBoard);
   await fixture.whenStable();
-  return { fixture, openDirectMessage, loadChannel };
+  return { fixture, openDirectMessage, loadChannel, arrive: (message: object) => arrive(message) };
 }
 
 describe('TopicBoard', () => {
@@ -77,6 +88,20 @@ describe('TopicBoard', () => {
     await fixture.whenStable();
     expect(openDirectMessage).toHaveBeenCalledWith(alice);
     expect(loadChannel).toHaveBeenCalledWith('dm-1');
+  });
+
+  it('says which lines a bot wrote, already there or arriving now', async () => {
+    const { fixture, arrive } = await board([
+      { id: 'm-1', authorName: 'Bob', body: 'Quantos dias?', authorIsBot: false },
+      { id: 'm-2', authorName: 'Marina', body: 'São 30.', authorIsBot: true },
+    ]);
+    await fixture.componentInstance.open(topic('t-1', 'Férias'));
+    arrive({ id: 'm-3', conversationId: 't-1', channelId: 'ch-1', authorName: 'Marina', body: 'Mais alguma coisa?', authorIsBot: true });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const authors = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.topic-board__autor')];
+    expect(authors.map((author) => author.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Bob', 'Marina Bot', 'Marina Bot']);
   });
 
   it('tells the rest of the page which topic is on screen, and that none is after leaving it', async () => {

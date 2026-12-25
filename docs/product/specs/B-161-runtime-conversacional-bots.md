@@ -11,7 +11,7 @@ hot path de `SendMessage`.
 
 ## Escopo
 
-- Invocação por DM, menção explícita e ação “Perguntar ao bot”.
+- Invocação por DM, menção explícita e ação “Perguntar a um bot”.
 - Snapshot imutável de `BotVersion` e autoridade efetiva no início de cada run.
 - Job assíncrono/idempotente no Worker; estados queued/running/waiting approval/
   completed/failed/cancelled/expired.
@@ -95,7 +95,7 @@ em `tests/`:
 - O painel chama `POST /api/v1/bots/{botId}/runs`. Menção e mensagem direta não
   chamam a API: viram run depois do commit, pelo outbox. Nenhuma outra mensagem de
   canal faz o bot falar.
-- O botão "Perguntar ao bot" só aparece quando o servidor diz que algum bot pode
+- O botão "Perguntar a um bot" só aparece quando o servidor diz que algum bot pode
   responder naquela conversa. Não há flag no frontend.
 - Fechar o painel não cancela: o acompanhamento segue no botão. Recarregar a página
   o perde; a resposta sai na conversa do mesmo jeito.

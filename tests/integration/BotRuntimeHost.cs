@@ -55,6 +55,8 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
 
     private readonly List<Guid> _bots = [];
     private readonly List<Guid> _channels = [];
+    private readonly List<Guid> _servers = [];
+    private readonly List<Guid> _sources = [];
     private IAsyncDisposable _collectionHold = null!;
 
     public WebApplicationFactory<Program> Api { get; private set; } = null!;
@@ -127,7 +129,10 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
 
     public VibeChatDbContext Db() => factory.CreateMigratorDbContext();
 
-    /// <summary>The workspace caps how many bots exist and the whole suite shares that cap: each test leaves nothing behind.</summary>
+    /// <summary>
+    /// The workspace caps how many bots, MCP servers and sources exist, and the whole suite shares those caps:
+    /// each test leaves nothing behind that counts.
+    /// </summary>
     public async Task ResetAsync()
     {
         Model.Reset();
@@ -143,8 +148,14 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
         await db.BotConversationRuns.IgnoreQueryFilters().Where(x => bots.Contains(x.BotId)).ExecuteDeleteAsync();
         await db.AiBotDefinitions.IgnoreQueryFilters().Where(x => bots.Contains(x.Id)).ExecuteDeleteAsync();
         await db.ChannelMembers.IgnoreQueryFilters().Where(x => channels.Contains(x.ChannelId)).ExecuteDeleteAsync();
+        await db.McpServers.IgnoreQueryFilters().Where(x => _servers.Contains(x.Id))
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, McpServerStatus.Revoked));
+        await db.BotKnowledgeSources.IgnoreQueryFilters().Where(x => _sources.Contains(x.Id))
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.DeletedAt, DateTimeOffset.UtcNow));
         _bots.Clear();
         _channels.Clear();
+        _servers.Clear();
+        _sources.Clear();
     }
 
     public async Task<PublishedBot> PublishBotAsync(BotDraftBody? draft = null) => await PublishAgainAsync(await DraftBotAsync(draft));
@@ -173,6 +184,7 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
             resource = endpoint,
             allowlist = new[] { "mcp.example" }
         }))["id"]!.GetValue<Guid>();
+        _servers.Add(server);
         var found = await OkAsync(Admin, HttpMethod.Post, $"{url}/{server}/discover", new { });
         var toolId = found["tools"]!.AsArray().Single(x => x!["name"]!.GetValue<string>() == ScriptedTools.Stock)!["id"]!.GetValue<Guid>();
         await OkAsync(Admin, HttpMethod.Post, $"{url}/{server}/tools/{toolId}/approve", new { impactClass = impact });
@@ -189,6 +201,7 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
     {
         var url = $"/api/v1/admin/ai/knowledge/workspaces/{Workspace}";
         var source = (await OkAsync(Admin, HttpMethod.Post, url, new { name, classification = "internal", kind = "file", text }))["id"]!.GetValue<Guid>();
+        _sources.Add(source);
         var grant = (await OkAsync(Admin, HttpMethod.Post, $"{url}/{source}/grants", new { botId = bot.Id }))["id"]!.GetValue<Guid>();
         var revision = (await OkAsync(Admin, HttpMethod.Get, $"{BotsUrl}/{bot.Id}"))["revision"]!.GetValue<int>();
         return bot with { Revision = revision, Draft = bot.Draft with { KnowledgeGrantIds = [.. bot.Draft.KnowledgeGrantIds, grant] } };

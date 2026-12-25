@@ -721,7 +721,7 @@ Modo explícito. `ChannelResponse.layout` é `Stream` (default) ou `Topics`. Cri
 | `POST /api/v1/topics/{topicId}/move` | `{ channelId, idempotencyKey }`. Destino no mesmo workspace, layout `Topics`, manage nos dois. ACL passa a ser a do destino |
 | `POST` / `DELETE /api/v1/topics/{topicId}/subscription` | Seguir. Não lidas usam o read cursor da conversa do tópico |
 | `PUT /api/v1/topics/{topicId}/read-cursor` | Mesmo corpo do cursor de canal, no id do tópico |
-| `GET` / `POST /api/v1/topics/{topicId}/messages` | Seq independente. Post exige `message.send`. Fechado sem manage → **403** `TopicClosed` |
+| `GET` / `POST /api/v1/topics/{topicId}/messages` | Seq independente. `authorIsBot` marca o que um bot escreveu. Post exige `message.send`. Fechado sem manage → **403** `TopicClosed` |
 
 Inbox: kind `topic` (prioridade depois de `saved`). `topicId` na navegação. Eventos de outbox `topic.created`, `topic.renamed`, `topic.closed`, `topic.reopened`, `topic.moved`, `topic.followed`.
 

@@ -117,6 +117,9 @@
 }
 
 .topic-board__autor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vc-space-2);
   font-size: var(--vc-text-xs);
   color: var(--vc-ink-muted);
 }

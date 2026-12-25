@@ -20,7 +20,12 @@
     <ol class="topic-board__messages">
       @for (message of messages(); track message.id) {
         <li [class.topic-board__mine]="mine(message)">
-          <span class="topic-board__autor">{{ message.authorName }}</span>
+          <span class="topic-board__autor">
+            {{ message.authorName }}
+            @if (message.authorIsBot) {
+              <vc-badge tone="muted">{{ ui.bubbleBot }}</vc-badge>
+            }
+          </span>
           <vc-markdown-body
             class="topic-board__corpo"
             [source]="message.body"

@@ -89,6 +89,10 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
         await StatusAsync(host.Alice, bot, runId, BotRunStates.Completed);
         host.Model.LastPrompt.Should().Contain(line);
         (await host.SaidByAsync(bot)).Should().ContainSingle().Which.ConversationId.Value.Should().Be(topic);
+
+        var read = (await host.OkAsync(host.Alice, HttpMethod.Get, $"/api/v1/topics/{topic}/messages")).AsArray();
+        read.Select(message => message!["authorIsBot"]!.GetValue<bool>()).Should()
+            .Equal([false, true], "whoever reads the topic has to see which line a bot wrote");
     }
 
     [Fact]

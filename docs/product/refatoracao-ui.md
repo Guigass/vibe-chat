@@ -18,6 +18,8 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | B3 | Cada elemento focado mostrava **dois anéis ao mesmo tempo**: o `outline` global, com `!important` e por isso impossível de desligar, e um halo `--vc-focus-ring` por cima, de outra cor. | corrigido |
 | B5 | Texto formatado sai com espaços a mais: em `São **30 dias** por ano` são **dois de cada lado** do negrito, e um código no fim da frase se separa do ponto. Os espaços são do template de `markdown-inlines.ts`, e o `pre-wrap` do parágrafo os mostra. | aberto |
 | B6 | O aviso dentro do app mostra a marcação crua: `> @Alice …`, `**30 dias**`. | aberto |
+| B7 | Na thread, responder citando mostra o id de quem foi mencionado, `<@…>`, no lugar do nome: falta ao `citePreview` de `thread-panel.ts` o que `composer-context-bar.ts` já faz. | aberto |
+| B8 | Um bot aparece como **offline** nos detalhes do canal, embora responda. | aberto |
 
 ## Layout
 
