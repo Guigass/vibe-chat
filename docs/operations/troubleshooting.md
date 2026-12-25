@@ -66,7 +66,7 @@
 
 ### Sintoma: mensagem salva mas outro cliente não recebe
 
-1. Verificar linha na tabela `outbox` — `processed_at` nulo?
+1. Verificar linha em `building_blocks.outbox_messages` — `ProcessedAt` nulo?
 2. Worker está up? Logs de claim/erro
 3. Cliente no grupo SignalR correto? (`t:{tenant}:c:{channel}`)
 4. Redis backplane configurado se multi-API?
@@ -79,6 +79,30 @@
 - Confirmar handler `MessageCreated` no cliente e ingest na store (`seq` / dedupe)
 - Após reconnect: re-`JoinChannel` **e** gap-fill por history (B-070)
 - Se edit/delete/reação falham mas send às vezes funciona: checar eventos de hub correspondentes
+
+### Sintoma: a API ou o worker cai, volta e cai de novo
+
+- Um evento do outbox pode ser a causa: o processo volta, pega a mesma linha e cai outra
+  vez. Cada queda conta uma tentativa, e na vigésima a linha sai da fila sozinha (BUG-045).
+  Até lá as mensagens atrasam
+- Da terceira tentativa em diante o log avisa antes de cada uma, com o id e o tipo da
+  linha: `Outbox message … goes alone, its last attempt did not finish`
+- Para ver as linhas que saíram da fila sem ser entregues, conecte com o `POSTGRES_USER`
+  (o RLS esconde as linhas da role da aplicação):
+
+  ```sql
+  SELECT "Id", "TenantId", "Type", "Attempts", "Error", "OccurredAt"
+  FROM building_blocks.outbox_messages
+  WHERE "ProcessedAt" IS NULL AND "Attempts" >= 20
+  ORDER BY "OccurredAt";
+  ```
+
+- `Error` = `AttemptNotFinished`: a última tentativa não terminou. O processo caiu no meio,
+  ou o resultado não pôde ser gravado; neste caso o log traz
+  `outbox rows could not be saved` com o motivo. Em linha com menos de 20 tentativas, pode
+  ser só a que está em andamento
+- Corrija a causa antes de zerar `Attempts` para a linha voltar à fila. Senão ela derruba o
+  processo de novo
 
 ### Sintoma: vejo meu próprio “digitando…”
 
@@ -189,7 +213,8 @@
 ```bash
 docker compose -f infra/compose/docker-compose.yml ps
 docker compose logs -f api worker
-# SQL: SELECT * FROM outbox WHERE processed_at IS NULL ORDER BY occurred_at LIMIT 50;
+# SQL, conectado como POSTGRES_USER, porque o RLS esconde as linhas da role da aplicação:
+# SELECT * FROM building_blocks.outbox_messages WHERE "ProcessedAt" IS NULL ORDER BY "OccurredAt" LIMIT 50;
 ```
 
 Nunca rodar `FLUSHALL` em Redis prod. Nunca desabilitar RLS como “fix” permanente.

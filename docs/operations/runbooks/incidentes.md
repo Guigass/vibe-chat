@@ -67,6 +67,7 @@ Suspeita cross-tenant?
 |---------|------|
 | Redis down | App degrada presence/typing/backplane — restaurar Redis; API deve continuar com Postgres |
 | Worker parado | Outbox acumula — subir worker; inspecionar dead-letter |
+| API ou worker caindo em sequência | Pode ser um evento do outbox — ver “cai, volta e cai de novo” em troubleshooting Mensagens |
 | MinIO down | Chat texto ok; anexos falham — restaurar MinIO / credenciais |
 | Outbox lag | Escalar worker; checar handler lento (IA **não** pode estar no hot path de send) |
 
@@ -93,5 +94,6 @@ docker compose ps
 docker compose logs --tail=200 api worker
 curl -sS http://localhost:5080/health
 curl -sS http://localhost:5080/ready
-# SQL (lab): SELECT id, type, occurred_at FROM outbox WHERE processed_at IS NULL ORDER BY occurred_at LIMIT 50;
+# SQL (lab), conectado como POSTGRES_USER, porque o RLS esconde as linhas da role da aplicação:
+# SELECT "Id", "Type", "Attempts", "OccurredAt" FROM building_blocks.outbox_messages WHERE "ProcessedAt" IS NULL ORDER BY "OccurredAt" LIMIT 50;
 ```

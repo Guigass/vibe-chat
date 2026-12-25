@@ -27,6 +27,7 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-045 | Outbox / entrega  | Evento que derruba a API ou o worker volta sempre à frente da fila, e as mensagens seguintes não chegam | Alta       | **Done** — PR #261 |
 | BUG-040 | Outbox / anexos  | Lote do outbox desfeito e repetido quando termina em outro tenant; quem recebe um arquivo fica em "Verificando arquivo" | Alta       | **Done** — PR #260 |
 | BUG-037 | Envio / mensagens | Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500 | Alta       | **Done** — PR #258 |
 | BUG-036 | Timeline / envio  | Mensagem em envio aparece acima do histórico, e a lista pode parar antes do fim | Média      | **Done** — PR #256 |
@@ -59,6 +60,25 @@ Regras do registro:
 | BUG-018 | Timeline / scroll | Scroll não fica colado no fim ao enviar/receber (às vezes)           | Média      | Done                                         |
 
 ## Detalhamento
+
+### BUG-045 — Evento que derruba o processo não conta tentativa e prende a fila
+
+- Status: **Done** — PR #261. A tentativa é gravada antes do trabalho. A linha que derruba
+  a API ou o worker, ou que não consegue ser gravada, chega às 20 tentativas e sai da fila,
+  e as outras são entregues. Coberto por testes de integração.
+- Severidade: **Alta**. A API e o worker caem em sequência, as mensagens param de chegar ao
+  vivo em todos os tenants, e reiniciar não resolve. É prevenção: hoje não se conhece evento
+  que derrube o processo.
+- Observado em: 2026-12-24, teste de integração em contêiner, `main` em `937930df`. A
+  reprodução, a causa, as medidas e o que fica de fora estão em `OPS-OUTBOX-CRASH`, em
+  [operational-findings.md](../roadmap/operational-findings.md#ops-outbox-crash).
+- Arquivos: `src/VibeChat.Infrastructure/Outbox/OutboxProcessor.cs` e
+  `apps/api/Endpoints/AdministrationEndpoints.cs`, que não conta como falha a primeira
+  tentativa em andamento.
+- Risk class: R2.
+- Owner automático: Backend (C).
+- Critério de resolução: `OutboxUnfinishedAttemptTests` passa, e falha sem a correção;
+  finding `Done`.
 
 ### BUG-040 — Lote do outbox desfeito ao terminar em outro tenant, e avisos antes de gravar
 
@@ -103,7 +123,7 @@ Regras do registro:
   ligado o vê liberado ou bloqueado sem recarregar, na ordem que for.
 - Fora da correção: uma gravação que falha sempre continua sendo repetida sem contar
   tentativa. Antes ela parava a fila de todos. Agora para a do próprio tenant, e a dos
-  outros só se ele juntar 20 linhas na frente delas.
+  outros só se ele juntar 20 linhas na frente delas. Corrigido no BUG-045.
 - Risk class: R2.
 - Owner automático: Files (C) + Frontend (D).
 - Critério de resolução: os testes de `OutboxSavesThenTellsTests` e de
