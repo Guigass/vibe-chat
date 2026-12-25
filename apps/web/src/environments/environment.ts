@@ -16,8 +16,6 @@ export const environment = {
   grafanaUrl: publicConfig.grafanaUrl,
   // D-06: UI opt-in; production builds keep summarize hidden unless explicitly enabled.
   aiSummarizeEnabled: false,
-  // B-161: ask-a-bot panel; the API flag Features:BotRuntime:Enabled decides whether it can answer.
-  botRuntimeEnabled: false,
   aiTranscribeEnabled: false,
   // DevAuth / offline demo — lab only (ENABLE_DEV_AUTH build arg / public-config).
   enableDevAuth: publicConfig.enableDevAuth,

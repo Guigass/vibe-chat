@@ -682,6 +682,23 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                     }
                 }
 
+                // B-161: a mention of a bot, or a direct message to one, becomes a question after realtime.
+                if (outbox.Type == nameof(MessageCreatedEvent))
+                {
+                    try
+                    {
+                        var intake = scope.ServiceProvider.GetRequiredService<VibeChat.Infrastructure.Ai.BotRuntimeIntake>();
+                        await intake.TryAcceptAsync(root, cancellationToken);
+                    }
+                    catch (Exception botEx)
+                    {
+                        logger.LogWarning(
+                            botEx,
+                            "Bot question not accepted for outbox {OutboxMessageId}; realtime already published",
+                            outbox.Id);
+                    }
+                }
+
                 outbox.ProcessedAt = now;
                 outbox.Error = null;
             }

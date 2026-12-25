@@ -16,6 +16,8 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | B2 | O composer abria o seletor de emoji e o menu de mais ações **empilhados no mesmo canto**, um por cima do outro, e nenhum cancelava o outro. | corrigido |
 | B4 | Ao abrir uma conversa a rolagem não fica na mensagem mais recente. | **não reproduzido** — ver abaixo |
 | B3 | Cada elemento focado mostrava **dois anéis ao mesmo tempo**: o `outline` global, com `!important` e por isso impossível de desligar, e um halo `--vc-focus-ring` por cima, de outra cor. | corrigido |
+| B5 | Texto formatado sai com espaços a mais: em `São **30 dias** por ano` são **dois de cada lado** do negrito, e um código no fim da frase se separa do ponto. Os espaços são do template de `markdown-inlines.ts`, e o `pre-wrap` do parágrafo os mostra. | aberto |
+| B6 | O aviso dentro do app mostra a marcação crua: `> @Alice …`, `**30 dias**`. | aberto |
 
 ## Layout
 

@@ -28,7 +28,10 @@ workspace responde `reason: legal_hold` e não apaga.
   correlation/causation. Nada foi gravado.
 - 400 `BotAuditSecretRejected`: a redação ainda via um segredo. Nada foi gravado.
 - 409 `BotAuditQuotaExceeded`: o workspace passou de
-  `MaxRunsPerWorkspace` (default 5000).
+  `MaxRunsPerWorkspace` (default 5000). O teto vale para o que chega por esta
+  API; o que os bots respondem (B-161) é sempre registrado.
+- Resposta de bot que não aparece na trilha: a flag está ligada só na API. Quem
+  registra é o Worker.
 - 403 para Member na lista. Outro tenant não vê o id.
 
 ## Rollback

@@ -1888,11 +1888,14 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
             entity.Property(x => x.RequestHash).HasMaxLength(64);
             entity.Property(x => x.CitationsJson).HasColumnType("jsonb");
             entity.Property(x => x.PendingToolJson).HasColumnType("jsonb");
+            entity.Property(x => x.ProgressJson).HasColumnType("jsonb");
+            entity.Property(x => x.CostUsd).HasPrecision(18, 8);
             entity.Property(x => x.ToolsUsed).HasColumnType("text[]");
             entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.IdempotencyKey }).IsUnique();
             entity.HasIndex(x => new { x.TenantId, x.WorkspaceId, x.Status });
             entity.HasIndex(x => new { x.Status, x.LeaseUntil });
             entity.HasIndex(x => new { x.TenantId, x.ResultMessageId });
+            entity.HasIndex(x => new { x.TenantId, x.BotId, x.CreatedAt });
             entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
         });
 

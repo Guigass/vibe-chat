@@ -32,6 +32,7 @@ let proximoId = 0;
       <textarea
         #control
         class="vc-field__control"
+        [attr.cdkFocusInitial]="focusInitial() ? '' : null"
         [attr.rows]="rows()"
         [attr.id]="id()"
         [attr.placeholder]="placeholder()"
@@ -86,6 +87,8 @@ export class Textarea {
   readonly placeholder = input('');
   readonly disabled = input(false);
   readonly controlId = input('');
+  /* O mesmo do vc-input: o CDK foca quem tem o atributo, e o host nao e campo. */
+  readonly focusInitial = input(false);
   readonly ariaLabel = input('');
   readonly hint = input('');
   readonly error = input('');

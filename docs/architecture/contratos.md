@@ -616,18 +616,23 @@ Servidor remoto por Streamable HTTP. Flag `Features:Mcp:Enabled` (**off** por de
 
 ### Runtime conversacional de bots (B-161)
 
-Flag `Features:BotRuntime:Enabled` (**off**; 404 `BotRuntimeDisabled`; ligar na API e no Worker). ADR-072.
+Flag `Features:BotRuntime:Enabled` (**off**; 404 `BotRuntimeDisabled`; ligar na API e no Worker, com `Features:AiBots:Enabled`). ADR-072.
 
 | Item | Regra |
 |------|--------|
 | Tabela | `ai.bot_conversation_runs` (`TenantId` + FORCE RLS; o Worker lê entre tenants só com `app.job_role = 'botruntime'` e escreve só no tenant do run) |
-| Estados | `queued`, `running`, `waiting_approval`, `completed`, `failed`, `cancelled`, `expired`; terminal não sai |
-| `POST /api/v1/bots/{botId}/runs` | Corpo `{ workspaceId, channelId, question, contextMessages (0–20), trigger (dm\|mention\|ask), triggerMessageId? }`; `Idempotency-Key` obrigatória (8–80). **202** com o run em `queued`; repetição idêntica **200** com o mesmo run; mesma chave com outro corpo **409** `BotRuntimeIdempotencyConflict`. A chave interna deriva de invocation + versão do bot |
+| Estados | `queued`, `running`, `waiting_approval`, `completed`, `failed`, `cancelled`, `expired`; terminal não sai. Aprovação decidida e nova tentativa voltam a `queued` |
+| `POST /api/v1/bots/{botId}/runs` | Corpo `{ workspaceId, channelId, question (1–2000), contextMessages (0–20), topicId?, threadId?, triggerMessageId?, trigger? ("ask") }`; `Idempotency-Key` obrigatória (8–80). `topicId` é obrigatório em canal de tópicos; os três ids precisam ser da conversa aberta. **202** com o run em `queued`; repetição idêntica **200** com o mesmo run; mesma chave com outro corpo **409** `BotRuntimeIdempotencyConflict`. A chave interna deriva de invocation + versão do bot |
+| Menção e conversa direta | A mensagem vira run depois do commit, pelo outbox; não há chamada à API. Uma mensagem é uma pergunta. Mensagem de bot, encaminhada, importada, enquete ou E2EE não dispara. Acima da concorrência o bot responde uma vez que está ocupado |
 | `GET …/runs/{runId}?workspaceId=` | Quem perguntou lê; quem tem `ai.audit.read` também; outro membro recebe **404** |
-| `POST …/runs/{runId}/cancel?workspaceId=` | Só quem perguntou. Em `queued`/`waiting_approval` cancela na hora; em `running` marca o pedido e o Worker encerra antes do próximo passo. Terminal → **409** `BotRuntimeAlreadyFinished` |
-| Erros | `BotRuntimeInvalid` 400, `BotRuntimeChannelDenied` 403, `BotRuntimeNotFound` 404, `BotRuntimeNotInvocable` 409, `BotRuntimeConfidentialChannel` 409, `BotRuntimeLoop` 409, `BotRuntimeConcurrency` 429. No run: `BotRuntimeAccessRevoked`, `BotRuntimePolicyDenied`, `BotRuntimeProviderUnavailable`, `BotRuntimeBudget`, `BotRuntimeTimeout`, `BotRuntimeReplyDenied`, `BotRuntimeApprovalDenied`, `BotRuntimeApprovalExpired`, `BotRuntimeCrashed` |
-| Resposta | Uma mensagem por `IMessageWriter` com `AuthorIsBot`, chave `botrun:<runId>`, `MessageId` fixo. Corpo: texto, fontes `[n]` e `tools: …` |
-| Detalhe do run | `status`, `stopReason`, `error`, `retryable`, `tools`, `citations`, `waitingApprovalId`, `messageId` (só concluído), `expiresAt`. Sem pergunta, prompt, contexto nem resultado de tool |
+| `POST …/runs/{runId}/cancel?workspaceId=` | Só quem perguntou. Em `queued`/`waiting_approval` cancela na hora; em `running` devolve `cancelRequested: true` e o Worker encerra sem publicar. Terminal → **409** `BotRuntimeAlreadyFinished`. Apagar a mensagem que perguntou também cancela |
+| `GET /api/v1/workspaces/{id}/ai/bots?channelId=` | Só os bots que podem responder a quem pede naquele canal; em conversa direta, só o bot dela. Runtime off → **404** `BotRuntimeDisabled`. Sem `channelId`, é a lista de B-155 |
+| Erros do pedido | **400** `BotRuntimeInvalid`, `BotRuntimeTopicRequired`, `BotRuntimeIdempotencyRequired`; **403** `BotRuntimeChannelDenied`, `BotRuntimeReplyDenied` (o bot não pode escrever ali); **404** `BotRuntimeNotFound`; **409** `BotRuntimeNotInvocable`, `BotRuntimeConfidentialChannel`, `BotRuntimeLoop`; **429** `BotRuntimeConcurrency` |
+| Erros no run (`error`) | `BotRuntimeProviderUnavailable` e `BotRuntimeCrashed` (retentáveis enquanto `queued`), `BotRuntimeAccessRevoked`, `BotRuntimePolicyDenied`, `BotRuntimeBudget`, `BotRuntimeDailyBudget`, `BotRuntimeTimeout`, `BotRuntimeReplyDenied`, `BotRuntimeApprovalDenied`, `BotRuntimeApprovalExpired`, `BotRuntimeActionUnconfirmed` (escrita sem confirmação; nunca repetida) |
+| Resposta | Uma mensagem por `IMessageWriter` com `AuthorIsBot`, chave `botrun:<runId>`, `MessageId` fixo. Responde à mensagem que perguntou; pelo painel ou em tópico, cita quem perguntou e a pergunta. No fim, `Fontes:` com `[n] título` das citadas e `Ferramentas usadas:`, no idioma de quem perguntou (pt-BR ou en). Menção escrita pelo modelo vira texto |
+| Detalhe do run | `id`, `botId`, `botVersion`, `channelId`, `topicId`, `threadId`, `trigger`, `status`, `stopReason`, `error`, `retryable`, `cancelRequested`, `depth`, `turns`, `toolCalls`, `tools`, `citations` (`sourceId`, `version`, `chunkId`, `title`, `number`), `waitingApprovalId`, `messageId` (só concluído), `correlationId`, `createdAt`, `updatedAt`, `expiresAt`, `completedAt`. Sem pergunta, prompt, contexto, texto de fonte nem resultado de tool |
+| Custo | `CostUsd` do que o provedor cobrou, por run e em `ai.usage_records`. A soma das últimas 24 h do bot é conferida antes de cada chamada a provedor pago |
+| Trilha e retenção | Todo run encerrado entra na trilha de B-159, sem texto. O run é apagado depois de `RetentionDays` (30; mínimo 2), salvo legal hold |
 
 ### Guardrails e políticas para bots (B-160)
 
@@ -651,7 +656,7 @@ Registro explicável de uma execução. Flag `Features:BotAudit:Enabled` (**off*
 |------|--------|
 | Tabelas | `ai.bot_runs`, `ai.bot_run_steps`, `ai.bot_tool_calls`, `ai.bot_approvals`, `ai.bot_policy_decisions`, `ai.bot_run_transcripts`, `ai.bot_run_reports`. `TenantId` + FORCE RLS |
 | AuthZ | `ai.audit.read` lista, detalha, mede e exporta (Auditor e Admin). `ai.bot.manage` grava e purga. `message.read` reporta. Member não lista. Outro tenant não vê o id |
-| `POST …/admin/ai/audit/workspaces/{workspaceId}/runs` | Snapshot de ids, hashes, status, tokens, custo estimado e latência. `Idempotency-Key`. Tool/aprovação sem correlation/causation → **400** `BotAuditCorrelationRequired` e nada é gravado. Segredo restante → **400** `BotAuditSecretRejected`. Acima do teto → **409** `BotAuditQuotaExceeded` |
+| `POST …/admin/ai/audit/workspaces/{workspaceId}/runs` | Snapshot de ids, hashes, status, tokens, custo estimado e latência. `Idempotency-Key`. Tool/aprovação sem correlation/causation → **400** `BotAuditCorrelationRequired` e nada é gravado. Segredo restante → **400** `BotAuditSecretRejected`. Acima do teto → **409** `BotAuditQuotaExceeded`; o teto vale para esta rota, não para o que o runtime de B-161 registra |
 | Consulta | `GET …/runs`, `GET …/runs/{runId}`, `GET …/metrics`, `GET …/export`. Métricas e export não levam prompt, transcript nem argumento. O detalhe mostra argumento já redigido e `omitted` |
 | Report | `POST /workspaces/{workspaceId}/ai/audit/runs/{runId}/reports` `{ reasonCode }`. Nota livre não é persistida |
 | Eventos | `ai.bot.run.started.v1`, `ai.bot.run.completed.v1`, `ai.bot.tool.requested.v1`, `ai.bot.tool.completed.v1`, `ai.bot.approval.decided.v1`, `ai.bot.policy.denied.v1`. Sem corpo. O mesmo fato vai a `audit.audit_events` para o SIEM |

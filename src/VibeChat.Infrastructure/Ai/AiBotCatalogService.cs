@@ -21,7 +21,9 @@ public sealed class AiBotCatalogService(
     IOutboxWriter outbox,
     IIdempotencyStore idempotency,
     IClock clock,
-    IOptions<AiBotOptions> options)
+    IOptions<AiBotOptions> options,
+    IOptions<BotRuntimeOptions> runtime,
+    BotRuntimeAccess access)
 {
     public async Task<AiBotCommandResult> ListAsync(Workspace workspace, CancellationToken ct)
     {
@@ -175,6 +177,7 @@ public sealed class AiBotCatalogService(
             bot.Revision++;
             bot.UpdatedAt = now;
             await SyncPrincipalAsync(bot, ct);
+            await SyncPrivateChannelsAsync(bot, draft.ChannelIds, now, ct);
             Emit(bot, actor, PublicEventCatalog.BotPublished, number, draft.Provider, draft.ModelId, now);
             Touch(bot, actor, "ai.bot.publish", now, number);
             try
@@ -261,6 +264,7 @@ public sealed class AiBotCatalogService(
             bot.Revision++;
             bot.UpdatedAt = now;
             await SyncPrincipalAsync(bot, ct);
+            await SyncPrivateChannelsAsync(bot, scopes, now, ct);
             Emit(bot, actor, PublicEventCatalog.BotRolledBack, versionNumber, binding.Provider, binding.ModelId, now);
             Touch(bot, actor, "ai.bot.rollback", now, versionNumber);
             await db.SaveChangesAsync(ct);
@@ -273,16 +277,33 @@ public sealed class AiBotCatalogService(
             return Ok(await DetailAsync(bot, ct));
         }, ct);
 
-    public async Task<AiBotCommandResult> ListInvocableAsync(Workspace workspace, UserId actor, CancellationToken ct)
+    /// <summary>
+    /// The bots this person can ask. With a channel, only the ones that can answer there: no bot can while the runtime is off,
+    /// and that 404 is how the web knows it has nothing to show.
+    /// </summary>
+    public async Task<AiBotCommandResult> ListInvocableAsync(Workspace workspace, UserId actor, Guid? channelId, CancellationToken ct)
     {
-        var channels = await MemberChannelsAsync(actor, ct);
-        var bots = await db.AiBotDefinitions.AsNoTracking()
-            .Where(x => x.WorkspaceId == workspace.Id && x.Status == AiBotStatus.Published)
-            .ToListAsync(ct);
-        var visible = new List<object>();
-        foreach (var bot in bots)
+        if (channelId is not null && !runtime.Value.Enabled)
         {
-            if (bot.Status == AiBotStatus.Published && await InScopeAsync(bot, channels, ct))
+            return Fail(404, BotRuntimeErrors.Disabled);
+        }
+
+        var published = db.AiBotDefinitions.AsNoTracking()
+            .Where(x => x.WorkspaceId == workspace.Id && x.Status == AiBotStatus.Published);
+        ChannelId? channel = channelId is { } id ? new ChannelId(id) : null;
+        if (channel is { } open)
+        {
+            // Asked at every channel change: only the bots that have something to do with this one are checked one by one.
+            published = published.Where(bot =>
+                db.AiBotChannelScopes.Any(x => x.BotId == bot.Id && x.VersionNumber == bot.ActiveVersionNumber && x.ChannelId == open)
+                || db.ChannelMembers.Any(x => x.ChannelId == open && x.UserId == bot.PrincipalUserId && x.LeftAt == null));
+        }
+
+        var channels = channel is null ? await MemberChannelsAsync(actor, ct) : [];
+        var visible = new List<object>();
+        foreach (var bot in await published.OrderBy(x => x.Name).ToListAsync(ct))
+        {
+            if (channel is { } here ? await access.MayAskAsync(bot, actor, here, ct) : await InScopeAsync(bot, channels, ct))
             {
                 visible.Add(new
                 {
@@ -515,6 +536,53 @@ public sealed class AiBotCatalogService(
         profile.UpdatedAt = bot.UpdatedAt;
         var integration = await db.IntegrationBots.FirstAsync(x => x.Id == bot.IntegrationBotId, ct);
         integration.Name = bot.Name;
+    }
+
+    /// <summary>
+    /// A private channel takes messages only from its members, so the bot is one wherever the version may answer and stops
+    /// being one where it no longer may (B-161).
+    /// </summary>
+    private async Task SyncPrivateChannelsAsync(AiBotDefinition bot, Guid[] channelIds, DateTimeOffset now, CancellationToken ct)
+    {
+        var wanted = channelIds.Select(id => new ChannelId(id)).ToArray();
+        var before = await db.AiBotChannelScopes.Where(x => x.BotId == bot.Id).Select(x => x.ChannelId).Distinct().ToListAsync(ct);
+        var known = before.Union(wanted).ToArray();
+        var channels = await db.Channels
+            .Where(x => x.WorkspaceId == bot.WorkspaceId && x.Type == ChannelType.Private && known.Contains(x.Id))
+            .Select(x => x.Id)
+            .ToListAsync(ct);
+
+        // The usual filter hides who left, and that row still takes the only place a person has in a channel.
+        var members = await db.ChannelMembers.IgnoreQueryFilters()
+            .Where(x => x.TenantId == bot.TenantId && x.UserId == bot.PrincipalUserId && channels.Contains(x.ChannelId))
+            .ToDictionaryAsync(x => x.ChannelId, ct);
+        foreach (var channelId in channels)
+        {
+            var member = members.GetValueOrDefault(channelId);
+            if (!wanted.Contains(channelId))
+            {
+                if (member is { LeftAt: null })
+                {
+                    member.LeftAt = now;
+                }
+            }
+            else if (member is null)
+            {
+                db.ChannelMembers.Add(new ChannelMember
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = bot.TenantId,
+                    ChannelId = channelId,
+                    UserId = bot.PrincipalUserId,
+                    JoinedAt = now
+                });
+            }
+            else
+            {
+                member.LeftAt = null;
+                member.LeftSeq = null;
+            }
+        }
     }
 
     private async Task<object> DetailAsync(AiBotDefinition bot, CancellationToken ct)

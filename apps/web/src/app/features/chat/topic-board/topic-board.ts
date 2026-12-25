@@ -1,4 +1,5 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { MarkdownBody } from '../../../shared/markdown/markdown-body';
 import { Button } from '../../../shared/ui/button/button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { Input as VcInput } from '../../../shared/ui/input/input';
@@ -8,6 +9,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { TopicApiService, TopicItem, TopicMessage } from '../../../core/api/topic-api.service';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { ChatHubService } from '../../../core/services/chat-hub.service';
+import { MessageStore } from '../../../core/services/message.store';
 import { TopicStore } from '../../../core/services/topic.store';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
 import { idsEqual } from '../../../core/services/message-sync';
@@ -15,7 +17,7 @@ import { idsEqual } from '../../../core/services/message-sync';
 @Component({
   selector: 'vc-topic-board',
   standalone: true,
-  imports: [Button, EmptyState, Select, Textarea, VcInput],
+  imports: [Button, EmptyState, MarkdownBody, Select, Textarea, VcInput],
   templateUrl: './topic-board.html',
   styleUrl: './topic-board.css',
 })
@@ -26,6 +28,7 @@ export class TopicBoard {
   private readonly api = inject(TopicApiService);
   private readonly topics = inject(TopicStore);
   private readonly hub = inject(ChatHubService);
+  private readonly timeline = inject(MessageStore);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly items = signal<TopicItem[]>([]);
@@ -57,6 +60,8 @@ export class TopicBoard {
       }
       void this.reload(channelId, pending);
     });
+    effect(() => this.topics.open.set(this.active()));
+    this.destroyRef.onDestroy(() => this.topics.open.set(null));
 
     const stop = this.hub.onMessage((message) => {
       const current = this.active();
@@ -192,6 +197,13 @@ export class TopicBoard {
   setFilter(value: string): void {
     this.filter.set(value);
     void this.reload();
+  }
+
+  /** What a mention does everywhere else: it opens the conversation with that person. */
+  async openDirect(userId: string): Promise<void> {
+    if (idsEqual(userId, this.auth.profile()?.id)) return;
+    const channel = await this.channels.openDirectMessage(userId);
+    if (channel) await this.timeline.loadChannel(channel.id);
   }
 
   mine(message: TopicMessage): boolean {

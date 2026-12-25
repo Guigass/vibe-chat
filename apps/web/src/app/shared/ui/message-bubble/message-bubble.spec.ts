@@ -481,6 +481,21 @@ describe('MessageBubble (B-163)', () => {
     expect(root.querySelector('.vc-msg__body')).toBeTruthy();
   });
 
+  it('names who the quoted message mentions', async () => {
+    const bot = '66666666-6666-6666-6666-666666666666';
+    const { fixture } = await setup(
+      baseMessage({
+        mine: false,
+        replyTo: { messageId: 'm-0', authorName: 'Alice', preview: `${userMentionToken(bot)} posso dividir?`, deleted: false },
+      }),
+      {},
+      {},
+      { mentionLabels: { [bot]: 'Assistente RH' } },
+    );
+
+    expect(fixture.nativeElement.querySelector('.vc-msg__quote span')?.textContent).toBe('@Assistente RH posso dividir?');
+  });
+
   it('opens a DM when a mention chip is clicked', async () => {
     const bob = '55555555-5555-5555-5555-555555555555';
     const { fixture, openDirectMessage, loadChannel } = await setup(

@@ -105,8 +105,8 @@ internal static class AiBotEndpoints
             svc.RollbackAsync(workspace, profile.Id, botId, revision, version, HeaderKey(http), hash, token), ct);
     }
 
-    private static Task<IResult> ListInvocableAsync(Guid workspaceId, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock, IOptions<AiBotOptions> options, AiBotCatalogService service, CancellationToken ct) =>
-        RunAsync(workspaceId, http, db, tenant, clock, options, service, (svc, workspace, profile, token) => svc.ListInvocableAsync(workspace, profile.Id, token), ct);
+    private static Task<IResult> ListInvocableAsync(Guid workspaceId, Guid? channelId, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock, IOptions<AiBotOptions> options, AiBotCatalogService service, CancellationToken ct) =>
+        RunAsync(workspaceId, http, db, tenant, clock, options, service, (svc, workspace, profile, token) => svc.ListInvocableAsync(workspace, profile.Id, channelId, token), ct);
 
     private static async Task<IResult> InvokeAsync(Guid workspaceId, Guid botId, JsonElement body, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock, IOptions<AiBotOptions> options, AiBotCatalogService service, CancellationToken ct)
     {

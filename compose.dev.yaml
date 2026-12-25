@@ -71,6 +71,15 @@ services:
       Features__DelegatedAdmin__Enabled: ${Features__DelegatedAdmin__Enabled:-false}
       Integrations__EventSchemas__Enabled: ${Integrations__EventSchemas__Enabled:-false}
 
+  worker:
+    environment:
+      # O bot responde no Worker (B-161). Uma proteção ligada só na API não valeria para ele:
+      # o que o runtime obedece chega aos dois.
+      Features__BotAudit__Enabled: ${Features__BotAudit__Enabled:-false}
+      Features__Dlp__Enabled: ${Features__Dlp__Enabled:-false}
+      Features__PolicyPacks__Enabled: ${Features__PolicyPacks__Enabled:-false}
+      Features__DelegatedAdmin__Enabled: ${Features__DelegatedAdmin__Enabled:-false}
+
   web:
     ports:
       - "${WEB_PORT:-4200}:80"

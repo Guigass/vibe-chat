@@ -21,7 +21,12 @@
       @for (message of messages(); track message.id) {
         <li [class.topic-board__mine]="mine(message)">
           <span class="topic-board__autor">{{ message.authorName }}</span>
-          <p class="topic-board__corpo">{{ message.body }}</p>
+          <vc-markdown-body
+            class="topic-board__corpo"
+            [source]="message.body"
+            [mentionLabels]="channels.mentionLabels()"
+            (mentionClick)="openDirect($event)"
+          />
         </li>
       }
     </ol>

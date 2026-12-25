@@ -1,8 +1,9 @@
 # Bots de IA — catálogo
 
 A flag `Features:AiBots:Enabled` nasce **false**. Com ela desligada, criar,
-publicar e invocar respondem 404 `AiBotsDisabled`. O chat e as mensagens já
-enviadas por um principal `Role.Bot` continuam.
+publicar e invocar respondem 404 `AiBotsDisabled`, e os bots já publicados deixam
+de responder (B-161). O chat e as mensagens já enviadas por um principal `Role.Bot`
+continuam.
 
 ## Publicar e voltar
 

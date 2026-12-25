@@ -1,13 +1,13 @@
-import { BotRunStatus } from '../../core/api/bot-runtime-api.service';
+import { BotRun } from '../../core/api/bot-runtime-api.service';
 import { ui } from '../../core/i18n/strings';
 
-export function botRunStatusText(status: BotRunStatus, error: string | null): string {
-  switch (status) {
+export function botRunStatusText(run: BotRun): string {
+  switch (run.status) {
     case 'queued':
       // A queued run that carries an error is waiting for another attempt, not for a first one.
-      return error ? ui.askBotStatusRetrying : ui.askBotStatusQueued;
+      return run.error ? ui.askBotStatusRetrying : ui.askBotStatusQueued;
     case 'running':
-      return ui.askBotStatusRunning;
+      return run.cancelRequested ? ui.askBotStatusCancelling : ui.askBotStatusRunning;
     case 'waiting_approval':
       return ui.askBotStatusWaiting;
     case 'completed':
@@ -31,20 +31,28 @@ export function botRunErrorText(code: string | null): string {
     case 'BotRuntimeDisabled':
     case 'BotRuntimeNotFound':
       return ui.askBotErrorUnavailable;
+    case 'BotRuntimeTopicRequired':
+      return ui.askBotOpenTopic;
     case 'BotRuntimeProviderUnavailable':
       return ui.askBotErrorProvider;
     case 'BotRuntimePolicyDenied':
       return ui.askBotErrorPolicy;
     case 'BotRuntimeAccessRevoked':
-    case 'BotRuntimeReplyDenied':
       return ui.askBotErrorAccess;
+    case 'BotRuntimeReplyDenied':
+      return ui.askBotErrorReply;
     case 'BotRuntimeApprovalDenied':
+      return ui.askBotErrorApprovalDenied;
     case 'BotRuntimeApprovalExpired':
       return ui.askBotErrorApproval;
-    case 'BotRuntimeLoop':
+    case 'BotRuntimeActionUnconfirmed':
+      return ui.askBotErrorUnconfirmed;
     case 'BotRuntimeBudget':
-    case 'BotRuntimeTimeout':
       return ui.askBotErrorLimit;
+    case 'BotRuntimeDailyBudget':
+      return ui.askBotErrorDailyBudget;
+    case 'BotRuntimeTimeout':
+      return ui.askBotErrorTimeout;
     default:
       return ui.askBotErrorGeneric;
   }

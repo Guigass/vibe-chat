@@ -486,6 +486,9 @@ services:
       Features__AiBots__Enabled: ${Features__AiBots__Enabled:-false}
       Features__BotKnowledge__Enabled: ${Features__BotKnowledge__Enabled:-false}
       Features__Mcp__Enabled: ${Features__Mcp__Enabled:-false}
+      Features__Mcp__TimeoutSeconds: ${Features__Mcp__TimeoutSeconds:-5}
+      Features__Mcp__MaxResultBytes: ${Features__Mcp__MaxResultBytes:-32768}
+      Features__Mcp__MaxCallsPerTool: ${Features__Mcp__MaxCallsPerTool:-1000}
       Features__BotToolWrites__Enabled: ${Features__BotToolWrites__Enabled:-false}
       Features__BotGuardrails__Enabled: ${Features__BotGuardrails__Enabled:-false}
       Features__BotGuardrails__InstanceKill: ${Features__BotGuardrails__InstanceKill:-false}
@@ -493,6 +496,10 @@ services:
       Features__BotRuntime__MaxActiveRunsPerUser: ${Features__BotRuntime__MaxActiveRunsPerUser:-3}
       Features__BotRuntime__MaxActiveRunsPerBot: ${Features__BotRuntime__MaxActiveRunsPerBot:-20}
       Features__BotRuntime__RunTtlMinutes: ${Features__BotRuntime__RunTtlMinutes:-30}
+      Features__BotRuntime__MaxParallelRuns: ${Features__BotRuntime__MaxParallelRuns:-4}
+      Features__BotRuntime__RetentionDays: ${Features__BotRuntime__RetentionDays:-30}
+      # O bot responde no Worker (B-161): sem a chave aqui, um bot com modelo real nunca responde.
+      Ai__OpenRouter__ApiKey: ${OPENROUTER_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

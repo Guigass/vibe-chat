@@ -38,7 +38,7 @@ import { TaskStore } from '../core/services/task.store';
 import { FormStore } from '../core/services/form.store';
 import { KnowledgeStore } from '../core/services/knowledge.store';
 import { SuggestReplyButton } from '../features/ai/suggest-reply-button';
-import { SummarizeButton } from '../features/ai/summarize-button';
+import { SummarizeButton } from '../features/ai/summarize-button'; import { AskBotButton } from '../features/ai/ask-bot-button';
 import { ShellDm } from './shell-dm';
 import { ShellGuestInvite } from './shell-guest-invite';
 import { ShellSearch } from './shell-search';
@@ -85,7 +85,7 @@ import { DlpBadge } from './dlp-badge'; import { BridgeBanner } from './bridge-b
     Timeline, Composer, TopicBoard, DlpBadge, BridgeBanner, FederationBanner, E2eeBanner, HuddleControl,
     ShellContext,
     SummarizeButton,
-    SuggestReplyButton,
+    SuggestReplyButton, AskBotButton,
     ConnectionBanner,
     UpdateBanner,
     PushOptInBanner,

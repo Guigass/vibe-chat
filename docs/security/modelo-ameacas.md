@@ -818,11 +818,19 @@ numa queda; autoridade que sobrevive à saída do canal, ao desligamento do bot 
 à revogação de grant; bot lendo o canal por ter sido mencionado; loop bot↔bot e
 custo descontrolado; run de outro usuário ou tenant lido ou cancelado; prompt
 injection por fonte, contexto ou resultado de tool; falha de provedor derrubando o
-chat. Controles: flag off; run durável com RLS `FORCE`; criação só grava e o Worker
-executa; versão congelada e autoridade relida a cada passo; tentativa gravada antes
-do trabalho e `MaxAttempts`; mensagem final com id e chave fixos; tool só por
-`CallAsync` (grant, schema, política, aprovação, idempotência por passo); contexto
-limitado ao que quem perguntou vê; profundidade, orçamento e concorrência com
-código estável; leitura do run só do autor ou de `ai.audit.read`. Resíduo aceito:
-a detecção de injection segue heurística (B-160) e a retomada após aprovação não
-preserva resultados de tools anteriores à espera. ADR-072.
+chat; proteção ligada só na API, longe do Worker que responde; pergunta ou trecho de
+fonte guardado além do necessário. Controles: flag off; run durável com RLS `FORCE`;
+criação só grava e o Worker executa; versão congelada e autoridade relida a cada
+passada e antes de publicar; tentativa e lease gravados antes do trabalho; mensagem
+final com id e chave fixos; tool só por `CallAsync` (grant, schema, política,
+aprovação por escrita, idempotência por passo); escrita sem confirmação encerra e não
+se repete; contexto limitado ao que quem perguntou vê, até a pergunta e sem nomes;
+texto de fora entra delimitado, e menção escrita pelo modelo vira texto; DLP e policy
+pack em tudo que entra e sai, com guardrails ligados ou não; profundidade,
+concorrência e gasto diário com código estável; leitura do run só do autor ou de
+`ai.audit.read`; citação sem o texto da fonte e run apagado depois de
+`RetentionDays`; teste de arquitetura que exige no Worker toda chave que a API
+recebe. Resíduo aceito: a detecção de injection segue heurística (B-160); o provedor
+de IA recebe a pergunta e o contexto escolhido, pela flag e pela política do
+workspace; uma escrita pode terminar sem confirmação e pedir conferência humana.
+ADR-072.

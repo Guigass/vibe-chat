@@ -23,10 +23,13 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                     BotVersionNumber = table.Column<int>(type: "integer", nullable: false),
                     ActorUserId = table.Column<Guid>(type: "uuid", nullable: false),
                     ChannelId = table.Column<Guid>(type: "uuid", nullable: false),
+                    TopicId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ThreadId = table.Column<Guid>(type: "uuid", nullable: true),
                     Trigger = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                     TriggerMessageId = table.Column<Guid>(type: "uuid", nullable: true),
                     Question = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
                     ContextMessages = table.Column<int>(type: "integer", nullable: false),
+                    ContextUntilSeq = table.Column<long>(type: "bigint", nullable: false),
                     Status = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
                     StopReason = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
                     ErrorCode = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
@@ -42,11 +45,15 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                     ToolsUsed = table.Column<string[]>(type: "text[]", nullable: false),
                     PendingToolJson = table.Column<string>(type: "jsonb", nullable: true),
                     PendingApprovalId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ProgressJson = table.Column<string>(type: "jsonb", nullable: true),
                     Turns = table.Column<int>(type: "integer", nullable: false),
                     ToolCalls = table.Column<int>(type: "integer", nullable: false),
                     PromptTokens = table.Column<int>(type: "integer", nullable: false),
                     CompletionTokens = table.Column<int>(type: "integer", nullable: false),
+                    CostUsd = table.Column<decimal>(type: "numeric(18,8)", precision: 18, scale: 8, nullable: false),
+                    ActiveMs = table.Column<int>(type: "integer", nullable: false),
                     Attempts = table.Column<int>(type: "integer", nullable: false),
+                    ClaimId = table.Column<Guid>(type: "uuid", nullable: true),
                     LeaseUntil = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -63,6 +70,12 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                 schema: "ai",
                 table: "bot_conversation_runs",
                 columns: new[] { "Status", "LeaseUntil" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_bot_conversation_runs_TenantId_BotId_CreatedAt",
+                schema: "ai",
+                table: "bot_conversation_runs",
+                columns: new[] { "TenantId", "BotId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_bot_conversation_runs_TenantId_ResultMessageId",

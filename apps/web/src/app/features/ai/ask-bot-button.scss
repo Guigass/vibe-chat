@@ -1,0 +1,115 @@
+/* No cabecalho do canal este botao e mais um icone: a barra ja vive no limite de
+   uma linha, e um botao com texto a empurrava para duas. */
+.ask {
+  position: relative;
+}
+
+.ask__button {
+  position: relative;
+  display: block;
+}
+
+/* O painel pode estar fechado enquanto o bot pensa. O ponto diz que ha uma
+   pergunta em aberto, ou uma que acabou sem resposta; as palavras vao no nome
+   do botao. */
+.ask__mark {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--vc-radius-full);
+  background: var(--vc-accent);
+  box-shadow: 0 0 0 2px var(--vc-surface);
+  pointer-events: none;
+  animation: vc-pulse-soft 1.6s ease-in-out infinite;
+}
+
+.ask__mark[data-state='failed'] {
+  background: var(--vc-danger);
+  animation: none;
+}
+
+.ask__panel {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: var(--vc-z-dropdown);
+  display: grid;
+  gap: var(--vc-space-3);
+  width: 24rem;
+  max-height: calc(100dvh - 8rem);
+  overflow: auto;
+  padding: var(--vc-space-3) var(--vc-space-4) var(--vc-space-4);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  background: var(--vc-surface-elevated);
+  box-shadow: var(--vc-shadow-soft);
+  color: var(--vc-ink);
+  animation: vc-fade-in-up var(--vc-dur-med) var(--vc-ease-out);
+}
+
+.ask__panel:focus {
+  outline: none;
+}
+
+.ask__head,
+.ask__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ask__actions {
+  justify-content: flex-end;
+}
+
+.ask__form {
+  display: grid;
+  gap: var(--vc-space-3);
+}
+
+.ask__quote,
+.ask__status,
+.ask__note,
+.ask__error {
+  margin: 0;
+  font-size: var(--vc-text-sm);
+  line-height: 1.4;
+}
+
+.ask__quote {
+  max-height: 6rem;
+  overflow: auto;
+  padding-left: var(--vc-space-3);
+  border-left: 2px solid var(--vc-border);
+  color: var(--vc-ink-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.ask__status {
+  font-weight: 600;
+}
+
+.ask__note {
+  color: var(--vc-ink-muted);
+}
+
+.ask__error {
+  color: var(--vc-danger);
+}
+
+/* Na tela estreita o botao fica no meio da barra, e um painel preso a ele saia
+   pela esquerda. Aqui quem o ancora e o cabecalho, que ja e position: relative. */
+@media (max-width: 960px) {
+  .ask {
+    position: static;
+  }
+
+  .ask__panel {
+    top: calc(100% + var(--vc-space-1));
+    right: var(--vc-space-3);
+    width: min(24rem, calc(100% - 2 * var(--vc-space-3)));
+  }
+}

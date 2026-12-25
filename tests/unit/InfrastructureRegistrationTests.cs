@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using VibeChat.Infrastructure;
+using VibeChat.Infrastructure.Ai;
 
 namespace VibeChat.UnitTests;
 
@@ -126,7 +127,18 @@ public sealed class InfrastructureRegistrationTests
             "Scoped:McpServerService:McpServerService",
             "Scoped:BotGuardrailService:BotGuardrailService",
             "Scoped:IBotModelSelector:DefaultBotModelSelector",
+            "Scoped:BotRuntimeAccess:BotRuntimeAccess",
+            "Scoped:BotRuntimeGates:BotRuntimeGates",
+            "Scoped:BotRuntimeSources:BotRuntimeSources",
+            "Scoped:BotRuntimeTools:BotRuntimeTools",
+            "Scoped:BotRuntimeModel:BotRuntimeModel",
+            "Scoped:BotRuntimeMessenger:BotRuntimeMessenger",
+            "Scoped:BotRuntimeTrail:BotRuntimeTrail",
+            "Scoped:BotRunLedger:BotRunLedger",
+            "Scoped:BotRunQueue:BotRunQueue",
+            "Scoped:BotRuntimeRunner:BotRuntimeRunner",
             "Scoped:BotRuntimeService:BotRuntimeService",
+            "Scoped:BotRuntimeIntake:BotRuntimeIntake",
             "Scoped:IBotPolicyEvaluator:factory",
             "Scoped:BotAuditService:BotAuditService");
 
@@ -160,6 +172,27 @@ public sealed class InfrastructureRegistrationTests
                 descriptor.ServiceType.IsGenericType
                 && descriptor.ServiceType.GetGenericArguments()[0].Name == "HealthCheckServiceOptions")
             .Should().Be(4);
+    }
+
+    /// <summary>B-161: bots answer in the worker, which has no hub and none of the API's own services.</summary>
+    [Fact]
+    public async Task The_worker_can_build_everything_a_bot_run_needs()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Database"] = "Host=nobody.invalid;Database=none" })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration).AddLogging();
+        services.AddVibeChatInfrastructure(configuration, useSignalRPublisher: false);
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        await using var scope = provider.CreateAsyncScope();
+
+        foreach (var needed in new[] { typeof(BotRunQueue), typeof(BotRuntimeRunner), typeof(BotRuntimeIntake), typeof(BotRuntimeService) })
+        {
+            scope.ServiceProvider.GetRequiredService(needed).Should().BeOfType(needed);
+        }
+
+        ActivatorUtilities.CreateInstance<BotRuntimeDispatcher>(provider).Should().NotBeNull();
     }
 
     private static IReadOnlyList<string> Describe(bool useSignalRPublisher)

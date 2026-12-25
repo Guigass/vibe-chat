@@ -35,9 +35,11 @@ internal static class BotRuntimeEndpoints
             return Problem(400, BotRuntimeErrors.IdempotencyRequired);
         }
 
+        // A mention or a direct message becomes a run on its own, from the message; asking for one here would answer it twice.
         if (body.ValueKind != JsonValueKind.Object
             || GuidOf(body, "workspaceId") is not Guid workspaceId
-            || GuidOf(body, "channelId") is not Guid channelId)
+            || GuidOf(body, "channelId") is not Guid channelId
+            || (Text(body, "trigger") ?? BotRuntimeTriggers.Ask) != BotRuntimeTriggers.Ask)
         {
             return Problem(400, BotRuntimeErrors.Invalid);
         }
@@ -46,23 +48,25 @@ internal static class BotRuntimeEndpoints
             channelId,
             Text(body, "question"),
             Number(body, "contextMessages") ?? 0,
-            Text(body, "trigger"),
-            GuidOf(body, "triggerMessageId"));
+            BotRuntimeTriggers.Ask,
+            GuidOf(body, "triggerMessageId"),
+            GuidOf(body, "topicId"),
+            GuidOf(body, "threadId"));
         return await RunAsync(workspaceId, http, db, tenant, clock, options,
-            (workspace, actor, _) => service.CreateAsync(workspace, actor, botId, request, key, ct), service, ct);
+            (workspace, actor, _) => service.CreateAsync(workspace, actor, botId, request, key, ct), ct);
     }
 
     private static Task<IResult> GetAsync(
         Guid botId, Guid runId, Guid workspaceId, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock,
         IOptions<BotRuntimeOptions> options, BotRuntimeService service, CancellationToken ct) =>
         RunAsync(workspaceId, http, db, tenant, clock, options,
-            (workspace, actor, canAudit) => service.GetAsync(workspace, actor, botId, runId, canAudit, ct), service, ct);
+            (workspace, actor, canAudit) => service.GetAsync(workspace, actor, botId, runId, canAudit, ct), ct);
 
     private static Task<IResult> CancelAsync(
         Guid botId, Guid runId, Guid workspaceId, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock,
         IOptions<BotRuntimeOptions> options, BotRuntimeService service, CancellationToken ct) =>
         RunAsync(workspaceId, http, db, tenant, clock, options,
-            (workspace, actor, _) => service.CancelAsync(workspace, actor, botId, runId, ct), service, ct);
+            (workspace, actor, _) => service.CancelAsync(workspace, actor, botId, runId, ct), ct);
 
     private static async Task<IResult> RunAsync(
         Guid workspaceId,
@@ -72,7 +76,6 @@ internal static class BotRuntimeEndpoints
         IClock clock,
         IOptions<BotRuntimeOptions> options,
         Func<VibeChat.Tenancy.Workspace, UserId, bool, Task<BotRuntimeResult>> command,
-        BotRuntimeService _,
         CancellationToken ct)
     {
         if (!options.Value.Enabled)

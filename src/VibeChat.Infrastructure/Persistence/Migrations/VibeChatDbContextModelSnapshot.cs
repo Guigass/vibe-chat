@@ -657,6 +657,9 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("ActiveMs")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ActorUserId")
                         .HasColumnType("uuid");
 
@@ -682,6 +685,9 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<Guid?>("ClaimId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -691,8 +697,15 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                     b.Property<int>("ContextMessages")
                         .HasColumnType("integer");
 
+                    b.Property<long>("ContextUntilSeq")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("CorrelationId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -719,6 +732,9 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("PendingToolJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("ProgressJson")
                         .HasColumnType("jsonb");
 
                     b.Property<int>("PromptTokens")
@@ -752,12 +768,18 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ThreadId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("ToolCalls")
                         .HasColumnType("integer");
 
                     b.PrimitiveCollection<string[]>("ToolsUsed")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.Property<Guid?>("TopicId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Trigger")
                         .IsRequired()
@@ -781,6 +803,8 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status", "LeaseUntil");
 
                     b.HasIndex("TenantId", "ResultMessageId");
+
+                    b.HasIndex("TenantId", "BotId", "CreatedAt");
 
                     b.HasIndex("TenantId", "WorkspaceId", "IdempotencyKey")
                         .IsUnique();

@@ -35,8 +35,8 @@ hot path de `SendMessage`.
 ## Contratos
 
 Endpoints `POST /api/v1/bots/{botId}/runs`, `GET .../runs/{id}`,
-`POST .../cancel`; integração com message/mention pode criar o run após commit
-por outbox. Hub events de progresso são efêmeros; conclusão produz mensagem
+`POST .../cancel`; menção e mensagem direta criam o run após o commit, pelo
+outbox. Progresso é o estado do `GET`, sem evento de hub; conclusão produz mensagem
 durável no pipeline canônico. Idempotency key deriva de invocation + bot version.
 
 State machine usa entidades B-159. Erros públicos são estáveis e não revelam
@@ -79,19 +79,29 @@ mensagem final somente após conclusão.
 
 ## Entrega (ADR-072)
 
-Aceite coberto por `tests/unit/BotRuntimeTests.cs`,
-`tests/integration/BotRuntimeIntegrationTests.cs` e
-`tests/security/BotRuntimeSecurityTests.cs`. Flag `Features:BotRuntime:Enabled`
-off, na API e no Worker.
+Flag `Features:BotRuntime:Enabled` off, na API e no Worker. Onde está cada prova,
+em `tests/`:
 
-- O pedido (`POST /api/v1/bots/{botId}/runs`) só grava e responde 202; o Worker
-  executa. A pergunta por DM, menção e "Perguntar ao bot" usam o mesmo endpoint
-  (`trigger`); nada responde sozinho a mensagem de canal.
-- Progresso é o estado canônico do `GET`; não há evento efêmero de hub. A tela
-  consulta de novo ao reconectar.
-- O Oráculo reaproveita `BotKnowledgeService.RetrieveAsync`, que já só devolve
-  fontes com grant ativo e legíveis (B-157); o runtime só cita o que ele devolve e
-  passa cada fonte pelo gate `context` quando há guardrails. A recusa de fonte sem
-  grant é coberta pelos testes de B-157.
-- A retomada depois de uma aprovação reconstrói o prompt: resultados de tools
-  anteriores ao ponto de espera não são guardados.
+| Aceite | Testes |
+|--------|--------|
+| DM, menção e painel; uma resposta só; contexto autorizado | `integration/BotRuntimeConversationTests.cs`, `integration/BotRuntimeIntegrationTests.cs` |
+| Citações, fonte revogada, flags de fontes e MCP | `integration/BotRuntimeSourceTests.cs` |
+| Tools, aprovação, escrita sem confirmação | `integration/BotRuntimeToolTests.cs` |
+| Custo, orçamento diário, modelo escolhido, trilha | `integration/BotRuntimeCostTests.cs` |
+| Outro tenant, outra pessoa, RLS, flags | `security/BotRuntimeSecurityTests.cs` |
+| Estados, limites, prompt, textos do bot | `unit/BotRuntimeTests.cs`, `unit/BotPromptTests.cs`, `unit/BotMessageCopyTests.cs` |
+| Painel no computador, tablet e celular | `apps/web`: `ask-bot-button.spec.ts`, `bot-run.store.spec.ts` |
+
+- O painel chama `POST /api/v1/bots/{botId}/runs`. Menção e mensagem direta não
+  chamam a API: viram run depois do commit, pelo outbox. Nenhuma outra mensagem de
+  canal faz o bot falar.
+- O botão "Perguntar ao bot" só aparece quando o servidor diz que algum bot pode
+  responder naquela conversa. Não há flag no frontend.
+- Fechar o painel não cancela: o acompanhamento segue no botão. Recarregar a página
+  o perde; a resposta sai na conversa do mesmo jeito.
+- O bot lê só as fontes da versão publicada que continuam concedidas e cita só as
+  que a resposta usou.
+- A resposta se lê igual em canal, conversa direta, thread e tópico: formatação,
+  nome de quem perguntou e quebra de linha. O trecho citado mostra nomes, não ids.
+- Resultados de tools e a resposta já paga ficam no run enquanto ele está ativo: uma
+  aprovação ou uma queda não faz pagar nem agir de novo.

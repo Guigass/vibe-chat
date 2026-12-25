@@ -15,6 +15,7 @@ const ler = (p: string) => readFileSync(join(raiz, 'apps/web/src/app', p), 'utf8
    entrada e os Salvos. Quem nao e modal nao prende o foco: prender o Tab num
    painel que nao tapa nada seria pior que nao o prender. */
 const DIALOGOS = [
+  'features/ai/ask-bot-button.ts',
   'features/chat/command-palette/command-palette.ts',
   'features/chat/commitment-dialog/commitment-dialog.ts',
   'features/chat/forward-dialog/forward-dialog.ts',
@@ -67,8 +68,8 @@ describe('o contrato de um dialogo', () => {
  * tela (35%, 40%, 45%, 55%), em que camada ficar (overlay, modal, skip) e
  * quanto respirar. O componente vc-modal, que existia para evitar isso,
  * estava sem estilo nenhum e so a pagina de design system o usava. */
-/* Nem todo item da lista acima e um modal: o huddle, a busca semantica e o
- * seletor de emoji sao popovers presos a um botao, e e certo que tenham
+/* Nem todo item da lista acima e um modal: a pergunta a um bot, o huddle, a busca
+ * semantica e o seletor de emoji sao popovers presos a um botao, e e certo que tenham
  * camada e sombra mais leves. O que separa os dois e escurecer a tela, e e
  * por isso que o filtro abaixo pergunta pelo escurecimento. */
 const MODAIS = DIALOGOS.filter((d) => ler(d).includes('var(--vc-scrim'));

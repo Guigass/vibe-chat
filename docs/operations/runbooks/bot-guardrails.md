@@ -5,8 +5,9 @@
 
 ## Ligar
 
-1. Ligue a flag. Sem política publicada, toda chamada de tool é negada
-   (`NoPolicy`).
+1. Ligue a flag. Sem política publicada, toda chamada de tool é negada e
+   nenhum bot responde (`NoPolicy`): publique a política antes de ligar em
+   produção.
 2. Em **Guardrails de bots**, preencha as listas, simule e publique. Um bot sem
    política própria usa a padrão do workspace: a tela mostra a versão herdada e
    abre o rascunho com ela.
@@ -37,7 +38,7 @@ política diferentes.
   `{ "kind": "server" | "tool", "serverId": "…", "toolName": "…", "active": true }`.
 - Instância: `Features__BotGuardrails__InstanceKill=true`. Tenant:
   `Features__BotGuardrails__KilledTenantIds__0=<tenantId>`. Os dois exigem
-  restart da API.
+  restart da API e do Worker, que é quem responde pelos bots (B-161).
 
 ## Investigar
 

@@ -156,8 +156,9 @@ public sealed class BotAuditService(
         return Ok(new { items, nextCursor = json.TryGetProperty("nextCursor", out var next) && next.ValueKind == JsonValueKind.String ? next.GetString() : null });
     }
 
+    /// <param name="capped">Whether the workspace ceiling applies. It bounds what is sent in; what the bots do is always recorded.</param>
     public Task<BotAuditCommandResult> RecordAsync(
-        Workspace workspace, UserId actor, JsonElement body, string key, string hash, CancellationToken ct) =>
+        Workspace workspace, UserId actor, JsonElement body, string key, string hash, bool capped, CancellationToken ct) =>
         MutateAsync(workspace, $"run:{key}", hash, async () =>
         {
             if (body.GetRawText().Length > 32_768)
@@ -170,8 +171,7 @@ public sealed class BotAuditService(
                 return Fail(400, error ?? BotAuditErrors.Invalid);
             }
 
-            var count = await db.BotRuns.CountAsync(x => x.WorkspaceId == workspace.Id, ct);
-            if (count >= options.Value.MaxRunsPerWorkspace)
+            if (capped && await db.BotRuns.CountAsync(x => x.WorkspaceId == workspace.Id, ct) >= options.Value.MaxRunsPerWorkspace)
             {
                 return Fail(409, BotAuditErrors.QuotaExceeded);
             }
