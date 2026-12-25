@@ -100,12 +100,15 @@ Regras do registro:
   1. a mensagem em envio entra no fim da lista, onde vai ficar, e a que falhou
      continua onde estava (`compareMessagesBySeq`);
   2. a lista vai para o fim no mesmo quadro em que cresce, e não no seguinte
-     (`TimelineStickyBottomPin`, `TimelineScrollAnchorController`);
+     (`TimelineStickyBottomPin`, `TimelineScrollAnchorController`). Numa conversa
+     com não lidas, ela solta o fim antes de ir ao divisor "Novas mensagens":
+     passar por ele o tiraria da tela;
   3. o que acabou de chegar é decidido mensagem a mensagem, e não pela última
      linha (`TimelineArrivals`).
 
   Coberto por testes unitários e pelo E2E `timeline-send.spec.ts`, que retém o
   envio e atrasa a exclusão do rascunho. Sem qualquer uma das partes, ele falha.
+  O divisor é coberto pelo `timeline-anchor.spec.ts`.
 - Severidade: **Média**. Quem envia não vê a própria mensagem durante o envio e,
   às vezes, nem depois. Não é **Alta**: nada se perde, e descer a lista mostra a
   mensagem. Não é **Baixa**: acontecia em todo envio num canal com rolagem.

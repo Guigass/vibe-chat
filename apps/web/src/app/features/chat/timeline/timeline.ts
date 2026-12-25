@@ -564,6 +564,9 @@ export class Timeline {
     this.ensureFrozenUnreadDivider(this.messages.forActiveChannel());
     const divider = el.querySelector<HTMLElement>('.timeline__unread');
     if (divider) {
+      // The pin would reach the end first, in this same frame, and going past the
+      // divider takes it off the screen.
+      this.stickyBottomPin.setPinned(false);
       this.anchorTimeline(
         el,
         {

@@ -8,6 +8,12 @@ import {
   clickMessageMenuItem,
   openMessageMoreMenu,
 } from "../helpers/message-actions";
+import {
+  createChannel,
+  createLongChannel,
+  post,
+  TALL,
+} from "../helpers/own-channel";
 import { sendButtonName } from "../helpers/ui-copy";
 
 async function removeGeneratedPins(page: Page): Promise<void> {
@@ -90,6 +96,48 @@ test.describe(`stable timeline anchoring (${AUTH_MODE})`, () => {
       .toBeLessThan(5);
 
     await session.context.close();
+  });
+
+  test("coming back to a conversation with unread messages stops at the divider", async ({
+    browser,
+    request,
+  }) => {
+    test.skip(AUTH_MODE === "demo", "Own channels need the API (devauth|oidc)");
+    const channel = await createLongChannel(request, "bob");
+    const smaller = await createChannel(request, "bob", ["curta"]);
+    const { context, page } = await openUserSession(browser, "bob");
+    const open = async (name: string, lastMessage: string) => {
+      await page.locator(".vc-channel__name", { hasText: name }).click();
+      await expect(
+        page.locator("article[data-message-id]").last(),
+      ).toContainText(lastMessage);
+    };
+
+    // Back from a smaller conversation, with this one already loaded: the list
+    // grows in place, and following its end would go past the divider (BUG-036).
+    await open(channel.name, "antiga-5");
+    // Reading is saved a second later, and the count comes back from the server:
+    // a message landing in between would count twice.
+    const read = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().includes(`${smaller.id}/read-cursor`),
+    );
+    await open(smaller.name, "curta");
+    await read;
+    for (let i = 1; i <= 4; i++) {
+      await post(request, "alice", channel.id, `nova-${i} ${TALL}`);
+    }
+    await expect(
+      page.locator(".vc-channel", { hasText: channel.name }).locator("vc-badge"),
+    ).toHaveText("4");
+    await open(channel.name, "nova-4");
+
+    // The count comes up when the list gets to the divider.
+    await expect(page.getByTestId("timeline-jump")).toHaveText(/· 4\s*$/);
+    await expect(page.getByTestId("timeline-unread")).toBeInViewport();
+
+    await context.close();
   });
 
   test("jumping to a pin centers the rendered target and leaves scrolling usable", async ({
