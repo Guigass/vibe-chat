@@ -6,6 +6,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using VibeChat.BuildingBlocks;
@@ -187,6 +188,17 @@ public sealed class OutboxUnfinishedAttemptTests(VibeChatApiFactory factory) : I
             (await admin.GetFromJsonAsync<JsonNode>("/api/v1/admin/dashboard"))!["processingFailures"]!.GetValue<int>();
     }
 
+    // Every process looks for rows more than once a second, all day long.
+    [Fact]
+    public async Task Empty_queue_writes_nothing_to_the_log()
+    {
+        var log = new ConcurrentQueue<string>();
+
+        await StartProcess(onLog: log.Enqueue).ProcessBatchAsync(CancellationToken.None);
+
+        log.Should().BeEmpty();
+    }
+
     /// <summary>One cycle of a process that has just started. False when it gets to the end of it.</summary>
     private async Task<bool> DiesAsync(Guid killer)
     {
@@ -225,7 +237,8 @@ public sealed class OutboxUnfinishedAttemptTests(VibeChatApiFactory factory) : I
     /// <summary>A process of its own: it shares the database with the others, and nothing else.</summary>
     private OutboxProcessor StartProcess(
         Func<Guid, VibeChatDbContext, Task>? onTelling = null,
-        Func<Task>? onCommit = null) =>
+        Func<Task>? onCommit = null,
+        Action<string>? onLog = null) =>
         new(
             new ProcessScopes(
                 factory.Services.GetRequiredService<IServiceScopeFactory>(),
@@ -234,7 +247,8 @@ public sealed class OutboxUnfinishedAttemptTests(VibeChatApiFactory factory) : I
                     _told.Enqueue(row);
                     await (onTelling?.Invoke(row, db) ?? Task.CompletedTask);
                 },
-                onCommit ?? (() => Task.CompletedTask)),
+                onCommit ?? (() => Task.CompletedTask),
+                onLog ?? (_ => { })),
             NullLogger<OutboxProcessor>.Instance);
 
     private int TimesTold(Guid row) => _told.Count(x => x == row);
@@ -264,13 +278,17 @@ public sealed class OutboxUnfinishedAttemptTests(VibeChatApiFactory factory) : I
         return await db.OutboxMessages.IgnoreQueryFilters().SingleAsync(x => x.Id == id);
     }
 
-    /// <summary>The services of the collection host, except for who hears the events and what a commit waits for.</summary>
+    /// <summary>
+    /// The services of the collection host, except for who hears the events, what a commit waits for
+    /// and who reads what EF writes to the log.
+    /// </summary>
     private sealed class ProcessScopes(
         IServiceScopeFactory services,
         Func<Guid, VibeChatDbContext, Task> onTelling,
-        Func<Task> onCommit) : IServiceScopeFactory
+        Func<Task> onCommit,
+        Action<string> onLog) : IServiceScopeFactory
     {
-        public IServiceScope CreateScope() => new Scope(services.CreateScope(), onTelling, onCommit);
+        public IServiceScope CreateScope() => new Scope(services.CreateScope(), onTelling, onCommit, onLog);
 
         private sealed class Scope : IServiceScope, IServiceProvider, IChatPublisher
         {
@@ -278,7 +296,11 @@ public sealed class OutboxUnfinishedAttemptTests(VibeChatApiFactory factory) : I
             private readonly VibeChatDbContext _db;
             private readonly Func<Guid, VibeChatDbContext, Task> _onTelling;
 
-            public Scope(IServiceScope scope, Func<Guid, VibeChatDbContext, Task> onTelling, Func<Task> onCommit)
+            public Scope(
+                IServiceScope scope,
+                Func<Guid, VibeChatDbContext, Task> onTelling,
+                Func<Task> onCommit,
+                Action<string> onLog)
             {
                 _scope = scope;
                 _onTelling = onTelling;
@@ -286,6 +308,7 @@ public sealed class OutboxUnfinishedAttemptTests(VibeChatApiFactory factory) : I
                     new DbContextOptionsBuilder<VibeChatDbContext>(
                             scope.ServiceProvider.GetRequiredService<DbContextOptions<VibeChatDbContext>>())
                         .AddInterceptors(new CommitWatch(onCommit))
+                        .LogTo(onLog, LogLevel.Information)
                         .Options,
                     scope.ServiceProvider.GetRequiredService<ITenantContext>());
             }

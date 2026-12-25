@@ -717,25 +717,62 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         List<Guid> tried,
         CancellationToken cancellationToken)
     {
-        // Sem o teto de tentativas, uma linha que falha sempre nunca sai da pagina: o
-        // lote vem ordenado pela mais antiga, e vinte dessas bastam para calar a fila
-        // toda enquanto o processo viver. Com ele, a linha tenta, desiste e deixa passar
-        // quem vem atras -- fica pendente com o erro registado, a espera de quem a venha
-        // ler.
-        var pending = await dbContext.Database
-            .SqlQuery<PendingRow>($"""
+        var pending = new List<PendingRow>(limit);
+        var connection = dbContext.Database.GetDbConnection();
+        // EF writes each of its commands to the log, and this one runs all day on an empty queue.
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = dbContext.Database.CurrentTransaction?.GetDbTransaction();
+            command.CommandText =
+                """
                 SELECT "Id", "TenantId", "Type", "Attempts", "Error"
                 FROM building_blocks.outbox_messages
                 WHERE "ProcessedAt" IS NULL
-                  AND "Attempts" < {MaxAttempts}
-                  AND ("Type" = ANY ({FileJobTypes})) = {fileJobs}
-                  AND "Id" <> ALL ({tried})
+                  AND "Attempts" < @maxAttempts
+                  AND ("Type" = ANY (@fileJobTypes)) = @fileJobs
+                  AND "Id" <> ALL (@tried)
                 ORDER BY "OccurredAt"
-                LIMIT {limit}
+                LIMIT @limit
                 FOR UPDATE SKIP LOCKED
-                """)
-            .ToArrayAsync(cancellationToken);
-        if (pending.Length == 0)
+                """;
+            // Sem este teto, uma linha que falha sempre nunca sai da pagina: o
+            // lote vem ordenado pela mais antiga, e vinte dessas bastam para
+            // calar a fila toda enquanto o processo viver. Com ele, a linha
+            // tenta, desiste e deixa passar quem vem atras -- fica pendente com
+            // o erro registado, a espera de quem a venha ler.
+            var limite = command.CreateParameter();
+            limite.ParameterName = "maxAttempts";
+            limite.Value = MaxAttempts;
+            command.Parameters.Add(limite);
+            var types = command.CreateParameter();
+            types.ParameterName = "fileJobTypes";
+            types.Value = FileJobTypes;
+            command.Parameters.Add(types);
+            var kind = command.CreateParameter();
+            kind.ParameterName = "fileJobs";
+            kind.Value = fileJobs;
+            command.Parameters.Add(kind);
+            var skip = command.CreateParameter();
+            skip.ParameterName = "tried";
+            skip.Value = tried.ToArray();
+            command.Parameters.Add(skip);
+            var size = command.CreateParameter();
+            size.ParameterName = "limit";
+            size.Value = limit;
+            command.Parameters.Add(size);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                pending.Add(new PendingRow(
+                    reader.GetGuid(0),
+                    reader.GetGuid(1),
+                    reader.GetString(2),
+                    reader.GetInt32(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4)));
+            }
+        }
+
+        if (pending.Count == 0)
         {
             return [];
         }
