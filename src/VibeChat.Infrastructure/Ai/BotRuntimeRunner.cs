@@ -32,6 +32,7 @@ public sealed class BotRuntimeRunner(
     private static readonly TimeSpan ModelMargin = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan BusyDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan CrowdedDelay = TimeSpan.FromMinutes(1);
 
     public async Task AdvanceAsync(BotRunRef item, CancellationToken ct)
     {
@@ -55,9 +56,9 @@ public sealed class BotRuntimeRunner(
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // The worker is stopping; the run did nothing wrong.
+            ct = CancellationToken.None;
             await ledger.ResetAsync();
-            await LeaveAsync(run, Verdict.Later(TimeSpan.Zero), CancellationToken.None);
-            return;
+            await LeaveAsync(run, Verdict.Later(TimeSpan.Zero), ct);
         }
         catch (Exception ex)
         {
@@ -98,6 +99,28 @@ public sealed class BotRuntimeRunner(
     /// <summary>Null means the answer is already published.</summary>
     private async Task<Verdict?> WorkAsync(BotConversationRun run, CancellationToken ct)
     {
+        while (BotRunProgress.Parse(run.ProgressJson).Answer is null)
+        {
+            if (await StepAsync(run, ct) is { } stop)
+            {
+                return stop;
+            }
+
+            if (run.CancelRequested)
+            {
+                return Verdict.Cancel();
+            }
+        }
+
+        return await PublishAsync(run, ct);
+    }
+
+    /// <summary>
+    /// One turn with the model or one tool call. A step can take minutes, so each one reads again who takes part, what the
+    /// policy allows and which tools and sources are still granted: a switch turned off stops the next step, not the next question.
+    /// </summary>
+    private async Task<Verdict?> StepAsync(BotConversationRun run, CancellationToken ct)
+    {
         await ledger.EnterAsync(run.TenantId, ct);
         var (cast, stop) = await CastAsync(run, ct);
         if (cast is null)
@@ -105,16 +128,26 @@ public sealed class BotRuntimeRunner(
             return stop;
         }
 
-        if (BotRunProgress.Parse(run.ProgressJson).Answer is null && await ThinkAsync(run, cast, ct) is { } unanswered)
+        if (await model.OpenAsync(run, cast.Version, cast.Binding, ct) is not { } session)
         {
-            return unanswered;
+            return Verdict.Fail(BotRuntimeErrors.ProviderUnavailable);
         }
 
-        return await PublishAsync(run, ct);
+        var question = MentionTokens.FormatPlainText(run.Question);
+        var admitted = await AdmitAsync(run, cast, session, question, cast.Binding.ModelId, ct);
+        if (admitted.Verdict is not null)
+        {
+            return admitted.Verdict;
+        }
+
+        var limits = BotRunLimits.Of(cast.Version, cast.Binding.TimeoutMs, admitted.Limits);
+        var catalog = await tools.CatalogAsync(run, cast.Version, cast.Binding.DataClass, ct);
+        var work = new Work(run, cast, session, limits, catalog, question, BotRunProgress.Parse(run.ProgressJson));
+        return run.PendingToolJson is null ? await AskAsync(work, ct) : await UseToolAsync(work, ct);
     }
 
     /// <summary>
-    /// Who takes part and where. Read again on every pass and right before the answer goes out: a disabled bot, a person who
+    /// Who takes part and where. Read again before every step and right before anything is said: a disabled bot, a person who
     /// left the channel or a question that was deleted ends the run.
     /// </summary>
     private async Task<(Cast? Cast, Verdict? Stop)> CastAsync(BotConversationRun run, CancellationToken ct)
@@ -148,43 +181,6 @@ public sealed class BotRuntimeRunner(
         return (new Cast(workspace, bot, version, binding, place), null);
     }
 
-    /// <summary>Turns with the model and the tools until there is an answer. Null means there is one, already saved.</summary>
-    private async Task<Verdict?> ThinkAsync(BotConversationRun run, Cast cast, CancellationToken ct)
-    {
-        if (await model.OpenAsync(run, cast.Version, cast.Binding, ct) is not { } session)
-        {
-            return Verdict.Fail(BotRuntimeErrors.ProviderUnavailable);
-        }
-
-        var question = MentionTokens.FormatPlainText(run.Question);
-        var admitted = await AdmitAsync(run, cast, session, question, cast.Binding.ModelId, ct);
-        if (admitted.Verdict is not null)
-        {
-            return admitted.Verdict;
-        }
-
-        var limits = BotRunLimits.Of(cast.Version, cast.Binding.TimeoutMs, admitted.Limits);
-        var catalog = await tools.CatalogAsync(run, cast.Version, cast.Binding.DataClass, ct);
-        var work = new Work(run, cast, session, limits, catalog, question) { Progress = BotRunProgress.Parse(run.ProgressJson) };
-        while (work.Progress.Answer is null)
-        {
-            var stop = run.PendingToolJson is null ? await AskAsync(work, ct) : await UseToolAsync(work, ct);
-            if (stop is not null)
-            {
-                return stop;
-            }
-
-            if (run.CancelRequested)
-            {
-                return Verdict.Cancel();
-            }
-
-            await ledger.EnterAsync(run.TenantId, ct);
-        }
-
-        return null;
-    }
-
     /// <summary>The workspace policy sees the question, who would answer it and what the bot already used.</summary>
     private async Task<(Verdict? Verdict, BotPolicyLimits? Limits)> AdmitAsync(
         BotConversationRun run, Cast cast, BotModelSession session, string question, string? modelId, CancellationToken ct)
@@ -195,7 +191,7 @@ public sealed class BotRuntimeRunner(
             ToolCalls: run.ToolCalls,
             Depth: run.Depth,
             DurationMs: run.ActiveMs,
-            ConcurrentRuns: gates.PolicyEnabled ? await EarlierRunsAsync(run, ct) + 1 : 0,
+            ConcurrentRuns: 1,
             SpentUsd: gates.PolicyEnabled && session.Paid ? await model.SpentAsync(run, ct) : 0m);
         var decision = await gates.EvaluateAsync(
             cast.Workspace,
@@ -204,24 +200,38 @@ public sealed class BotRuntimeRunner(
                 BotGates.Input, run.BotId, Provider: cast.Binding.Provider, Model: modelId, DataClass: cast.Binding.DataClass,
                 Text: question, ChannelId: run.ChannelId.Value, Usage: usage),
             ct);
-        return BotRuntimeGates.Passes(decision)
-            ? (null, decision.Limits)
-            : (decision.ReasonCode switch
+        if (!BotRuntimeGates.Passes(decision))
+        {
+            return (decision.ReasonCode switch
             {
-                // Its turn has not come yet: it waits in the queue instead of failing.
-                BotGuardrailReasons.ConcurrencyLimit => Verdict.Later(BusyDelay),
+                // One run alone is within the limit, so the others are runs an external system reported and did not close. With a
+                // limit of zero there is nothing to wait for.
+                BotGuardrailReasons.ConcurrencyLimit when decision.Limits is not { MaxConcurrentRuns: < 1 } => Verdict.Later(CrowdedDelay),
                 BotGuardrailReasons.BudgetExceeded => Verdict.Fail(BotRuntimeErrors.DailyBudget),
+                BotGuardrailReasons.DurationLimit => Verdict.Fail(BotRuntimeErrors.Timeout),
+                BotGuardrailReasons.PromptTokenLimit or BotGuardrailReasons.TurnLimit or BotGuardrailReasons.ToolCallLimit
+                    => Verdict.Fail(BotRuntimeErrors.Budget),
                 _ => Verdict.Fail(BotRuntimeErrors.PolicyDenied)
             }, null);
+        }
+
+        // Its turn has not come yet: it waits in the queue. That is not a refusal, so it is not left to the evaluator, which
+        // would write one in the audit log every time.
+        return decision.Limits is { } limits && await EarlierRunsAsync(run, ct) >= limits.MaxConcurrentRuns
+            ? (Verdict.Later(BusyDelay), null)
+            : (null, decision.Limits);
     }
 
-    /// <summary>Runs of this bot already at work when this one arrived. Counting only the earlier ones lets the first always pass.</summary>
+    /// <summary>
+    /// Runs of this bot already at work when this one was taken. Counting only the earlier ones lets the first always pass, and
+    /// a run that comes back from a long wait does not go ahead of one that is already working.
+    /// </summary>
     private Task<int> EarlierRunsAsync(BotConversationRun run, CancellationToken ct)
     {
         var now = clock.UtcNow;
         return db.BotConversationRuns.AsNoTracking().CountAsync(
             x => x.BotId == run.BotId && x.Id != run.Id && x.Status == BotRunStates.Running && x.LeaseUntil > now
-                && x.CreatedAt < run.CreatedAt,
+                && (x.ClaimedAt < run.ClaimedAt || (x.ClaimedAt == run.ClaimedAt && x.Id.CompareTo(run.Id) < 0)),
             ct);
     }
 
@@ -239,10 +249,8 @@ public sealed class BotRuntimeRunner(
             return Verdict.Fail(BotRuntimeErrors.Timeout);
         }
 
-        work.Material ??= await GatherAsync(work, ct);
         var offered = limits.MayUseTools(run.Turns, run.ToolCalls) ? work.Catalog : [];
-        var input = work.Material with { Tools = offered.Select(x => x.Spec).ToArray(), Exchanges = work.Progress.Exchanges };
-        if (BotPrompts.Fit(input, limits.MaxInputTokens) is not { } prompt)
+        if (BotPrompts.Fit(await GatherAsync(work, offered, ct), limits.MaxInputTokens) is not { } prompt)
         {
             return Verdict.Fail(BotRuntimeErrors.Budget);
         }
@@ -274,9 +282,9 @@ public sealed class BotRuntimeRunner(
                 model.Account(run, session, response);
             }
 
-            if (response is { Failed: false } && !string.IsNullOrWhiteSpace(response.Text))
+            if (response is { Failed: false } && BotRuntimePolicies.Storable(response.Text) is var text && !string.IsNullOrWhiteSpace(text))
             {
-                return await TakeAsync(work, response.Text, offered.Count > 0, prompt.Input.Sources, ct);
+                return await TakeAsync(work, text, offered.Count > 0, prompt.Input.Sources, ct);
             }
         }
 
@@ -289,22 +297,27 @@ public sealed class BotRuntimeRunner(
         var run = work.Run;
         run.Turns++;
         Progressed(run);
-        var request = work.Catalog.Count > 0 ? BotPrompts.ParseToolRequest(text) : null;
-        if (request is not null && !toolsOffered)
+
+        // A run that knew tools may still ask for one after losing them all. Whatever it asks, a call is never an answer to read.
+        var knowsTools = work.Catalog.Count > 0 || work.Progress.Exchanges.Count > 0;
+        var request = knowsTools ? BotPrompts.ParseToolRequest(text) : null;
+        if (request is null && !(knowsTools && BotPrompts.IsBrokenToolRequest(text)))
         {
-            // Asking for a tool with no turn left to use it: that text is not an answer for anyone to read.
+            run.ProgressJson = (work.Progress with { Answer = text }).ToJson();
+            run.CitationsJson = JsonSerializer.Serialize(BotPrompts.CitedIn(text, shown), BotRuntimePolicies.JsonOptions);
+        }
+        else if (work.Catalog.Count > 0 && !toolsOffered)
+        {
+            // No turn, or no call, left to use it.
             return Verdict.Fail(BotRuntimeErrors.Budget);
         }
-
-        if (request is not null)
+        else if (request is null)
         {
-            run.PendingToolJson = JsonSerializer.Serialize(request, BotRuntimePolicies.JsonOptions);
+            run.ProgressJson = (work.Progress with { Exchanges = [.. work.Progress.Exchanges, BotExchange.Unreadable] }).ToJson();
         }
         else
         {
-            work.Progress = work.Progress with { Answer = text };
-            run.ProgressJson = work.Progress.ToJson();
-            run.CitationsJson = JsonSerializer.Serialize(BotPrompts.CitedIn(text, shown), BotRuntimePolicies.JsonOptions);
+            run.PendingToolJson = JsonSerializer.Serialize(request, BotRuntimePolicies.JsonOptions);
         }
 
         await ledger.SaveAsync(run, TimeSpan.Zero, ct);
@@ -312,7 +325,7 @@ public sealed class BotRuntimeRunner(
     }
 
     /// <summary>Everything the model may read, screened piece by piece: what the policy or DLP refuses is left out, not summarised.</summary>
-    private async Task<BotPromptInput> GatherAsync(Work work, CancellationToken ct)
+    private async Task<BotPromptInput> GatherAsync(Work work, IReadOnlyList<BotGrantedTool> offered, CancellationToken ct)
     {
         var (run, cast) = (work.Run, work.Cast);
         var found = await sources.RetrieveAsync(cast.Workspace, run, cast.Version, ct);
@@ -346,7 +359,8 @@ public sealed class BotRuntimeRunner(
         }
 
         return new BotPromptInput(
-            cast.Version.SystemPrompt, await sources.SkillsAsync(cast.Version, ct), allowed, lines, work.Question, [], []);
+            cast.Version.SystemPrompt, await sources.SkillsAsync(cast.Version, ct), allowed, lines, work.Question,
+            offered.Select(x => x.Spec).ToArray(), work.Progress.Exchanges);
     }
 
     /// <summary>
@@ -386,13 +400,13 @@ public sealed class BotRuntimeRunner(
         if (outcome.Kind == BotToolOutcomeKind.Done)
         {
             run.ToolsUsed = [.. run.ToolsUsed.Append(request.Tool).Distinct(StringComparer.Ordinal)];
+            run.Acted |= !tool!.ReadOnly;
         }
 
-        work.Progress = work.Progress with
+        run.ProgressJson = (work.Progress with
         {
             Exchanges = [.. work.Progress.Exchanges, new BotExchange(request.Tool, request.Arguments.ToJsonString(), text)]
-        };
-        run.ProgressJson = work.Progress.ToJson();
+        }).ToJson();
         run.PendingToolJson = null;
         run.PendingApprovalId = null;
         run.ToolCalls++;
@@ -449,9 +463,10 @@ public sealed class BotRuntimeRunner(
                 ? null
                 : Verdict.Cancel();
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or ArgumentException or InvalidOperationException { InnerException: null })
         {
-            // The writer refused the bot's message: trying again would be refused again.
+            // The writer refused the bot's message: trying again would be refused again. With an inner exception it is the
+            // database that failed, and the answer, already paid for, goes out on the next pass.
             logger.LogWarning("Bot run {RunId} answer refused: {Reason}", run.Id, ex.Message);
             await ledger.ResetAsync();
             return Verdict.Fail(BotRuntimeErrors.ReplyDenied);
@@ -465,23 +480,32 @@ public sealed class BotRuntimeRunner(
             verdict = Verdict.Fail(verdict.Error ?? BotRuntimeErrors.Crashed);
         }
 
+        if (BotRuntimePolicies.IsTerminal(verdict.Status) && await LeftUnansweredAsync(run, ct))
+        {
+            run.Acted = true;
+            verdict = verdict.Status == BotRunStates.Cancelled ? verdict : Verdict.Fail(BotRuntimeErrors.ActionUnconfirmed);
+        }
+
         Settle(run, verdict);
         if (Notice(run) is { } notice)
         {
             try
             {
-                await ledger.LeaveAsync(
+                var left = await ledger.LeaveAsync(
                     run,
                     async () =>
                     {
-                        var principal = await db.AiBotDefinitions.AsNoTracking()
-                            .Where(x => x.Id == run.BotId)
-                            .Select(x => x.PrincipalUserId)
-                            .FirstAsync(ct);
-                        await messenger.NoticeAsync(run, principal, notice.Kind, notice.Text, ct);
+                        // The same rule as an answer: nothing is said to a place or about a question that is gone.
+                        if ((await CastAsync(run, ct)).Cast is { } cast)
+                        {
+                            await messenger.NoticeAsync(run, cast.Bot.PrincipalUserId, notice.Kind, notice.Text, ct);
+                        }
                     },
                     ct);
-                return;
+                if (left)
+                {
+                    return;
+                }
             }
             catch (Exception ex) when (ex is not (OperationCanceledException or BotRunLostException))
             {
@@ -491,7 +515,27 @@ public sealed class BotRuntimeRunner(
             }
         }
 
-        await ledger.LeaveAsync(run, null, ct);
+        if (!await ledger.LeaveAsync(run, null, ct))
+        {
+            // The person gave up while the pass was ending: that is how it ends, and nobody needs a word about it.
+            Settle(run, Verdict.Cancel());
+            await ledger.LeaveAsync(run, null, ct);
+        }
+    }
+
+    /// <summary>
+    /// The approval of a write is spent before the call goes out. A run that ends still holding a spent one, because the pass that
+    /// made the call died or the answer was lost, may have acted, and nobody can say.
+    /// </summary>
+    private async Task<bool> LeftUnansweredAsync(BotConversationRun run, CancellationToken ct)
+    {
+        if (run.PendingApprovalId is not { } id)
+        {
+            return false;
+        }
+
+        await ledger.EnterAsync(run.TenantId, ct);
+        return await db.BotApprovalRequests.AsNoTracking().AnyAsync(x => x.Id == id && x.Status == BotApprovalStatuses.Consumed, ct);
     }
 
     private void Settle(BotConversationRun run, Verdict verdict)
@@ -500,7 +544,10 @@ public sealed class BotRuntimeRunner(
         run.Status = verdict.Status;
         run.ErrorCode = verdict.Error;
         run.StopReason = BotRuntimePolicies.StopReasonOf(verdict.Status, verdict.Error);
-        run.Retryable = verdict.Error is { } error && BotRuntimePolicies.IsRetryable(error);
+
+        // The run itself may go on after a write, because it knows what it did. A person asking again would repeat it.
+        run.Retryable = verdict.Error is { } error && BotRuntimePolicies.IsRetryable(error)
+            && !(run.Acted && BotRuntimePolicies.IsTerminal(verdict.Status));
         run.LeaseUntil = null;
         switch (verdict.Status)
         {
@@ -535,7 +582,7 @@ public sealed class BotRuntimeRunner(
         }
 
         return run.Status is BotRunStates.Failed or BotRunStates.Expired && BotMessageCopy.Failure(null, run.ErrorCode) is not null
-            ? ("failure", locale => BotMessageCopy.Failure(locale, run.ErrorCode)!)
+            ? ("failure", locale => BotMessageCopy.Failure(locale, run.ErrorCode, run.Acted)!)
             : null;
     }
 
@@ -545,14 +592,10 @@ public sealed class BotRuntimeRunner(
     private sealed record Cast(
         Workspace Workspace, AiBotDefinition Bot, AiBotVersion Version, AiModelBinding Binding, BotRunPlace Place);
 
+    /// <summary>What one step works with, as it was read when the step began.</summary>
     private sealed record Work(
-        BotConversationRun Run, Cast Cast, BotModelSession Session, BotRunLimits Limits, IReadOnlyList<BotGrantedTool> Catalog, string Question)
-    {
-        public BotRunProgress Progress { get; set; } = BotRunProgress.Empty;
-
-        /// <summary>Gathered only when the model is about to be asked: a resumed tool call does not need it.</summary>
-        public BotPromptInput? Material { get; set; }
-    }
+        BotConversationRun Run, Cast Cast, BotModelSession Session, BotRunLimits Limits, IReadOnlyList<BotGrantedTool> Catalog,
+        string Question, BotRunProgress Progress);
 
     /// <summary>Where a pass leaves the run and why.</summary>
     /// <param name="Spent">Whether going back to the queue counts as a failed attempt.</param>

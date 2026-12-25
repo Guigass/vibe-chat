@@ -46,6 +46,23 @@ public sealed class BotRuntimeSourceTests(BotRuntimeHost host) : IClassFixture<B
     }
 
     [Fact]
+    public async Task A_source_taken_away_while_the_bot_works_is_not_read_again()
+    {
+        var bot = await host.PublishAgainAsync(
+            await host.GrantSourceAsync(await host.PublishToolBotAsync(McpImpact.Read), Title, Text));
+        host.Model.Reply = async _ =>
+        {
+            await host.RevokeSourcesAsync(bot);
+            return host.Model.Calls == 1 ? ScriptedModel.Call("A1") : "Não achei a política.";
+        };
+        await PromptAsync(bot);
+
+        host.Model.Asked.Should().HaveCount(2);
+        host.Model.Asked[0].UserPrompt.Should().Contain(Text);
+        host.Model.Asked[1].UserPrompt.Should().NotContain("<sources>").And.Contain("A1: 42 unidades");
+    }
+
+    [Fact]
     public async Task What_is_switched_off_for_everyone_is_off_for_the_bots_too()
     {
         var reader = await host.PublishAgainAsync(await host.GrantSourceAsync(await host.DraftBotAsync(), Title, Text));

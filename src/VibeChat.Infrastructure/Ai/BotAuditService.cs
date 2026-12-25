@@ -158,6 +158,18 @@ public sealed class BotAuditService(
 
     /// <param name="capped">Whether the workspace ceiling applies. It bounds what is sent in; what the bots do is always recorded.</param>
     public Task<BotAuditCommandResult> RecordAsync(
+        Workspace workspace, UserId actor, JsonElement body, string key, string hash, bool capped, CancellationToken ct)
+    {
+        // Refused before anything is saved under it: a key of the runtime (B-161) taken by someone else would lose its run.
+        if (capped && key.StartsWith(BotRuntimePolicies.RunKeyPrefix, StringComparison.Ordinal))
+        {
+            return Task.FromResult(Fail(400, BotAuditErrors.Invalid));
+        }
+
+        return WriteAsync(workspace, actor, body, key, hash, capped, ct);
+    }
+
+    private Task<BotAuditCommandResult> WriteAsync(
         Workspace workspace, UserId actor, JsonElement body, string key, string hash, bool capped, CancellationToken ct) =>
         MutateAsync(workspace, $"run:{key}", hash, async () =>
         {
@@ -171,7 +183,11 @@ public sealed class BotAuditService(
                 return Fail(400, error ?? BotAuditErrors.Invalid);
             }
 
-            if (capped && await db.BotRuns.CountAsync(x => x.WorkspaceId == workspace.Id, ct) >= options.Value.MaxRunsPerWorkspace)
+            // The runtime's own runs do not use up the room of what other systems send in.
+            if (capped
+                && await db.BotRuns.CountAsync(
+                    x => x.WorkspaceId == workspace.Id && !x.IdempotencyKey.StartsWith(BotRuntimePolicies.RunKeyPrefix), ct)
+                    >= options.Value.MaxRunsPerWorkspace)
             {
                 return Fail(409, BotAuditErrors.QuotaExceeded);
             }

@@ -23,8 +23,12 @@ public sealed class BotRunQueue(
     ILogger<BotRunQueue> logger)
 {
     private const string JobRole = "botruntime";
+    private const int UnrecordedPerTenant = 100;
 
-    /// <summary>The next runs to advance, oldest first, leaving out the ones this worker already has in hand.</summary>
+    /// <summary>
+    /// The next runs to advance, leaving out the ones this worker already has in hand. The one nobody has touched for longest goes
+    /// first: runs of a busy bot, sent back to wait again and again, never stand in front of everyone else's.
+    /// </summary>
     public async Task<IReadOnlyList<BotRunRef>> NextAsync(int limit, IReadOnlyCollection<Guid> inHand, CancellationToken ct)
     {
         if (limit <= 0)
@@ -81,6 +85,38 @@ public sealed class BotRunQueue(
     }
 
     /// <summary>
+    /// Runs that ended and never got to the audit trail: the worker or the database went down between the two. The ones that ended
+    /// in the last minutes are left out, because their own pass may still be writing them.
+    /// </summary>
+    public async Task<IReadOnlyList<BotConversationRun>> UnrecordedAsync(CancellationToken ct)
+    {
+        var (since, until) = (clock.UtcNow.AddHours(-24), clock.UtcNow.AddMinutes(-5));
+        var tenants = await AcrossTenantsAsync(
+            () => db.BotConversationRuns.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.CompletedAt >= since && x.CompletedAt < until)
+                .Select(x => x.TenantId)
+                .Distinct()
+                .ToListAsync(ct),
+            ct);
+        var missing = new List<BotConversationRun>();
+        foreach (var tenantId in tenants)
+        {
+            await InTenantAsync(
+                tenantId,
+                async () => missing.AddRange(await db.BotConversationRuns.AsNoTracking()
+                    .Where(x => x.CompletedAt >= since && x.CompletedAt < until
+                        && !db.BotRuns.Any(
+                            entry => entry.IdempotencyKey == BotRuntimePolicies.RunKeyPrefix + x.Id.ToString().Replace("-", string.Empty)))
+                    .OrderBy(x => x.CompletedAt)
+                    .Take(UnrecordedPerTenant)
+                    .ToListAsync(ct)),
+                ct);
+        }
+
+        return missing;
+    }
+
+    /// <summary>
     /// Approvals are decided elsewhere. A run goes back to the queue as soon as its approval is decided or runs out; the pass
     /// that takes it finds out which.
     /// </summary>
@@ -109,16 +145,16 @@ public sealed class BotRunQueue(
         // EF writes each of its commands to the log, and this one runs all day on an empty queue.
         await using var command = new NpgsqlCommand(
             """
-            (SELECT "TenantId", "Id", TRUE, "PendingApprovalId", "CreatedAt"
+            (SELECT "TenantId", "Id", TRUE, "PendingApprovalId", "UpdatedAt"
              FROM ai.bot_conversation_runs
              WHERE "Status" = @waiting)
             UNION ALL
-            (SELECT "TenantId", "Id", FALSE, NULL::uuid, "CreatedAt"
+            (SELECT "TenantId", "Id", FALSE, NULL::uuid, "UpdatedAt"
              FROM ai.bot_conversation_runs
              WHERE "Status" = ANY (@due)
                AND ("LeaseUntil" IS NULL OR "LeaseUntil" <= @now)
                AND "Id" <> ALL (@inHand)
-             ORDER BY "CreatedAt"
+             ORDER BY "UpdatedAt"
              LIMIT @limit)
             ORDER BY 5
             """,

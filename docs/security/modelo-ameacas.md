@@ -820,11 +820,12 @@ custo descontrolado; run de outro usuário ou tenant lido ou cancelado; prompt
 injection por fonte, contexto ou resultado de tool; falha de provedor derrubando o
 chat; proteção ligada só na API, longe do Worker que responde; pergunta ou trecho de
 fonte guardado além do necessário. Controles: flag off; run durável com RLS `FORCE`;
-criação só grava e o Worker executa; versão congelada e autoridade relida a cada
-passada e antes de publicar; tentativa e lease gravados antes do trabalho; mensagem
-final com id e chave fixos; tool só por `CallAsync` (grant, schema, política,
-aprovação por escrita, idempotência por passo); escrita sem confirmação encerra e não
-se repete; contexto limitado ao que quem perguntou vê, até a pergunta e sem nomes;
+criação só grava e o Worker executa; versão congelada; autoridade, política, fontes e
+tools relidas a cada passo e antes de publicar; tentativa e lease gravados antes do
+trabalho; mensagem final com id e chave fixos; tool só por `CallAsync` (grant, schema,
+política, aprovação por escrita e por pergunta, idempotência por passo); escrita sem
+confirmação encerra e não se repete, e depois que uma escrita sai ninguém é convidado
+a perguntar de novo; contexto limitado ao que quem perguntou vê, até a pergunta e sem nomes;
 texto de fora entra delimitado, e menção escrita pelo modelo vira texto; DLP e policy
 pack em tudo que entra e sai, com guardrails ligados ou não; profundidade,
 concorrência e gasto diário com código estável; leitura do run só do autor ou de

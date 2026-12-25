@@ -88,6 +88,7 @@ em `tests/`:
 | Citações, fonte revogada, flags de fontes e MCP | `integration/BotRuntimeSourceTests.cs` |
 | Tools, aprovação, escrita sem confirmação | `integration/BotRuntimeToolTests.cs` |
 | Custo, orçamento diário, modelo escolhido, trilha | `integration/BotRuntimeCostTests.cs` |
+| Banco ou Worker que cai no meio de uma pergunta | `integration/BotRuntimeOutageTests.cs` |
 | Outro tenant, outra pessoa, RLS, flags | `security/BotRuntimeSecurityTests.cs` |
 | Estados, limites, prompt, textos do bot | `unit/BotRuntimeTests.cs`, `unit/BotPromptTests.cs`, `unit/BotMessageCopyTests.cs` |
 | Painel no computador, tablet e celular | `apps/web`: `ask-bot-button.spec.ts`, `bot-run.store.spec.ts` |
@@ -104,4 +105,7 @@ em `tests/`:
 - A resposta se lê igual em canal, conversa direta, thread e tópico: formatação,
   nome de quem perguntou e quebra de linha. O trecho citado mostra nomes, não ids.
 - Resultados de tools e a resposta já paga ficam no run enquanto ele está ativo: uma
-  aprovação ou uma queda não faz pagar nem agir de novo.
+  aprovação ou uma queda não refaz o que já terminou. Só a rodada do modelo que estava
+  em andamento na queda é pedida de novo, e a primeira não entra no gasto.
+- Depois de uma ação feita, uma falha não convida a perguntar de novo: o aviso e o
+  painel pedem para conferir o resultado, e a pergunta não volta ao campo.

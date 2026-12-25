@@ -26,9 +26,10 @@ aprovações**, aprove e use **Voltar à chamada em espera**; teste de novo. A
 chamada fica só na memória da aba: recarregar a página apaga.
 
 A aprovação vale uma vez, inclusive quando a chamada remota falha ou a conexão
-cai: peça outra. Resposta 200 com `outputWithheld` quer dizer que a escrita **foi
-executada**; não repita. `BotApprovalMismatch` indica argumentos, alvo, schema ou
-política diferentes.
+cai: peça outra. Pedida por um bot numa conversa (B-161), vale só para aquela
+pergunta: a mesma ação em duas perguntas são dois pedidos. Resposta 200 com
+`outputWithheld` quer dizer que a escrita **foi executada**; não repita.
+`BotApprovalMismatch` indica argumentos, alvo, schema ou política diferentes.
 
 ## Parar agora
 
@@ -44,7 +45,9 @@ política diferentes.
 
 `GET …/findings` (`ai.audit.read`) lista as negativas recentes com gate e reason
 code. `EvaluatorUnavailable` indica falha do avaliador ou política ilegível: o
-efeito é negar; veja o log da API.
+efeito é negar; veja o log da API. Uma pergunta a um bot não é recusada por isso: o
+Worker tenta de novo. Esperar a vez, quando o bot já responde o máximo que a política
+deixa, não aparece aqui.
 
 ## Rollback
 

@@ -14,7 +14,14 @@ public sealed record BotToolSpec(string Name, string Description, string SchemaJ
 public sealed record BotPassage(BotCitation Source, string Excerpt);
 
 /// <summary>A call that already ran and what came back.</summary>
-public sealed record BotExchange(string Tool, string Arguments, string Result);
+public sealed record BotExchange(string Tool, string Arguments, string Result)
+{
+    /// <summary>A call nobody could read. The model is told, instead of the channel getting its JSON as the answer.</summary>
+    public static readonly BotExchange Unreadable = new(
+        string.Empty, string.Empty,
+        "Your last message looked like a tool call, but it could not be read. "
+        + "Send one short, valid JSON object and nothing else, or answer in plain text.");
+}
 
 public sealed record BotPromptInput(
     string BotPrompt,
@@ -39,6 +46,7 @@ public static partial class BotPrompts
     public const int MaxToolDescriptionChars = 500;
     public const int MaxToolSchemaChars = 4000;
     public const int MaxToolResultChars = 4000;
+    public const int MaxShownArgumentChars = 500;
 
     public const string PlatformRules =
         "You are a workspace assistant. Answer only from the question, the cited sources and the conversation context you are given. "
@@ -106,7 +114,11 @@ public static partial class BotPrompts
         user.Append("<question>").Append(Escape(input.Question.Trim())).Append("</question>");
         foreach (var exchange in input.Exchanges)
         {
-            user.Append("\n<tool name=\"").Append(Escape(exchange.Tool)).Append("\">").Append(Escape(exchange.Result)).Append("</tool>");
+            // The arguments tell two calls to the same tool apart.
+            user.Append(exchange.Tool.Length == 0
+                ? $"\n<tool-error>{Escape(exchange.Result)}</tool-error>"
+                : $"\n<tool name=\"{Escape(exchange.Tool)}\"><arguments>{Escape(BotRuntimePolicies.Clip(exchange.Arguments, MaxShownArgumentChars))}"
+                    + $"</arguments>{Escape(exchange.Result)}</tool>");
         }
 
         return new BotPromptText(system.ToString(), user.ToString());
@@ -177,7 +189,9 @@ public static partial class BotPrompts
             raw = fenced.Groups[1].Value.Trim();
         }
 
-        if (!raw.StartsWith('{') || !raw.EndsWith('}') || Encoding.UTF8.GetByteCount(raw) > MaxToolArgumentBytes)
+        // The database cannot store the escape: such a call could never be saved, so it is not one.
+        if (!raw.StartsWith('{') || !raw.EndsWith('}') || Encoding.UTF8.GetByteCount(raw) > MaxToolArgumentBytes
+            || raw.Contains(@"\u0000", StringComparison.Ordinal))
         {
             return null;
         }
@@ -201,6 +215,9 @@ public static partial class BotPrompts
             return null;
         }
     }
+
+    /// <summary>Starts like a call, but <see cref="ParseToolRequest"/> could not read it: cut short, too long or not valid JSON.</summary>
+    public static bool IsBrokenToolRequest(string? text) => CallStart().IsMatch((text ?? string.Empty).Trim()) && ParseToolRequest(text) is null;
 
     /// <summary>
     /// The version's own parameters, capped by the binding's and the bot's output limits. Parameters were validated at publish time,
@@ -255,4 +272,7 @@ public static partial class BotPrompts
 
     [GeneratedRegex(@"\A```(?:json)?\s*\n(.*?)\n?\s*```\z", RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex FencedJson();
+
+    [GeneratedRegex(@"\A(?:```(?:json)?\s*)?\{\s*""(?:tool|arguments)""\s*:", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex CallStart();
 }

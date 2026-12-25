@@ -70,6 +70,21 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
     }
 
     [Fact]
+    public async Task While_the_runtime_is_off_a_published_bot_joins_nothing()
+    {
+        var channel = await host.CreateChannelAsync("Private");
+        host.Options.Enabled = false;
+        var bot = await host.PublishBotAsync(new BotDraftBody { ChannelIds = [channel], AllowDms = false });
+        (await IsMemberAsync(channel, bot.Principal)).Should().BeFalse("it answers nowhere, so nobody should see it among the members");
+
+        host.Options.Enabled = true;
+        var runId = await host.AskAsync(host.Admin, bot, "e agora?", channel);
+        await host.WorkAsync();
+        await StatusAsync(host.Admin, bot, runId, BotRunStates.Completed);
+        (await IsMemberAsync(channel, bot.Principal)).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task In_a_channel_of_topics_the_question_needs_one_and_the_answer_stays_in_it()
     {
         var channel = await host.CreateChannelAsync("Public", "Topics");
@@ -114,7 +129,7 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
     {
         host.Model.Answers("São 30 dias.");
         var bot = await host.PublishBotAsync();
-        var question = await MentionAsync(host.Alice, bot, "quantos dias de férias eu tenho?");
+        var question = await host.MentionAsync(host.Alice, bot, "quantos dias de férias eu tenho?");
         await host.DeliverAsync();
         await host.DeliverAsync();
         await host.WorkAsync();
@@ -150,8 +165,8 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
         var thread = await host.OpenThreadAsync(
             host.Alice, BotRuntimeHost.Geral, await host.WriteAsync(host.Alice, $"channels/{BotRuntimeHost.Geral}", "abre a conversa"));
 
-        await MentionAsync(host.Alice, bot, "na conversa?", $"threads/{thread}");
-        await MentionAsync(host.Alice, bot, "no tópico?", $"topics/{topic}");
+        await host.MentionAsync(host.Alice, bot, "na conversa?", $"threads/{thread}");
+        await host.MentionAsync(host.Alice, bot, "no tópico?", $"topics/{topic}");
         await host.DeliverAsync();
         await host.WorkAsync();
 
@@ -190,8 +205,8 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
         var elsewhere = await host.PublishBotAsync(new BotDraftBody { ChannelIds = [await host.CreateChannelAsync("Public")], AllowDms = false });
         await host.WriteAsync(host.Admin, $"channels/{BotRuntimeHost.Geral}", "<@channel> bom dia");
         await host.WriteAsync(host.Alice, $"channels/{BotRuntimeHost.Geral}", $"o {bot.Draft.Name} é bom, @{bot.Draft.Name}");
-        await MentionAsync(host.Alice, elsewhere, "você não responde neste canal");
-        var question = await MentionAsync(host.Alice, bot, "esta é a única pergunta");
+        await host.MentionAsync(host.Alice, elsewhere, "você não responde neste canal");
+        var question = await host.MentionAsync(host.Alice, bot, "esta é a única pergunta");
         await host.OkAsync(host.Alice, HttpMethod.Post, $"/api/v1/workspaces/{BotRuntimeHost.Workspace}/messages/{question}/forward",
             new { targetChannelId = BotRuntimeHost.Geral, targetChannelIds = new[] { BotRuntimeHost.Geral }, idempotencyKey = $"fw-{Guid.NewGuid():N}" });
         await host.DeliverAsync();
@@ -204,7 +219,7 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
     public async Task Deleting_the_question_cancels_it()
     {
         var bot = await host.PublishBotAsync();
-        var question = await MentionAsync(host.Alice, bot, "esquece");
+        var question = await host.MentionAsync(host.Alice, bot, "esquece");
         await host.DeliverAsync();
         await host.OkAsync(host.Alice, HttpMethod.Delete, $"/api/v1/channels/{BotRuntimeHost.Geral}/messages/{question}");
         await host.WorkAsync();
@@ -214,6 +229,35 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
         (await host.SaidByAsync(bot)).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Whoever_gave_up_on_the_question_hears_no_more_of_it(bool deletes)
+    {
+        host.Options.MaxAttempts = 1;
+        var bot = await host.PublishBotAsync();
+        var question = await host.MentionAsync(host.Alice, bot, "deixa pra lá");
+        await host.DeliverAsync();
+        host.Model.Reply = async _ =>
+        {
+            // The person gives up while the last attempt is failing.
+            if (deletes)
+            {
+                await host.OkAsync(host.Alice, HttpMethod.Delete, $"/api/v1/channels/{BotRuntimeHost.Geral}/messages/{question}");
+            }
+            else
+            {
+                await host.CancelAsync(host.Alice, bot, (await host.RunsAsync(bot)).Single().Id);
+            }
+
+            throw new HttpRequestException("provider down");
+        };
+        await host.WorkAsync();
+
+        (await host.SaidByAsync(bot)).Should().BeEmpty();
+        (await host.RunsAsync(bot)).Should().ContainSingle().Which.Status.Should().Be(deletes ? BotRunStates.Failed : BotRunStates.Cancelled);
+    }
+
     [Fact]
     public async Task A_question_written_in_the_conversation_always_gets_a_word_back()
     {
@@ -221,9 +265,9 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
         host.Options.MaxAttempts = 1;
         host.Model.Reply = _ => throw new HttpRequestException("provider down");
         var bot = await host.PublishBotAsync();
-        var first = await MentionAsync(host.Alice, bot, "primeira");
-        var second = await MentionAsync(host.Alice, bot, "segunda");
-        await MentionAsync(host.Alice, bot, "terceira");
+        var first = await host.MentionAsync(host.Alice, bot, "primeira");
+        var second = await host.MentionAsync(host.Alice, bot, "segunda");
+        await host.MentionAsync(host.Alice, bot, "terceira");
         await host.DeliverAsync();
         await host.WorkAsync();
         await host.WorkAsync();
@@ -233,9 +277,6 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
         said.Single(x => x.ReplyToMessageId!.Value.Value == first).Body.Should().Be(BotMessageCopy.Failure(null, BotRuntimeErrors.ProviderUnavailable));
         said.Single(x => x.ReplyToMessageId!.Value.Value == second).Body.Should().Be(BotMessageCopy.Failure(null, BotRuntimeErrors.Concurrency));
     }
-
-    private Task<Guid> MentionAsync(HttpClient who, PublishedBot bot, string text, string? conversation = null) =>
-        host.WriteAsync(who, conversation ?? $"channels/{BotRuntimeHost.Geral}", $"{MentionTokens.UserBodyToken(bot.Principal)} {text}");
 
     private async Task<Guid[]> OfferedAsync(Guid channel)
     {

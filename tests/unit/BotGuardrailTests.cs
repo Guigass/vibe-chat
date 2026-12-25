@@ -105,6 +105,16 @@ public sealed class BotGuardrailTests
     }
 
     [Fact]
+    public void An_approval_is_for_one_question()
+    {
+        var (channel, user, run) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var target = BotApprovalBinding.Target(channel, user, "internal", run);
+        target.Should().Be(BotApprovalBinding.Target(channel, user, "internal", run));
+        target.Should().NotBe(BotApprovalBinding.Target(channel, user, "internal", Guid.NewGuid()));
+        target.Should().NotBe(BotApprovalBinding.Target(channel, user, "internal"), "a call made outside a question is another decision");
+    }
+
+    [Fact]
     public void Approval_preview_keeps_long_arguments_and_still_redacts_secrets()
     {
         var body = new string('a', 3000);

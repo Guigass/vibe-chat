@@ -401,8 +401,12 @@ public static class BotApprovalBinding
     public static string Hash(string canonical) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
 
-    public static string Target(Guid? channelId, Guid? userId, string dataClass) =>
-        Hash($"{channelId:N}|{userId:N}|{dataClass}");
+    /// <param name="runId">
+    /// The question the call belongs to, when the runtime makes it (B-161). The same call for another question is another decision:
+    /// one approval never lets two of them through.
+    /// </param>
+    public static string Target(Guid? channelId, Guid? userId, string dataClass, Guid? runId = null) =>
+        Hash($"{channelId:N}|{userId:N}|{dataClass}" + (runId is { } run ? $"|{run:N}" : string.Empty));
 }
 
 public static class BotKillTargets

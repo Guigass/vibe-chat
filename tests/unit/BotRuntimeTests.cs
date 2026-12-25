@@ -75,6 +75,15 @@ public sealed class BotRuntimeTests
             .Should().Be(BotRuntimeErrors.Invalid);
         BotRuntimePolicies.RequestError(new BotRunRequest(Guid.NewGuid(), "oi", 0, "ask", null, Guid.NewGuid(), Guid.NewGuid()), Options, out _)
             .Should().Be(BotRuntimeErrors.Invalid, "an answer goes to one place: a topic or a thread");
+        BotRuntimePolicies.RequestError(new BotRunRequest(Guid.NewGuid(), "oi\0", 0, "ask", null), Options, out _)
+            .Should().Be(BotRuntimeErrors.Invalid, "the database cannot store it");
+    }
+
+    [Fact]
+    public void Text_from_outside_loses_the_character_the_database_cannot_store()
+    {
+        BotRuntimePolicies.Storable("São\0 30 dias\0").Should().Be("São 30 dias");
+        BotRuntimePolicies.Storable(null).Should().BeEmpty();
     }
 
     [Fact]
@@ -147,6 +156,7 @@ public sealed class BotRuntimeTests
         BotRuntimePolicies.StepKey(run, 0).Should().NotBe(BotRuntimePolicies.StepKey(run, 1));
         BotRuntimePolicies.NoticeKey(run, "failure").Should().Be(BotRuntimePolicies.NoticeKey(run, "failure"));
         BotRuntimePolicies.NoticeKey(run, "approval:0").MessageId.Should().NotBe(BotRuntimePolicies.NoticeKey(run, "approval:1").MessageId);
+        BotRuntimePolicies.MessageKey(run).Should().StartWith(BotRuntimePolicies.RunKeyPrefix, "the trail refuses these keys from anyone else");
         BotRuntimePolicies.Expired(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(-1)).Should().BeTrue();
     }
 

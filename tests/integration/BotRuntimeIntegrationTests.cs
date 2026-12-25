@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using VibeChat.Administration;
 using VibeChat.AI;
+using VibeChat.Audit;
 using VibeChat.Infrastructure;
 using VibeChat.Infrastructure.Ai;
 using VibeChat.SharedKernel;
@@ -111,13 +112,10 @@ public sealed class BotRuntimeIntegrationTests(BotRuntimeHost host) : IClassFixt
     {
         var bot = await host.PublishBotAsync();
         var runId = await host.AskAsync(host.Alice, bot, "pergunta disputada");
-        var other = Guid.NewGuid();
+        Guid? other = null;
         host.Model.Reply = async _ =>
         {
-            // Meanwhile another worker takes the run over.
-            await using var db = host.Db();
-            await db.BotConversationRuns.IgnoreQueryFilters().Where(x => x.Id == runId)
-                .ExecuteUpdateAsync(set => set.SetProperty(x => x.ClaimId, other));
+            other = await host.TakeOverAsync(runId);
             return "resposta de quem perdeu a vez";
         };
 
@@ -173,7 +171,7 @@ public sealed class BotRuntimeIntegrationTests(BotRuntimeHost host) : IClassFixt
         var bot = await host.PublishBotAsync();
         var runId = await host.AskAsync(host.Alice, bot, "pergunta com bot desligado");
 
-        await host.OkAsync(host.Admin, HttpMethod.Post, $"{BotRuntimeHost.BotsUrl}/{bot.Id}/disable", new { expectedRevision = bot.Revision });
+        await host.DisableAsync(bot);
         await host.WorkAsync();
 
         (await host.StateAsync(host.Alice, bot, runId))["status"]!.GetValue<string>().Should().Be(BotRunStates.Cancelled);
@@ -241,6 +239,115 @@ public sealed class BotRuntimeIntegrationTests(BotRuntimeHost host) : IClassFixt
         third.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         (await third.Content.ReadAsStringAsync()).Should().Contain(BotRuntimeErrors.Concurrency);
         await host.AskAsync(host.Bob, bot, "o limite é por pessoa");
+    }
+
+    [Fact]
+    public async Task Questions_sent_together_do_not_pass_the_limit()
+    {
+        host.Options.MaxActiveRunsPerBot = 1;
+        var bot = await host.PublishBotAsync();
+        Task<HttpResponseMessage>? second = null;
+
+        // Someone else asks right before the first question is saved, and has a second to get in. Two requests of the same
+        // person would prove nothing: each one saves the profile, so they wait for each other anyway.
+        host.Database.Before("INSERT INTO ai.bot_conversation_runs", async () =>
+        {
+            second = host.PostRunAsync(host.Bob, bot.Id, "a segunda");
+            await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(1)));
+        });
+
+        (await host.PostRunAsync(host.Alice, bot.Id, "a primeira")).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await second!).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await host.RunsAsync(bot)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task The_same_question_sent_twice_together_is_one()
+    {
+        var bot = await host.PublishBotAsync();
+        var key = $"ask-{Guid.NewGuid():N}";
+        var sent = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => host.PostRunAsync(host.Alice, bot.Id, "a mesma pergunta", key: key)));
+
+        sent.Select(x => x.StatusCode).Order().Should()
+            .Equal(HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Accepted);
+        (await host.RunsAsync(bot)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_busy_bot_never_holds_up_the_others()
+    {
+        host.Guardrails = true;
+        host.Options.MaxActiveRunsPerUser = 10;
+        var (busy, other) = (await host.PublishBotAsync(), await host.PublishBotAsync());
+        await host.PublishPolicyAsync(busy.Id, maxConcurrentRuns: 1);
+        await host.PublishPolicyAsync(other.Id);
+        var (asked, release) = (Signal(), Signal());
+        host.Model.Reply = async request =>
+        {
+            if (request.UserPrompt.Contains("a demorada"))
+            {
+                asked.TrySetResult();
+                await release.Task;
+            }
+
+            return "pronto";
+        };
+
+        // One question holds the only place of its bot, and as many as the worker takes at a time wait behind it.
+        await host.AskAsync(host.Alice, busy, "a demorada");
+        var slow = host.WorkAsync();
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        for (var i = 0; i < host.Options.MaxParallelRuns; i++)
+        {
+            await host.AskAsync(host.Alice, busy, $"na fila {i}");
+        }
+
+        var runId = await host.AskAsync(host.Alice, other, "e eu?");
+        await host.WorkAsync();
+        host.Model.Calls.Should().Be(1, "the limit of the policy is one at a time");
+        await host.ElapseAsync(TimeSpan.FromSeconds(6));
+        await host.WorkAsync();
+        (await host.StateAsync(host.Alice, other, runId))["status"]!.GetValue<string>().Should().Be(BotRunStates.Completed);
+
+        release.SetResult();
+        await slow;
+        for (var i = 0; i < host.Options.MaxParallelRuns; i++)
+        {
+            await host.ElapseAsync(TimeSpan.FromSeconds(6));
+            await host.WorkAsync();
+        }
+
+        (await host.RunsAsync(busy)).Should().OnlyContain(x => x.Status == BotRunStates.Completed);
+        await using var db = host.Db();
+        (await db.AuditEvents.IgnoreQueryFilters().CountAsync(
+            x => x.Action == AuditActions.BotGuardrailDeny && x.MetadataJson.Contains(busy.Id.ToString())))
+            .Should().Be(0, "waiting for its turn is not a refusal");
+    }
+
+    [Fact]
+    public async Task A_policy_that_allows_no_run_refuses_instead_of_waiting()
+    {
+        host.Guardrails = true;
+        var bot = await host.PublishBotAsync();
+        await host.PublishPolicyAsync(bot.Id, maxConcurrentRuns: 0);
+        var runId = await host.AskAsync(host.Alice, bot, "posso?");
+        await host.WorkAsync();
+
+        var state = await host.StateAsync(host.Alice, bot, runId);
+        (state["status"]!.GetValue<string>(), state["error"]!.GetValue<string>()).Should().Be((BotRunStates.Failed, BotRuntimeErrors.PolicyDenied));
+    }
+
+    [Fact]
+    public async Task A_character_the_database_cannot_store_never_breaks_a_run()
+    {
+        host.Model.Answers("São 30\0 dias.");
+        var bot = await host.PublishBotAsync();
+        (await host.PostRunAsync(host.Alice, bot.Id, "quantos\0 dias?")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var runId = await host.AskAsync(host.Alice, bot, "quantos dias?");
+        await host.WorkAsync();
+        (await host.StateAsync(host.Alice, bot, runId))["status"]!.GetValue<string>().Should().Be(BotRunStates.Completed);
+        (await host.SaidByAsync(bot)).Should().ContainSingle().Which.Body.Should().EndWith("São 30 dias.");
     }
 
     [Fact]

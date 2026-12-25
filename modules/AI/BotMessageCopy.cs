@@ -32,12 +32,26 @@ public static class BotMessageCopy
     /// Why there is no answer, for a question written in the conversation itself. Null when there is nothing to say:
     /// whoever cancelled already knows, and a bot without access cannot post.
     /// </summary>
-    public static string? Failure(string? locale, string? error)
+    /// <param name="acted">A write already ran: nobody may be told to simply ask again.</param>
+    public static string? Failure(string? locale, string? error, bool acted = false)
     {
         var en = IsEnglish(locale);
+        var before = !acted ? string.Empty : en ? " An earlier action had already been done." : " Uma ação anterior já tinha sido feita.";
         return error switch
         {
             BotRuntimeErrors.AccessRevoked or BotRuntimeErrors.ReplyDenied => null,
+            BotRuntimeErrors.ApprovalDenied => (en
+                ? "The action was not approved, so I stopped here."
+                : "A ação não foi aprovada, então parei por aqui.") + before,
+            BotRuntimeErrors.ApprovalExpired => (en
+                ? "Nobody approved the action in time, so I stopped here."
+                : "Ninguém aprovou a ação a tempo, então parei por aqui.") + before,
+            BotRuntimeErrors.ActionUnconfirmed => en
+                ? "I sent the action, but could not confirm that it was completed. Please check before asking again."
+                : "Enviei a ação, mas não consegui confirmar se ela foi concluída. Confira antes de pedir de novo.",
+            _ when acted => en
+                ? "The action was done, but I could not finish the answer. Check the result before asking again."
+                : "A ação já foi feita, mas não consegui concluir a resposta. Confira o resultado antes de pedir de novo.",
             BotRuntimeErrors.Concurrency => en
                 ? "I have too many questions open right now. Please ask again in a moment."
                 : "Estou com perguntas demais em aberto agora. Pergunte de novo daqui a pouco.",
@@ -50,15 +64,6 @@ public static class BotMessageCopy
             BotRuntimeErrors.Budget => en
                 ? "This question went over the limits set for me. Try a shorter or more specific one."
                 : "Esta pergunta passou dos limites definidos para mim. Tente uma mais curta ou mais específica.",
-            BotRuntimeErrors.ApprovalDenied => en
-                ? "The action was not approved, so I stopped here."
-                : "A ação não foi aprovada, então parei por aqui.",
-            BotRuntimeErrors.ApprovalExpired => en
-                ? "Nobody approved the action in time, so I stopped here."
-                : "Ninguém aprovou a ação a tempo, então parei por aqui.",
-            BotRuntimeErrors.ActionUnconfirmed => en
-                ? "I sent the action, but could not confirm that it was completed. Please check before asking again."
-                : "Enviei a ação, mas não consegui confirmar se ela foi concluída. Confira antes de pedir de novo.",
             _ => en
                 ? "I could not answer now. Please try again in a moment."
                 : "Não consegui responder agora. Tente de novo daqui a pouco."

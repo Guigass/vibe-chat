@@ -27,24 +27,32 @@ usuário saiu do canal. R3 exige flag off, RLS, threat model e rollback.
 3. **Três entradas, um caminho.** O painel "Perguntar a um bot" chama
    `POST /api/v1/bots/{botId}/runs`. Uma menção no canal e uma mensagem em conversa
    direta com o bot viram run depois do commit da mensagem, pelo outbox
-   (`BotRuntimeIntake`). As três só gravam o run; o Worker (`BotRuntimeDispatcher`,
-   sob o `HaJobGate`) executa. Nenhum modelo roda dentro da requisição. Mensagem de
-   bot, encaminhada, importada, enquete ou cifrada nunca vira pergunta.
+   (`BotRuntimeIntake`), em dois passos: a linha da mensagem grava junto com ela uma
+   linha interna por bot chamado, e cada uma dessas é tentada de novo até virar run,
+   então uma queda não perde a pergunta. As três só gravam o run; o Worker
+   (`BotRuntimeDispatcher`, sob o `HaJobGate`) executa. Nenhum modelo roda dentro da
+   requisição. Mensagem de bot, encaminhada, importada, enquete ou cifrada nunca vira
+   pergunta.
 4. **Idempotência.** A chave do run deriva de invocação + versão do bot
    (`DeriveKey`): repetir devolve o mesmo run, reusar a chave com outro corpo é 409.
-   Uma mensagem é uma pergunta só, qualquer que seja a versão publicada depois.
+   Uma mensagem é uma pergunta só, qualquer que seja a versão publicada depois. As
+   perguntas de um workspace são aceitas uma de cada vez, sob uma trava da transação:
+   pedidos simultâneos não passam do limite nem criam dois runs.
 5. **Versão congelada, autoridade relida.** O run guarda `BotVersionNumber` na
-   criação; publicar outra versão não muda o que ele faz. A autoridade é lida no
-   começo de cada passada e de novo antes de publicar (`BotRuntimeAccess`): bot
-   publicado, pessoa com acesso ao canal, canal no escopo da versão, bot podendo
-   escrever ali. Quem perdeu o acesso encerra em `cancelled` com
-   `BotRuntimeAccessRevoked`. Apagar a pergunta também cancela.
+   criação; publicar outra versão não muda o que ele faz. A autoridade é lida antes de
+   cada passo e de novo antes de publicar (`BotRuntimeAccess`): bot publicado, pessoa
+   com acesso ao canal, canal no escopo da versão, bot podendo escrever ali. Política,
+   fontes e tools concedidas também são relidas a cada passo. Quem perdeu o acesso
+   encerra em `cancelled` com `BotRuntimeAccessRevoked`. Apagar a pergunta também
+   cancela.
 6. **Passos e tentativas.** Pegar o run grava a tentativa e um lease antes do
    trabalho; quem perde o run não escreve mais nele. Cada passo (uma rodada do
    modelo, uma tool, a resposta) é salvo antes do próximo, então uma queda continua
-   do último passo salvo sem pagar nem agir de novo. `MaxAttempts` conta tentativas
-   seguidas **sem avanço**. Só queda do processo e provedor fora do ar são
-   retentáveis.
+   do último passo salvo, sem refazer os anteriores. A rodada do modelo que estava em
+   andamento é pedida de novo, e a primeira, que o provedor pode ter cobrado, não
+   entra no gasto. `MaxAttempts` conta tentativas seguidas **sem avanço**. São
+   retentáveis a queda do processo, do banco ou do avaliador de política e o provedor
+   fora do ar: nenhuma delas é uma recusa.
 7. **Prompt.** Precedência fixa: regras da plataforma, prompt do bot, skills, fontes,
    conversa, pergunta. As camadas baixas entram como dados delimitados. No painel a
    pessoa escolhe quantas mensagens anteriores anexar (0 a 20). A menção leva só a
@@ -55,9 +63,13 @@ usuário saiu do canal. R3 exige flag off, RLS, threat model e rollback.
    entram as que têm grant ativo na versão. A chamada é gravada no run antes de sair
    e passa por `McpServerService.CallAsync`, que mantém grants, schema, política,
    aprovação e idempotência por passo (`runId:ordinal`). Escrita sem aprovação coloca
-   o run em `waiting_approval`; cada escrita pede a sua, e o tempo da pessoa não
-   conta. Negada → `failed`; vencida → `expired`. Escrita que saiu e ficou sem
-   resposta encerra em `BotRuntimeActionUnconfirmed` e nunca se repete.
+   o run em `waiting_approval`; cada escrita pede a sua, que vale só para aquela
+   pergunta, e o tempo da pessoa não conta. Negada → `failed`; vencida → `expired`.
+   Escrita que saiu e ficou sem resposta encerra em `BotRuntimeActionUnconfirmed` e
+   nunca se repete. Desde que uma escrita sai, o run guarda `acted`: se ele falha,
+   vence ou é cancelado, o aviso e o painel pedem para conferir o resultado, sem
+   convidar a perguntar de novo. Um pedido de tool ilegível volta ao modelo como
+   erro, nunca vai ao canal como resposta.
 9. **Fontes.** Só as que a versão publicada trouxe e que continuam concedidas; o que
    foi dado ao rascunho espera a publicação. O run guarda id, versão e título do que
    a resposta citou, nunca o texto: apagar a fonte apaga as palavras dela.
@@ -67,15 +79,18 @@ usuário saiu do canal. R3 exige flag off, RLS, threat model e rollback.
     dentro de um tópico, cita quem perguntou e a pergunta. No fim vêm as fontes
     citadas e as tools usadas. Menção escrita pelo modelo vira texto comum. Mensagem
     parcial nunca é durável. Pergunta escrita na conversa que falha ou espera
-    aprovação recebe um aviso curto; no painel o estado aparece ali.
+    aprovação recebe um aviso curto, salvo se a pessoa já desistiu dela; no painel o
+    estado aparece ali.
 11. **Limites.** Concorrência por pessoa, bot e workspace (429 `BotRuntimeConcurrency`);
     rodadas, chamadas de tool e tamanho do prompt (`BotRuntimeBudget`); tempo de
     trabalho, sem contar fila nem aprovação (`BotRuntimeTimeout`); gasto das últimas
     24 h somado do que o provedor cobrou e conferido antes de cada chamada
     (`BotRuntimeDailyBudget`). Orçamento zero impede provedor pago, não provedor
-    gratuito. A política do workspace só pode baixar esses limites. Um run cujo
-    gatilho é mensagem de bot tem `Depth + 1`; acima de `MaxDepth` é 409
-    `BotRuntimeLoop`.
+    gratuito. A política do workspace só pode baixar esses limites. Acima da
+    concorrência dela o run espera a vez na fila, o que não é recusa nem entra nas
+    negativas; com limite zero, é recusado. A fila começa pelo run parado há mais
+    tempo, então um bot cheio não segura os outros. Um run cujo gatilho é mensagem de
+    bot tem `Depth + 1`; acima de `MaxDepth` é 409 `BotRuntimeLoop`.
 12. **Gates.** Com guardrails ligados, `input`, `context` (por fonte) e `output`
     rodam no run; `pre_tool`/`post_tool` ficam dentro de `CallAsync`. Sem política,
     nega. DLP e policy pack valem com guardrails ligados ou não, também para cada
@@ -88,16 +103,18 @@ usuário saiu do canal. R3 exige flag off, RLS, threat model e rollback.
     Não há evento de hub com verdade parcial.
 15. **Trilha e retenção.** Todo run encerrado vai à trilha de B-159 com versão,
     hashes, custo e motivo de parada, sem texto, e não conta no teto de
-    `MaxRunsPerWorkspace`. O run, que guarda a pergunta, é apagado depois de
+    `MaxRunsPerWorkspace`. A limpeza de hora em hora grava o que uma queda deixou fora
+    da trilha nas últimas 24 h. O run, que guarda a pergunta, é apagado depois de
     `RetentionDays` (30; mínimo 2, por causa da janela do orçamento), salvo legal hold.
 
 ## Consequências
 
 - Toda a execução fica no Worker, escalável por réplica: o lease impede duas no mesmo
   run e cada uma avança até `MaxParallelRuns` lado a lado, para um modelo lento não
-  segurar os outros.
+  segurar os outros. Com `Ha:Enabled`, só a réplica líder executa, e aí o que aumenta a
+  vazão é `MaxParallelRuns`.
 - O run guarda, só enquanto está ativo, os resultados de tools e a resposta já paga.
-  É o preço de retomar sem pagar nem agir duas vezes.
+  É o preço de retomar sem refazer o que já terminou.
 - O painel acompanha o run enquanto a página está aberta. Recarregar perde o
   acompanhamento, não a resposta, que sai na conversa.
 - Uma escrita pode terminar sem confirmação. Preferimos pedir que alguém confira a

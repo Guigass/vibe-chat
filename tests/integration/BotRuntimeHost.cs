@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -7,8 +8,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using VibeChat.AI;
 using VibeChat.Infrastructure;
 using VibeChat.Infrastructure.Ai;
@@ -65,6 +68,7 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
     public HttpClient Bob { get; private set; } = null!;
     public ScriptedModel Model { get; } = new();
     public ScriptedTools Tools { get; } = new();
+    public WatchedDatabase Database { get; } = new();
 
     /// <summary>Runs right before a message of the bot is written: a test throws here to end the pass at its worst moment.</summary>
     public Action? BeforeBotSpeaks { get; set; }
@@ -105,6 +109,7 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
                 services.Remove(services.Single(x => x.ImplementationType == typeof(OutboxDispatcher)));
                 services.AddSingleton<IConnectorAddressLookup>(new PublicLookup());
                 services.AddSingleton<IMcpTransport>(Tools);
+                services.ConfigureDbContext<VibeChatDbContext>(options => options.AddInterceptors(Database));
                 services.AddScoped<MessageWriter>();
                 services.AddScoped<IMessageWriter>(sp => new WatchedWriter(this, sp.GetRequiredService<MessageWriter>()));
                 services.AddScoped<IBotModelSelector>(_ => Wire is null ? Model : new DefaultBotModelSelector(new OpenRouterAiProvider(new HttpClient(Wire))));
@@ -137,11 +142,13 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
     {
         Model.Reset();
         Tools.Reset();
+        Database.Reset();
         Wire = null;
         BeforeBotSpeaks = null;
         (Guardrails, Knowledge, Mcp) = (false, true, true);
         var fresh = new BotRuntimeOptions();
-        (Options.Enabled, Options.MaxActiveRunsPerUser, Options.MaxAttempts) = (true, fresh.MaxActiveRunsPerUser, fresh.MaxAttempts);
+        (Options.Enabled, Options.MaxAttempts) = (true, fresh.MaxAttempts);
+        (Options.MaxActiveRunsPerUser, Options.MaxActiveRunsPerBot) = (fresh.MaxActiveRunsPerUser, fresh.MaxActiveRunsPerBot);
         Audit.MaxRunsPerWorkspace = new BotAuditOptions().MaxRunsPerWorkspace;
         await using var db = Db();
         var (bots, channels) = (_bots.ToArray(), _channels.Select(x => new ChannelId(x)).ToArray());
@@ -207,6 +214,16 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
         return bot with { Revision = revision, Draft = bot.Draft with { KnowledgeGrantIds = [.. bot.Draft.KnowledgeGrantIds, grant] } };
     }
 
+    public Task DisableAsync(PublishedBot bot) =>
+        OkAsync(Admin, HttpMethod.Post, $"{BotsUrl}/{bot.Id}/disable", new { expectedRevision = bot.Revision });
+
+    public async Task RevokeToolsAsync(PublishedBot bot)
+    {
+        await using var db = Db();
+        await db.BotMcpGrants.IgnoreQueryFilters().Where(x => x.BotId == bot.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.RevokedAt, DateTimeOffset.UtcNow));
+    }
+
     public async Task RevokeSourcesAsync(PublishedBot bot)
     {
         await using var db = Db();
@@ -223,7 +240,7 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
         return new PublishedBot(id, default, created["revision"]!.GetValue<int>(), draft);
     }
 
-    public Task PublishPolicyAsync(Guid botId, int maxDurationMs = 3_600_000, decimal dailyBudgetUsd = 5m) =>
+    public Task PublishPolicyAsync(Guid botId, int maxDurationMs = 3_600_000, decimal dailyBudgetUsd = 5m, int maxConcurrentRuns = 5) =>
         OkAsync(Admin, HttpMethod.Post, $"/api/v1/admin/ai/guardrails/workspaces/{Workspace}/policy", new
         {
             botId,
@@ -244,7 +261,7 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
                     maxToolCalls = 5,
                     maxDepth = 3,
                     maxDurationMs,
-                    maxConcurrentRuns = 5,
+                    maxConcurrentRuns,
                     dailyBudgetUsd
                 },
                 requireCitations = false,
@@ -281,6 +298,10 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
             new { messageId = id, idempotencyKey = $"b161-{id:N}", body, replyToMessageId = replyTo });
         return id;
     }
+
+    /// <summary>Calls the bot by name in a conversation, #geral unless told otherwise.</summary>
+    public Task<Guid> MentionAsync(HttpClient who, PublishedBot bot, string text, string? conversation = null) =>
+        WriteAsync(who, conversation ?? $"channels/{Geral}", $"{MentionTokens.UserBodyToken(bot.Principal)} {text}");
 
     public async Task<Guid> AskAsync(HttpClient who, PublishedBot bot, string question, Guid? channel = null, Guid? topic = null, Guid? thread = null, Guid? about = null)
     {
@@ -324,6 +345,24 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
         }
     }
 
+    /// <summary>Another worker takes the run over, as when the lease of this one ran out.</summary>
+    public async Task<Guid> TakeOverAsync(Guid runId)
+    {
+        var other = Guid.NewGuid();
+        await using var db = Db();
+        await db.BotConversationRuns.IgnoreQueryFilters().Where(x => x.Id == runId)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.ClaimId, other));
+        return other;
+    }
+
+    /// <summary>The run is back in the queue, as a worker leaves it when it is told to stop.</summary>
+    public async Task GiveBackAsync(Guid runId)
+    {
+        await using var db = Db();
+        await db.BotConversationRuns.IgnoreQueryFilters().Where(x => x.Id == runId)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, BotRunStates.Queued));
+    }
+
     /// <summary>Time goes by for the runs of this test. The clock of the host cannot move, so the rows do.</summary>
     public async Task ElapseAsync(TimeSpan time)
     {
@@ -333,7 +372,7 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
             $"""
             UPDATE ai.bot_conversation_runs
             SET "CreatedAt" = "CreatedAt" - {time}, "UpdatedAt" = "UpdatedAt" - {time}, "ExpiresAt" = "ExpiresAt" - {time},
-                "LeaseUntil" = "LeaseUntil" - {time}, "CompletedAt" = "CompletedAt" - {time}
+                "ClaimedAt" = "ClaimedAt" - {time}, "LeaseUntil" = "LeaseUntil" - {time}, "CompletedAt" = "CompletedAt" - {time}
             WHERE "BotId" = ANY ({bots})
             """);
         await db.Database.ExecuteSqlInterpolatedAsync(
@@ -447,10 +486,12 @@ public sealed class ScriptedModel : IBotModelSelector, IAiCompletionProvider
     public void UsesStock(string answer, params string[] items) => Reply = request =>
     {
         var done = request.UserPrompt.Split("<tool name=").Length - 1;
-        return Task.FromResult(done < items.Length
-            ? new JsonObject { ["tool"] = ScriptedTools.Stock, ["arguments"] = new JsonObject { ["sku"] = items[done] } }.ToJsonString()
-            : answer);
+        return Task.FromResult(done < items.Length ? Call(items[done]) : answer);
     };
+
+    /// <summary>How a model asks for the tool.</summary>
+    public static string Call(string item) =>
+        new JsonObject { ["tool"] = ScriptedTools.Stock, ["arguments"] = new JsonObject { ["sku"] = item } }.ToJsonString();
 
     public IAiCompletionProvider? Select(EffectiveAiRuntime runtime, string boundProvider) => this;
 
@@ -478,13 +519,17 @@ public sealed class ScriptedTools : IMcpTransport
     /// <summary>The server acts and then fails to answer.</summary>
     public bool LosesTheAnswer { get; set; }
 
+    /// <summary>Runs after the server acted and before the bot hears of it.</summary>
+    public Func<Task>? BeforeAnswering { get; set; }
+
     public void Reset()
     {
         _done.Clear();
         LosesTheAnswer = false;
+        BeforeAnswering = null;
     }
 
-    public Task<McpHttpResult> SendAsync(McpHttpRequest request, CancellationToken cancellationToken)
+    public async Task<McpHttpResult> SendAsync(McpHttpRequest request, CancellationToken cancellationToken)
     {
         var sent = JsonNode.Parse(request.Body)!;
         JsonObject result;
@@ -508,9 +553,14 @@ public sealed class ScriptedTools : IMcpTransport
             case "tools/call":
                 var item = sent["params"]!["arguments"]!["sku"]!.GetValue<string>();
                 _done.Add(item);
+                if (BeforeAnswering is not null)
+                {
+                    await BeforeAnswering();
+                }
+
                 if (LosesTheAnswer)
                 {
-                    return Task.FromResult(new McpHttpResult(500, "text/plain", "gateway error", null));
+                    return new McpHttpResult(500, "text/plain", "gateway error", null);
                 }
 
                 result = new JsonObject
@@ -524,8 +574,52 @@ public sealed class ScriptedTools : IMcpTransport
         }
 
         var body = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["result"] = result }.ToJsonString();
-        return Task.FromResult(new McpHttpResult(200, "application/json", body, null));
+        return new McpHttpResult(200, "application/json", body, null);
     }
+}
+
+/// <summary>The commands the API and the worker send, so a test can act, or break the connection, right before one of them.</summary>
+public sealed class WatchedDatabase : DbCommandInterceptor
+{
+    private Trap? _trap;
+
+    /// <summary>The awaited command has not come yet.</summary>
+    public bool Waiting => _trap is not null;
+
+    /// <summary>Runs once, right before the first command that has this text in it.</summary>
+    public void Before(string sql, Func<Task> act) => _trap = new Trap(sql, act);
+
+    /// <summary>The connection is gone for an instant, as the driver reports it.</summary>
+    public void LosesTheConnectionAt(string sql) =>
+        Before(sql, () => throw new NpgsqlException("connection lost", new TimeoutException()));
+
+    public void Reset() => _trap = null;
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        await SeeAsync(command);
+        return result;
+    }
+
+    public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        await SeeAsync(command);
+        return result;
+    }
+
+    private async Task SeeAsync(DbCommand command)
+    {
+        if (_trap is { } trap
+            && command.CommandText.Contains(trap.Sql, StringComparison.Ordinal)
+            && Interlocked.CompareExchange(ref _trap, null, trap) == trap)
+        {
+            await trap.Act();
+        }
+    }
+
+    private sealed record Trap(string Sql, Func<Task> Act);
 }
 
 /// <summary>OpenRouter on the other side of the wire: answers, charges and remembers what it was sent.</summary>

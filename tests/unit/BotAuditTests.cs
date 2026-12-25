@@ -25,6 +25,19 @@ public sealed class BotAuditTests
         BotAuditPolicies.ContainsSecret(draft.Transcript).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("sk-live-CANARY", true)]
+    [InlineData("chave=sk-live-CANARY", true)]
+    [InlineData("vc_int_abc123", true)]
+    [InlineData("Bearer abc.def-123", true)]
+    [InlineData("helpdesk-policy", false)]
+    [InlineData("task-manager", false)]
+    [InlineData("risk-assessment", false)]
+    public void The_name_of_a_tool_is_not_taken_for_a_key(string text, bool secret)
+    {
+        BotAuditPolicies.ContainsSecret(text).Should().Be(secret);
+    }
+
     [Fact]
     public void Tool_effect_without_causation_fails_closed()
     {

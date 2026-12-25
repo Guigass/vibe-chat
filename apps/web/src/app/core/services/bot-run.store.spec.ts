@@ -8,6 +8,7 @@ const run = (patch: Partial<BotRun> = {}): BotRun => ({
   botId: 'bot-1',
   status: 'queued',
   error: null,
+  acted: false,
   cancelRequested: false,
   tools: [],
   ...patch,

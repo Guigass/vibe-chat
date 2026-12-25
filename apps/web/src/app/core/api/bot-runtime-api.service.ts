@@ -21,6 +21,8 @@ export interface BotRun {
   botId: string;
   status: BotRunStatus;
   error: string | null;
+  /** The bot already did something that asking again would do a second time. */
+  acted: boolean;
   /** The bot was told to stop and has not stopped yet: only the final status says how it ended. */
   cancelRequested: boolean;
   tools: string[];

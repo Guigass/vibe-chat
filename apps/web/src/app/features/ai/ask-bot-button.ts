@@ -25,7 +25,7 @@ import { TopicStore } from '../../core/services/topic.store';
 import { Button, IconButton } from '../../shared/ui';
 import { Select, SelectOption } from '../../shared/ui/select/select';
 import { Textarea } from '../../shared/ui/textarea/textarea';
-import { botRunErrorText, botRunStatusText } from './bot-run-text';
+import { botRunErrorText, botRunProblemText, botRunStatusText } from './bot-run-text';
 
 /**
  * B-161: asks a bot a question from the open conversation. The button is only there when some bot can answer,
@@ -106,7 +106,7 @@ import { botRunErrorText, botRunStatusText } from './bot-run-text';
                 <p class="ask__note" data-testid="ask-bot-notice">{{ notice() }}</p>
                 <div class="ask__actions">
                   <vc-button type="submit" testId="ask-bot-send" [disabled]="!canSend()" [loading]="sending()">
-                    {{ unanswered() ? ui.askBotRetry : ui.askBotSend }}
+                    {{ repeatable() ? ui.askBotRetry : ui.askBotSend }}
                   </vc-button>
                 </div>
               </form>
@@ -160,11 +160,13 @@ export class AskBotButton {
     const status = this.asked()?.run.status;
     return !!status && !this.busy() && status !== 'completed';
   });
+  /** Asking the same again does nothing a second time. */
+  readonly repeatable = computed(() => this.unanswered() && !this.asked()?.run.acted);
   readonly mark = computed(() => {
     if (this.busy()) return 'busy';
     const run = this.asked()?.run;
-    // Who cancelled it already knows how it ended.
-    return this.unanswered() && !(run?.status === 'cancelled' && !run.error) ? 'failed' : null;
+    // Who cancelled it already knows how it ended, unless the bot had done something before.
+    return this.unanswered() && !(run?.status === 'cancelled' && !run.error && !run.acted) ? 'failed' : null;
   });
   readonly statusText = computed(() => {
     const run = this.asked()?.run;
@@ -172,7 +174,7 @@ export class AskBotButton {
   });
   readonly problem = computed(() => {
     const run = this.asked()?.run;
-    return this.error() ?? (run?.error && this.unanswered() ? botRunErrorText(run.error) : null);
+    return this.error() ?? (run && this.unanswered() ? botRunProblemText(run) : null);
   });
 
   readonly visible = computed(() => this.open() || this.bots().length > 0 || this.asked() !== null);
@@ -211,7 +213,7 @@ export class AskBotButton {
     // What is being written stays with its conversation, and a question that got no answer comes back to be asked again.
     effect((onCleanup) => {
       const conversationId = this.conversationId() ?? '';
-      const lost = this.unanswered() ? untracked(this.asked)?.text : '';
+      const lost = this.repeatable() ? untracked(this.asked)?.text : '';
       untracked(() => {
         this.error.set(null);
         this.question.set(this.drafts.get(conversationId) || lost || '');

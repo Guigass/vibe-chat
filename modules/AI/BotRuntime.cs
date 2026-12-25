@@ -134,6 +134,9 @@ public sealed class BotConversationRun
     public string CitationsJson { get; set; } = "[]";
     public string[] ToolsUsed { get; set; } = [];
 
+    /// <summary>A write already left, confirmed or not. Whatever happens next, asking again could do it a second time.</summary>
+    public bool Acted { get; set; }
+
     /// <summary>The call about to run, saved before it leaves, so a crash or an approval resumes the same call.</summary>
     public string? PendingToolJson { get; set; }
     public Guid? PendingApprovalId { get; set; }
@@ -152,6 +155,9 @@ public sealed class BotConversationRun
 
     /// <summary>Who holds the run now. A worker that lost it can no longer write to it.</summary>
     public Guid? ClaimId { get; set; }
+
+    /// <summary>When it was last put to work. Of the runs a bot has at work, the last one to arrive gives way.</summary>
+    public DateTimeOffset? ClaimedAt { get; set; }
     public DateTimeOffset? LeaseUntil { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -269,6 +275,7 @@ public static class BotRuntimePolicies
         if (request.ChannelId == Guid.Empty
             || question.Length == 0
             || question.Length > options.MaxQuestionChars
+            || question.Contains('\0')
             || request.ContextMessages < 0
             || request.ContextMessages > options.MaxContextMessages
             || !BotRuntimeTriggers.All.Contains(trigger, StringComparer.Ordinal)
@@ -340,15 +347,21 @@ public static class BotRuntimePolicies
         return value[..end];
     }
 
+    /// <summary>Text from a model or a tool, without the one character the database cannot store.</summary>
+    public static string Storable(string? text) => (text ?? string.Empty).Replace("\0", string.Empty, StringComparison.Ordinal);
+
+    /// <summary>Keys only the runtime writes. The trail refuses them from anyone else.</summary>
+    public const string RunKeyPrefix = "botrun:";
+
     public static string StepKey(Guid runId, int ordinal) => $"{runId:N}:{ordinal}";
 
-    public static string MessageKey(Guid runId) => $"botrun:{runId:N}";
+    public static string MessageKey(Guid runId) => $"{RunKeyPrefix}{runId:N}";
 
     /// <summary>Stable id and key per notice, so a repeated pass never posts the same notice twice.</summary>
     public static (Guid MessageId, string Key) NoticeKey(Guid runId, string kind)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"botrun-notice:{runId:N}:{kind}"));
-        return (new Guid(hash.AsSpan(0, 16)), $"botrun:{runId:N}:{kind}");
+        return (new Guid(hash.AsSpan(0, 16)), $"{RunKeyPrefix}{runId:N}:{kind}");
     }
 
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

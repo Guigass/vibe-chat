@@ -8,7 +8,8 @@ processa nada. O chat segue. ADR-072.
 
 1. Quem responde é o **Worker**. Ligue `Features__BotRuntime__Enabled=true` na API e
    no Worker, junto com `Features__AiBots__Enabled`. Só na API, ela aceita perguntas
-   que ninguém responde. O `compose.yaml` já passa as mesmas chaves aos dois.
+   que ninguém responde. O `compose.yaml` já passa as mesmas chaves aos dois. Com
+   `Ha__Enabled=true`, só o Worker líder responde; os outros esperam para assumir.
 2. O mesmo vale para o que o bot usa (`BotKnowledge`, `Mcp`, `BotToolWrites`) e para o
    que o segura (`BotGuardrails`, `BotAudit`, `Dlp`, `PolicyPacks`, `DelegatedAdmin`) e
    para a chave do provedor (`Ai__OpenRouter__ApiKey`, quando não está no banco).
@@ -23,7 +24,8 @@ processa nada. O chat segue. ADR-072.
    `BotRuntimePolicyDenied`.
 
 Fonte ou tool concedida só vale para as pessoas depois de publicar o bot de novo.
-Revogar vale na hora.
+Revogar vale na hora, também no meio de uma resposta: o passo seguinte já não usa a
+fonte nem a tool, e um bot desativado para.
 
 ## Como a pergunta chega
 
@@ -43,10 +45,10 @@ Canal confidencial não aceita bot. Apagar a pergunta cancela a resposta.
 
 | Estado | O que fazer |
 |--------|-------------|
-| `queued` sem `error` | Espera a vez. Se não anda, o Worker está parado ou sem a flag |
+| `queued` sem `error` | Espera a vez: a política do bot limita quantas perguntas ele responde ao mesmo tempo. Se não anda, o Worker está parado ou sem a flag |
 | `queued` com `error` | O Worker tenta de novo sozinho, até `MaxAttempts` sem avanço |
 | `waiting_approval` | Alguém com `ai.bot.approve` decide em **Guardrails de bots → Aprovações**. O prazo é o da aprovação |
-| `failed` | `error` diz a causa (abaixo). Nenhuma resposta foi publicada |
+| `failed` | `error` diz a causa (abaixo). Nenhuma resposta foi publicada. Com `acted: true`, uma escrita já saiu: **confira no sistema de destino antes de pedir de novo** |
 | `expired` | Passou do prazo na fila, ou ninguém decidiu a aprovação |
 | `cancelled` | A pessoa cancelou ou apagou a pergunta, ou perdeu o acesso (`BotRuntimeAccessRevoked`) |
 
@@ -59,7 +61,7 @@ Canal confidencial não aceita bot. Apagar a pergunta cancela a resposta.
 | `BotRuntimePolicyDenied` | Guardrails, DLP ou policy pack. Veja **Guardrails de bots → Negativas recentes** |
 | `BotRuntimeReplyDenied` | O bot não pode escrever ali: foi tirado do canal, ou o tópico está fechado |
 | `BotRuntimeActionUnconfirmed` | Uma escrita saiu e a resposta dela se perdeu. **Confira no sistema de destino antes de pedir de novo** |
-| `BotRuntimeCrashed` | Erro repetido. Veja o log do Worker pelo id do run |
+| `BotRuntimeCrashed` | Erro repetido, como banco ou avaliador de política fora do ar. Veja o log do Worker pelo id do run |
 
 Quem perguntou por menção ou conversa direta recebe um aviso do bot na falha e na
 espera por aprovação. No painel, o estado aparece ali; recarregar a página perde o
@@ -82,8 +84,13 @@ Chaves em `Features__BotRuntime__*`, iguais na API e no Worker:
 O `compose.yaml` não repassa `MaxActiveRunsPerWorkspace`, `MaxAttempts`, `LeaseSeconds`
 e `MaxDepth`: para mudar uma delas, declare-a na API e no Worker num override do Compose.
 
+Um Worker que cai no meio de uma rodada do modelo perde a resposta dela. Outro pede de
+novo quando o run vence: depois de `LeaseSeconds`, ou do tempo limite do modelo, se for
+maior. O provedor pode cobrar as duas; o gasto do bot conta só a segunda.
+
 A limpeza roda no Worker de hora em hora, só com a flag ligada, e pula workspace sob
-legal hold. A trilha de B-159 fica: ela não tem o texto.
+legal hold. A trilha de B-159 fica: ela não tem o texto. A mesma rotina grava na
+trilha o que uma queda deixou de fora nas últimas 24 h.
 
 ## Rollback
 

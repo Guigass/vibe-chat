@@ -21,6 +21,17 @@ export function botRunStatusText(run: BotRun): string {
   }
 }
 
+/**
+ * Why the question got no answer. Once the bot did something, a reason that invites the person to ask again gives
+ * way to a warning: asking again would do it a second time.
+ */
+export function botRunProblemText(run: BotRun): string | null {
+  const reason = run.error ? botRunErrorText(run.error) : null;
+  if (!run.acted || run.error === 'BotRuntimeActionUnconfirmed') return reason;
+  const invites = [ui.askBotErrorProvider, ui.askBotErrorLimit, ui.askBotErrorGeneric];
+  return reason && !invites.includes(reason) ? `${reason} ${ui.askBotActed}` : ui.askBotActed;
+}
+
 export function botRunErrorText(code: string | null): string {
   switch (code) {
     case 'BotRuntimeConcurrency':

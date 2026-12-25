@@ -18,10 +18,10 @@ public sealed class BotRuntimeDispatcher(
     ILogger<BotRuntimeDispatcher> logger) : BackgroundService
 {
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan PurgeEvery = TimeSpan.FromHours(1);
+    private static readonly TimeSpan TidyEvery = TimeSpan.FromHours(1);
 
     private readonly Dictionary<Guid, Task> _working = [];
-    private DateTimeOffset _nextPurge = DateTimeOffset.MinValue;
+    private DateTimeOffset _nextTidy = DateTimeOffset.MinValue;
 
     /// <summary>One round: starts what is due and waits for it. Returns how many runs it started.</summary>
     public async Task<int> RunOnceAsync(CancellationToken ct)
@@ -69,10 +69,10 @@ public sealed class BotRuntimeDispatcher(
         {
             await using var scope = scopes.CreateAsyncScope();
             var queue = scope.ServiceProvider.GetRequiredService<BotRunQueue>();
-            if (clock.UtcNow >= _nextPurge)
+            if (clock.UtcNow >= _nextTidy)
             {
-                _nextPurge = clock.UtcNow + PurgeEvery;
-                await queue.PurgeAsync(ct);
+                _nextTidy = clock.UtcNow + TidyEvery;
+                await TidyAsync(queue, scope.ServiceProvider.GetRequiredService<BotRuntimeTrail>(), ct);
             }
 
             due = await queue.NextAsync(Math.Max(1, options.Value.MaxParallelRuns) - _working.Count, _working.Keys, ct);
@@ -88,6 +88,20 @@ public sealed class BotRuntimeDispatcher(
         }
 
         return due.Count;
+    }
+
+    private static async Task TidyAsync(BotRunQueue queue, BotRuntimeTrail trail, CancellationToken ct)
+    {
+        await queue.PurgeAsync(ct);
+        if (!trail.Enabled)
+        {
+            return;
+        }
+
+        foreach (var run in await queue.UnrecordedAsync(ct))
+        {
+            await trail.RecordAsync(run, ct);
+        }
     }
 
     private async Task AdvanceAsync(BotRunRef item, CancellationToken ct)

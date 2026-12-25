@@ -27,11 +27,15 @@ public sealed class BotRuntimeGates(
     public static bool Passes(BotGateDecision decision) =>
         string.Equals(decision.Outcome, BotGuardrailOutcomes.Allow, StringComparison.Ordinal);
 
+    /// <exception cref="InvalidOperationException">Nobody could read the policy. That is no decision, so the pass is tried again.</exception>
     public async Task<BotGateDecision> EvaluateAsync(Workspace workspace, Channel channel, BotGateRequest request, CancellationToken ct)
     {
         if (PolicyEnabled)
         {
-            return await policy.EvaluateAsync(workspace.TenantId, workspace.Id, request, ct);
+            var decision = await policy.EvaluateAsync(workspace.TenantId, workspace.Id, request, ct);
+            return decision.ReasonCode == BotGuardrailReasons.EvaluatorUnavailable
+                ? throw new InvalidOperationException("The policy evaluator is unavailable.")
+                : decision;
         }
 
         if (request.Gate == BotGates.Input && await packs.BlocksAiAsync(workspace, ct))

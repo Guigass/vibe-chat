@@ -20,9 +20,12 @@ public sealed class BotRuntimeTrail(
     IOptions<BotAuditOptions> options,
     ILogger<BotRuntimeTrail> logger)
 {
+    public bool Enabled => options.Value.Enabled;
+
+    /// <summary>Recording the same run twice leaves one entry.</summary>
     public async Task RecordAsync(BotConversationRun run, CancellationToken ct)
     {
-        if (!options.Value.Enabled)
+        if (!Enabled)
         {
             return;
         }

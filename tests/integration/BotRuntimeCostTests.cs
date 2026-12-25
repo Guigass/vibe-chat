@@ -1,7 +1,9 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using VibeChat.AI;
+using VibeChat.Infrastructure;
 using VibeChat.SharedKernel;
 
 namespace VibeChat.IntegrationTests;
@@ -104,15 +106,36 @@ public sealed class BotRuntimeCostTests(BotRuntimeHost host) : IClassFixture<Bot
     }
 
     [Fact]
-    public async Task The_trail_goes_on_when_the_workspace_is_past_the_ceiling_of_what_is_sent_in()
+    public async Task What_the_bots_do_and_what_is_sent_in_never_take_the_room_of_each_other()
     {
-        host.Audit.MaxRunsPerWorkspace = 0;
+        await using var db = host.Db();
+        var sentIn = await db.BotRuns.IgnoreQueryFilters()
+            .CountAsync(x => x.WorkspaceId == SeedData.DemoWorkspaceId && !x.IdempotencyKey.StartsWith(BotRuntimePolicies.RunKeyPrefix));
+        host.Audit.MaxRunsPerWorkspace = sentIn;
         var bot = await host.PublishBotAsync();
         await host.AskAsync(host.Alice, bot, "pergunta acima do teto");
         await host.WorkAsync();
+        (await db.BotRuns.IgnoreQueryFilters().CountAsync(x => x.BotId == bot.Id)).Should().Be(1, "what a bot does is always recorded");
+        (await SendInAsync(bot)).StatusCode.Should().Be(HttpStatusCode.Conflict);
 
+        host.Audit.MaxRunsPerWorkspace = sentIn + 1;
+        var accepted = await SendInAsync(bot);
+        accepted.StatusCode.Should().Be(HttpStatusCode.Created, await accepted.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Nobody_else_writes_a_run_of_the_runtime_in_the_trail()
+    {
+        var bot = await host.PublishBotAsync();
+        var runId = await host.AskAsync(host.Alice, bot, "quem escreveu isto?");
+        var forged = await SendInAsync(bot, BotRuntimePolicies.MessageKey(runId));
+        forged.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await forged.Content.ReadAsStringAsync()).Should().Contain(BotAuditErrors.Invalid);
+
+        await host.WorkAsync();
         await using var db = host.Db();
-        (await db.BotRuns.IgnoreQueryFilters().CountAsync(x => x.BotId == bot.Id)).Should().Be(1);
+        (await db.BotRuns.IgnoreQueryFilters().SingleAsync(x => x.BotId == bot.Id)).CorrelationId
+            .Should().Be((await host.RunsAsync(bot)).Single().CorrelationId);
     }
 
     [Fact]
@@ -127,4 +150,19 @@ public sealed class BotRuntimeCostTests(BotRuntimeHost host) : IClassFixture<Bot
         (await host.StateAsync(host.Alice, bot, runId))["status"]!.GetValue<string>().Should().Be(BotRunStates.Completed);
         wire.Sent.Select(x => x["model"]!.GetValue<string>()).Should().Equal(Chosen, "openai/gpt-reserva");
     }
+
+    /// <summary>A run that another system reports to the trail.</summary>
+    private Task<HttpResponseMessage> SendInAsync(PublishedBot bot, string? key = null) =>
+        BotRuntimeHost.SendAsync(host.Admin, HttpMethod.Post, $"/api/v1/admin/ai/audit/workspaces/{BotRuntimeHost.Workspace}/runs", new
+        {
+            botId = bot.Id,
+            botVersion = 1,
+            promptSha256 = new string('a', 64),
+            parametersHash = new string('b', 64),
+            provider = "mock",
+            modelId = "mock",
+            correlationId = Guid.NewGuid(),
+            status = "completed",
+            stopReason = "completed"
+        }, key);
 }

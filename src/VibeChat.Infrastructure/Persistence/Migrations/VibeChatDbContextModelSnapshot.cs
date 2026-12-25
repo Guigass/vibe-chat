@@ -657,6 +657,9 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("Acted")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("ActiveMs")
                         .HasColumnType("integer");
 
@@ -687,6 +690,9 @@ namespace VibeChat.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("ClaimId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ClaimedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");

@@ -53,6 +53,7 @@ public sealed class BotRunLedger(VibeChatDbContext db, ITenantContext tenant, IC
                 set => set
                     .SetProperty(x => x.Status, BotRunStates.Running)
                     .SetProperty(x => x.ClaimId, claim)
+                    .SetProperty(x => x.ClaimedAt, now)
                     .SetProperty(x => x.Attempts, x => x.Attempts + 1)
                     .SetProperty(x => x.LeaseUntil, lease)
                     .SetProperty(x => x.UpdatedAt, now),
@@ -66,7 +67,7 @@ public sealed class BotRunLedger(VibeChatDbContext db, ITenantContext tenant, IC
 
     /// <summary>
     /// Saves what the pass already obtained, keeps the run for at least <paramref name="hold"/> more and learns whether the
-    /// person cancelled. Commits: nothing stays open after it.
+    /// person cancelled. Commits: nothing stays open after it, nor in memory, so the next step reads everything as it is by then.
     /// </summary>
     public async Task SaveAsync(BotConversationRun run, TimeSpan hold, CancellationToken ct)
     {
@@ -82,11 +83,13 @@ public sealed class BotRunLedger(VibeChatDbContext db, ITenantContext tenant, IC
             .FirstAsync(ct);
         await db.SaveChangesAsync(ct);
         await RlsSession.CommitAsync(db, ct);
+        db.ChangeTracker.Clear();
     }
 
     /// <summary>
     /// Ends the pass, leaving the run in the status it now has. What has to be true together with it (the answer, a notice)
-    /// goes in the same transaction. False means the person cancelled before the answer went out.
+    /// goes in the same transaction. False means the person cancelled meanwhile: nothing was written, and "cancelled" is the
+    /// only status the run may still take.
     /// </summary>
     public async Task<bool> LeaveAsync(BotConversationRun run, Func<Task>? together, CancellationToken ct)
     {
@@ -129,7 +132,7 @@ public sealed class BotRunLedger(VibeChatDbContext db, ITenantContext tenant, IC
         var progress = ended ? null : run.ProgressJson;
         var pendingTool = ended ? null : run.PendingToolJson;
         var pendingApproval = ended ? null : run.PendingApprovalId;
-        var held = run.Status == BotRunStates.Completed ? Held(run).Where(x => !x.CancelRequested) : Held(run);
+        var held = run.Status is BotRunStates.Running or BotRunStates.Cancelled ? Held(run) : Held(run).Where(x => !x.CancelRequested);
         return await held.ExecuteUpdateAsync(
             set => set
                 .SetProperty(x => x.Status, run.Status)
@@ -138,6 +141,7 @@ public sealed class BotRunLedger(VibeChatDbContext db, ITenantContext tenant, IC
                 .SetProperty(x => x.Retryable, run.Retryable)
                 .SetProperty(x => x.CitationsJson, run.CitationsJson)
                 .SetProperty(x => x.ToolsUsed, run.ToolsUsed)
+                .SetProperty(x => x.Acted, run.Acted)
                 .SetProperty(x => x.PendingToolJson, pendingTool)
                 .SetProperty(x => x.PendingApprovalId, pendingApproval)
                 .SetProperty(x => x.ProgressJson, progress)

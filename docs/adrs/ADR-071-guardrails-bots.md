@@ -28,11 +28,12 @@ off, RLS, threat model e rollback.
    externa) exige `Features:BotToolWrites:Enabled` **e** uma aprovação por
    execução. O campo `confirmed` deixa de executar escrita.
 6. A aprovação fixa bot, server, tool, hash do schema, efeito, versão da
-   política, alvo, hash canônico dos argumentos e solicitante. É de uso único,
-   expira, e na execução revalida a permissão `ai.bot.approve` e o acesso do
-   aprovador ao canal. Grant revogado bloqueia antes de consumir. A permissão vale
-   só com o papel no próprio workspace, e a mesma regra se aplica ao decidir. Em
-   escrita, o consumo é confirmado no banco **antes** da chamada remota.
+   política, alvo, hash canônico dos argumentos e solicitante; pedida pelo runtime
+   (B-161), fixa também a pergunta. É de uso único, expira, e na execução revalida a
+   permissão `ai.bot.approve` e o acesso do aprovador ao canal. Grant revogado
+   bloqueia antes de consumir. A permissão vale só com o papel no próprio workspace,
+   e a mesma regra se aplica ao decidir. Em escrita, o consumo é confirmado no banco
+   **antes** da chamada remota.
 7. Kill switch de workspace, bot, server e tool fica na linha padrão da política
    e vale sem publicar. Instância e tenant são do operador
    (`InstanceKill`, `KilledTenantIds`), para um admin de workspace não agir fora

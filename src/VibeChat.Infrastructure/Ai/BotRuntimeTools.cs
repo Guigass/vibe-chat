@@ -115,8 +115,12 @@ public sealed class BotRuntimeTools(VibeChatDbContext db, McpServerService mcp, 
         CancellationToken ct)
     {
         var call = new McpCallRequest(
-            run.BotId, tool.ServerId, tool.Spec.Name, request.Arguments, run.ChannelId.Value, run.ActorUserId.Value, dataClass, false, approvalId);
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{tool.ServerId:N}|{tool.Spec.Name}|{request.Arguments.ToJsonString()}")));
+            run.BotId, tool.ServerId, tool.Spec.Name, request.Arguments, run.ChannelId.Value, run.ActorUserId.Value, dataClass, false,
+            approvalId, run.Id);
+
+        // Canonical: the database gives the saved arguments back in another order, and the same call has to have the same hash.
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{tool.ServerId:N}|{tool.Spec.Name}|{McpPolicies.Canonical(request.Arguments)}")));
         return await mcp.CallAsync(workspace, run.ActorUserId, call, key, hash, ct);
     }
 
@@ -127,7 +131,7 @@ public sealed class BotRuntimeTools(VibeChatDbContext db, McpServerService mcp, 
         {
             if (Text(body, "text") is { } text)
             {
-                return new(BotToolOutcomeKind.Done, BotRuntimePolicies.Clip(text, BotPrompts.MaxToolResultChars));
+                return new(BotToolOutcomeKind.Done, BotRuntimePolicies.Clip(BotRuntimePolicies.Storable(text), BotPrompts.MaxToolResultChars));
             }
 
             return new(BotToolOutcomeKind.Done, Text(body, "outputWithheld") is null

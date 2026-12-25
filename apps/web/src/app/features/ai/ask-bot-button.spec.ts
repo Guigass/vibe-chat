@@ -10,13 +10,14 @@ import { ChannelStore } from '../../core/services/channel.store';
 import { TopicStore } from '../../core/services/topic.store';
 import { Channel } from '../../shared/models/chat.models';
 import { AskBotButton } from './ask-bot-button';
-import { botRunErrorText, botRunStatusText } from './bot-run-text';
+import { botRunErrorText, botRunProblemText, botRunStatusText } from './bot-run-text';
 
 const run = (patch: Partial<BotRun> = {}): BotRun => ({
   id: 'run-1',
   botId: 'bot-1',
   status: 'queued',
   error: null,
+  acted: false,
   cancelRequested: false,
   tools: [],
   ...patch,
@@ -49,6 +50,18 @@ describe('bot run text', () => {
     expect(botRunErrorText('BotRuntimeActionUnconfirmed')).toBe(ui.askBotErrorUnconfirmed);
     expect(botRunErrorText('SomethingNew')).toBe(ui.askBotErrorGeneric);
     expect(botRunErrorText(null)).toBe(ui.askBotErrorGeneric);
+  });
+
+  it('warns, instead of inviting to ask again, once the bot did something', () => {
+    const problem = (error: string | null, acted = true) => botRunProblemText(run({ status: 'failed', error, acted }));
+    expect(problem(null, false)).toBeNull();
+    expect(problem('BotRuntimeProviderUnavailable', false)).toBe(ui.askBotErrorProvider);
+    for (const code of [null, 'BotRuntimeProviderUnavailable', 'BotRuntimeBudget', 'BotRuntimeCrashed']) {
+      expect(problem(code)).toBe(ui.askBotActed);
+    }
+    // What happened to a second action still has to be said.
+    expect(problem('BotRuntimeApprovalDenied')).toBe(`${ui.askBotErrorApprovalDenied} ${ui.askBotActed}`);
+    expect(problem('BotRuntimeActionUnconfirmed')).toBe(ui.askBotErrorUnconfirmed);
   });
 });
 
@@ -256,6 +269,31 @@ describe('AskBotButton', () => {
       expect(createRun.mock.calls[1][3]).not.toBe(createRun.mock.calls[0][3]);
       expect(text('ask-bot-status')).toBe(ui.askBotStatusQueued);
       expect(find('ask-bot-error')).toBeNull();
+    });
+  });
+
+  describe('after the bot did something', () => {
+    it('does not put the question back one click away from doing it again', async () => {
+      await ask('Reserve a sala 2');
+      getRun.mockResolvedValue(run({ status: 'failed', error: 'BotRuntimeProviderUnavailable', acted: true }));
+      await settle(2_000);
+      expect(find('ask-bot-panel')!.querySelector('blockquote')!.textContent).toBe('Reserve a sala 2');
+      expect(text('ask-bot-error')).toBe(ui.askBotActed);
+      expect(field()!.value).toBe('');
+      expect(text('ask-bot-send')).toBe(ui.askBotSend);
+    });
+
+    it('tells whoever cancelled it, even with the panel closed', async () => {
+      cancelRun.mockResolvedValue(run({ status: 'running', cancelRequested: true }));
+      await ask('Reserve a sala 2');
+      await click(button('ask-bot-cancel'));
+      await click(opener());
+      getRun.mockResolvedValue(run({ status: 'cancelled', acted: true }));
+      await settle(5_000);
+      expect(find('ask-bot-mark')!.dataset['state']).toBe('failed');
+      await click(opener());
+      expect(text('ask-bot-status')).toBe(ui.askBotStatusCancelled);
+      expect(text('ask-bot-error')).toBe(ui.askBotActed);
     });
   });
 

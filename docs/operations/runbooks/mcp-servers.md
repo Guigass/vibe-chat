@@ -26,7 +26,11 @@ MCP. `Features:BotToolWrites:Enabled` também nasce false e só libera a classe
   confirmação humana de B-160.
 - `McpResultQuarantined` ou `McpResultTooLarge`: o texto remoto não é gravado
   nem devolvido.
-- Circuito aberto: cinco falhas seguidas pausam o servidor por um minuto.
+- `McpCallQuotaExceeded`: a tool passou de `Features__Mcp__MaxCallsPerTool` chamadas
+  (1000) no dia. O dia é UTC e a contagem recomeça sozinha; para mais, aumente a
+  chave na API e no Worker.
+- Circuito aberto: cinco falhas seguidas pausam o servidor por um minuto. Nenhuma
+  falha o desliga; quem desliga é uma pessoa.
 
 ## Rollback
 

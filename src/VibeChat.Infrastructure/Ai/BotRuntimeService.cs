@@ -28,14 +28,32 @@ public sealed class BotRuntimeService(
     public async Task<BotRuntimeResult> CreateAsync(
         Workspace workspace, UserId actor, Guid botId, BotRunRequest request, string idempotencyKey, CancellationToken ct)
     {
+        var (settled, run) = await AcceptAsync(workspace, actor, botId, request, idempotencyKey, ct);
+        if (run is null)
+        {
+            return settled!;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await RlsSession.CommitAsync(db, ct);
+        return Ok(202, Detail(run));
+    }
+
+    /// <summary>
+    /// Checks a question and adds its run, for the caller to save in the transaction it already has. Without a run, the result
+    /// says why: a refusal, or the run the same question already had.
+    /// </summary>
+    public async Task<(BotRuntimeResult? Settled, BotConversationRun? Run)> AcceptAsync(
+        Workspace workspace, UserId actor, Guid botId, BotRunRequest request, string idempotencyKey, CancellationToken ct)
+    {
         if (!Options.Enabled)
         {
-            return Fail(404, BotRuntimeErrors.Disabled);
+            return (Fail(404, BotRuntimeErrors.Disabled), null);
         }
 
         if (BotRuntimePolicies.RequestError(request, Options, out var trigger) is { } invalid)
         {
-            return Fail(400, invalid);
+            return (Fail(400, invalid), null);
         }
 
         await PrepareAsync(workspace.TenantId, ct);
@@ -43,14 +61,19 @@ public sealed class BotRuntimeService(
             .FirstOrDefaultAsync(x => x.WorkspaceId == workspace.Id && x.Id == botId, ct);
         if (bot is null)
         {
-            return Fail(404, BotRuntimeErrors.NotFound);
+            return (Fail(404, BotRuntimeErrors.NotFound), null);
         }
 
         if (AiBotCatalogPolicies.InvocationBlock(bot.Status, bot.ActiveVersionNumber) is not null
             || bot.ActiveVersionNumber is not { } versionNumber)
         {
-            return Fail(409, BotRuntimeErrors.NotInvocable);
+            return (Fail(409, BotRuntimeErrors.NotInvocable), null);
         }
+
+        // Questions of a workspace are accepted one at a time until the commit. Otherwise several sent together would all count
+        // the same open runs, and pass the limit, or not find each other's key.
+        var gate = $"botruns:{workspace.Id.Value:N}";
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({gate}, 0))", ct);
 
         // The version is frozen here; a publish after this point never changes what this run does.
         // One message is one question whatever the version, and its key can never be one a client chose.
@@ -60,25 +83,25 @@ public sealed class BotRuntimeService(
         var hash = BotRuntimePolicies.RequestHashOf(botId, request, trigger);
         if (await FindAsync(workspace, key, ct) is { } existing)
         {
-            return Replay(existing, hash, actor);
+            return (Replay(existing, hash, actor), null);
         }
 
         var channelId = new ChannelId(request.ChannelId);
         var seat = await access.CheckAsync(bot, versionNumber, actor, channelId, request.TopicId, request.ThreadId, ct);
         if (seat.Place is not { } place)
         {
-            return Fail(StatusOf(seat.Error), seat.Error ?? BotRuntimeErrors.ChannelDenied);
+            return (Fail(StatusOf(seat.Error), seat.Error ?? BotRuntimeErrors.ChannelDenied), null);
         }
 
         var origin = await OriginAsync(workspace, request.TriggerMessageId, place, ct);
         if (origin is null)
         {
-            return Fail(400, BotRuntimeErrors.Invalid);
+            return (Fail(400, BotRuntimeErrors.Invalid), null);
         }
 
         if (BotRuntimePolicies.LoopBlocked(origin.Depth, Options.MaxDepth))
         {
-            return Fail(409, BotRuntimeErrors.Loop);
+            return (Fail(409, BotRuntimeErrors.Loop), null);
         }
 
         var active = await db.BotConversationRuns.AsNoTracking()
@@ -90,7 +113,7 @@ public sealed class BotRuntimeService(
         if (busy is not null
             && (trigger == BotRuntimeTriggers.Ask || active.Any(x => x.ActorUserId == actor && x.BotId == botId && x.ErrorCode == busy)))
         {
-            return Fail(429, busy);
+            return (Fail(429, busy), null);
         }
 
         // The bot reads up to the question: a message asked about, or the last one when the question came from the panel.
@@ -131,26 +154,7 @@ public sealed class BotRuntimeService(
             ExpiresAt = now.AddMinutes(Math.Max(1, Options.RunTtlMinutes))
         };
         db.BotConversationRuns.Add(run);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            // Two identical requests raced: the loser adopts the winner instead of creating a second run.
-            await RlsSession.RollbackAsync(db, CancellationToken.None);
-            db.ChangeTracker.Clear();
-            await PrepareAsync(workspace.TenantId, ct);
-            if (await FindAsync(workspace, key, ct) is { } winner)
-            {
-                return Replay(winner, hash, actor);
-            }
-
-            throw;
-        }
-
-        await RlsSession.CommitAsync(db, ct);
-        return Ok(202, Detail(run));
+        return (null, run);
     }
 
     public async Task<BotRuntimeResult> GetAsync(Workspace workspace, UserId actor, Guid botId, Guid runId, bool canAudit, CancellationToken ct)
@@ -206,7 +210,7 @@ public sealed class BotRuntimeService(
         return Fail(409, BotRuntimeErrors.AlreadyFinished);
     }
 
-    /// <summary>Nobody is working on it: it ends here.</summary>
+    /// <summary>Nobody is working on it: it ends here. A spent approval is a write that already left with the pass before.</summary>
     private async Task<bool> EndAsync(IQueryable<BotConversationRun> mine, CancellationToken ct)
     {
         var now = clock.UtcNow;
@@ -219,6 +223,8 @@ public sealed class BotRuntimeService(
                     .SetProperty(x => x.ErrorCode, (string?)null)
                     .SetProperty(x => x.Retryable, false)
                     .SetProperty(x => x.CancelRequested, true)
+                    .SetProperty(x => x.Acted, x => x.Acted || db.BotApprovalRequests.Any(
+                        approval => approval.Id == x.PendingApprovalId && approval.Status == BotApprovalStatuses.Consumed))
                     .SetProperty(x => x.ProgressJson, (string?)null)
                     .SetProperty(x => x.PendingToolJson, (string?)null)
                     .SetProperty(x => x.PendingApprovalId, (Guid?)null)
@@ -302,6 +308,7 @@ public sealed class BotRuntimeService(
         stopReason = run.StopReason,
         error = run.ErrorCode,
         retryable = run.Retryable,
+        acted = run.Acted,
         cancelRequested = run.CancelRequested,
         depth = run.Depth,
         turns = run.Turns,

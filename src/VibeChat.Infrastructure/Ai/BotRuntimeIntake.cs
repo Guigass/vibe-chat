@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using VibeChat.AI;
+using VibeChat.BuildingBlocks;
 using VibeChat.Conversations;
 using VibeChat.Messaging;
 using VibeChat.SharedKernel;
@@ -11,16 +11,20 @@ using VibeChat.SharedKernel;
 namespace VibeChat.Infrastructure.Ai;
 
 /// <summary>
-/// Turns a message into a question: a mention of a bot, or anything written in a direct conversation with one. Runs with the
-/// outbox row, after real time, so sending a message never waits for it. The question is recorded in a transaction of its own:
-/// what goes wrong here never touches the row.
+/// Turns a message into a question: a mention of a bot, or anything written in a direct conversation with one. Two steps of the
+/// outbox, so sending a message never waits for it and a failure never loses the question. The row of the message leaves one more
+/// row per bot it calls, saved together with it; each of those becomes a run, and is tried again until it does.
 /// </summary>
-public sealed class BotRuntimeIntake(VibeChatDbContext db, IServiceScopeFactory scopes, IOptions<BotRuntimeOptions> options)
+public sealed class BotRuntimeIntake(VibeChatDbContext db, BotRuntimeService runs, IOptions<BotRuntimeOptions> options)
 {
+    /// <summary>Internal to the outbox: only ids, never the text, and nobody outside is told of it.</summary>
+    public const string QuestionEvent = "ai.bot.question";
+
     /// <summary>In a direct conversation the lines before are the subject. In a channel the bot gets only what was said to it.</summary>
     private const int DirectContextMessages = 10;
 
-    public async Task TryAcceptAsync(JsonObject payload, CancellationToken ct)
+    /// <summary>Adds what the message asks, for the caller to save with the row it comes from.</summary>
+    public async Task EnqueueAsync(OutboxMessage delivered, JsonObject payload, CancellationToken ct)
     {
         // Only a person's own words are a question. A forward, an import and what another bot writes say nothing about a person asking.
         if (!options.Value.Enabled
@@ -29,25 +33,54 @@ public sealed class BotRuntimeIntake(VibeChatDbContext db, IServiceScopeFactory 
             return;
         }
 
-        foreach (var called in await CalledAsync(message, ct))
+        foreach (var (botId, direct) in await CalledAsync(message, ct))
         {
-            var request = new BotRunRequest(
-                message.ChannelId,
-                QuestionFor(called.Bot, message.Body ?? string.Empty),
-                called.Direct ? Math.Min(DirectContextMessages, options.Value.MaxContextMessages) : 0,
-                called.Direct ? BotRuntimeTriggers.Dm : BotRuntimeTriggers.Mention,
-                message.MessageId,
-                message.ThreadId is null && message.ConversationId != message.ChannelId ? message.ConversationId : null,
-                message.ThreadId);
-            await using var scope = scopes.CreateAsyncScope();
-
-            // A refusal is not an error here: the bot does not answer in this conversation, or this message was already accepted.
-            await scope.ServiceProvider.GetRequiredService<BotRuntimeService>()
-                .CreateAsync(called.Workspace, new UserId(message.AuthorId), called.Bot.Id, request, message.MessageId.ToString("N"), ct);
+            var asked = new Asked(
+                botId, message.ChannelId, message.ConversationId, message.ThreadId, message.MessageId, message.AuthorId, direct);
+            db.OutboxMessages.Add(new OutboxMessage
+            {
+                TenantId = delivered.TenantId,
+                Type = QuestionEvent,
+                OccurredAt = delivered.OccurredAt,
+                Payload = JsonSerializer.Serialize(asked, BotRuntimePolicies.JsonOptions)
+            });
         }
     }
 
-    private async Task<IReadOnlyList<Called>> CalledAsync(Written message, CancellationToken ct)
+    /// <summary>
+    /// Adds the run of one question, for the caller to save with the row it comes from. A refusal is not an error here: the bot does
+    /// not answer in this conversation, the message was already accepted, or it is gone.
+    /// </summary>
+    public async Task AcceptAsync(string payload, CancellationToken ct)
+    {
+        var asked = JsonSerializer.Deserialize<Asked>(payload, BotRuntimePolicies.JsonOptions)
+            ?? throw new InvalidOperationException("Invalid bot question payload");
+        var called = await (
+            from bot in db.AiBotDefinitions.AsNoTracking()
+            join workspace in db.Workspaces.AsNoTracking() on bot.WorkspaceId equals workspace.Id
+            where bot.Id == asked.BotId
+            select new { bot, workspace }).FirstOrDefaultAsync(ct);
+        var body = await db.Messages.AsNoTracking()
+            .Where(x => x.Id == new MessageId(asked.MessageId) && x.DeletedAt == null)
+            .Select(x => x.Body)
+            .FirstOrDefaultAsync(ct);
+        if (called is null || body is null)
+        {
+            return;
+        }
+
+        var request = new BotRunRequest(
+            asked.ChannelId,
+            QuestionFor(called.bot, body),
+            asked.Direct ? Math.Min(DirectContextMessages, options.Value.MaxContextMessages) : 0,
+            asked.Direct ? BotRuntimeTriggers.Dm : BotRuntimeTriggers.Mention,
+            asked.MessageId,
+            asked.ThreadId is null && asked.ConversationId != asked.ChannelId ? asked.ConversationId : null,
+            asked.ThreadId);
+        await runs.AcceptAsync(called.workspace, new UserId(asked.AuthorId), asked.BotId, request, asked.MessageId.ToString("N"), ct);
+    }
+
+    private async Task<IReadOnlyList<(Guid BotId, bool Direct)>> CalledAsync(Written message, CancellationToken ct)
     {
         var told = message.MentionedUserIds ?? [];
         var mentioned = MentionTokens.ParseBody(message.Body ?? string.Empty)
@@ -58,14 +91,13 @@ public sealed class BotRuntimeIntake(VibeChatDbContext db, IServiceScopeFactory 
         var channelId = new ChannelId(message.ChannelId);
         var rows = await (
             from bot in db.AiBotDefinitions.AsNoTracking()
-            join workspace in db.Workspaces.AsNoTracking() on bot.WorkspaceId equals workspace.Id
             join channel in db.Channels.AsNoTracking() on bot.WorkspaceId equals channel.WorkspaceId
             where channel.Id == channelId && bot.Status == AiBotStatus.Published
             let direct = channel.Type == ChannelType.Direct
                 && db.ChannelMembers.Any(x => x.ChannelId == channelId && x.UserId == bot.PrincipalUserId)
             where direct || mentioned.Contains(bot.PrincipalUserId)
-            select new { bot, workspace, direct }).ToListAsync(ct);
-        return rows.Select(x => new Called(x.bot, x.workspace, x.direct)).ToArray();
+            select new { bot.Id, direct }).ToListAsync(ct);
+        return rows.Select(x => (x.Id, x.direct)).ToArray();
     }
 
     private string QuestionFor(AiBotDefinition bot, string body)
@@ -88,5 +120,6 @@ public sealed class BotRuntimeIntake(VibeChatDbContext db, IServiceScopeFactory 
         string? Body,
         Guid[]? MentionedUserIds);
 
-    private sealed record Called(AiBotDefinition Bot, VibeChat.Tenancy.Workspace Workspace, bool Direct);
+    private sealed record Asked(
+        Guid BotId, Guid ChannelId, Guid ConversationId, Guid? ThreadId, Guid MessageId, Guid AuthorId, bool Direct);
 }
