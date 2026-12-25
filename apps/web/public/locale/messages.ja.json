@@ -2339,7 +2339,7 @@
     "askBot.errorPolicy": "ワークスペースのポリシーにより、この回答は許可されていません。",
     "askBot.errorAccess": "あなたまたはボットがこの会話へのアクセスを失いました。",
     "askBot.errorReply": "このボットはこの会話に投稿できません。",
-    "askBot.errorApproval": "ボットのアクションが時間内に承認されませんでした。",
+    "askBot.errorApproval": "ボットが実行する前に承認の期限が切れました。",
     "askBot.errorApprovalDenied": "ボットのアクションは承認されませんでした。",
     "askBot.errorUnconfirmed": "ボットはアクションを送信しましたが、完了を確認できませんでした。もう一度質問する前に確認してください。",
     "askBot.acted": "ボットは停止する前にすでにアクションを実行していました。もう一度質問する前に結果を確認してください。",

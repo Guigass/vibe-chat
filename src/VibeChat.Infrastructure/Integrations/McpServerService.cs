@@ -306,7 +306,9 @@ public sealed class McpServerService(
             auth.Resource = server.Endpoint;
             auth.Secret = secrets.Protect(input.Token!.Trim(), McpPolicies.CredentialKind, server.TenantId, server.WorkspaceId, auth.Id.ToString("N"), now);
             auth.UpdatedAt = now;
-            server.UpdatedAt = now;
+
+            // The failures that paused the server were about the token before this one.
+            ApplyCircuit(server, ConnectorPolicies.RecordSuccess(), now);
             Touch(server, actor, AuditActions.McpRotate, server.Status, string.Empty, string.Empty, now);
             await db.SaveChangesAsync(ct);
             return Ok(await DetailAsync(server, ct));
@@ -678,26 +680,17 @@ public sealed class McpServerService(
             ["params"] = parameters
         };
         var result = await transport.SendAsync(new McpHttpRequest(new Uri(server.Endpoint), body.ToJsonString(), token, TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 1, 15))), ct);
-        if (result.ErrorCode is not null)
+        var failure = result.ErrorCode ?? result.StatusCode switch
+        {
+            200 => null,
+            >= 300 and < 400 => McpErrors.EgressBlocked,
+            401 or 403 => McpErrors.TokenRejected,
+            _ => McpErrors.CallFailed
+        };
+        if (failure is not null)
         {
             ApplyCircuit(server, ConnectorPolicies.RecordFailure(server.FailureCount, clock.UtcNow), clock.UtcNow);
-            return (null, result.ErrorCode);
-        }
-
-        if (result.StatusCode is >= 300 and < 400)
-        {
-            return (null, McpErrors.EgressBlocked);
-        }
-
-        if (result.StatusCode is 401 or 403)
-        {
-            return (null, McpErrors.TokenRejected);
-        }
-
-        if (result.StatusCode != 200)
-        {
-            ApplyCircuit(server, ConnectorPolicies.RecordFailure(server.FailureCount, clock.UtcNow), clock.UtcNow);
-            return (null, McpErrors.CallFailed);
+            return (null, failure);
         }
 
         var payload = McpPolicies.UnwrapRpc(result.ContentType, result.Body);

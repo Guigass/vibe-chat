@@ -216,8 +216,8 @@ public sealed class BotRuntimeRunner(
         }
 
         // Its turn has not come yet: it waits in the queue. That is not a refusal, so it is not left to the evaluator, which
-        // would write one in the audit log every time.
-        return decision.Limits is { } limits && await EarlierRunsAsync(run, ct) >= limits.MaxConcurrentRuns
+        // would write one in the audit log every time. An approved call does not wait: the approval would run out meanwhile.
+        return run.PendingApprovalId is null && decision.Limits is { } limits && await EarlierRunsAsync(run, ct) >= limits.MaxConcurrentRuns
             ? (Verdict.Later(BusyDelay), null)
             : (null, decision.Limits);
     }
@@ -370,7 +370,8 @@ public sealed class BotRuntimeRunner(
     private async Task<Verdict?> UseToolAsync(Work work, CancellationToken ct)
     {
         var (run, cast) = (work.Run, work.Cast);
-        if (await ApprovalAsync(run, ct) is { } undecided)
+        var (undecided, spent) = await ApprovalAsync(run, ct);
+        if (undecided is not null)
         {
             return undecided;
         }
@@ -390,6 +391,9 @@ public sealed class BotRuntimeRunner(
                 return Verdict.Fail(BotRuntimeErrors.ApprovalDenied);
             case BotToolOutcomeKind.ApprovalExpired:
                 return Verdict.Expire(BotRuntimeErrors.ApprovalExpired);
+
+            // The write had left with a pass that died: what stops the call now says nothing about that one.
+            case BotToolOutcomeKind.Refused when spent:
             case BotToolOutcomeKind.Unconfirmed:
                 return Verdict.Fail(BotRuntimeErrors.ActionUnconfirmed);
         }
@@ -415,21 +419,22 @@ public sealed class BotRuntimeRunner(
         return null;
     }
 
-    /// <summary>A run that waited for a person finds out here what was decided.</summary>
-    private async Task<Verdict?> ApprovalAsync(BotConversationRun run, CancellationToken ct)
+    /// <summary>A run that waited for a person finds out here what was decided, and whether a pass before this one already used it.</summary>
+    private async Task<(Verdict? Stop, bool Spent)> ApprovalAsync(BotConversationRun run, CancellationToken ct)
     {
         if (run.PendingApprovalId is not { } id)
         {
-            return null;
+            return (null, false);
         }
 
         var approval = await db.BotApprovalRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         return approval?.Status switch
         {
-            BotApprovalStatuses.Approved or BotApprovalStatuses.Consumed => null,
-            BotApprovalStatuses.Pending when approval.ExpiresAt > clock.UtcNow => Verdict.Wait(approval.ExpiresAt),
-            BotApprovalStatuses.Pending => Verdict.Expire(BotRuntimeErrors.ApprovalExpired),
-            _ => Verdict.Fail(BotRuntimeErrors.ApprovalDenied)
+            BotApprovalStatuses.Approved => (null, false),
+            BotApprovalStatuses.Consumed => (null, true),
+            BotApprovalStatuses.Pending when approval.ExpiresAt > clock.UtcNow => (Verdict.Wait(approval.ExpiresAt), false),
+            BotApprovalStatuses.Pending => (Verdict.Expire(BotRuntimeErrors.ApprovalExpired), false),
+            _ => (Verdict.Fail(BotRuntimeErrors.ApprovalDenied), false)
         };
     }
 
@@ -518,6 +523,7 @@ public sealed class BotRuntimeRunner(
         if (!await ledger.LeaveAsync(run, null, ct))
         {
             // The person gave up while the pass was ending: that is how it ends, and nobody needs a word about it.
+            run.Acted |= await LeftUnansweredAsync(run, ct);
             Settle(run, Verdict.Cancel());
             await ledger.LeaveAsync(run, null, ct);
         }

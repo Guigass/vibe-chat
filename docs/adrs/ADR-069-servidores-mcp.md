@@ -36,8 +36,9 @@ off, RLS, audit sem segredo e rollback.
    instrução injetada volta 422 sem o texto.
 7. Audit e o evento `integrations.mcp.audited.v1` levam ids, ação, estado e
    hash. Não levam token nem resultado.
-8. Uma chamada que falha não desliga o servidor: falhas seguidas abrem o circuito
-   por um minuto, e quem desliga é uma pessoa. O teto de chamadas por tool
+8. Uma chamada que falha não desliga o servidor: falhas seguidas, também de token
+   recusado, abrem o circuito por um minuto. Trocar o token o fecha, e quem desliga o
+   servidor é uma pessoa. O teto de chamadas por tool
    (`MaxCallsPerTool`) é por dia UTC. Revisto em B-161: antes, a primeira falha
    parava o servidor e o teto nunca zerava.
 

@@ -2339,7 +2339,7 @@
     "askBot.errorPolicy": "Die Workspace-Richtlinie erlaubt diese Antwort nicht.",
     "askBot.errorAccess": "Sie oder der Bot haben den Zugriff auf diese Unterhaltung verloren.",
     "askBot.errorReply": "Dieser Bot darf in dieser Unterhaltung nicht schreiben.",
-    "askBot.errorApproval": "Niemand hat die Aktion des Bots rechtzeitig freigegeben.",
+    "askBot.errorApproval": "Die Freigabefrist ist abgelaufen, bevor der Bot handeln konnte.",
     "askBot.errorApprovalDenied": "Die Aktion des Bots wurde nicht freigegeben.",
     "askBot.errorUnconfirmed": "Der Bot hat die Aktion gesendet, konnte aber nicht bestätigen, ob sie abgeschlossen wurde. Prüfen Sie das, bevor Sie erneut fragen.",
     "askBot.acted": "Der Bot hatte vor dem Abbruch bereits eine Aktion ausgeführt. Prüfen Sie das Ergebnis, bevor Sie erneut fragen.",

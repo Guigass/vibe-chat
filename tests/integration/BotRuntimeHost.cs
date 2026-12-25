@@ -224,6 +224,13 @@ public sealed class BotRuntimeHost(VibeChatApiFactory factory) : IAsyncLifetime
             .ExecuteUpdateAsync(set => set.SetProperty(x => x.RevokedAt, DateTimeOffset.UtcNow));
     }
 
+    public async Task SwitchServersOffAsync()
+    {
+        await using var db = Db();
+        await db.McpServers.IgnoreQueryFilters().Where(x => _servers.Contains(x.Id))
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, McpServerStatus.Disabled));
+    }
+
     public async Task RevokeSourcesAsync(PublishedBot bot)
     {
         await using var db = Db();

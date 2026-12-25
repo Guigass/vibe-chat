@@ -106,7 +106,7 @@ public sealed class BotRuntimeToolTests(BotRuntimeHost host) : IClassFixture<Bot
     }
 
     [Fact]
-    public async Task A_question_that_comes_back_from_its_approval_does_not_pass_the_one_at_work()
+    public async Task An_approved_action_goes_out_at_once_and_the_rest_waits_for_the_question_at_work()
     {
         host.Guardrails = true;
         var bot = await host.PublishToolBotAsync(McpImpact.WriteHighImpact);
@@ -132,7 +132,10 @@ public sealed class BotRuntimeToolTests(BotRuntimeHost host) : IClassFixture<Bot
         await asked.Task.WaitAsync(TimeSpan.FromSeconds(20));
         await host.DecideAsync(approval, approve: true);
         await host.WorkAsync();
-        host.Tools.Done.Should().BeEmpty("the policy lets one question work at a time, and another one is at it");
+        host.Tools.Done.Should().Equal(["A9"], "an approval runs out, so what it allows does not wait in line");
+        await StatusAsync(bot, older, BotRunStates.Queued);
+        host.Model.Asked.Should().NotContain(
+            x => x.UserPrompt.Contains("A9: 42 unidades"), "the policy lets one question work at a time, and another one is at it");
 
         release.SetResult();
         await slow;

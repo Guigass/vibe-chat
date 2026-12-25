@@ -2339,7 +2339,7 @@
     "askBot.errorPolicy": "工作区策略不允许此回答。",
     "askBot.errorAccess": "你或机器人已失去对此对话的访问权限。",
     "askBot.errorReply": "此机器人无法在该对话中发言。",
-    "askBot.errorApproval": "没有人及时批准机器人的操作。",
+    "askBot.errorApproval": "在机器人执行操作之前，批准已过期。",
     "askBot.errorApprovalDenied": "机器人的操作未获批准。",
     "askBot.errorUnconfirmed": "机器人已发送操作，但无法确认是否完成。再次提问前请先核实。",
     "askBot.acted": "机器人在停止前已经执行了操作。再次提问前请先核实结果。",

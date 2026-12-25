@@ -2339,7 +2339,7 @@
     "askBot.errorPolicy": "워크스페이스 정책이 이 답변을 허용하지 않습니다.",
     "askBot.errorAccess": "회원님 또는 봇이 이 대화에 대한 접근 권한을 잃었습니다.",
     "askBot.errorReply": "이 봇은 이 대화에 글을 올릴 수 없습니다.",
-    "askBot.errorApproval": "봇의 작업이 제시간에 승인되지 않았습니다.",
+    "askBot.errorApproval": "봇이 작업하기 전에 승인 기한이 지났습니다.",
     "askBot.errorApprovalDenied": "봇의 작업이 승인되지 않았습니다.",
     "askBot.errorUnconfirmed": "봇이 작업을 보냈지만 완료되었는지 확인하지 못했습니다. 다시 질문하기 전에 확인해 주세요.",
     "askBot.acted": "봇이 멈추기 전에 이미 작업을 수행했습니다. 다시 질문하기 전에 결과를 확인해 주세요.",

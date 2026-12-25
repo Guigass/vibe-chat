@@ -99,40 +99,52 @@ public sealed class BotRuntimeOutageTests(BotRuntimeHost host) : IClassFixture<B
     [InlineData("nobody came back in time", BotRunStates.Failed, BotRuntimeErrors.ActionUnconfirmed)]
     [InlineData("cancelled at work", BotRunStates.Cancelled, null)]
     [InlineData("cancelled in the queue", BotRunStates.Cancelled, null)]
+    [InlineData("tool taken away", BotRunStates.Failed, BotRuntimeErrors.ActionUnconfirmed)]
+    [InlineData("server switched off", BotRunStates.Failed, BotRuntimeErrors.ActionUnconfirmed)]
     public async Task A_write_that_left_with_a_worker_that_died_is_never_offered_again(string how, string status, string? error)
     {
-        host.Guardrails = true;
-        host.Model.UsesStock("Reserva feita.", "A9");
-        var bot = await host.PublishToolBotAsync(McpImpact.WriteHighImpact);
-        await host.PublishPolicyAsync(bot.Id);
-        await host.MentionAsync(host.Alice, bot, "reserve para mim");
-        await host.DeliverAsync();
-        await host.WorkAsync();
-        var runId = (await host.RunsAsync(bot)).Single().Id;
-        await host.DecideAsync((await host.StateAsync(host.Alice, bot, runId))["waitingApprovalId"]!.GetValue<Guid>(), approve: true);
-        host.Tools.BeforeAnswering = () => host.TakeOverAsync(runId);
+        var (bot, runId) = await ApprovedWriteAsync();
+        host.Tools.BeforeAnswering = async () =>
+        {
+            // From here on, nothing this worker does is saved.
+            await host.TakeOverAsync(runId);
+            host.Database.LosesTheConnectionAt("UPDATE integrations.mcp_tools");
+        };
         await host.WorkAsync();
         await StatusAsync(bot, runId, BotRunStates.Running);
-        if (how == "cancelled in the queue")
+        await (how switch
         {
-            await host.GiveBackAsync(runId);
-        }
-
+            "cancelled in the queue" => host.GiveBackAsync(runId),
+            "tool taken away" => host.RevokeToolsAsync(bot),
+            "server switched off" => host.SwitchServersOffAsync(),
+            _ => Task.CompletedTask
+        });
         if (status == BotRunStates.Cancelled)
         {
             (await host.CancelAsync(host.Alice, bot, runId)).StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
-        await host.ElapseAsync(TimeSpan.FromHours(3));
+        await host.ElapseAsync(how == "nobody came back in time" ? TimeSpan.FromHours(3) : TimeSpan.FromMinutes(5));
         await host.WorkAsync();
 
-        await StatusAsync(bot, runId, status);
-        var state = await host.StateAsync(host.Alice, bot, runId);
-        (state["error"]?.GetValue<string>(), state["acted"]!.GetValue<bool>(), state["retryable"]!.GetValue<bool>())
-            .Should().Be((error, true, false), state.ToJsonString());
-        host.Tools.Done.Should().Equal("A9");
+        await ActedAsync(bot, runId, status, error);
         (await host.SaidByAsync(bot)).Select(x => x.Body).Skip(1).Should().Equal(
             error is null ? [] : [BotMessageCopy.Failure(null, error)!], "the first thing it said was that it needed an approval");
+    }
+
+    [Fact]
+    public async Task Giving_up_on_a_write_whose_outcome_could_not_be_saved_still_says_it_may_have_acted()
+    {
+        var (bot, runId) = await ApprovedWriteAsync();
+        host.Tools.BeforeAnswering = async () =>
+        {
+            await host.CancelAsync(host.Alice, bot, runId);
+            host.Database.LosesTheConnectionAt("UPDATE integrations.mcp_tools");
+        };
+        await host.WorkAsync();
+
+        host.Database.Waiting.Should().BeFalse();
+        await ActedAsync(bot, runId, BotRunStates.Cancelled);
     }
 
     [Fact]
@@ -152,6 +164,31 @@ public sealed class BotRuntimeOutageTests(BotRuntimeHost host) : IClassFixture<B
         await host.WorkAsync();
         await host.WorkAsync();
         (await RecordedAsync(bot)).Should().Equal((await host.RunsAsync(bot)).Single().CorrelationId);
+    }
+
+    /// <summary>A question whose write someone just approved: the next round of the worker sends it.</summary>
+    private async Task<(PublishedBot Bot, Guid RunId)> ApprovedWriteAsync()
+    {
+        host.Guardrails = true;
+        host.Model.UsesStock("Reserva feita.", "A9");
+        var bot = await host.PublishToolBotAsync(McpImpact.WriteHighImpact);
+        await host.PublishPolicyAsync(bot.Id);
+        await host.MentionAsync(host.Alice, bot, "reserve para mim");
+        await host.DeliverAsync();
+        await host.WorkAsync();
+        var runId = (await host.RunsAsync(bot)).Single().Id;
+        await host.DecideAsync((await host.StateAsync(host.Alice, bot, runId))["waitingApprovalId"]!.GetValue<Guid>(), approve: true);
+        return (bot, runId);
+    }
+
+    /// <summary>The write left once, and nobody is invited to ask for it again.</summary>
+    private async Task ActedAsync(PublishedBot bot, Guid runId, string status, string? error = null)
+    {
+        await StatusAsync(bot, runId, status);
+        var state = await host.StateAsync(host.Alice, bot, runId);
+        (state["error"]?.GetValue<string>(), state["acted"]!.GetValue<bool>(), state["retryable"]!.GetValue<bool>())
+            .Should().Be((error, true, false), state.ToJsonString());
+        host.Tools.Done.Should().Equal("A9");
     }
 
     private async Task<Guid[]> RecordedAsync(PublishedBot bot)

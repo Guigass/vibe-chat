@@ -85,6 +85,22 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
     }
 
     [Fact]
+    public async Task A_bot_someone_removed_is_back_even_when_it_was_published_with_the_runtime_off()
+    {
+        var channel = await host.CreateChannelAsync("Private");
+        var bot = await host.PublishBotAsync(new BotDraftBody { ChannelIds = [channel], AllowDms = false });
+        await host.OkAsync(host.Admin, HttpMethod.Delete, $"{Channels}/{channel}/members/{bot.Principal.Value}");
+        host.Options.Enabled = false;
+        await host.PublishAgainAsync(bot);
+        host.Options.Enabled = true;
+
+        (await OfferedAsync(channel)).Should().Contain(bot.Id);
+        var runId = await host.AskAsync(host.Admin, bot, "voltou?", channel);
+        await host.WorkAsync();
+        await StatusAsync(host.Admin, bot, runId, BotRunStates.Completed);
+    }
+
+    [Fact]
     public async Task In_a_channel_of_topics_the_question_needs_one_and_the_answer_stays_in_it()
     {
         var channel = await host.CreateChannelAsync("Public", "Topics");

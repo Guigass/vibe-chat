@@ -28,8 +28,8 @@ usuário saiu do canal. R3 exige flag off, RLS, threat model e rollback.
    `POST /api/v1/bots/{botId}/runs`. Uma menção no canal e uma mensagem em conversa
    direta com o bot viram run depois do commit da mensagem, pelo outbox
    (`BotRuntimeIntake`), em dois passos: a linha da mensagem grava junto com ela uma
-   linha interna por bot chamado, e cada uma dessas é tentada de novo até virar run,
-   então uma queda não perde a pergunta. As três só gravam o run; o Worker
+   linha interna por bot chamado, e cada uma dessas tem as 20 tentativas de qualquer
+   linha do outbox, então uma queda não perde a pergunta. As três só gravam o run; o Worker
    (`BotRuntimeDispatcher`, sob o `HaJobGate`) executa. Nenhum modelo roda dentro da
    requisição. Mensagem de bot, encaminhada, importada, enquete ou cifrada nunca vira
    pergunta.
@@ -88,7 +88,8 @@ usuário saiu do canal. R3 exige flag off, RLS, threat model e rollback.
     (`BotRuntimeDailyBudget`). Orçamento zero impede provedor pago, não provedor
     gratuito. A política do workspace só pode baixar esses limites. Acima da
     concorrência dela o run espera a vez na fila, o que não é recusa nem entra nas
-    negativas; com limite zero, é recusado. A fila começa pelo run parado há mais
+    negativas; com limite zero, é recusado. Uma ação já aprovada não espera, porque a
+    aprovação tem prazo; o que vem depois dela, sim. A fila começa pelo run parado há mais
     tempo, então um bot cheio não segura os outros. Um run cujo gatilho é mensagem de
     bot tem `Depth + 1`; acima de `MaxDepth` é 409 `BotRuntimeLoop`.
 12. **Gates.** Com guardrails ligados, `input`, `context` (por fonte) e `output`

@@ -2383,7 +2383,7 @@ export const ui = {
   askBotErrorPolicy: $localize`:@@askBot.errorPolicy:A política do workspace não permite esta resposta.`,
   askBotErrorAccess: $localize`:@@askBot.errorAccess:Você ou o bot perderam o acesso a esta conversa.`,
   askBotErrorReply: $localize`:@@askBot.errorReply:Este bot não pode escrever nesta conversa.`,
-  askBotErrorApproval: $localize`:@@askBot.errorApproval:Ninguém aprovou a ação do bot a tempo.`,
+  askBotErrorApproval: $localize`:@@askBot.errorApproval:O prazo da aprovação acabou antes de o bot agir.`,
   askBotErrorApprovalDenied: $localize`:@@askBot.errorApprovalDenied:A ação do bot não foi aprovada.`,
   askBotErrorUnconfirmed: $localize`:@@askBot.errorUnconfirmed:O bot enviou a ação, mas não conseguiu confirmar se ela foi concluída. Confira antes de perguntar de novo.`,
   askBotActed: $localize`:@@askBot.acted:O bot já tinha feito uma ação antes de parar. Confira o resultado antes de perguntar de novo.`,

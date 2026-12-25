@@ -45,11 +45,11 @@ Canal confidencial não aceita bot. Apagar a pergunta cancela a resposta.
 
 | Estado | O que fazer |
 |--------|-------------|
-| `queued` sem `error` | Espera a vez: a política do bot limita quantas perguntas ele responde ao mesmo tempo. Se não anda, o Worker está parado ou sem a flag |
+| `queued` sem `error` | Espera a vez: a política do bot limita quantas perguntas ele responde ao mesmo tempo. Uma ação já aprovada não espera. Se não anda, o Worker está parado ou sem a flag |
 | `queued` com `error` | O Worker tenta de novo sozinho, até `MaxAttempts` sem avanço |
 | `waiting_approval` | Alguém com `ai.bot.approve` decide em **Guardrails de bots → Aprovações**. O prazo é o da aprovação |
 | `failed` | `error` diz a causa (abaixo). Nenhuma resposta foi publicada. Com `acted: true`, uma escrita já saiu: **confira no sistema de destino antes de pedir de novo** |
-| `expired` | Passou do prazo na fila, ou ninguém decidiu a aprovação |
+| `expired` | Passou do prazo na fila, ou o prazo da aprovação acabou antes de o bot agir |
 | `cancelled` | A pessoa cancelou ou apagou a pergunta, ou perdeu o acesso (`BotRuntimeAccessRevoked`) |
 
 | `error` | Causa provável |

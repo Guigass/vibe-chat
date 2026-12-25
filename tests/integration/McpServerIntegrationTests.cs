@@ -17,12 +17,25 @@ using VibeChat.TestHost;
 namespace VibeChat.IntegrationTests;
 
 [Collection(IntegrationCollection.Name)]
-public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
+public sealed class McpServerIntegrationTests(VibeChatApiFactory factory) : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private static readonly Guid WorkspaceId = SeedData.DemoWorkspaceId.Value;
     private const string Token = "mcp-live-token-9f3a";
     private const string Endpoint = "https://mcp.example/mcp";
+    private readonly List<Guid> _bots = [];
+    private readonly List<Guid> _servers = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    /// <summary>The workspace caps how many bots and MCP servers exist, and the whole suite shares those caps.</summary>
+    public async Task DisposeAsync()
+    {
+        await using var db = factory.CreateMigratorDbContext();
+        await db.AiBotDefinitions.IgnoreQueryFilters().Where(x => _bots.Contains(x.Id)).ExecuteDeleteAsync();
+        await db.McpServers.IgnoreQueryFilters().Where(x => _servers.Contains(x.Id))
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, McpServerStatus.Revoked));
+    }
 
     [Fact]
     public async Task Disabled_flag_does_not_store_a_server()
@@ -172,9 +185,9 @@ public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
         using var admin = Client(host, "demo");
         var ready = await ReadyReadServerAsync(admin);
 
-        script.Down = true;
-        (await CallAsync(admin, ready.ServerId, ready.BotId, ready.ChannelId, "internal")).StatusCode.Should().Be(HttpStatusCode.BadGateway);
-        script.Down = false;
+        script.Status = 500;
+        await RefusedCallAsync(admin, ready, HttpStatusCode.BadGateway, McpErrors.CallFailed);
+        script.Status = 200;
         await OkCallAsync(admin, ready);
         (await StatusAsync(admin, ready)).Should().Be(McpServerStatus.Enabled);
 
@@ -187,6 +200,29 @@ public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
     }
 
     [Fact]
+    public async Task A_server_that_keeps_turning_the_token_away_is_paused_until_it_gets_another()
+    {
+        var script = new ScriptedMcp();
+        using var host = Host(true, script);
+        using var admin = Client(host, "demo");
+        var ready = await ReadyReadServerAsync(admin);
+
+        foreach (var (status, error) in new[] { (401, McpErrors.TokenRejected), (403, McpErrors.TokenRejected), (302, McpErrors.EgressBlocked) })
+        {
+            script.Status = status;
+            await RefusedCallAsync(admin, ready, HttpStatusCode.BadGateway, error);
+        }
+
+        var sent = script.Calls;
+        await RefusedCallAsync(admin, ready, HttpStatusCode.TooManyRequests, McpErrors.CircuitOpen);
+        script.Calls.Should().Be(sent, "a token that was turned away is not sent again and again");
+
+        script.Status = 200;
+        (await SendAsync(admin, HttpMethod.Post, $"{ListUrl()}/{ready.ServerId}/rotate", Registration(), NewKey())).EnsureSuccessStatusCode();
+        await OkCallAsync(admin, ready);
+    }
+
+    [Fact]
     public async Task The_call_ceiling_of_a_tool_is_for_one_day()
     {
         using var host = Host(true, new ScriptedMcp(), maxCallsPerTool: 2);
@@ -194,9 +230,7 @@ public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
         var ready = await ReadyReadServerAsync(admin);
         await OkCallAsync(admin, ready);
         await OkCallAsync(admin, ready);
-        var refused = await CallAsync(admin, ready.ServerId, ready.BotId, ready.ChannelId, "internal");
-        refused.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
-        (await refused.Content.ReadAsStringAsync()).Should().Contain(McpErrors.CallQuotaExceeded);
+        await RefusedCallAsync(admin, ready, HttpStatusCode.TooManyRequests, McpErrors.CallQuotaExceeded);
 
         await using var db = factory.CreateMigratorDbContext();
         await db.McpTools.IgnoreQueryFilters().Where(x => x.Id == ready.ToolId)
@@ -209,6 +243,13 @@ public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
     {
         var response = await CallAsync(admin, ready.ServerId, ready.BotId, ready.ChannelId, "internal");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    private static async Task RefusedCallAsync(HttpClient admin, ReadyCall ready, HttpStatusCode status, string error)
+    {
+        var response = await CallAsync(admin, ready.ServerId, ready.BotId, ready.ChannelId, "internal");
+        response.StatusCode.Should().Be(status);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(error);
     }
 
     private static async Task<string> StatusAsync(HttpClient admin, ReadyCall ready) =>
@@ -242,6 +283,7 @@ public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
         var raw = await response.Content.ReadAsStringAsync();
         var dto = JsonSerializer.Deserialize<ServerDto>(raw, JsonOptions)!;
         dto.Raw = raw;
+        _servers.Add(dto.Id);
         return dto;
     }
 
@@ -272,7 +314,9 @@ public sealed class McpServerIntegrationTests(VibeChatApiFactory factory)
             dailyBudgetUsd = 1
         }, NewKey());
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<IdDto>(JsonOptions))!.Id;
+        var bot = (await response.Content.ReadFromJsonAsync<IdDto>(JsonOptions))!.Id;
+        _bots.Add(bot);
+        return bot;
     }
 
     private WebApplicationFactory<Program> Host(
@@ -347,7 +391,7 @@ file sealed class ScriptedMcp : IMcpTransport
     public int Calls { get; private set; }
     public string? LastBearer { get; private set; }
     public bool Drift { get; set; }
-    public bool Down { get; set; }
+    public int Status { get; set; } = 200;
     public string ResultText { get; set; } = "42 unidades";
     private int lists;
 
@@ -356,9 +400,9 @@ file sealed class ScriptedMcp : IMcpTransport
         Calls++;
         LastBearer = request.BearerToken;
         var method = JsonNode.Parse(request.Body)?["method"]?.GetValue<string>();
-        if (Down)
+        if (Status != 200)
         {
-            return Task.FromResult(new McpHttpResult(500, "text/plain", "gateway error", null));
+            return Task.FromResult(new McpHttpResult(Status, "text/plain", "not now", null));
         }
 
         if (method == "initialize")

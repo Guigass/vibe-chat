@@ -918,8 +918,9 @@ public static partial class BotAuditPolicies
     private static bool Bool(JsonElement body, string name) =>
         body.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
-    // A key starts a word: "helpdesk-policy" and "task-manager" are names of tools, not keys.
-    [GeneratedRegex("""(?<![A-Za-z0-9])(?:sk-[A-Za-z0-9_-]{6,}|vc_(?:int|auto)_[A-Za-z0-9]+)|bearer\s+[A-Za-z0-9._-]{8,}""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // "sk-" starts a word: "helpdesk-policy" and "task-manager" are names of tools, not keys. The end of an escape right before
+    // it ("%22", "\n", "\u0022") is not part of that word.
+    [GeneratedRegex("""(?:(?<![A-Za-z0-9])|(?<=%[0-9A-F]{2}|\\[bfnrt]|\\u[0-9A-F]{4}))sk-[A-Za-z0-9_-]{6,}|vc_(?:int|auto)_[A-Za-z0-9]+|bearer\s+[A-Za-z0-9._-]{8,}""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretValuePattern();
 
     [GeneratedRegex("^[a-z0-9._-]{1,64}$", RegexOptions.CultureInvariant)]

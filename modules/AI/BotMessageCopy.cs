@@ -44,8 +44,8 @@ public static class BotMessageCopy
                 ? "The action was not approved, so I stopped here."
                 : "A ação não foi aprovada, então parei por aqui.") + before,
             BotRuntimeErrors.ApprovalExpired => (en
-                ? "Nobody approved the action in time, so I stopped here."
-                : "Ninguém aprovou a ação a tempo, então parei por aqui.") + before,
+                ? "The approval expired before I could act, so I stopped here."
+                : "O prazo da aprovação acabou antes de eu agir, então parei por aqui.") + before,
             BotRuntimeErrors.ActionUnconfirmed => en
                 ? "I sent the action, but could not confirm that it was completed. Please check before asking again."
                 : "Enviei a ação, mas não consegui confirmar se ela foi concluída. Confira antes de pedir de novo.",

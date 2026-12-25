@@ -2339,7 +2339,7 @@
     "askBot.errorPolicy": "La politique du workspace n’autorise pas cette réponse.",
     "askBot.errorAccess": "Vous ou le bot avez perdu l’accès à cette conversation.",
     "askBot.errorReply": "Ce bot ne peut pas écrire dans cette conversation.",
-    "askBot.errorApproval": "Personne n’a approuvé l’action du bot à temps.",
+    "askBot.errorApproval": "Le délai d’approbation a expiré avant que le bot n’agisse.",
     "askBot.errorApprovalDenied": "L’action du bot n’a pas été approuvée.",
     "askBot.errorUnconfirmed": "Le bot a envoyé l’action, mais n’a pas pu confirmer qu’elle a abouti. Vérifiez avant de redemander.",
     "askBot.acted": "Le bot avait déjà effectué une action avant de s’arrêter. Vérifiez le résultat avant de redemander.",

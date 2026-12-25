@@ -540,8 +540,8 @@ public sealed class AiBotCatalogService(
 
     /// <summary>
     /// A private channel takes messages only from its members, so the bot is one wherever the version may answer and stops
-    /// being one where it no longer may (B-161). While the runtime is off it answers nowhere and joins nothing: a bot published
-    /// meanwhile joins with its first answer.
+    /// being one where it no longer may (B-161). While the runtime is off it answers nowhere and joins nothing new: a bot
+    /// published meanwhile joins with its first answer.
     /// </summary>
     private async Task SyncPrivateChannelsAsync(AiBotDefinition bot, Guid[] channelIds, DateTimeOffset now, CancellationToken ct)
     {
@@ -567,11 +567,12 @@ public sealed class AiBotCatalogService(
                     member.LeftAt = now;
                 }
             }
-            else if (!runtime.Value.Enabled)
+            else if (member is not null)
             {
-                continue;
+                member.LeftAt = null;
+                member.LeftSeq = null;
             }
-            else if (member is null)
+            else if (runtime.Value.Enabled)
             {
                 db.ChannelMembers.Add(new ChannelMember
                 {
@@ -581,11 +582,6 @@ public sealed class AiBotCatalogService(
                     UserId = bot.PrincipalUserId,
                     JoinedAt = now
                 });
-            }
-            else
-            {
-                member.LeftAt = null;
-                member.LeftSeq = null;
             }
         }
     }
