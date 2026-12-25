@@ -27,6 +27,7 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-040 | Outbox / anexos  | Lote do outbox desfeito e repetido quando termina em outro tenant; quem recebe um arquivo fica em "Verificando arquivo" | Alta       | **Done** — PR #260 |
 | BUG-037 | Envio / mensagens | Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500 | Alta       | **Done** — PR #258 |
 | BUG-036 | Timeline / envio  | Mensagem em envio aparece acima do histórico, e a lista pode parar antes do fim | Média      | **Done** — PR #256 |
 | BUG-035 | Timeline / anexos | Mensagem movida chega sem os anexos no canal de destino até recarregar a página | Média      | **Done** — PR #257 |
@@ -58,6 +59,56 @@ Regras do registro:
 | BUG-018 | Timeline / scroll | Scroll não fica colado no fim ao enviar/receber (às vezes)           | Média      | Done                                         |
 
 ## Detalhamento
+
+### BUG-040 — Lote do outbox desfeito ao terminar em outro tenant, e avisos antes de gravar
+
+- Status: **Done** — PR #260. Cada transação do outbox leva linhas de um tenant só, uma
+  transação depois da outra, e a que não consegue gravar não segura as outras. A varredura
+  do antivírus saiu do lote das mensagens: vai antes dele, um arquivo por transação, como
+  as miniaturas (BUG-034). O `AttachmentScanCompleted` e o `LinkPreviewReady` viram linhas
+  do outbox, gravadas junto com o resultado. O `MessageCreated` e o `MessageMoved` levam o
+  estado da varredura lido na hora de publicar, e na web `KnownAttachments` (o
+  `KnownThumbnails` do BUG-034) guarda o resultado que chega antes da mensagem, no canal e
+  na thread. Coberto por testes de integração na API e unitários na web.
+- Severidade: **Alta**. Com mais de um tenant, um webhook ou o antivírus bastam para o lote
+  ser desfeito a cada 750 ms. O webhook recebe a mesma mensagem sem parar, o arquivo não
+  sai de "Verificando arquivo", e as linhas dos outros tenants que estão no lote também
+  voltam para a fila. Não é **Média**: recarregar não resolve.
+- Observado em: 2026-12-24, testes de integração em contêiner (API em memória, Postgres e
+  MinIO reais), `main` em `f71c960e`. Esperado: cada linha sai da fila uma vez, e quem ouve
+  um aviso encontra o que ele anuncia. Observado:
+  - uma mensagem, um webhook e, no fim da fila, uma linha de outro tenant: 6 ciclos, 6
+    lotes desfeitos, 6 POSTs da mesma mensagem;
+  - o mesmo com um arquivo a varrer: 6 lotes desfeitos, e o anexo continua `PendingScan`;
+  - quem pede o arquivo ao ouvir `AttachmentScanCompleted`, ou a imagem ao ouvir
+    `LinkPreviewReady`, recebe 404;
+  - com o antivírus ligado e o envio logo depois do upload, quem recebe ouve primeiro
+    `Clean` e depois a mensagem com `PendingScan`. No navegador, 17 de 20 mensagens ficam em
+    "Verificando arquivo" até recarregar.
+- Causa: três.
+  - `ProcessBatchCoreAsync` trocava o tenant da sessão a cada linha e só gravava depois da
+    última. O que um tratador tinha mudado em outro tenant ficava fora do alcance do RLS, a
+    gravação falhava e o lote inteiro voltava, sem contar tentativa.
+  - Os dois avisos eram publicados no meio do lote, antes do commit. O da varredura ainda
+    saía antes da mensagem que leva o arquivo.
+  - O payload do `MessageCreated` é gravado no envio, com o estado daquela hora, e a web
+    descartava o aviso de um anexo que ainda não conhecia.
+- Arquivos: `src/VibeChat.Infrastructure/Outbox/OutboxProcessor.cs`,
+  `src/VibeChat.Infrastructure/Files/AttachmentScanRunner.cs`,
+  `src/VibeChat.Infrastructure/LinkPreviewGenerator.cs` e, em
+  `apps/web/src/app/core/services/`, `known-attachments.ts`, `message-runtime.ts` e
+  `thread.store.ts`.
+- Resultado esperado: o lote que termina em outro tenant grava o que mudou e sai da fila;
+  os dois avisos só saem depois de gravados; e quem recebe um arquivo com o antivírus
+  ligado o vê liberado ou bloqueado sem recarregar, na ordem que for.
+- Fora da correção: uma gravação que falha sempre continua sendo repetida sem contar
+  tentativa. Antes ela parava a fila de todos. Agora para a do próprio tenant, e a dos
+  outros só se ele juntar 20 linhas na frente delas.
+- Risk class: R2.
+- Owner automático: Files (C) + Frontend (D).
+- Critério de resolução: os testes de `OutboxSavesThenTellsTests` e de
+  `known-attachments.spec.ts` passam, e sem a correção acusam as três causas; finding
+  `Done`.
 
 ### BUG-037 — Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500
 
@@ -222,9 +273,8 @@ Regras do registro:
   thread e no encaminhamento, e o autor mantém o número de páginas.
 - Fora da correção:
   - cópias que já estavam presas em `Pending` no banco continuam assim;
-  - com a varredura de malware ligada (vem desligada), o `AttachmentScanCompleted` também
-    chega antes da mensagem, que leva o `PendingScan` da hora do envio. Pela leitura da
-    web, quem recebe fica em "Verificando arquivo" até recarregar.
+  - com a varredura de malware ligada (vem desligada), quem recebe ficava em "Verificando
+    arquivo" pelo mesmo motivo. Corrigido no BUG-040.
 - Risk class: R2.
 - Owner automático: Files (C) + Frontend (D).
 - Critério de resolução: com duas sessões abertas, quem recebe vê a miniatura do PDF e

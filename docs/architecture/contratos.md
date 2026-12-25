@@ -829,10 +829,10 @@ Evento de realtime `MessageMoved` no canal de destino. Não entra na lista de we
 ```
 
 `attachments` são as cópias no destino, com `id` próprio e o formato do `MessageCreated`;
-lista vazia quando a mensagem não tem arquivo. A miniatura também segue o `MessageCreated`:
-os quatro últimos campos são lidos na hora de publicar. Se a do original já está pronta, a
-cópia nasce com ela e nenhum `AttachmentThumbnailReady` sai; se ainda está `Pending`, a
-cópia ganha o próprio `files.attachment.ready` (BUG-035).
+lista vazia quando a mensagem não tem arquivo. O estado também segue o `MessageCreated`: de
+`status` em diante, os campos são lidos na hora de publicar. Se a miniatura do original já
+está pronta, a cópia nasce com ela e nenhum `AttachmentThumbnailReady` sai; se ainda está
+`Pending`, a cópia ganha o próprio `files.attachment.ready` (BUG-035).
 
 ### `messaging.message.edited`
 
@@ -881,13 +881,23 @@ Clientes derivam `me` a partir de `userIds` (o campo `me` só existe nas respost
 
 Usado por Presence/Realtime/Search para invalidar caches e grupos.
 
-### `attachment.scan.requested` / `attachment.scan.completed` (B-131)
+### `attachment.scan.requested` (B-131)
 
 Com `Files:MalwareScan:Enabled` (default off), o `complete` grava `PendingScan`
-e enfileira `attachment.scan.requested`. O worker publica
-`AttachmentScanCompleted` (`status`, `scanStatus`, `scanReason` — sem storage
-key) e, se `Clean`, o outbox `files.attachment.ready`. Flag off usa o adapter
-nulo e não enfileira scan.
+e enfileira `attachment.scan.requested`. O worker varre o arquivo antes do lote das
+mensagens. Com o resultado, na mesma transação, grava as linhas do
+`AttachmentScanCompleted` e, se `Clean`, do `files.attachment.ready`. Flag off usa o
+adapter nulo e não enfileira scan.
+
+### `AttachmentScanCompleted` (outbox e SignalR)
+
+Fan-out do resultado da varredura: `{ tenantId, channelId, attachmentId, status,
+scanStatus, scanReason? }`, sem storage key.
+
+O evento só sai depois de o resultado estar gravado: quem ouve um `Clean` já pode pedir
+`GET …/attachments/{id}/download`. Como o `AttachmentThumbnailReady`, não tem ordem
+garantida em relação ao `MessageCreated`, e o cliente guarda o resultado de um anexo que
+ainda não conhece (BUG-040).
 
 ### `files.attachment.ready`
 
@@ -895,7 +905,8 @@ Metadados prontos / vírus scan ok (quando a flag de scan está ligada, só depo
 de `Clean` ou release). No caminho sem scan, o `complete` segue direto. Anexos
 `image/*` e `application/pdf` entram com `thumbnailStatus=Pending`; o worker
 gera a miniatura no processamento deste outbox (nunca no hot path do envio), antes do
-lote das mensagens: até 5 por ciclo, cada uma na própria transação.
+lote das mensagens: até 5 arquivos por ciclo, entre varreduras e miniaturas, cada um na
+própria transação.
 Das imagens, só PNG, JPEG, WebP e GIF são decodificados; as outras terminam em
 `Failed`, assim como imagem acima de 8192 px de lado ou de 25 milhões de pixels, e
 página de PDF acima de 14.400 pontos de lado, o máximo do formato. A miniatura de
@@ -933,9 +944,12 @@ Job: no `OutboxProcessor` após realtime de `MessageCreated` — **nunca** no ho
 | `DELETE /api/v1/channels/{channelId}/messages/{messageId}/link-preview` | Autor ou `workspace.admin` |
 | `GET /api/v1/channels/{channelId}/messages/{messageId}/link-preview/image` | Presign MinIO da miniatura própria |
 
-### `LinkPreviewReady` (SignalR)
+### `LinkPreviewReady` (outbox e SignalR)
 
 `{ tenantId, channelId, messageId, linkPreviewId, url, title?, description?, siteName?, hasImage, status }` — fan-out quando o cartão fica `Ready`.
+
+A linha do outbox é gravada na mesma transação do cartão, então o evento só sai depois
+dele: quem o ouve já pode pedir `GET …/link-preview/image` (BUG-040).
 
 ---
 
@@ -961,7 +975,7 @@ Nomes de eventos hub (cliente):
 
 | Evento | Quando |
 |--------|--------|
-| `MessageCreated` | Nova mensagem — payload inclui `messageId`, `clientMessageId` (mesmo UUID do `messageId` do comando), `channelId`, `conversationId`, `threadId?`, `parentMessageId?`, `replyToMessageId?`, `replyTo?`, `forwardedFromMessageId?`, `forwardedFromChannelId?`, `forwardedFrom?`, `sequence`, `authorId`, `body`, menções/anexos; em enquete, `poll` agregado. Cada anexo leva `thumbnailStatus?`, `width?`, `height?` e `pageCount?` lidos do banco na hora de publicar, não na do envio; o payload de webhook não os tem |
+| `MessageCreated` | Nova mensagem — payload inclui `messageId`, `clientMessageId` (mesmo UUID do `messageId` do comando), `channelId`, `conversationId`, `threadId?`, `parentMessageId?`, `replyToMessageId?`, `replyTo?`, `forwardedFromMessageId?`, `forwardedFromChannelId?`, `forwardedFrom?`, `sequence`, `authorId`, `body`, menções/anexos; em enquete, `poll` agregado. Cada anexo leva `status`, `scanStatus?`, `thumbnailStatus?`, `width?`, `height?` e `pageCount?` lidos do banco na hora de publicar, não na do envio; o payload de webhook tem só os dois primeiros, com o valor da hora do envio |
 | `PollChanged` | Voto, desvoto ou encerramento de enquete (B-096) — `messageId`, `channelId`, `poll` (mesmo shape do history) |
 | `MessageMoved` | Mensagem movida, no canal de destino (B-114) — payload em `messaging.message.moved`, com os anexos |
 | `MessageEdited` | Edição |

@@ -4,7 +4,7 @@ import {
   PollSummary,
 } from '../../shared/models/chat.models';
 import { mergeRemotePoll } from '../../shared/polls/poll-summary';
-import { withThumbnail } from './known-thumbnails';
+import { withScan, withThumbnail } from './known-attachments';
 import { compareMessagesBySeq, idsEqual, isOwnAuthor, markReplyQuotesDeleted, mergeMessagesById } from './message-sync';
 
 export interface ChannelPaginationState {
@@ -147,12 +147,7 @@ export function applyScanToMessages(
     const attachments = m.attachments.map((a) => {
       if (!idsEqual(a.id, event.attachmentId)) return a;
       changed = true;
-      return {
-        ...a,
-        status: event.status,
-        scanStatus: event.scanStatus,
-        scanReason: event.scanReason ?? null,
-      };
+      return withScan(a, event);
     });
     return changed ? { ...m, attachments } : m;
   });

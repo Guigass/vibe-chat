@@ -1,11 +1,10 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using VibeChat.BuildingBlocks;
 using VibeChat.Files;
 using VibeChat.Messaging;
-using VibeChat.Realtime;
 using VibeChat.SharedKernel;
 
 namespace VibeChat.Infrastructure;
@@ -44,7 +43,7 @@ public sealed class LinkPreviewGenerator(
         ChannelId channelId,
         MessageId messageId,
         string body,
-        IChatPublisher publisher,
+        DateTimeOffset sentAt,
         CancellationToken cancellationToken)
     {
         if (!await settings.IsEnabledForTenantAsync(tenantId, cancellationToken))
@@ -92,7 +91,17 @@ public sealed class LinkPreviewGenerator(
         {
             // Only reuse cache when the thumbnail is already stored — text-only Ready
             // entries are retried so a transient image/MinIO failure can recover.
-            await AttachAndPublishAsync(tenantId, channelId, messageId, preview, publisher, cancellationToken);
+            dbContext.MessageLinkPreviews.Add(new MessageLinkPreview
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                MessageId = messageId,
+                ChannelId = channelId,
+                LinkPreviewId = preview.Id,
+                CreatedAt = now
+            });
+            AddReadyEvent(channelId, messageId, preview, sentAt);
+            await dbContext.SaveChangesAsync(cancellationToken);
             return;
         }
         else
@@ -171,59 +180,37 @@ public sealed class LinkPreviewGenerator(
                 result.Error);
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
-
         if (preview.Status == LinkPreviewStatus.Ready)
         {
-            await PublishReadyAsync(tenantId, channelId, messageId, preview, publisher, cancellationToken);
+            AddReadyEvent(channelId, messageId, preview, sentAt);
         }
-    }
 
-    private async Task AttachAndPublishAsync(
-        TenantId tenantId,
-        ChannelId channelId,
-        MessageId messageId,
-        LinkPreview preview,
-        IChatPublisher publisher,
-        CancellationToken cancellationToken)
-    {
-        dbContext.MessageLinkPreviews.Add(new MessageLinkPreview
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            MessageId = messageId,
-            ChannelId = channelId,
-            LinkPreviewId = preview.Id,
-            CreatedAt = clock.UtcNow
-        });
         await dbContext.SaveChangesAsync(cancellationToken);
-        await PublishReadyAsync(tenantId, channelId, messageId, preview, publisher, cancellationToken);
     }
 
-    private static async Task PublishReadyAsync(
-        TenantId tenantId,
-        ChannelId channelId,
-        MessageId messageId,
-        LinkPreview preview,
-        IChatPublisher publisher,
-        CancellationToken cancellationToken)
-    {
-        var payload = JsonNode.Parse(JsonSerializer.Serialize(new
+    /// <summary>
+    /// BUG-040: a row of the outbox, saved with the preview. Clients ask for the image as soon as
+    /// they hear of it, and before the commit the API answers 404.
+    /// </summary>
+    private void AddReadyEvent(ChannelId channelId, MessageId messageId, LinkPreview preview, DateTimeOffset sentAt) =>
+        dbContext.OutboxMessages.Add(new OutboxMessage
         {
-            tenantId = tenantId.Value,
-            channelId = channelId.Value,
-            messageId = messageId.Value,
-            linkPreviewId = preview.Id,
-            url = preview.Url,
-            title = preview.Title,
-            description = preview.Description,
-            siteName = preview.SiteName,
-            hasImage = !string.IsNullOrWhiteSpace(preview.ImageKey),
-            status = preview.Status.ToString()
-        }))!;
-
-        await publisher.PublishAsync(
-            new RealtimeMessage("LinkPreviewReady", tenantId, channelId, payload),
-            cancellationToken);
-    }
+            TenantId = preview.TenantId,
+            Type = "LinkPreviewReady",
+            // The place of the message in the queue: the card goes out right after it.
+            OccurredAt = sentAt,
+            Payload = JsonSerializer.Serialize(new
+            {
+                tenantId = preview.TenantId.Value,
+                channelId = channelId.Value,
+                messageId = messageId.Value,
+                linkPreviewId = preview.Id,
+                url = preview.Url,
+                title = preview.Title,
+                description = preview.Description,
+                siteName = preview.SiteName,
+                hasImage = !string.IsNullOrWhiteSpace(preview.ImageKey),
+                status = preview.Status.ToString()
+            })
+        });
 }

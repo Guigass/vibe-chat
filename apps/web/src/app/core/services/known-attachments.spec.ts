@@ -7,7 +7,7 @@ import { ChatMessage, MessageAttachment } from '../../shared/models/chat.models'
 import { ChannelStore } from './channel.store';
 import { ChatHubService } from './chat-hub.service';
 import { mapMessageCreated } from './chat-hub-payload';
-import { AttachmentThumbnailReadyEvent } from './chat-hub.types';
+import { AttachmentScanCompletedEvent, AttachmentThumbnailReadyEvent } from './chat-hub.types';
 import { MessageStore } from './message.store';
 import { ThreadStore } from './thread.store';
 
@@ -25,7 +25,9 @@ const pdf = {
 };
 const pending = { ...pdf, thumbnailStatus: 'Pending', width: null, height: null, pageCount: null };
 const thumbnail = { thumbnailStatus: 'Ready', width: 595, height: 842, pageCount: 1 };
-const thumbnailReady: AttachmentThumbnailReadyEvent = { attachmentId, channelId, ...thumbnail };
+const verifying = { ...pdf, status: 'PendingUpload', scanStatus: 'PendingScan', scanReason: null };
+const clean = { status: 'Ready', scanStatus: 'Clean', scanReason: null };
+const blocked = { status: 'PendingUpload', scanStatus: 'Quarantined', scanReason: 'Eicar' };
 
 function row(attachment: MessageAttachment, partial: Partial<ChatMessage> = {}): ChatMessage {
   return {
@@ -44,12 +46,13 @@ function row(attachment: MessageAttachment, partial: Partial<ChatMessage> = {}):
   };
 }
 
-describe('attachment thumbnail over realtime (BUG-034)', () => {
+describe('attachment results over realtime (BUG-034, BUG-040)', () => {
   let messages: MessageStore;
   let threads: ThreadStore;
   let profileId: string;
   let emitMessage: (attachment: object, partial?: object) => void;
-  let emitThumbnail: () => void;
+  let emitThumbnail: (result: typeof thumbnail) => void;
+  let emitScan: (result: typeof clean | typeof blocked) => void;
   const api = {
     getMessages: vi.fn(),
     sendMessage: vi.fn(),
@@ -67,6 +70,7 @@ describe('attachment thumbnail over realtime (BUG-034)', () => {
 
     const onMessage = new Set<(message: ChatMessage) => void>();
     const onThumbnail = new Set<(event: AttachmentThumbnailReadyEvent) => void>();
+    const onScan = new Set<(event: AttachmentScanCompletedEvent) => void>();
     const silent = () => () => undefined;
     // Same order as ChatHubService: every store hears each event.
     emitMessage = (attachment, partial = {}) => {
@@ -83,8 +87,11 @@ describe('attachment thumbnail over realtime (BUG-034)', () => {
       };
       for (const handler of onMessage) handler(mapMessageCreated(payload, profileId)!);
     };
-    emitThumbnail = () => {
-      for (const handler of onThumbnail) handler(thumbnailReady);
+    emitThumbnail = (result) => {
+      for (const handler of onThumbnail) handler({ attachmentId, channelId, ...result });
+    };
+    emitScan = (result) => {
+      for (const handler of onScan) handler({ attachmentId, channelId, ...result });
     };
 
     const injector = Injector.create({
@@ -109,7 +116,8 @@ describe('attachment thumbnail over realtime (BUG-034)', () => {
             onMessageEdited: silent,
             onMessageDeleted: silent,
             onReactionChanged: silent,
-            onAttachmentScanCompleted: silent,
+            onAttachmentScanCompleted: (handler: (event: AttachmentScanCompletedEvent) => void) =>
+              onScan.add(handler),
             onLinkPreviewReady: silent,
             onPollChanged: silent,
             onAnnouncementAcknowledged: silent,
@@ -137,28 +145,65 @@ describe('attachment thumbnail over realtime (BUG-034)', () => {
   const inThread = () => threads.sortedMessages()[0]?.attachments?.[0];
 
   describe.each([
-    { place: 'channel', reply: {}, shown: inChannel },
-    { place: 'thread', reply: { threadId, conversationId: threadId }, shown: inThread },
-  ])('$place', ({ reply, shown }) => {
-    beforeEach(() => threads.openById(threadId));
+    { name: 'thumbnail', waiting: pending, result: thumbnail, emit: () => emitThumbnail(thumbnail) },
+    { name: 'clean scan', waiting: verifying, result: clean, emit: () => emitScan(clean) },
+    { name: 'quarantine', waiting: verifying, result: blocked, emit: () => emitScan(blocked) },
+  ])('$name', ({ waiting, result, emit }) => {
+    describe.each([
+      { place: 'channel', reply: {}, shown: inChannel },
+      { place: 'thread', reply: { threadId, conversationId: threadId }, shown: inThread },
+    ])('$place', ({ reply, shown }) => {
+      beforeEach(() => threads.openById(threadId));
 
-    it('waits for the thumbnail when the message arrives first', () => {
-      emitMessage(pending, reply);
-      expect(shown()).toMatchObject({ thumbnailStatus: 'Pending' });
+      it('waits for the result when the message arrives first', () => {
+        emitMessage(waiting, reply);
+        expect(shown()).toMatchObject(waiting);
 
-      emitThumbnail();
-      expect(shown()).toMatchObject(thumbnail);
+        emit();
+        expect(shown()).toMatchObject(result);
+      });
+
+      it('keeps the result that arrives before the message', () => {
+        emit();
+        emitMessage(waiting, reply);
+        expect(shown()).toMatchObject(result);
+      });
+
+      it('shows the result that comes inside the message', () => {
+        emitMessage({ ...pdf, ...result }, reply);
+        expect(shown()).toMatchObject(result);
+      });
     });
 
-    it('keeps the thumbnail that arrives before the message', () => {
-      emitThumbnail();
-      emitMessage(pending, reply);
-      expect(shown()).toMatchObject(thumbnail);
+    it('does not go back with a history page read before the result', async () => {
+      emitMessage(waiting);
+      emit();
+      api.getMessages.mockResolvedValue({
+        messages: [row(waiting)],
+        hasMoreBefore: false,
+        hasMoreAfter: false,
+      });
+
+      await messages.loadChannel(channelId);
+
+      expect(inChannel()).toMatchObject(result);
     });
 
-    it('shows the thumbnail that comes inside the message', () => {
-      emitMessage({ ...pdf, ...thumbnail }, reply);
-      expect(shown()).toMatchObject(thumbnail);
+    it('completes the parent message when the result arrives while the thread opens', async () => {
+      api.getThreadMessages.mockImplementation(async () => {
+        emit();
+        return [];
+      });
+      api.getThread.mockResolvedValue({
+        id: threadId,
+        channelId,
+        parentMessageId: messageId,
+        parentMessage: row(waiting),
+      });
+
+      await threads.openById(threadId);
+
+      expect(threads.active()?.parentMessage?.attachments?.[0]).toMatchObject(result);
     });
   });
 
@@ -173,36 +218,5 @@ describe('attachment thumbnail over realtime (BUG-034)', () => {
 
     expect(messages.forActiveChannel()).toHaveLength(1);
     expect(inChannel()).toMatchObject(thumbnail);
-  });
-
-  it('does not go back to Pending with a history page read before the thumbnail', async () => {
-    emitMessage(pending);
-    emitThumbnail();
-    api.getMessages.mockResolvedValue({
-      messages: [row(pending)],
-      hasMoreBefore: false,
-      hasMoreAfter: false,
-    });
-
-    await messages.loadChannel(channelId);
-
-    expect(inChannel()).toMatchObject(thumbnail);
-  });
-
-  it('completes the parent message when the thumbnail arrives while the thread opens', async () => {
-    api.getThreadMessages.mockImplementation(async () => {
-      emitThumbnail();
-      return [];
-    });
-    api.getThread.mockResolvedValue({
-      id: threadId,
-      channelId,
-      parentMessageId: messageId,
-      parentMessage: row(pending),
-    });
-
-    await threads.openById(threadId);
-
-    expect(threads.active()?.parentMessage?.attachments?.[0]).toMatchObject(thumbnail);
   });
 });

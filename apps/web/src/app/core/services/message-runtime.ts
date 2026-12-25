@@ -7,7 +7,7 @@ import { ThreadStore } from './thread.store';
 import { PushNotificationService } from './push-notification.service';
 import { editLifecycle, messagingPolicyOf } from '../../shared/messaging/messaging-policy';
 import { ChatMessage, PollSummary } from '../../shared/models/chat.models';
-import { KnownThumbnails } from './known-thumbnails';
+import { KnownAttachments } from './known-attachments';
 import { idsEqual } from './message-sync';
 import {
   ChannelPaginationState,
@@ -57,7 +57,7 @@ export class MessageRuntime {
   private scrollRequestVersion = 0;
   private highlightTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly readCursor: ReadCursorScheduler;
-  private readonly thumbnails = new KnownThumbnails();
+  private readonly attachments = new KnownAttachments();
 
   constructor(private readonly host: MessageRuntimeHost) {
     this.readCursor = new ReadCursorScheduler((channelId, seq) => this.persistReadCursor(channelId, seq));
@@ -220,6 +220,7 @@ export class MessageRuntime {
     scanStatus: string | null;
     scanReason?: string | null;
   }): void {
+    this.attachments.rememberScan(event.attachmentId, event);
     this.host.messages.update((list) => applyScanToMessages(list, event));
   }
 
@@ -231,7 +232,7 @@ export class MessageRuntime {
     height?: number | null;
     pageCount?: number | null;
   }): void {
-    this.thumbnails.remember(event.attachmentId, event);
+    this.attachments.rememberThumbnail(event.attachmentId, event);
     this.host.messages.update((list) => applyThumbnailToMessages(list, event));
   }
 
@@ -271,7 +272,7 @@ export class MessageRuntime {
   }
 
   private normalize(message: ChatMessage): ChatMessage {
-    return this.thumbnails.complete(normalizeChannelMessage(message, this.host.auth.profile()?.id));
+    return this.attachments.complete(normalizeChannelMessage(message, this.host.auth.profile()?.id));
   }
 
   private timelineDeps() {

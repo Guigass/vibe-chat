@@ -22,10 +22,12 @@ confirmados aqui sem alteração. Amostra de lab:
 sai no worker, nunca no pedido. IA, miniatura e preview ficam fora desse
 caminho. History pagina por `seq` com os índices `(ConversationId, Sequence)`
 e `(TenantId, ConversationId, CreatedAt)`. O worker lê no máximo 20 linhas
-pendentes (`ProcessedAt`, `OccurredAt`). Os anexos prontos vão antes, até 5 por
-ciclo e cada um na própria transação: gerar miniatura é lento, e quem envia o
-arquivo espera a transação que o travou. Upload devolve URL pré-assinada; o byte
-não passa por `SendMessage`.
+pendentes (`ProcessedAt`, `OccurredAt`), com uma transação para cada tenant: o
+RLS barra o que uma linha mudou se a sessão já passou ao tenant seguinte
+(BUG-040). Antes delas vão as varreduras e as miniaturas, até 5 por ciclo e cada
+uma na própria transação: são lentas, e quem envia o arquivo espera a transação
+que o travou. Upload devolve URL pré-assinada; o byte não passa por
+`SendMessage`.
 
 ### Envios simultâneos na mesma conversa
 
@@ -90,7 +92,7 @@ alavanca dentro da arquitetura atual e só muda com medição.
 | Id | Caminho | Motivo |
 |----|---------|--------|
 | `outbox-skip-locked` | `outbox-worker` | Um worker. O portão do processo evita lote duplicado nele. `SKIP LOCKED` entra com o segundo worker, se o lag medido pedir |
-| `outbox-batch` | `outbox-worker` | Lote 20, handlers em sequência. Aumentar sem lag medido alonga a transação |
+| `outbox-batch` | `outbox-worker` | Lote 20, uma transação por tenant, handlers em sequência. Aumentar sem lag medido alonga a transação |
 | `search-on-primary` | `fts-search` | A ADR-016 exige volume ou CPU que esta amostra não tem |
 | `compose-connections` | `signalr-fanout` | A ADR-017 exige réplicas ou 2000 conexões. O lab HTTP não abre esses sockets |
 

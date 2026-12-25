@@ -283,9 +283,7 @@ public sealed class ConversationSequenceIntegrationTests(VibeChatApiFactory fact
         }
     }
 
-    /// <summary>
-    /// The outbox keeps the attachments it scanned until its batch ends, after calls to push services and webhooks.
-    /// </summary>
+    /// <summary>The outbox holds an attachment while it saves the scan or the thumbnail.</summary>
     [Fact]
     public async Task Message_that_waits_for_its_attachment_does_not_hold_the_others()
     {
@@ -298,7 +296,7 @@ public sealed class ConversationSequenceIntegrationTests(VibeChatApiFactory fact
         await outbox.SaveChangesAsync();
 
         var withFile = SendFileAsync(people[0], channel, file);
-        (await StopsSomeoneAsync(outbox, withFile)).Should().BeTrue("the batch has the attachment");
+        (await StopsSomeoneAsync(outbox, withFile)).Should().BeTrue("the outbox has the attachment");
         await JsonAsync(await SendAsync(people[1], channel).WaitAsync(TimeSpan.FromSeconds(10)));
         await batch.CommitAsync();
 

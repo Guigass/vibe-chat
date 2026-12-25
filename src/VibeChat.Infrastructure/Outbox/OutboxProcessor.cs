@@ -46,8 +46,12 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
        calar a fila inteira -- ver ClaimPendingAsync. */
     private const int MaxAttempts = 20;
 
+    private const int RowsPerBatch = 20;
+
     // A large photo takes most of a second, and the messages wait for all of these.
-    private const int ThumbnailsPerBatch = 5;
+    private const int FileJobsPerBatch = 5;
+
+    private static readonly string[] FileJobTypes = [AttachmentScanRunner.RequestedEvent, "files.attachment.ready"];
 
     // Hosted OutboxDispatcher and an explicit drain share this singleton.
     // A second process (worker, or another test host) does not. The batch also
@@ -59,11 +63,13 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         await _batchGate.WaitAsync(cancellationToken);
         try
         {
-            // BUG-034: clients ask for the thumbnail as soon as they hear that it is ready, and a
-            // batch commits only after its last row. So thumbnails commit first, and the messages
-            // batch announces them.
-            var thumbnails = await ProcessThumbnailsAsync(cancellationToken);
-            return thumbnails + await ProcessBatchCoreAsync(triedThumbnails: null, cancellationToken);
+            // BUG-034, BUG-040: clients ask for the file as soon as they hear of its scan or its
+            // thumbnail, and only the commit shows them the change. So the file jobs commit first,
+            // and the other rows announce them.
+            var processed = await ProcessRowsAsync(fileJobs: true, FileJobsPerBatch, cancellationToken);
+            processed += await ProcessRowsAsync(fileJobs: false, RowsPerBatch, cancellationToken);
+            await DrainSiemAsync(cancellationToken);
+            return processed;
         }
         finally
         {
@@ -72,29 +78,65 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     }
 
     /// <summary>
-    /// One transaction for each: a saved thumbnail locks its attachment until the commit, and
-    /// sending that file waits for the lock. One that fails holds neither the others nor the
-    /// messages.
+    /// One transaction after the other. Never one inside the other: the DDL of an API that starts
+    /// waits for the outer one and holds the inner one, a deadlock that Postgres does not see.
+    /// <para>
+    /// A file job has its own: what it saves locks the attachment until the commit, and sending
+    /// that file waits for the lock. The other rows share one while they are of the same tenant,
+    /// because RLS refuses what a row changed once the session has moved to the next tenant
+    /// (BUG-040). When one cannot be saved its rows stay in the queue, and the next one still runs.
+    /// </para>
     /// </summary>
-    private async Task<int> ProcessThumbnailsAsync(CancellationToken cancellationToken)
+    private async Task<int> ProcessRowsAsync(bool fileJobs, int limit, CancellationToken cancellationToken)
     {
+        var processed = 0;
         var tried = new List<Guid>();
-        for (var i = 0; i < ThumbnailsPerBatch; i++)
+        while (tried.Count < limit)
         {
+            var before = tried.Count;
             try
             {
-                if (await ProcessBatchCoreAsync(tried, cancellationToken) == 0)
+                var rows = await ProcessTransactionAsync(
+                    fileJobs,
+                    fileJobs ? 1 : limit - before,
+                    tried,
+                    cancellationToken);
+                if (rows == 0)
                 {
                     break;
                 }
+
+                processed += rows;
             }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            catch (Exception ex) when (tried.Count > before && !cancellationToken.IsCancellationRequested)
             {
-                logger.LogWarning(ex, "Thumbnail could not be saved; it stays in the outbox");
+                logger.LogWarning(
+                    ex,
+                    "{OutboxRows} outbox rows could not be saved; they stay in the queue",
+                    tried.Count - before);
             }
         }
 
-        return tried.Count;
+        return processed;
+    }
+
+    private async Task DrainSiemAsync(CancellationToken cancellationToken)
+    {
+        if (SiemTestDoubles.PauseBackgroundDrain)
+        {
+            return;
+        }
+
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var siem = scope.ServiceProvider.GetRequiredService<SiemExportService>();
+            await siem.DrainAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "SIEM drain failed after the outbox batch was committed");
+        }
     }
 
     /// <summary>
@@ -125,10 +167,14 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     }
 
     /// <summary>
-    /// Without a list, takes a page of everything but thumbnails. With one, takes the next
-    /// thumbnail that is not in it.
+    /// Handles the oldest rows that are not in <paramref name="tried"/>, all of one tenant, and
+    /// adds them to it.
     /// </summary>
-    private async Task<int> ProcessBatchCoreAsync(List<Guid>? triedThumbnails, CancellationToken cancellationToken)
+    private async Task<int> ProcessTransactionAsync(
+        bool fileJobs,
+        int limit,
+        List<Guid> tried,
+        CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<VibeChatDbContext>();
@@ -143,16 +189,20 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         tenant.SetJobRole("outbox");
         await RlsSession.EnsureAppliedAsync(dbContext, tenant, cancellationToken);
 
-        var messages = await ClaimPendingAsync(dbContext, triedThumbnails, cancellationToken);
-        triedThumbnails?.AddRange(messages.Select(x => x.Id));
+        var messages = await ClaimPendingAsync(dbContext, fileJobs, limit, tried, cancellationToken);
+        if (messages.Length == 0)
+        {
+            return 0;
+        }
+
+        tried.AddRange(messages.Select(x => x.Id));
+        tenant.SetTenant(messages[0].TenantId);
+        await RlsSession.EnsureAppliedAsync(dbContext, tenant, cancellationToken);
 
         foreach (var outbox in messages)
         {
             try
             {
-                tenant.SetTenant(outbox.TenantId);
-                await RlsSession.EnsureAppliedAsync(dbContext, tenant, cancellationToken);
-
                 try
                 {
                     var automations = scope.ServiceProvider.GetRequiredService<AutomationService>();
@@ -308,7 +358,6 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                     var completed = await AttachmentScanRunner.TryCompleteAsync(
                         scope.ServiceProvider,
                         dbContext,
-                        publisher,
                         outbox,
                         cancellationToken);
                     if (completed)
@@ -446,7 +495,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
 
                 if (outbox.Type is nameof(MessageCreatedEvent) or nameof(MessageMovedEvent))
                 {
-                    await RefreshThumbnailsAsync(dbContext, root, tenantId, channelId, cancellationToken);
+                    await RefreshAttachmentsAsync(dbContext, root, tenantId, channelId, cancellationToken);
                 }
 
                 // Fan-out realtime first — search reindex must not block MessageCreated/edit/delete (B-070).
@@ -571,7 +620,7 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
                             channelId,
                             messageId,
                             body,
-                            publisher,
+                            outbox.OccurredAt,
                             cancellationToken);
                     }
                     catch (Exception linkEx)
@@ -613,40 +662,28 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await RlsSession.CommitAsync(dbContext, cancellationToken);
-        if (triedThumbnails is null && !SiemTestDoubles.PauseBackgroundDrain)
-        {
-            try
-            {
-                using var siemScope = scopeFactory.CreateScope();
-                var siem = siemScope.ServiceProvider.GetRequiredService<SiemExportService>();
-                await siem.DrainAsync(cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "SIEM drain failed after the outbox batch was committed");
-            }
-        }
-
         return messages.Length;
     }
 
     private static async Task<OutboxMessage[]> ClaimPendingAsync(
         VibeChatDbContext dbContext,
-        List<Guid>? triedThumbnails,
+        bool fileJobs,
+        int limit,
+        List<Guid> tried,
         CancellationToken cancellationToken)
     {
-        var ids = new List<Guid>(20);
+        var ids = new List<Guid>(limit);
         var connection = dbContext.Database.GetDbConnection();
         await using (var command = connection.CreateCommand())
         {
             command.Transaction = dbContext.Database.CurrentTransaction?.GetDbTransaction();
             command.CommandText =
                 """
-                SELECT "Id"
+                SELECT "Id", "TenantId"
                 FROM building_blocks.outbox_messages
                 WHERE "ProcessedAt" IS NULL
                   AND "Attempts" < @maxAttempts
-                  AND ("Type" = 'files.attachment.ready') = @thumbnails
+                  AND ("Type" = ANY (@fileJobTypes)) = @fileJobs
                   AND "Id" <> ALL (@tried)
                 ORDER BY "OccurredAt"
                 LIMIT @limit
@@ -661,22 +698,31 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             limite.ParameterName = "maxAttempts";
             limite.Value = MaxAttempts;
             command.Parameters.Add(limite);
-            var type = command.CreateParameter();
-            type.ParameterName = "thumbnails";
-            type.Value = triedThumbnails is not null;
-            command.Parameters.Add(type);
-            var tried = command.CreateParameter();
-            tried.ParameterName = "tried";
-            tried.Value = triedThumbnails?.ToArray() ?? [];
-            command.Parameters.Add(tried);
+            var types = command.CreateParameter();
+            types.ParameterName = "fileJobTypes";
+            types.Value = FileJobTypes;
+            command.Parameters.Add(types);
+            var kind = command.CreateParameter();
+            kind.ParameterName = "fileJobs";
+            kind.Value = fileJobs;
+            command.Parameters.Add(kind);
+            var skip = command.CreateParameter();
+            skip.ParameterName = "tried";
+            skip.Value = tried.ToArray();
+            command.Parameters.Add(skip);
             var size = command.CreateParameter();
             size.ParameterName = "limit";
-            size.Value = triedThumbnails is null ? 20 : 1;
+            size.Value = limit;
             command.Parameters.Add(size);
+            Guid? tenantId = null;
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
-                ids.Add(reader.GetGuid(0));
+                tenantId ??= reader.GetGuid(1);
+                if (reader.GetGuid(1) == tenantId)
+                {
+                    ids.Add(reader.GetGuid(0));
+                }
             }
         }
 
@@ -709,11 +755,11 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
     }
 
     /// <summary>
-    /// BUG-034: the payload is written when the message is sent or moved, and
-    /// AttachmentThumbnailReady may go out before it. Publishes the state of now; the stored
-    /// payload (webhooks, plugins) stays.
+    /// BUG-034, BUG-040: the payload is written when the message is sent or moved, and
+    /// AttachmentScanCompleted and AttachmentThumbnailReady may go out before it. Publishes the
+    /// state of now; the stored payload (webhooks, plugins) stays.
     /// </summary>
-    private static async Task RefreshThumbnailsAsync(
+    private static async Task RefreshAttachmentsAsync(
         VibeChatDbContext dbContext,
         JsonObject root,
         TenantId tenantId,
@@ -733,6 +779,8 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         foreach (var attachment in attachments)
         {
             var item = byId[attachment.Id];
+            item["status"] = attachment.Status.ToString();
+            item["scanStatus"] = attachment.ScanStatus?.ToString();
             item["thumbnailStatus"] = attachment.ThumbnailStatus?.ToString();
             item["width"] = attachment.Width;
             item["height"] = attachment.Height;

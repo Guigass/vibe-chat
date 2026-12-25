@@ -1,6 +1,6 @@
 import { WritableSignal } from '@angular/core';
 import { ChatMessage, ChatThread } from '../../shared/models/chat.models';
-import { withThumbnail } from './known-thumbnails';
+import { withScan, withThumbnail } from './known-attachments';
 import { idsEqual, markReplyQuotesDeleted, upsertRemoteMessage, findMessageByCorrelators } from './message-sync';
 
 export interface ThreadPatchState {
@@ -150,12 +150,7 @@ export function applyThreadScan(
       const attachments = m.attachments.map((a) => {
         if (!idsEqual(a.id, event.attachmentId)) return a;
         changed = true;
-        return {
-          ...a,
-          status: event.status,
-          scanStatus: event.scanStatus,
-          scanReason: event.scanReason ?? null,
-        };
+        return withScan(a, event);
       });
       return changed ? { ...m, attachments } : m;
     });
