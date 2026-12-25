@@ -66,7 +66,7 @@
 
 ### Sintoma: mensagem salva mas outro cliente não recebe
 
-1. Verificar linha na tabela `outbox` — `processed_at` nulo?
+1. Verificar linha em `building_blocks.outbox_messages` — `ProcessedAt` nulo?
 2. Worker está up? Logs de claim/erro
 3. Cliente no grupo SignalR correto? (`t:{tenant}:c:{channel}`)
 4. Redis backplane configurado se multi-API?
@@ -213,7 +213,8 @@
 ```bash
 docker compose -f infra/compose/docker-compose.yml ps
 docker compose logs -f api worker
-# SQL: SELECT * FROM outbox WHERE processed_at IS NULL ORDER BY occurred_at LIMIT 50;
+# SQL, conectado como POSTGRES_USER, porque o RLS esconde as linhas da role da aplicação:
+# SELECT * FROM building_blocks.outbox_messages WHERE "ProcessedAt" IS NULL ORDER BY "OccurredAt" LIMIT 50;
 ```
 
 Nunca rodar `FLUSHALL` em Redis prod. Nunca desabilitar RLS como “fix” permanente.

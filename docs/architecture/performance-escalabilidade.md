@@ -62,7 +62,7 @@ Réplica de API não aumenta esse limite, porque a fila é da conversa. O que au
 | Peça | Limite hoje | Alavanca |
 |------|-------------|----------|
 | API | Réplicas sem estado atrás do proxy | Outra réplica. SignalR usa o backplane Redis |
-| Worker | Uma réplica, lote de 20 | Segunda réplica só com `SKIP LOCKED`. Bus só na ADR-015 |
+| Worker | Uma réplica, lote de 20 | Segunda réplica, se o lag medido pedir. A fila já aceita mais de um processo (`SKIP LOCKED`). Bus só na ADR-015 |
 | Postgres | Um primário com `FORCE RLS` | Nó maior. Réplica de leitura antes de OpenSearch |
 | Redis | Presença, typing, rate limit, backplane | Chave continua com prefixo de tenant. Queda degrada o realtime, não o histórico |
 | MinIO | Objeto e URL pré-assinada | Ciclo de vida e CDN ficam em B-145 |
@@ -92,7 +92,7 @@ alavanca dentro da arquitetura atual e só muda com medição.
 
 | Id | Caminho | Motivo |
 |----|---------|--------|
-| `outbox-skip-locked` | `outbox-worker` | Um worker. O portão do processo evita lote duplicado nele. `SKIP LOCKED` entra com o segundo worker, se o lag medido pedir |
+| `outbox-skip-locked` | `outbox-worker` | Já em uso, desde o [#231](https://github.com/Guigass/vibe-chat/pull/231): a API e o worker leem a mesma fila, e um não repete o trabalho do outro. O portão do processo evita lote duplicado nele. O segundo worker entra se o lag medido pedir |
 | `outbox-batch` | `outbox-worker` | Lote 20, uma transação por tenant, handlers em sequência. Aumentar sem lag medido alonga a transação |
 | `search-on-primary` | `fts-search` | A ADR-016 exige volume ou CPU que esta amostra não tem |
 | `compose-connections` | `signalr-fanout` | A ADR-017 exige réplicas ou 2000 conexões. O lab HTTP não abre esses sockets |

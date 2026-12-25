@@ -94,5 +94,6 @@ docker compose ps
 docker compose logs --tail=200 api worker
 curl -sS http://localhost:5080/health
 curl -sS http://localhost:5080/ready
-# SQL (lab): SELECT id, type, occurred_at FROM outbox WHERE processed_at IS NULL ORDER BY occurred_at LIMIT 50;
+# SQL (lab), conectado como POSTGRES_USER, porque o RLS esconde as linhas da role da aplicação:
+# SELECT "Id", "Type", "Attempts", "OccurredAt" FROM building_blocks.outbox_messages WHERE "ProcessedAt" IS NULL ORDER BY "OccurredAt" LIMIT 50;
 ```
