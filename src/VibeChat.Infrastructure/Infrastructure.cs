@@ -61,6 +61,9 @@ public static class DependencyInjection
         services.AddScoped<McpServerService>();
         services.Configure<VibeChat.AI.BotGuardrailOptions>(configuration.GetSection(VibeChat.AI.BotGuardrailOptions.SectionName));
         services.AddScoped<VibeChat.Infrastructure.Ai.BotGuardrailService>();
+        services.Configure<VibeChat.AI.BotRuntimeOptions>(configuration.GetSection(VibeChat.AI.BotRuntimeOptions.SectionName));
+        services.AddScoped<VibeChat.Infrastructure.Ai.IBotModelSelector, VibeChat.Infrastructure.Ai.DefaultBotModelSelector>();
+        services.AddScoped<VibeChat.Infrastructure.Ai.BotRuntimeService>();
         services.AddScoped<VibeChat.AI.IBotPolicyEvaluator>(sp => sp.GetRequiredService<VibeChat.Infrastructure.Ai.BotGuardrailService>());
         services.AddScoped<VibeChat.Infrastructure.Ai.BotAuditService>();
         services.AddInfrastructureHealthChecks();

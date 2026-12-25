@@ -103,6 +103,7 @@ R3 nasce `false`. Flag não substitui authZ.
 | `Features:BotAudit:Enabled` | instance | false | B-159 | rotas `/admin/ai/audit` → 404 `BotAuditDisabled`; chat segue |
 | `Features:BotTranscript:Enabled` | instance | false | B-159 | corpo de run não é gravado; metadata de audit segue |
 | `Features:BotGuardrails:Enabled` | instance | false | B-160 | rotas `/admin/ai/guardrails` → 404 `BotGuardrailsDisabled`; MCP segue a regra de B-158; chat segue |
+| `Features:BotRuntime:Enabled` | instance | false | B-161 | rotas `/api/v1/bots/{id}/runs` → 404 `BotRuntimeDisabled`; Worker não processa; chat segue |
 | `Features:BotToolWrites:Enabled` | instance | false | B-158 | `write-reversible` → 403 `McpWriteDisabled`; `read` segue; alto impacto continua negado |
 
 ## Registro inicial de flags futuras

@@ -3,13 +3,16 @@ import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api/api.service';
 import { ChannelStore } from '../../core/services/channel.store';
 import { Button } from '../../shared/ui';
+import { AskBotButton } from './ask-bot-button';
 import { ui } from '../../core/i18n/strings';
 
 @Component({
   selector: 'vc-summarize-button',
   standalone: true,
-  imports: [Button],
+  imports: [Button, AskBotButton],
   template: `
+    <!-- B-161: o painel de perguntas a bots mora ao lado das demais acoes de IA do cabecalho. -->
+    <vc-ask-bot-button />
     @if (enabled) {
       <div class="ai-wrap">
         <vc-button variant="subtle" [loading]="loading()" (click)="summarize()">

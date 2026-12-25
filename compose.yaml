@@ -348,6 +348,10 @@ services:
       Features__BotToolWrites__Enabled: ${Features__BotToolWrites__Enabled:-false}
       Features__BotGuardrails__Enabled: ${Features__BotGuardrails__Enabled:-false}
       Features__BotGuardrails__InstanceKill: ${Features__BotGuardrails__InstanceKill:-false}
+      Features__BotRuntime__Enabled: ${Features__BotRuntime__Enabled:-false}
+      Features__BotRuntime__MaxActiveRunsPerUser: ${Features__BotRuntime__MaxActiveRunsPerUser:-3}
+      Features__BotRuntime__MaxActiveRunsPerBot: ${Features__BotRuntime__MaxActiveRunsPerBot:-20}
+      Features__BotRuntime__RunTtlMinutes: ${Features__BotRuntime__RunTtlMinutes:-30}
       Identity__Scim__Enabled: ${IDENTITY_SCIM_ENABLED:-false}
       Identity__Scim__KeycloakAdapter: ${IDENTITY_SCIM_KEYCLOAK_ADAPTER:-false}
       Identity__Sso__Enabled: ${IDENTITY_SSO_ENABLED:-false}
@@ -479,6 +483,16 @@ services:
       Features__Live__RecordingEnabled: ${Features__Live__RecordingEnabled:-false}
       Features__MeetingAi__Enabled: ${Features__MeetingAi__Enabled:-false}
       Features__MeetingAi__Provider: ${Features__MeetingAi__Provider:-none}
+      Features__AiBots__Enabled: ${Features__AiBots__Enabled:-false}
+      Features__BotKnowledge__Enabled: ${Features__BotKnowledge__Enabled:-false}
+      Features__Mcp__Enabled: ${Features__Mcp__Enabled:-false}
+      Features__BotToolWrites__Enabled: ${Features__BotToolWrites__Enabled:-false}
+      Features__BotGuardrails__Enabled: ${Features__BotGuardrails__Enabled:-false}
+      Features__BotGuardrails__InstanceKill: ${Features__BotGuardrails__InstanceKill:-false}
+      Features__BotRuntime__Enabled: ${Features__BotRuntime__Enabled:-false}
+      Features__BotRuntime__MaxActiveRunsPerUser: ${Features__BotRuntime__MaxActiveRunsPerUser:-3}
+      Features__BotRuntime__MaxActiveRunsPerBot: ${Features__BotRuntime__MaxActiveRunsPerBot:-20}
+      Features__BotRuntime__RunTtlMinutes: ${Features__BotRuntime__RunTtlMinutes:-30}
     depends_on:
       postgres:
         condition: service_healthy

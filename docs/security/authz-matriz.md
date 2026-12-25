@@ -491,6 +491,9 @@ inventário vazio. A matriz é conferida por método HTTP + path.
 | GET | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/approvals` | permission | `ai.bot.approve` | ✗ | ✗ | ✓ | Só canais que o aprovador acessa |
 | POST | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/approvals/{approvalId:guid}/decision` | permission | `ai.bot.approve` | ✗ | ✗ | ✓ | Outro tenant → 404 |
 | GET | `/admin/ai/guardrails/workspaces/{workspaceId:guid}/findings` | permission | `ai.audit.read` | ✗ | ✓ | ✓ | Ids e reason code |
+| POST | `/bots/{botId:guid}/runs` | permission | `message.send` | ✗ | ✗ | ✓ | B-161; autor precisa ser membro do canal e o canal estar no escopo da versão; flag off → 404 `BotRuntimeDisabled` |
+| GET | `/bots/{botId:guid}/runs/{runId:guid}` | permission | `message.read` | ✗ | ✗ | ✓ | Quem perguntou ou `ai.audit.read`; outro membro → 404 |
+| POST | `/bots/{botId:guid}/runs/{runId:guid}/cancel` | permission | `message.read` | ✗ | ✗ | ✓ | Só quem perguntou; terminal → 409 |
 | POST | `/dev/seed` | exempt | AllowAnonymous lab | — | — | — | Só Development |
 | GET | `/workspaces/{workspaceId:guid}/compliance/access` | permission | `workspace.read` | ✓ | ✓ | ✓ | B-129; flag off → 404 `LegalHoldDisabled` |
 | GET | `/workspaces/{workspaceId:guid}/compliance/grants` | permission | `workspace.admin` | ✗ | ✗ | ✓ | Lista nomeações |

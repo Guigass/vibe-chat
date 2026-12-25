@@ -56,14 +56,14 @@ mencionado; recebe janela/contexto explicitamente autorizado.
 
 ## Aceite
 
-- [ ] Usuário pergunta por DM/menção e recebe uma única resposta durável.
-- [ ] Oráculo responde com citações apenas das fontes autorizadas.
-- [ ] Assistente ERP usa somente tool concedida e respeita approval.
-- [ ] Assistente geral funciona sem knowledge/MCP e não afirma acesso interno.
-- [ ] Cancel/timeout/retry não duplica tool effect nem mensagem.
-- [ ] Revogar grant/membership no meio do run impede continuidade.
-- [ ] Qdrant/MCP/provider indisponível degrada sem quebrar chat.
-- [ ] Bot↔bot loop e budget runaway são interrompidos.
+- [x] Usuário pergunta por DM/menção e recebe uma única resposta durável.
+- [x] Oráculo responde com citações apenas das fontes autorizadas.
+- [x] Assistente ERP usa somente tool concedida e respeita approval.
+- [x] Assistente geral funciona sem knowledge/MCP e não afirma acesso interno.
+- [x] Cancel/timeout/retry não duplica tool effect nem mensagem.
+- [x] Revogar grant/membership no meio do run impede continuidade.
+- [x] Qdrant/MCP/provider indisponível degrada sem quebrar chat.
+- [x] Bot↔bot loop e budget runaway são interrompidos.
 
 ## Testes
 
@@ -77,3 +77,21 @@ Efeito duplicado, autoridade stale, loops, custo e UX enganosa. Mitigar com
 snapshot + revalidação, step idempotency, limites, estados explícitos, audit e
 mensagem final somente após conclusão.
 
+## Entrega (ADR-072)
+
+Aceite coberto por `tests/unit/BotRuntimeTests.cs`,
+`tests/integration/BotRuntimeIntegrationTests.cs` e
+`tests/security/BotRuntimeSecurityTests.cs`. Flag `Features:BotRuntime:Enabled`
+off, na API e no Worker.
+
+- O pedido (`POST /api/v1/bots/{botId}/runs`) só grava e responde 202; o Worker
+  executa. A pergunta por DM, menção e "Perguntar ao bot" usam o mesmo endpoint
+  (`trigger`); nada responde sozinho a mensagem de canal.
+- Progresso é o estado canônico do `GET`; não há evento efêmero de hub. A tela
+  consulta de novo ao reconectar.
+- O Oráculo reaproveita `BotKnowledgeService.RetrieveAsync`, que já só devolve
+  fontes com grant ativo e legíveis (B-157); o runtime só cita o que ele devolve e
+  passa cada fonte pelo gate `context` quando há guardrails. A recusa de fonte sem
+  grant é coberta pelos testes de B-157.
+- A retomada depois de uma aprovação reconstrói o prompt: resultados de tools
+  anteriores ao ponto de espera não são guardados.

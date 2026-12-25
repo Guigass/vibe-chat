@@ -810,3 +810,19 @@ byte e scan; contraste ≥ 3:1 nas duas superfícies; `productName` fixo
 Ver também: [`multi-tenant.md`](multi-tenant.md) e
 [`ciclo-vida-dados.md`](ciclo-vida-dados.md),
 [`horizonte-ambicioso.md`](../roadmap/horizonte-ambicioso.md).
+
+## Runtime conversacional de bots (B-161)
+
+Superfície implementada, R3. Ameaças: resposta duplicada ou efeito de tool repetido
+numa queda; autoridade que sobrevive à saída do canal, ao desligamento do bot ou
+à revogação de grant; bot lendo o canal por ter sido mencionado; loop bot↔bot e
+custo descontrolado; run de outro usuário ou tenant lido ou cancelado; prompt
+injection por fonte, contexto ou resultado de tool; falha de provedor derrubando o
+chat. Controles: flag off; run durável com RLS `FORCE`; criação só grava e o Worker
+executa; versão congelada e autoridade relida a cada passo; tentativa gravada antes
+do trabalho e `MaxAttempts`; mensagem final com id e chave fixos; tool só por
+`CallAsync` (grant, schema, política, aprovação, idempotência por passo); contexto
+limitado ao que quem perguntou vê; profundidade, orçamento e concorrência com
+código estável; leitura do run só do autor ou de `ai.audit.read`. Resíduo aceito:
+a detecção de injection segue heurística (B-160) e a retomada após aprovação não
+preserva resultados de tools anteriores à espera. ADR-072.

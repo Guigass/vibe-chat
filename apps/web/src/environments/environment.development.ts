@@ -14,6 +14,8 @@ export const environment = {
   },
   grafanaUrl: 'http://localhost:3000',
   aiSummarizeEnabled: true,
+  // B-161: ask-a-bot panel; the API flag Features:BotRuntime:Enabled decides whether it can answer.
+  botRuntimeEnabled: true,
   aiTranscribeEnabled: true,
   enableDevAuth: true,
   appVersion: `${webVersion.version}-dev`,

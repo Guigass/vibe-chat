@@ -125,6 +125,8 @@ public sealed class InfrastructureRegistrationTests
             "Singleton:IMcpTransport:HttpMcpTransport",
             "Scoped:McpServerService:McpServerService",
             "Scoped:BotGuardrailService:BotGuardrailService",
+            "Scoped:IBotModelSelector:DefaultBotModelSelector",
+            "Scoped:BotRuntimeService:BotRuntimeService",
             "Scoped:IBotPolicyEvaluator:factory",
             "Scoped:BotAuditService:BotAuditService");
 

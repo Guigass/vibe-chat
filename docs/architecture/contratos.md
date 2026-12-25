@@ -614,6 +614,21 @@ Servidor remoto por Streamable HTTP. Flag `Features:Mcp:Enabled` (**off** por de
 | Call | `{ botId, serverId, toolName, arguments, channelId, userId, classification, confirmed }`. Fora do grant, servidor desligado ou drift → **403**. `write-high-impact` e `external-communication` → **403** até B-160. `write-reversible` exige `Features:BotToolWrites:Enabled` e `confirmed`. Argumento com nome de segredo → **400** `McpPassthroughRejected`. Resultado grande ou com instrução injetada → **422**, sem o texto |
 | Segredo | Resposta só com `tokenMask`. Revogar zera o envelope. Audit e outbox `integrations.mcp.audited.v1` não levam token nem resultado |
 
+### Runtime conversacional de bots (B-161)
+
+Flag `Features:BotRuntime:Enabled` (**off**; 404 `BotRuntimeDisabled`; ligar na API e no Worker). ADR-072.
+
+| Item | Regra |
+|------|--------|
+| Tabela | `ai.bot_conversation_runs` (`TenantId` + FORCE RLS; o Worker lê entre tenants só com `app.job_role = 'botruntime'` e escreve só no tenant do run) |
+| Estados | `queued`, `running`, `waiting_approval`, `completed`, `failed`, `cancelled`, `expired`; terminal não sai |
+| `POST /api/v1/bots/{botId}/runs` | Corpo `{ workspaceId, channelId, question, contextMessages (0–20), trigger (dm\|mention\|ask), triggerMessageId? }`; `Idempotency-Key` obrigatória (8–80). **202** com o run em `queued`; repetição idêntica **200** com o mesmo run; mesma chave com outro corpo **409** `BotRuntimeIdempotencyConflict`. A chave interna deriva de invocation + versão do bot |
+| `GET …/runs/{runId}?workspaceId=` | Quem perguntou lê; quem tem `ai.audit.read` também; outro membro recebe **404** |
+| `POST …/runs/{runId}/cancel?workspaceId=` | Só quem perguntou. Em `queued`/`waiting_approval` cancela na hora; em `running` marca o pedido e o Worker encerra antes do próximo passo. Terminal → **409** `BotRuntimeAlreadyFinished` |
+| Erros | `BotRuntimeInvalid` 400, `BotRuntimeChannelDenied` 403, `BotRuntimeNotFound` 404, `BotRuntimeNotInvocable` 409, `BotRuntimeConfidentialChannel` 409, `BotRuntimeLoop` 409, `BotRuntimeConcurrency` 429. No run: `BotRuntimeAccessRevoked`, `BotRuntimePolicyDenied`, `BotRuntimeProviderUnavailable`, `BotRuntimeBudget`, `BotRuntimeTimeout`, `BotRuntimeReplyDenied`, `BotRuntimeApprovalDenied`, `BotRuntimeApprovalExpired`, `BotRuntimeCrashed` |
+| Resposta | Uma mensagem por `IMessageWriter` com `AuthorIsBot`, chave `botrun:<runId>`, `MessageId` fixo. Corpo: texto, fontes `[n]` e `tools: …` |
+| Detalhe do run | `status`, `stopReason`, `error`, `retryable`, `tools`, `citations`, `waitingApprovalId`, `messageId` (só concluído), `expiresAt`. Sem pergunta, prompt, contexto nem resultado de tool |
+
 ### Guardrails e políticas para bots (B-160)
 
 Flag `Features:BotGuardrails:Enabled` (**off**; 404 `BotGuardrailsDisabled`). Deny por default. ADR-071.
