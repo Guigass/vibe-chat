@@ -20,6 +20,7 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | B6 | O aviso dentro do app mostra a marcação crua: `> @Alice …`, `**30 dias**`. | aberto |
 | B7 | Na thread, responder citando mostra o id de quem foi mencionado, `<@…>`, no lugar do nome: falta ao `citePreview` de `thread-panel.ts` o que `composer-context-bar.ts` já faz. | aberto |
 | B8 | Um bot aparece como **offline** nos detalhes do canal, embora responda. | aberto |
+| B9 | Faltam no admin as telas de B-162: scorecard da avaliação (casos, gates, regressões, custo e latência), diff de versão com os grants, lista de templates com o que falta configurar e controle do canary (iniciar, parar, promover, voltar). A API já entrega os dados (`…/eval/*`, `…/rollouts*`, `/admin/ai/bots/templates`). | aberto |
 
 ## Layout
 

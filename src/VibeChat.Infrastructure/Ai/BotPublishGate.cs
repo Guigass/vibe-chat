@@ -31,6 +31,7 @@ public sealed class BotPublishGate(VibeChatDbContext db, IClock clock, IOptions<
         }
 
         var cases = await db.BotEvalCases.AsNoTracking().Where(x => x.SuiteId == run.SuiteId).ToListAsync(ct);
-        return BotEvalPolicies.GateError(run, candidateHash, BotEvalPolicies.SuiteHash(cases), clock.UtcNow, options.Value);
+        var now = clock.UtcNow;
+        return BotEvalPolicies.GateError(run, candidateHash, BotEvalPolicies.SuiteHash(BotEvalPolicies.Live(cases, now)), now, options.Value);
     }
 }

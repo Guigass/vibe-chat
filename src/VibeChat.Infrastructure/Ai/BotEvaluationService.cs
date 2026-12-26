@@ -196,8 +196,11 @@ public sealed class BotEvaluationService(
             }
 
             var now = clock.UtcNow;
-            var cases = (await db.BotEvalCases.AsNoTracking().Where(x => x.SuiteId == suite.Id).OrderBy(x => x.Position).ToListAsync(ct))
-                .Where(x => x.ExpiresAt is null || x.ExpiresAt > now).ToList();
+            var stored = await db.BotEvalCases.Where(x => x.SuiteId == suite.Id).OrderBy(x => x.Position).ToListAsync(ct);
+
+            // A case with real data is purged when it expires: it never outlives the date it was allowed for.
+            db.BotEvalCases.RemoveRange(stored.Where(x => x.ExpiresAt is not null && x.ExpiresAt <= now));
+            var cases = BotEvalPolicies.Live(stored, now);
             if (cases.Count == 0)
             {
                 return AiBotCatalogService.Fail(409, BotEvalErrors.SuiteEmpty);
@@ -343,8 +346,9 @@ public sealed class BotEvaluationService(
             }
 
             var run = await db.BotEvalRuns.AsNoTracking().FirstOrDefaultAsync(x => x.Id == evalRunId && x.BotId == botId, ct);
-            var cases = run is null ? [] : await db.BotEvalCases.AsNoTracking().Where(x => x.SuiteId == run.SuiteId).ToListAsync(ct);
-            if (BotEvalPolicies.GateError(run, BotEvalPolicies.CandidateHash(snapshot), BotEvalPolicies.SuiteHash(cases), clock.UtcNow, Options) is { } gate)
+            var stored = run is null ? [] : await db.BotEvalCases.AsNoTracking().Where(x => x.SuiteId == run.SuiteId).ToListAsync(ct);
+            var now = clock.UtcNow;
+            if (BotEvalPolicies.GateError(run, BotEvalPolicies.CandidateHash(snapshot), BotEvalPolicies.SuiteHash(BotEvalPolicies.Live(stored, now)), now, Options) is { } gate)
             {
                 return AiBotCatalogService.Fail(409, gate);
             }

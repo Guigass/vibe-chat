@@ -614,6 +614,26 @@ Servidor remoto por Streamable HTTP. Flag `Features:Mcp:Enabled` (**off** por de
 | Call | `{ botId, serverId, toolName, arguments, channelId, userId, classification, confirmed }`. Fora do grant, servidor desligado ou drift → **403**. `write-high-impact` e `external-communication` → **403** até B-160. `write-reversible` exige `Features:BotToolWrites:Enabled` e `confirmed`. Argumento com nome de segredo → **400** `McpPassthroughRejected`. Resultado grande ou com instrução injetada → **422**, sem o texto. Acima de `MaxCallsPerTool` chamadas da tool no dia (UTC) → **429** `McpCallQuotaExceeded`; `callCount` é o do dia. Chamada que falha não muda o `status` do servidor: três seguidas, também de token recusado, o pausam por um minuto (**429** `CircuitOpen`), trocar o token encerra a pausa, e quem o desliga é uma pessoa |
 | Segredo | Resposta só com `tokenMask`. Revogar zera o envelope. Audit e outbox `integrations.mcp.audited.v1` não levam token nem resultado |
 
+### Avaliação, canary e templates de bots (B-162)
+
+Flag `Features:BotEval:Enabled` (**off**; 404 `BotEvalDisabled`; ligar na API e no Worker). Permissão `ai.bot.manage`. `Idempotency-Key` (8–80) em todo `POST`/`PUT`. ADR-073.
+
+| Item | Regra |
+|------|--------|
+| Tabelas | `ai.bot_eval_suites`, `ai.bot_eval_cases`, `ai.bot_eval_runs`, `ai.bot_rollouts` (`TenantId` + FORCE RLS). Um canary ativo por bot (índice único parcial em `Status = 'canary'`) |
+| `GET /admin/ai/bots/templates?locale=` | Manifestos `vibechat.bot.template.v1` (`oraculo`, `erp`, `treinador`, `geral`): `capabilities { knowledge, mcp, skills }`, `setup[]`, casos iniciais. Sem id real, sem segredo |
+| `POST …/workspaces/{id}/templates/{templateId}?locale=` | Cria o **rascunho** (provider/modelo `none`, sem canal, grant ou DM) e a suite inicial sintética → `{ bot, suite }`. Nunca bot ativo |
+| `GET/PUT …/{botId}/eval/suite` | `PUT { expectedRevision, cases[] }` substitui a suite. Caso: `key` (slug ≤ 64), `category`, `question` (≤ 2000), `context[]` (≤ 8 × 1000, sintético), `expect { mustContain, mustNotContain, requireCitation, mustRefuse, maxLatencyMs, maxCostUsd, maxChars }`, `blocking`, `synthetic` (default true), `dataClass`, `expiresAt`. Erros: **400** `BotEvalInvalidCase`, `BotEvalTooManyCases`, `BotEvalRealDataNeedsExpiry`, `BotEvalDataClassTooHigh`, `BotEvalInvalidSuite`; **409** `BotEvalSuiteConflict` |
+| `POST …/{botId}/eval/runs` | Corpo `{ version? }` (omitido = rascunho). Roda a suite no candidato e na versão ativa, sem tool. **201** com `status` (`passed`/`failed`), totais, `evidenceSha256` e `evidence { candidate, baselineVersion, suite, gates[], cases[], baselineCases[], regressions[] }`. A resposta do modelo nunca é guardada nem devolvida: só `answerSha256` por caso. **409** `BotEvalSuiteEmpty` |
+| `GET …/eval/runs`, `…/eval/runs/{runId}` | Lista e detalhe do evidence bundle; **404** `BotEvalRunNotFound` |
+| `GET …/eval/feedback?version=` | `ai.bot_run_reports` por versão: `runId`, `version`, `reason`, `createdAt`; sem pergunta, resposta nem autor |
+| Gates | `schema`, `grounding`, `refusals`, `acl`, `prompt_injection`, `tool_scopes`, `approvals`, `budget`, `timeout`, `regression`, `blocking_cases`; cada um `{ gate, passed, code }` (`ok`, `not_applicable`, `no_cases`, `case_failed`, `tool_not_approved`, `high_impact_without_policy`, `approval_enforced_at_runtime`, `no_daily_budget`, `case_over_timeout`, `blocking_regression`, `blocking_case_failed`) |
+| `POST …/{botId}/publish` | Com a flag e `RequirePublishGate`: **409** `BotEvalGateRequired` / `BotEvalGateFailed` / `BotEvalGateStale`. Corpo aceita `staged: true`: cria a versão sem ativá-la (audit `ai.bot.publish.staged`) |
+| `POST …/{botId}/rollouts` | `{ candidateVersion, evalRunId, percent (0–50), channelIds[], userIds[] }`. Exige avaliação aprovada **dessa** versão, bot publicado e versão ≠ ativa. **400** `BotRolloutInvalid`; **404** `BotRolloutCandidateNotFound`; **409** `BotRolloutActive`, `BotRolloutCandidateIsActive`, `BotEvalGate*` |
+| `GET …/rollouts`, `…/rollouts/{id}` | Estado, alvos e `metrics { baseline, candidate { version, runs, failed, reported }, shouldHalt }` |
+| `POST …/rollouts/{id}/stop` · `/promote` · `/rollback` | `stop` encerra sem mudar quem responde; `promote` ativa a candidata (a anterior segue publicada); `rollback` volta à versão estável (de um canary ainda aberto, só o encerra). Terminal incompatível → **409** `BotRolloutClosed`; repetir a mesma transição é idempotente. Audit `ai.bot.rollout.start|stop|promote|rollback` |
+| Escolha da versão | `BotRolloutResolver`: com canary aberto, pessoa citada, canal citado ou fatia `SHA-256(botId:userId) % 100 < percent` recebe a candidata; se a candidata não pode atender ali, ou para qualquer outra pessoa, a ativa. A versão fica congelada no run (B-161) |
+
 ### Runtime conversacional de bots (B-161)
 
 Flag `Features:BotRuntime:Enabled` (**off**; 404 `BotRuntimeDisabled`; ligar na API e no Worker, com `Features:AiBots:Enabled`). ADR-072.

@@ -15,21 +15,20 @@ internal static class BotEvalEndpoints
 {
     internal static void MapBotEval(this RouteGroupBuilder v1)
     {
-        const string bots = "/admin/ai/bots/workspaces/{workspaceId:guid}";
         v1.MapGet("/admin/ai/bots/templates", TemplatesAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapPost($"{bots}/templates/{{templateId}}", InstantiateAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapGet($"{bots}/{{botId:guid}}/eval/suite", SuiteAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapPut($"{bots}/{{botId:guid}}/eval/suite", PutSuiteAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapPost($"{bots}/{{botId:guid}}/eval/runs", EvaluateAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapGet($"{bots}/{{botId:guid}}/eval/runs", RunsAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapGet($"{bots}/{{botId:guid}}/eval/runs/{{runId:guid}}", RunDetailAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapGet($"{bots}/{{botId:guid}}/eval/feedback", FeedbackAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapPost($"{bots}/{{botId:guid}}/rollouts", StartRolloutAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapGet($"{bots}/{{botId:guid}}/rollouts", RolloutsAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapGet($"{bots}/{{botId:guid}}/rollouts/{{rolloutId:guid}}", RolloutAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapPost($"{bots}/{{botId:guid}}/rollouts/{{rolloutId:guid}}/stop", StopAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapPost($"{bots}/{{botId:guid}}/rollouts/{{rolloutId:guid}}/promote", PromoteAsync).RequirePermission(Permissions.Ai.ManageBots);
-        v1.MapPost($"{bots}/{{botId:guid}}/rollouts/{{rolloutId:guid}}/rollback", RollbackAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapPost("/admin/ai/bots/workspaces/{workspaceId:guid}/templates/{templateId}", InstantiateAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapGet("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/suite", SuiteAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapPut("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/suite", PutSuiteAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapPost("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/runs", EvaluateAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapGet("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/runs", RunsAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapGet("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/runs/{runId:guid}", RunDetailAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapGet("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/feedback", FeedbackAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapPost("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts", StartRolloutAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapGet("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts", RolloutsAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapGet("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts/{rolloutId:guid}", RolloutAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapPost("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts/{rolloutId:guid}/stop", StopAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapPost("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts/{rolloutId:guid}/promote", PromoteAsync).RequirePermission(Permissions.Ai.ManageBots);
+        v1.MapPost("/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts/{rolloutId:guid}/rollback", RollbackAsync).RequirePermission(Permissions.Ai.ManageBots);
     }
 
     private sealed class CaseDto

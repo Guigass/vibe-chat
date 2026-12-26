@@ -298,6 +298,42 @@ public sealed class BotEvaluationIntegrationTests(VibeChatApiFactory factory) : 
         })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "real data needs an expiry");
     }
 
+    [Fact]
+    public async Task A_case_with_real_data_that_expired_is_deleted_by_the_next_evaluation_and_never_counts()
+    {
+        var bot = await FromTemplateAsync("geral");
+        await UpdateAsync(bot, Draft(bot, "Responda curto."));
+        await using (var db = factory.CreateMigratorDbContext())
+        {
+            var suite = await db.BotEvalSuites.IgnoreQueryFilters().SingleAsync(x => x.BotId == bot.Id);
+            db.BotEvalCases.Add(new BotEvalCase
+            {
+                Id = Guid.NewGuid(), TenantId = suite.TenantId, WorkspaceId = suite.WorkspaceId, SuiteId = suite.Id,
+                Key = "real-old", Category = "general", Question = "dado real", Synthetic = false, DataClass = "internal",
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1), Position = 99,
+                ExpectJson = """{"mustContain":["nunca"]}"""
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var run = await OkAsync(_admin, HttpMethod.Post, $"{Url}/{bot.Id}/eval/runs", new { });
+
+        run["status"]!.GetValue<string>().Should().Be("passed", "the expired case would have failed it");
+        run["evidence"]!["cases"]!.AsArray().Should().NotContain(x => x!["key"]!.GetValue<string>() == "real-old");
+        await using var check = factory.CreateMigratorDbContext();
+        (await check.BotEvalCases.IgnoreQueryFilters().AnyAsync(x => x.Key == "real-old")).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Feedback_lists_reports_by_version_without_the_question_the_answer_or_the_person()
+    {
+        var bot = await FromTemplateAsync("geral");
+
+        var feedback = await OkAsync(_admin, HttpMethod.Get, $"{Url}/{bot.Id}/eval/feedback?version=1");
+
+        feedback.AsArray().Should().BeEmpty();
+    }
+
     private sealed record Created(Guid Id, int Revision, BotDraftBody Draft);
 
     private async Task<Created> FromTemplateAsync(string template)

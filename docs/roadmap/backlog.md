@@ -238,6 +238,7 @@ Os itens abaixo estão catalogados e ordenados no roadmap executável
 | B-159 | Auditoria, custos e observabilidade de bots | **Done** — W18; flag `Features:BotAudit:Enabled` off; ADR-070; [spec](../product/specs/B-159-auditoria-observabilidade-bots.md) |
 | B-160 | Guardrails, políticas e aprovação de ações de bots | **Done** — W18; flag `Features:BotGuardrails:Enabled` off; ADR-071; [spec](../product/specs/B-160-guardrails-politicas-bots.md) |
 | B-161 | Runtime conversacional e orquestração de bots | **Done** — W18; flag `Features:BotRuntime:Enabled` off; ADR-072; [spec](../product/specs/B-161-runtime-conversacional-bots.md) |
+| B-162 | Avaliação, canary/rollback e templates de bots | **Done** — W18; flag `Features:BotEval:Enabled` off; ADR-073; [spec](../product/specs/B-162-avaliacao-publicacao-templates-bots.md) |
 
 Todos possuem decisão e spec. A elegibilidade concreta continua dependendo de
 deps `Done`, ausência de PR concorrente e gates R0–R3 de

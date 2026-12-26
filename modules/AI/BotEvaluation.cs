@@ -301,6 +301,10 @@ public static class BotEvalPolicies
             : null;
     }
 
+    /// <summary>A case with real data stops counting, and is deleted, the moment it expires.</summary>
+    public static IReadOnlyList<BotEvalCase> Live(IEnumerable<BotEvalCase> cases, DateTimeOffset now) =>
+        cases.Where(x => x.ExpiresAt is null || x.ExpiresAt > now).ToArray();
+
     /// <summary>The safety categories can never be advisory.</summary>
     public static bool IsBlocking(string category, bool requested) =>
         requested || SafetyCategories.Contains(category, StringComparer.Ordinal) || category == BotEvalCategories.Grounding;
@@ -339,6 +343,10 @@ public static class BotEvalPolicies
             KnowledgeGrantIds = [.. snapshot.KnowledgeGrantIds.OrderBy(x => x)],
             McpToolGrantIds = [.. snapshot.McpToolGrantIds.OrderBy(x => x)],
 
+            // The database may hand back 1.0000 for 1, and jsonb may add spaces: neither is a different bot.
+            DailyBudgetUsd = snapshot.DailyBudgetUsd / 1.0000000000000000000000000000m,
+            ParametersJson = CanonicalJson(snapshot.ParametersJson),
+
             // Name, description and avatar do not change what the bot says or may do.
             Name = string.Empty,
             Description = string.Empty,
@@ -353,6 +361,18 @@ public static class BotEvalPolicies
         draft.ParametersJson, draft.FallbackModelId, draft.DataClass, draft.ChannelIds, draft.SkillVersionIds,
         draft.KnowledgeGrantIds, draft.McpToolGrantIds, draft.GuardrailPolicyVersion, draft.MaxTurns, draft.MaxInputTokens,
         draft.MaxOutputTokens, draft.DailyBudgetUsd, draft.TimeoutMs);
+
+    private static string CanonicalJson(string json)
+    {
+        try
+        {
+            return System.Text.Json.Nodes.JsonNode.Parse(json)?.ToJsonString() ?? "{}";
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+    }
 
     public static string Sha(string text) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();

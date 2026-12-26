@@ -104,6 +104,7 @@ R3 nasce `false`. Flag não substitui authZ.
 | `Features:BotTranscript:Enabled` | instance | false | B-159 | corpo de run não é gravado; metadata de audit segue |
 | `Features:BotGuardrails:Enabled` | instance | false | B-160 | rotas `/admin/ai/guardrails` → 404 `BotGuardrailsDisabled`; MCP segue a regra de B-158; chat segue |
 | `Features:BotRuntime:Enabled` | instance | false | B-161 | rotas `/api/v1/bots/{id}/runs` e lista de bots por canal → 404 `BotRuntimeDisabled`; menção e DM ao bot não viram pergunta; Worker não processa; chat segue. Precisa valer na API e no Worker; `AiBots` off também desliga |
+| `Features:BotEval:Enabled` | instance | false | B-162 | rotas `/admin/ai/bots/templates`, `…/eval/*` e `…/rollouts*` → 404 `BotEvalDisabled`; `publish` sem gate e sem `staged`; canary não é consultado e responde sempre a versão ativa. Precisa valer na API e no Worker. `RequirePublishGate` (true) e `AllowPaidProvider` (false) refinam |
 | `Features:BotToolWrites:Enabled` | instance | false | B-158 | `write-reversible` → 403 `McpWriteDisabled`; `read` segue; alto impacto continua negado |
 
 ## Registro inicial de flags futuras
