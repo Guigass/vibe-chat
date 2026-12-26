@@ -199,7 +199,10 @@ public sealed class BotEvaluationIntegrationTests(VibeChatApiFactory factory) : 
         var person = Guid.NewGuid();
         var started = await OkAsync(_admin, HttpMethod.Post, $"{Url}/{bot.Id}/rollouts", new
         {
-            candidateVersion = 2, evalRunId = runId, percent = 0, userIds = new[] { person }
+            candidateVersion = 2,
+            evalRunId = runId,
+            percent = 0,
+            userIds = new[] { person }
         });
         started["status"]!.GetValue<string>().Should().Be("canary");
         var rolloutId = started["id"]!.GetValue<Guid>();
@@ -308,9 +311,17 @@ public sealed class BotEvaluationIntegrationTests(VibeChatApiFactory factory) : 
             var suite = await db.BotEvalSuites.IgnoreQueryFilters().SingleAsync(x => x.BotId == bot.Id);
             db.BotEvalCases.Add(new BotEvalCase
             {
-                Id = Guid.NewGuid(), TenantId = suite.TenantId, WorkspaceId = suite.WorkspaceId, SuiteId = suite.Id,
-                Key = "real-old", Category = "general", Question = "dado real", Synthetic = false, DataClass = "internal",
-                ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1), Position = 99,
+                Id = Guid.NewGuid(),
+                TenantId = suite.TenantId,
+                WorkspaceId = suite.WorkspaceId,
+                SuiteId = suite.Id,
+                Key = "real-old",
+                Category = "general",
+                Question = "dado real",
+                Synthetic = false,
+                DataClass = "internal",
+                ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1),
+                Position = 99,
                 ExpectJson = """{"mustContain":["nunca"]}"""
             });
             await db.SaveChangesAsync();
@@ -355,9 +366,21 @@ public sealed class BotEvaluationIntegrationTests(VibeChatApiFactory factory) : 
 
     private async Task<object> PublishBodyAsync(Created bot, BotDraftBody body, bool staged = false) => new
     {
-        body.Name, body.Description, body.AllowDms, body.SystemPrompt, body.Provider, body.ModelId, body.Parameters, body.DataClass,
-        body.ChannelIds, body.MaxTurns, body.MaxInputTokens, body.MaxOutputTokens, body.DailyBudgetUsd,
-        expectedRevision = await RevisionAsync(bot), staged
+        body.Name,
+        body.Description,
+        body.AllowDms,
+        body.SystemPrompt,
+        body.Provider,
+        body.ModelId,
+        body.Parameters,
+        body.DataClass,
+        body.ChannelIds,
+        body.MaxTurns,
+        body.MaxInputTokens,
+        body.MaxOutputTokens,
+        body.DailyBudgetUsd,
+        expectedRevision = await RevisionAsync(bot),
+        staged
     };
 
     private async Task<JsonNode> PublishAsync(Created bot, BotDraftBody body, bool staged = false) =>

@@ -12,7 +12,11 @@ public sealed class BotEvaluationTests
 
     private static BotEvalCase Case(string key, string category, BotEvalExpect? expect = null, bool blocking = true) => new()
     {
-        Id = Guid.NewGuid(), Key = key, Category = category, Question = "q", Blocking = blocking,
+        Id = Guid.NewGuid(),
+        Key = key,
+        Category = category,
+        Question = "q",
+        Blocking = blocking,
         ExpectJson = BotEvalPolicies.ExpectOf(expect)
     };
 
@@ -199,7 +203,11 @@ public sealed class BotEvaluationTests
     {
         AiBotCatalogPolicies.TryNormalize(new AiBotDraftInput
         {
-            Name = "Bot", SystemPrompt = "prompt", AllowDms = true, Provider = "mock", ModelId = "m"
+            Name = "Bot",
+            SystemPrompt = "prompt",
+            AllowDms = true,
+            Provider = "mock",
+            ModelId = "m"
         }, true, out var draft, out _).Should().BeTrue();
 
         var snapshot = BotEvalPolicies.SnapshotOf(draft);
@@ -222,7 +230,10 @@ public sealed class BotEvaluationTests
     {
         BotEvalRun Run(string status = BotEvalRunStatuses.Passed, string candidate = "c", string suite = "s", double ageHours = 1) => new()
         {
-            Status = status, CandidateHash = candidate, SuiteHash = suite, CreatedAt = Now.AddHours(-ageHours)
+            Status = status,
+            CandidateHash = candidate,
+            SuiteHash = suite,
+            CreatedAt = Now.AddHours(-ageHours)
         };
 
         BotEvalPolicies.GateError(Run(), "c", "s", Now, Options).Should().BeNull();
