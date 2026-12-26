@@ -290,6 +290,7 @@ v1.MapMcpServers();
 v1.MapBotAudit();
 v1.MapBotGuardrails();
 v1.MapBotRuntime();
+v1.MapBotEval();
 v1.MapIntegrationBots();
 v1.MapIntegrationPlugins();
 v1.MapPluginGovernance();

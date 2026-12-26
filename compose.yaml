@@ -352,6 +352,9 @@ services:
       Features__BotRuntime__MaxActiveRunsPerUser: ${Features__BotRuntime__MaxActiveRunsPerUser:-3}
       Features__BotRuntime__MaxActiveRunsPerBot: ${Features__BotRuntime__MaxActiveRunsPerBot:-20}
       Features__BotRuntime__RunTtlMinutes: ${Features__BotRuntime__RunTtlMinutes:-30}
+      Features__BotEval__Enabled: ${Features__BotEval__Enabled:-false}
+      Features__BotEval__RequirePublishGate: ${Features__BotEval__RequirePublishGate:-true}
+      Features__BotEval__AllowPaidProvider: ${Features__BotEval__AllowPaidProvider:-false}
       Identity__Scim__Enabled: ${IDENTITY_SCIM_ENABLED:-false}
       Identity__Scim__KeycloakAdapter: ${IDENTITY_SCIM_KEYCLOAK_ADAPTER:-false}
       Identity__Sso__Enabled: ${IDENTITY_SSO_ENABLED:-false}
@@ -496,6 +499,9 @@ services:
       Features__BotRuntime__MaxActiveRunsPerUser: ${Features__BotRuntime__MaxActiveRunsPerUser:-3}
       Features__BotRuntime__MaxActiveRunsPerBot: ${Features__BotRuntime__MaxActiveRunsPerBot:-20}
       Features__BotRuntime__RunTtlMinutes: ${Features__BotRuntime__RunTtlMinutes:-30}
+      Features__BotEval__Enabled: ${Features__BotEval__Enabled:-false}
+      Features__BotEval__RequirePublishGate: ${Features__BotEval__RequirePublishGate:-true}
+      Features__BotEval__AllowPaidProvider: ${Features__BotEval__AllowPaidProvider:-false}
       Features__BotRuntime__MaxParallelRuns: ${Features__BotRuntime__MaxParallelRuns:-4}
       Features__BotRuntime__RetentionDays: ${Features__BotRuntime__RetentionDays:-30}
       # O bot responde no Worker (B-161): sem a chave aqui, um bot com modelo real nunca responde.

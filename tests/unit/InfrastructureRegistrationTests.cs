@@ -139,6 +139,9 @@ public sealed class InfrastructureRegistrationTests
             "Scoped:BotRuntimeRunner:BotRuntimeRunner",
             "Scoped:BotRuntimeService:BotRuntimeService",
             "Scoped:BotRuntimeIntake:BotRuntimeIntake",
+            "Scoped:IBotPublishGate:BotPublishGate",
+            "Scoped:BotRolloutResolver:BotRolloutResolver",
+            "Scoped:BotEvaluationService:BotEvaluationService",
             "Scoped:IBotPolicyEvaluator:factory",
             "Scoped:BotAuditService:BotAuditService");
 
