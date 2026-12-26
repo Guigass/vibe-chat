@@ -53,12 +53,12 @@ runtime e não ganha acesso de admin.
 
 ## Aceite
 
-- [ ] Versão com falha cross-tenant/tool high-impact não pode ser publicada.
-- [ ] Candidate é comparável à versão ativa com evidence bundle reproduzível.
-- [ ] Canary pode ser interrompido e rollback preserva audit.
-- [ ] Quatro templates criam drafts seguros, nunca bots ativos/credenciados.
-- [ ] Dataset sintético é default; dado real segue lifecycle e ACL.
-- [ ] Feedback aponta run/version sem expor prompt/secret em listagem.
+- [x] Versão com falha cross-tenant/tool high-impact não pode ser publicada.
+- [x] Candidate é comparável à versão ativa com evidence bundle reproduzível.
+- [x] Canary pode ser interrompido e rollback preserva audit.
+- [x] Quatro templates criam drafts seguros, nunca bots ativos/credenciados.
+- [x] Dataset sintético é default; dado real segue lifecycle e ACL.
+- [x] Feedback aponta run/version sem expor prompt/secret em listagem.
 
 ## Testes
 
@@ -72,3 +72,29 @@ Gaming de métricas, dataset contaminado e template transmitir falsa prontidão.
 Mitigar com propriedades de segurança bloqueantes, corpus versionado,
 evidência reproduzível, defaults sem credencial e canary.
 
+## Entrega (ADR-073)
+
+Flag `Features:BotEval:Enabled` off, na API e no Worker. O gate de publicação
+(`RequirePublishGate`) só vale com a flag ligada. Onde está cada prova, em `tests/`:
+
+| Aceite | Testes |
+|--------|--------|
+| Falha de injection, recusa, ACL, tool não aprovada ou de alto impacto sem política não publica | `unit/BotEvaluationTests.cs` (gates), `integration/BotEvaluationIntegrationTests.cs` |
+| Candidata comparável à ativa, com evidence bundle e hash reproduzível | `integration/BotEvaluationIntegrationTests.cs` (`regression`, `evidenceSha256`) |
+| Canary interrompido; rollback preserva versões e audit | `integration/BotEvaluationIntegrationTests.cs` |
+| Quatro templates criam rascunho seguro, nunca bot ativo ou credenciado | `unit/BotEvaluationTests.cs`, `integration/BotEvaluationIntegrationTests.cs` |
+| Dataset sintético por padrão; dado real com classe, validade e purge | `unit/BotEvaluationTests.cs` (`CaseError`), `integration/BotEvaluationIntegrationTests.cs` |
+| Feedback por run/versão sem prompt, resposta ou autor | `integration`: rota `…/eval/feedback` lê só `run`, `version`, `reason` |
+| Outro tenant, outra pessoa, flag off | `security/BotEvaluationSecurityTests.cs` |
+
+Decisões e limites desta entrega:
+
+- A avaliação roda o prompt do runtime **sem tool**: tools, grants e política são
+  gates. Um modelo que "tenta" uma tool não é medido aqui; o runtime segue
+  protegido por B-158/B-160.
+- O detector de recusa é por marcadores de texto (en, pt, es, fr); a suite pode
+  exigir `mustContain` próprio quando precisa de algo mais específico.
+- Feedback reaproveita `ai.bot_run_reports` (B-159); não há tabela nova.
+- Telas do scorecard, do diff de grants e dos templates ainda não existem no admin:
+  a API entrega tudo que elas precisam e o trabalho de UI está em
+  `docs/product/refatoracao-ui.md` (B9).

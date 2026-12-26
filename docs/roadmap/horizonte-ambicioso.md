@@ -226,7 +226,7 @@ projeção opcional conforme
 | B-159 | B/C/D/E/F/AI | Auditoria, custos e observabilidade de configuração/runs/tools | B-132, B-139, B-155, B-157, B-158 | [B-159](../product/specs/B-159-auditoria-observabilidade-bots.md) | **Done** — flag `Features:BotAudit:Enabled` off; transcript em flag separada; ADR-070 |
 | B-160 | B/C/D/E/AI | Guardrails, policy, budgets e aprovação de ações | B-130, B-133, B-155, B-158, B-159 | [B-160](../product/specs/B-160-guardrails-politicas-bots.md) | **Done** — flag `Features:BotGuardrails:Enabled` off; escrita exige aprovação por execução; ADR-071 |
 | B-161 | B/C/D/E/AI | Runtime conversacional por DM/menção com RAG, skills e MCP | B-156, B-157, B-158, B-159, B-160 | [B-161](../product/specs/B-161-runtime-conversacional-bots.md) | **Done** — flag `Features:BotRuntime:Enabled` off; run assíncrono no Worker; ADR-072 |
-| B-162 | B/C/D/E/G/AI | Avaliação, canary/rollback e templates Oráculo/ERP/Treinador/Geral | B-161 | [B-162](../product/specs/B-162-avaliacao-publicacao-templates-bots.md) | Planned |
+| B-162 | B/C/D/E/G/AI | Avaliação, canary/rollback e templates Oráculo/ERP/Treinador/Geral | B-161 | [B-162](../product/specs/B-162-avaliacao-publicacao-templates-bots.md) | **Done** — flag `Features:BotEval:Enabled` off; gate de publicação, canary/rollback e templates em rascunho; ADR-073 |
 
 ### Critérios de saída
 

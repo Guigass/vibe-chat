@@ -23,7 +23,8 @@ public sealed class AiBotCatalogService(
     IClock clock,
     IOptions<AiBotOptions> options,
     IOptions<BotRuntimeOptions> runtime,
-    BotRuntimeAccess access)
+    BotRuntimeAccess access,
+    IBotPublishGate gate)
 {
     public async Task<AiBotCommandResult> ListAsync(Workspace workspace, CancellationToken ct)
     {
@@ -133,7 +134,8 @@ public sealed class AiBotCatalogService(
     }
 
     public Task<AiBotCommandResult> PublishAsync(
-        Workspace workspace, UserId actor, Guid botId, int expectedRevision, AiBotDraft draft, string key, string hash, CancellationToken ct) =>
+        Workspace workspace, UserId actor, Guid botId, int expectedRevision, AiBotDraft draft, string key, string hash, CancellationToken ct,
+        bool staged = false) =>
         MutateAsync(workspace, key, hash, async () =>
         {
             var bot = await FindTrackedAsync(workspace.Id, botId, ct);
@@ -157,6 +159,12 @@ public sealed class AiBotCatalogService(
                 return Fail(400, skillError);
             }
 
+            // B-162: with the evaluation gate on, only the exact draft that passed can be published.
+            if (await gate.CheckAsync(bot.Id, BotEvalPolicies.CandidateHash(BotEvalPolicies.SnapshotOf(draft)), ct) is string gateError)
+            {
+                return Fail(409, gateError);
+            }
+
             var budget = AiBotCatalogPolicies.QuotaError(0, await OtherBudgetAsync(workspace.Id, bot.Id, ct), draft.DailyBudgetUsd, false, options.Value);
             if (budget is not null)
             {
@@ -172,14 +180,25 @@ public sealed class AiBotCatalogService(
             db.AiBotVersions.Add(version);
             db.AiModelBindings.Add(NewBinding(bot, number, draft));
             AddScopes(bot, number, draft.ChannelIds);
-            bot.Status = AiBotStatus.Published;
-            bot.ActiveVersionNumber = number;
-            bot.Revision++;
-            bot.UpdatedAt = now;
-            await SyncPrincipalAsync(bot, ct);
-            await SyncPrivateChannelsAsync(bot, draft.ChannelIds, now, ct);
-            Emit(bot, actor, PublicEventCatalog.BotPublished, number, draft.Provider, draft.ModelId, now);
-            Touch(bot, actor, "ai.bot.publish", now, number);
+            if (staged && bot.ActiveVersionNumber is not null)
+            {
+                // A staged version exists and can be evaluated and canaried, but nobody is served by it until it is promoted.
+                bot.Revision++;
+                bot.UpdatedAt = now;
+                Touch(bot, actor, "ai.bot.publish.staged", now, number);
+            }
+            else
+            {
+                bot.Status = AiBotStatus.Published;
+                bot.ActiveVersionNumber = number;
+                bot.Revision++;
+                bot.UpdatedAt = now;
+                await SyncPrincipalAsync(bot, ct);
+                await SyncPrivateChannelsAsync(bot, draft.ChannelIds, now, ct);
+                Emit(bot, actor, PublicEventCatalog.BotPublished, number, draft.Provider, draft.ModelId, now);
+                Touch(bot, actor, "ai.bot.publish", now, number);
+            }
+
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -250,32 +269,48 @@ public sealed class AiBotCatalogService(
                 return Ok(await DetailAsync(bot, ct));
             }
 
-            var before = await db.AiBotVersions.Where(x => x.BotId == bot.Id).Select(x => x.VersionNumber).ToListAsync(ct);
-            var binding = await db.AiModelBindings.FirstAsync(
-                x => x.BotId == bot.Id && x.VersionNumber == versionNumber, ct);
-            var scopes = await db.AiBotChannelScopes.Where(x => x.BotId == bot.Id && x.VersionNumber == versionNumber)
-                .Select(x => x.ChannelId.Value).ToArrayAsync(ct);
-            var draftBinding = await DraftBindingAsync(bot, ct);
-            Apply(bot, draftBinding, FromVersion(version, binding, scopes));
-            await ReplaceDraftScopesAsync(bot, scopes, ct);
-            var now = clock.UtcNow;
-            bot.Status = AiBotStatus.Published;
-            bot.ActiveVersionNumber = versionNumber;
-            bot.Revision++;
-            bot.UpdatedAt = now;
-            await SyncPrincipalAsync(bot, ct);
-            await SyncPrivateChannelsAsync(bot, scopes, now, ct);
-            Emit(bot, actor, PublicEventCatalog.BotRolledBack, versionNumber, binding.Provider, binding.ModelId, now);
-            Touch(bot, actor, "ai.bot.rollback", now, versionNumber);
-            await db.SaveChangesAsync(ct);
-            var after = await db.AiBotVersions.Where(x => x.BotId == bot.Id).Select(x => x.VersionNumber).ToListAsync(ct);
-            if (!AiBotCatalogPolicies.KeepsHistory(before, after))
+            if (await ActivateAsync(bot, version, actor, PublicEventCatalog.BotRolledBack, "ai.bot.rollback", ct) is { } failure)
             {
-                return Fail(500, AiBotErrors.BotRevisionConflict);
+                return failure;
             }
 
             return Ok(await DetailAsync(bot, ct));
         }, ct);
+
+    /// <summary>
+    /// Makes a published version the one that answers, keeping every version. Rollback and a canary's promotion are this.
+    /// It saves once, with the audit and the event. Null is success.
+    /// </summary>
+    public async Task<AiBotCommandResult?> ActivateAsync(
+        AiBotDefinition bot, AiBotVersion version, UserId actor, string eventType, string auditAction, CancellationToken ct)
+    {
+        var versionNumber = version.VersionNumber;
+        var before = await db.AiBotVersions.Where(x => x.BotId == bot.Id).Select(x => x.VersionNumber).ToListAsync(ct);
+        var binding = await db.AiModelBindings.FirstAsync(
+            x => x.BotId == bot.Id && x.VersionNumber == versionNumber, ct);
+        var scopes = await db.AiBotChannelScopes.Where(x => x.BotId == bot.Id && x.VersionNumber == versionNumber)
+            .Select(x => x.ChannelId.Value).ToArrayAsync(ct);
+        var draftBinding = await DraftBindingAsync(bot, ct);
+        Apply(bot, draftBinding, FromVersion(version, binding, scopes));
+        await ReplaceDraftScopesAsync(bot, scopes, ct);
+        var now = clock.UtcNow;
+        bot.Status = AiBotStatus.Published;
+        bot.ActiveVersionNumber = versionNumber;
+        bot.Revision++;
+        bot.UpdatedAt = now;
+        await SyncPrincipalAsync(bot, ct);
+        await SyncPrivateChannelsAsync(bot, scopes, now, ct);
+        Emit(bot, actor, eventType, versionNumber, binding.Provider, binding.ModelId, now);
+        Touch(bot, actor, auditAction, now, versionNumber);
+        await db.SaveChangesAsync(ct);
+        var after = await db.AiBotVersions.Where(x => x.BotId == bot.Id).Select(x => x.VersionNumber).ToListAsync(ct);
+        if (!AiBotCatalogPolicies.KeepsHistory(before, after))
+        {
+            return Fail(500, AiBotErrors.BotRevisionConflict);
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The bots this person can ask. With a channel, only the ones that can answer there: no bot can while the runtime is off,
@@ -345,7 +380,7 @@ public sealed class AiBotCatalogService(
             });
         }, ct);
 
-    private async Task<AiBotCommandResult> MutateAsync(
+    public async Task<AiBotCommandResult> MutateAsync(
         Workspace workspace, string key, string hash, Func<Task<AiBotCommandResult>> action, CancellationToken ct)
     {
         tenant.SetTenant(workspace.TenantId);
@@ -385,10 +420,10 @@ public sealed class AiBotCatalogService(
         return result;
     }
 
-    private async Task<AiBotDefinition?> FindAsync(WorkspaceId workspaceId, Guid botId, CancellationToken ct) =>
+    public async Task<AiBotDefinition?> FindAsync(WorkspaceId workspaceId, Guid botId, CancellationToken ct) =>
         await db.AiBotDefinitions.AsNoTracking().FirstOrDefaultAsync(x => x.WorkspaceId == workspaceId && x.Id == botId, ct);
 
-    private async Task<AiBotDefinition?> FindTrackedAsync(WorkspaceId workspaceId, Guid botId, CancellationToken ct) =>
+    public async Task<AiBotDefinition?> FindTrackedAsync(WorkspaceId workspaceId, Guid botId, CancellationToken ct) =>
         await db.AiBotDefinitions.FirstOrDefaultAsync(x => x.WorkspaceId == workspaceId && x.Id == botId, ct);
 
     private async Task<string?> SkillAssignmentErrorAsync(WorkspaceId workspaceId, AiBotDraft draft, CancellationToken ct)
@@ -472,7 +507,7 @@ public sealed class AiBotCatalogService(
         AddScopes(bot, AiBotCatalogPolicies.DraftVersion, channelIds);
     }
 
-    private async Task<AiBotSnapshot?> SnapshotAsync(AiBotDefinition bot, int version, CancellationToken ct)
+    public async Task<AiBotSnapshot?> SnapshotAsync(AiBotDefinition bot, int version, CancellationToken ct)
     {
         if (version == AiBotCatalogPolicies.DraftVersion)
         {
@@ -586,7 +621,7 @@ public sealed class AiBotCatalogService(
         }
     }
 
-    private async Task<object> DetailAsync(AiBotDefinition bot, CancellationToken ct)
+    public async Task<object> DetailAsync(AiBotDefinition bot, CancellationToken ct)
     {
         var binding = await db.AiModelBindings.AsNoTracking().FirstAsync(
             x => x.BotId == bot.Id && x.VersionNumber == AiBotCatalogPolicies.DraftVersion, ct);
@@ -837,11 +872,11 @@ public sealed class AiBotCatalogService(
         dailyBudgetUsd = bot.DailyBudgetUsd
     };
 
-    private static AiBotCommandResult Ok(object body) => new(200, null, body);
+    public static AiBotCommandResult Ok(object body) => new(200, null, body);
 
-    private static AiBotCommandResult Ok(int status, object body) => new(status, null, body);
+    public static AiBotCommandResult Ok(int status, object body) => new(status, null, body);
 
-    private static AiBotCommandResult Fail(int status, string error) => new(status, error, null);
+    public static AiBotCommandResult Fail(int status, string error) => new(status, error, null);
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is Npgsql.PostgresException postgres && postgres.SqlState == "23505";

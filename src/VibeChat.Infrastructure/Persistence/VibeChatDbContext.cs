@@ -113,6 +113,10 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
     public DbSet<BotPolicyDecision> BotPolicyDecisions => Set<BotPolicyDecision>();
     public DbSet<BotRunTranscript> BotRunTranscripts => Set<BotRunTranscript>();
     public DbSet<BotRunReport> BotRunReports => Set<BotRunReport>();
+    public DbSet<BotEvalSuite> BotEvalSuites => Set<BotEvalSuite>();
+    public DbSet<BotEvalCase> BotEvalCases => Set<BotEvalCase>();
+    public DbSet<BotEvalRun> BotEvalRuns => Set<BotEvalRun>();
+    public DbSet<BotRollout> BotRollouts => Set<BotRollout>();
     public DbSet<BotPolicy> BotPolicies => Set<BotPolicy>();
     public DbSet<BotPolicyVersion> BotPolicyVersions => Set<BotPolicyVersion>();
     public DbSet<BotApprovalRequest> BotApprovalRequests => Set<BotApprovalRequest>();
@@ -1975,6 +1979,67 @@ public sealed class VibeChatDbContext(DbContextOptions<VibeChatDbContext> option
             entity.Property(x => x.ReasonCode).HasMaxLength(BotAuditPolicies.MaxReasonLength);
             entity.Property(x => x.IdempotencyKey).HasMaxLength(80);
             entity.HasIndex(x => new { x.TenantId, x.RunId });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotEvalSuite>(entity =>
+        {
+            entity.ToTable("bot_eval_suites", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.UpdatedBy).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.Revision).IsConcurrencyToken();
+            entity.HasIndex(x => new { x.TenantId, x.BotId }).IsUnique();
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotEvalCase>(entity =>
+        {
+            entity.ToTable("bot_eval_cases", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.Key).HasMaxLength(BotEvalPolicies.MaxKeyLength);
+            entity.Property(x => x.Category).HasMaxLength(24);
+            entity.Property(x => x.Question).HasMaxLength(BotEvalPolicies.MaxQuestionLength);
+            entity.Property(x => x.Context).HasColumnType("text[]");
+            entity.Property(x => x.ExpectJson).HasColumnType("jsonb");
+            entity.Property(x => x.DataClass).HasMaxLength(16);
+            entity.HasIndex(x => new { x.TenantId, x.SuiteId, x.Key }).IsUnique();
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotEvalRun>(entity =>
+        {
+            entity.ToTable("bot_eval_runs", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.CreatedBy).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.SuiteHash).HasMaxLength(64);
+            entity.Property(x => x.CandidateHash).HasMaxLength(64);
+            entity.Property(x => x.Status).HasMaxLength(16);
+            entity.Property(x => x.Provider).HasMaxLength(32);
+            entity.Property(x => x.EvidenceJson).HasColumnType("jsonb");
+            entity.Property(x => x.EvidenceSha256).HasMaxLength(64);
+            entity.HasIndex(x => new { x.TenantId, x.BotId, x.CreatedAt });
+            entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
+        });
+
+        modelBuilder.Entity<BotRollout>(entity =>
+        {
+            entity.ToTable("bot_rollouts", "ai");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TenantId).HasConversion(v => v.Value, v => new TenantId(v));
+            entity.Property(x => x.WorkspaceId).HasConversion(v => v.Value, v => new WorkspaceId(v));
+            entity.Property(x => x.StartedBy).HasConversion(v => v.Value, v => new UserId(v));
+            entity.Property(x => x.Status).HasMaxLength(16);
+            entity.Property(x => x.EndReason).HasMaxLength(64);
+            entity.Property(x => x.ChannelIds).HasColumnType("uuid[]");
+            entity.Property(x => x.UserIds).HasColumnType("uuid[]");
+            entity.HasIndex(x => new { x.TenantId, x.BotId, x.StartedAt });
+            entity.HasIndex(x => new { x.TenantId, x.BotId }).IsUnique().HasFilter("\"Status\" = 'canary'");
             entity.HasQueryFilter(x => !tenantContext.HasTenant || x.TenantId == tenantContext.TenantId);
         });
 

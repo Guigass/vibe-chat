@@ -28,6 +28,10 @@ internal static class BotRuntimeRegistration
         services.AddScoped<BotRuntimeRunner>();
         services.AddScoped<BotRuntimeService>();
         services.AddScoped<BotRuntimeIntake>();
+        services.Configure<BotEvalOptions>(configuration.GetSection(BotEvalOptions.SectionName));
+        services.AddScoped<IBotPublishGate, BotPublishGate>();
+        services.AddScoped<BotRolloutResolver>();
+        services.AddScoped<BotEvaluationService>();
         return services;
     }
 }

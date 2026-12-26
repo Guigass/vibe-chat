@@ -59,6 +59,7 @@ entram em fila de purge com grace period e evidência, não permanecem para semp
 | Formulário / resposta | Retenção do tenant (B-124) | Purge zera `AnswersJson`; decisão permanece | Sim | Sim, no export do escopo |
 | Chunk/embedding | Herda todas as fontes | Delete obrigatório/reindex | Preserva só quando fonte held | Não como fonte |
 | Pergunta a um bot (run, B-161) | `Features:BotRuntime:RetentionDays` (30 dias; mínimo 2) | Purge horário apaga o run encerrado; a resposta é mensagem e segue a dela. Resultado de tool e resposta em preparo só existem com o run ativo; a citação não guarda o texto da fonte | Sim, por workspace | Não; a trilha de B-159 fica, sem texto |
+| Avaliação de bot (B-162: suite, casos, runs, rollouts) | Runs: últimas `Features:BotEval:MaxRunsKept` (50) por bot. Casos sintéticos: até a suite ser substituída. Caso com dado real: até `expiresAt` (≤ 90 dias), apagado na próxima avaliação. Rollouts: com o bot | Run guarda veredito e hash da resposta, nunca o texto; o bot apagado leva suite, casos, runs e rollouts | Sim, por workspace | Não; o audit `ai.bot.eval.*` e `ai.bot.rollout.*` fica, sem texto |
 | Índice de busca | Rebuildable | Remove/reindex | Não é cópia de custódia | Não |
 | Inbox/digest/cache | Curta/rebuildable | Invalida/delete | Não | Não |
 | Push payload | Mínima, TTL curto | Expira automaticamente | Não | Não |

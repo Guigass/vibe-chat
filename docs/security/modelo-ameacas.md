@@ -835,3 +835,22 @@ recebe. Resíduo aceito: a detecção de injection segue heurística (B-160); o 
 de IA recebe a pergunta e o contexto escolhido, pela flag e pela política do
 workspace; uma escrita pode terminar sem confirmação e pedir conferência humana.
 ADR-072.
+
+## Avaliação, canary e templates de bots (B-162)
+
+Superfície implementada, R2. Ameaças: versão publicada sem prova de recusa, grounding ou
+isolamento; métrica enganada (caso fácil, suite emagrecida entre a avaliação e a
+publicação); avaliação usada para ler dado do workspace ou executar tool; dado real em
+dataset de teste que sobrevive à sua validade ou excede a classe do bot; aprovação de
+tool de alto impacto "porque passou"; canary que serve versão não avaliada ou deixa uma
+pessoa alternar entre versões; rollback que apaga trilha; template que chega ativo, com
+credencial ou ligado a provedor; resposta ou prompt expostos em scorecard, lista ou
+feedback; suite, run ou rollout de outro tenant. Controles: flag off e 404; permissão
+`ai.bot.manage`; quatro tabelas com RLS `FORCE`; gate que exige avaliação aprovada do
+**mesmo** `CandidateHash` e da mesma suite, com validade; casos bloqueantes por
+construção nas categorias de segurança; avaliação sem tool e sem leitura do workspace,
+com mock por padrão; evidência guarda só hash da resposta; caso com dado real expira e é
+apagado; canary por pessoa estável (`SHA-256`), um por bot, só de versão avaliada; versões
+e audit preservados; template só cria rascunho. Resíduo aceito: a avaliação mede
+propriedades de texto num dataset pequeno e não prova segurança total; o detector de
+recusa é por marcadores; `shouldHalt` é um aviso, a decisão é humana. ADR-073.

@@ -441,6 +441,20 @@ inventário vazio. A matriz é conferida por método HTTP + path.
 | POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollback` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Não apaga versões |
 | GET | `/workspaces/{workspaceId:guid}/ai/bots` | permission | `message.read` | ✓ | ✓ | ✓ | Só publicados invocáveis; sem prompt. Com `channelId`, só os que podem responder ali a quem pede; runtime off → 404 `BotRuntimeDisabled` |
 | POST | `/workspaces/{workspaceId:guid}/ai/bots/{botId:guid}/invocations` | permission | `message.read` | ✓ | ✓ | ✓ | Não chama modelo; desativado → 409 |
+| GET | `/admin/ai/bots/templates` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Os quatro manifestos `vibechat.bot.template.v1`; sem id real nem segredo. B-162; flag `Features:BotEval:Enabled` off → 404 `BotEvalDisabled` |
+| POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/templates/{templateId}` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Cria rascunho seguro (sem modelo, canal, grant ou DM) e a suite inicial; nunca bot ativo. Idempotency-Key |
+| GET | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/suite` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Casos sintéticos por padrão; outro tenant → 404 |
+| PUT | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/suite` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Substitui a suite inteira; revisão otimista; dado real exige classe ≤ a do bot e validade ≤ 90 dias |
+| POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/runs` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Avalia rascunho ou versão contra a ativa; sem tool, sem escrita; guarda hash da resposta, nunca o texto |
+| GET | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/runs` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Scorecards recentes; sem prompt nem resposta |
+| GET | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/runs/{runId:guid}` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Evidence bundle com hash SHA-256 |
+| GET | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/eval/feedback` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Reports de usuário por versão: run e motivo, sem pergunta, resposta ou autor |
+| POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Inicia canary de uma versão já avaliada e aprovada; um canary por bot |
+| GET | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Canaries do bot com métricas baseline × candidata |
+| GET | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts/{rolloutId:guid}` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Detalhe com `shouldHalt` |
+| POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts/{rolloutId:guid}/stop` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Interrompe o canary; a versão estável nunca deixou de responder |
+| POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts/{rolloutId:guid}/promote` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | A candidata passa a responder todos; a anterior continua publicada |
+| POST | `/admin/ai/bots/workspaces/{workspaceId:guid}/{botId:guid}/rollouts/{rolloutId:guid}/rollback` | permission | `ai.bot.manage` | ✗ | ✗ | ✓ | Volta à versão estável; preserva versões e audit |
 | GET | `/admin/ai/skills/workspaces/{workspaceId:guid}` | permission | `ai.skill.manage` | ✗ | ✗ | ✓ | B-156; flag off → 404 `AiBotsDisabled` |
 | POST | `/admin/ai/skills/workspaces/{workspaceId:guid}` | permission | `ai.skill.manage` | ✗ | ✗ | ✓ | Idempotency-Key; sem código nem segredo |
 | POST | `/admin/ai/skills/workspaces/{workspaceId:guid}/import` | permission | `ai.skill.manage` | ✗ | ✗ | ✓ | Manifesto estrito; colisão → 409 |

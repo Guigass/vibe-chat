@@ -30,3 +30,4 @@ Auditoria de execução (B-159) usa `Features:BotAudit:Enabled` e o runbook `bot
 Guardrails, políticas e aprovações (B-160) usam `Features:BotGuardrails:Enabled` e o runbook `bot-guardrails.md`.
 
 Runtime conversacional (B-161) usa `Features:BotRuntime:Enabled` e o runbook `bot-runtime.md`.
+Avaliação, canary e templates (B-162) usam `Features:BotEval:Enabled` e o runbook `bot-evaluation.md`.

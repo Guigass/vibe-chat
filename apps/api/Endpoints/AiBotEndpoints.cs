@@ -76,8 +76,9 @@ internal static class AiBotEndpoints
         }
 
         var revision = body.TryGetProperty("expectedRevision", out var value) && value.TryGetInt32(out var number) ? number : 0;
+        var staged = body.TryGetProperty("staged", out var stagedValue) && stagedValue.ValueKind == JsonValueKind.True;
         return await RunAsync(workspaceId, http, db, tenant, clock, options, service, (svc, workspace, profile, token) =>
-            svc.PublishAsync(workspace, profile.Id, botId, revision, draft!, HeaderKey(http), hash, token), ct);
+            svc.PublishAsync(workspace, profile.Id, botId, revision, draft!, HeaderKey(http), hash, token, staged), ct);
     }
 
     private static async Task<IResult> DisableAsync(Guid workspaceId, Guid botId, JsonElement body, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock, IOptions<AiBotOptions> options, AiBotCatalogService service, CancellationToken ct)
