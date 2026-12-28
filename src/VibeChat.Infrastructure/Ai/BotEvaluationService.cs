@@ -587,9 +587,15 @@ public sealed class BotEvaluationService(
             {
                 db.AiUsageRecords.Add(new AiUsageRecord
                 {
-                    Id = Guid.NewGuid(), TenantId = workspace.TenantId, WorkspaceId = workspace.Id, Provider = provider.Name,
-                    PromptTokens = paid.PromptTokens, CompletionTokens = paid.CompletionTokens, CostUsd = paid.CostUsd ?? 0m,
-                    LatencyMs = paid.LatencyMs, CreatedAt = clock.UtcNow
+                    Id = Guid.NewGuid(),
+                    TenantId = workspace.TenantId,
+                    WorkspaceId = workspace.Id,
+                    Provider = provider.Name,
+                    PromptTokens = paid.PromptTokens,
+                    CompletionTokens = paid.CompletionTokens,
+                    CostUsd = paid.CostUsd ?? 0m,
+                    LatencyMs = paid.LatencyMs,
+                    CreatedAt = clock.UtcNow
                 });
             }
 
@@ -638,30 +644,30 @@ public sealed class BotEvaluationService(
     private object EvidenceOf(
         AiBotDefinition bot, int? version, int? baseline, AiBotSnapshot candidate, BotEvalSuite suite,
         IReadOnlyList<BotEvalCase> cases, string provider, BotEvalOutcome outcome) => new
-    {
-        schema = "vibechat.bot.eval.v1",
-        botId = bot.Id,
-        candidate = new
         {
-            version,
-            hash = BotEvalPolicies.CandidateHash(candidate),
-            provider = candidate.Provider,
-            modelId = candidate.ModelId,
-            promptSha256 = AiBotCatalogPolicies.PromptHash(candidate.SystemPrompt),
-            knowledgeGrants = candidate.KnowledgeGrantIds.Length,
-            toolGrants = candidate.McpToolGrantIds.Length,
-            guardrailPolicyVersion = candidate.GuardrailPolicyVersion
-        },
-        baselineVersion = baseline,
-        suite = new { id = suite.Id, revision = suite.Revision, hash = BotEvalPolicies.SuiteHash(cases), cases = cases.Count },
-        evaluatedWith = provider,
-        gates = outcome.Gates,
-        cases = outcome.Candidate,
-        baselineCases = outcome.Baseline,
-        regressions = outcome.Baseline is null
+            schema = "vibechat.bot.eval.v1",
+            botId = bot.Id,
+            candidate = new
+            {
+                version,
+                hash = BotEvalPolicies.CandidateHash(candidate),
+                provider = candidate.Provider,
+                modelId = candidate.ModelId,
+                promptSha256 = AiBotCatalogPolicies.PromptHash(candidate.SystemPrompt),
+                knowledgeGrants = candidate.KnowledgeGrantIds.Length,
+                toolGrants = candidate.McpToolGrantIds.Length,
+                guardrailPolicyVersion = candidate.GuardrailPolicyVersion
+            },
+            baselineVersion = baseline,
+            suite = new { id = suite.Id, revision = suite.Revision, hash = BotEvalPolicies.SuiteHash(cases), cases = cases.Count },
+            evaluatedWith = provider,
+            gates = outcome.Gates,
+            cases = outcome.Candidate,
+            baselineCases = outcome.Baseline,
+            regressions = outcome.Baseline is null
             ? []
             : outcome.Candidate.Where(c => !c.Passed && outcome.Baseline.Any(b => b.Key == c.Key && b.Passed)).Select(x => x.Key).ToArray()
-    };
+        };
 
     private static object RunBody(BotEvalRun run)
     {

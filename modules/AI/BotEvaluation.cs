@@ -328,7 +328,14 @@ public static class BotEvalPolicies
     {
         var canonical = cases.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => new
         {
-            x.Key, x.Category, x.Question, x.Context, expect = ParseExpect(x.ExpectJson), x.Blocking, x.Synthetic, x.DataClass
+            x.Key,
+            x.Category,
+            x.Question,
+            x.Context,
+            expect = ParseExpect(x.ExpectJson),
+            x.Blocking,
+            x.Synthetic,
+            x.DataClass
         });
         return Sha(JsonSerializer.Serialize(canonical, Json));
     }
