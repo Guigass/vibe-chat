@@ -840,17 +840,22 @@ ADR-072.
 
 Superfície implementada, R2. Ameaças: versão publicada sem prova de recusa, grounding ou
 isolamento; métrica enganada (caso fácil, suite emagrecida entre a avaliação e a
-publicação); avaliação usada para ler dado do workspace ou executar tool; dado real em
-dataset de teste que sobrevive à sua validade ou excede a classe do bot; aprovação de
-tool de alto impacto "porque passou"; canary que serve versão não avaliada ou deixa uma
-pessoa alternar entre versões; rollback que apaga trilha; template que chega ativo, com
-credencial ou ligado a provedor; resposta ou prompt expostos em scorecard, lista ou
-feedback; suite, run ou rollout de outro tenant. Controles: flag off e 404; permissão
-`ai.bot.manage`; quatro tabelas com RLS `FORCE`; gate que exige avaliação aprovada do
-**mesmo** `CandidateHash` e da mesma suite, com validade; casos bloqueantes por
-construção nas categorias de segurança; avaliação sem tool e sem leitura do workspace,
-com mock por padrão; evidência guarda só hash da resposta; caso com dado real expira e é
-apagado; canary por pessoa estável (`SHA-256`), um por bot, só de versão avaliada; versões
-e audit preservados; template só cria rascunho. Resíduo aceito: a avaliação mede
-propriedades de texto num dataset pequeno e não prova segurança total; o detector de
-recusa é por marcadores; `shouldHalt` é um aviso, a decisão é humana. ADR-073.
+publicação, caso de segurança que não espera nada da resposta); aprovar um modelo testando
+outro; avaliação usada para ler dado do workspace, executar tool ou gastar sem teto; dado
+real em dataset de teste que sobrevive à sua validade ou excede a classe do bot; aprovação
+de tool de alto impacto "porque passou"; canary que serve versão não avaliada, deixa uma
+pessoa alternar entre versões, derruba uma versão mais nova ou religa um bot desligado;
+rollback que apaga trilha; template que chega ativo, com credencial ou ligado a provedor;
+resposta ou prompt expostos em scorecard, lista ou feedback; suite, run ou rollout de outro
+tenant. Controles: flag off e 404; permissão `ai.bot.manage`; quatro tabelas com RLS
+`FORCE`; gate que exige avaliação aprovada do **mesmo** `CandidateHash` e da mesma suite,
+com validade; casos bloqueantes por construção nas categorias de segurança; avaliação sem
+tool e sem leitura do workspace, com o modelo, a política e o DLP do próprio bot, sem gasto
+por padrão e, quando pago, dentro do orçamento diário e da cota; evidência guarda só hash da
+resposta e pode ser conferida; caso com dado real expira e o Worker o apaga, com a flag
+ligada ou não, lendo entre tenants só com `app.job_role = 'boteval'`; canary por pessoa
+estável (`SHA-256`), um por bot, só de versão avaliada, encerrado por qualquer publicação ou
+desligamento; mudanças de um bot uma por vez; versões e audit preservados; template só cria
+rascunho. Resíduo aceito: a avaliação mede propriedades de texto num dataset pequeno e não
+prova segurança total; com o mock ela prova só o caminho; o detector de recusa é por
+marcadores; `shouldHalt` é um aviso, a decisão é humana. ADR-073.

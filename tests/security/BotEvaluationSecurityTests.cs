@@ -43,7 +43,13 @@ public sealed class BotEvaluationSecurityTests(VibeChatApiFactory factory)
             (await AsAsync(null, count, foreign)).Should().Be(0, $"{table}: without a tenant nothing is visible");
             (await AsAsync(SeedData.DemoTenantId.Value, count, foreign)).Should().Be(0, $"{table}: another tenant sees nothing");
             (await AsAsync(foreign, count, foreign)).Should().BeGreaterThan(0, $"{table}: the owner sees its rows");
+            (await AsAsync(null, count, foreign, "boteval")).Should().Be(
+                table == "bot_eval_cases" ? 1 : 0, $"{table}: the cleanup only has to find which tenants have expired cases");
         }
+
+        const string change = """UPDATE ai.bot_eval_cases SET "Question" = 'trocada' WHERE "TenantId" = @id""";
+        await FluentActions.Awaiting(() => AsAsync(null, change, foreign, "boteval")).Should().ThrowAsync<PostgresException>(
+            "the cleanup changes nothing outside the tenant it is in");
 
         const string forge = """
             INSERT INTO ai.bot_rollouts ("Id", "TenantId", "WorkspaceId", "BotId", "BaselineVersion", "CandidateVersion", "EvalRunId", "Status", "Percent", "ChannelIds", "UserIds", "StartedBy", "StartedAt")
@@ -127,14 +133,15 @@ public sealed class BotEvaluationSecurityTests(VibeChatApiFactory factory)
     }
 
     /// <summary>Runs a statement with the unprivileged role the API uses. A change that RLS lets through is rolled back.</summary>
-    private async Task<int> AsAsync(Guid? tenant, string sql, Guid id)
+    private async Task<int> AsAsync(Guid? tenant, string sql, Guid id, string? jobRole = null)
     {
         await using var connection = new NpgsqlConnection(factory.RuntimeDatabaseConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await using var command = new NpgsqlCommand(
-            "SELECT set_config('app.tenant_id', @tenant, true), set_config('app.user_id', '', true), set_config('app.job_role', '', true)", connection, transaction);
+            "SELECT set_config('app.tenant_id', @tenant, true), set_config('app.user_id', '', true), set_config('app.job_role', @role, true)", connection, transaction);
         command.Parameters.AddWithValue("tenant", tenant?.ToString() ?? string.Empty);
+        command.Parameters.AddWithValue("role", jobRole ?? string.Empty);
         await command.ExecuteNonQueryAsync();
         command.CommandText = sql;
         command.Parameters.Clear();

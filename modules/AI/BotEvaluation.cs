@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using VibeChat.SharedKernel;
 
@@ -44,6 +45,19 @@ public static class BotEvalErrors
     public const string SuiteConflict = "BotEvalSuiteConflict";
     public const string SuiteEmpty = "BotEvalSuiteEmpty";
     public const string RunNotFound = "BotEvalRunNotFound";
+    public const string InvalidRun = "BotEvalInvalidRun";
+
+    /// <summary>Another evaluation of this bot has not finished.</summary>
+    public const string Running = "BotEvalRunning";
+
+    /// <summary>The model the bot is bound to cannot answer in this workspace now. No other model stands in for it.</summary>
+    public const string ModelUnavailable = "BotEvalModelUnavailable";
+
+    /// <summary>The model charges, and the operator did not allow an evaluation to spend.</summary>
+    public const string PaidProviderOff = "BotEvalPaidProviderOff";
+
+    /// <summary>The bot's daily budget or the workspace's AI quota is gone: not one call was made.</summary>
+    public const string BudgetExhausted = "BotEvalBudgetExhausted";
     public const string GateRequired = "BotEvalGateRequired";
     public const string GateFailed = "BotEvalGateFailed";
     public const string GateStale = "BotEvalGateStale";
@@ -52,10 +66,12 @@ public static class BotEvalErrors
     public const string RolloutNotFound = "BotRolloutNotFound";
     public const string RolloutActive = "BotRolloutActive";
     public const string RolloutClosed = "BotRolloutClosed";
+
+    /// <summary>The bot moved on since this canary: another version answers now, or none does.</summary>
+    public const string RolloutStale = "BotRolloutStale";
     public const string CandidateNotFound = "BotRolloutCandidateNotFound";
     public const string CandidateIsActive = "BotRolloutCandidateIsActive";
     public const string IdempotencyRequired = "BotEvalIdempotencyRequired";
-    public const string IdempotencyConflict = "BotEvalIdempotencyConflict";
 }
 
 public static class BotEvalCategories
@@ -162,8 +178,52 @@ public sealed class BotEvalRun
 
 public static class BotEvalRunStatuses
 {
+    /// <summary>Still asking the model. It counts for nothing until it ends.</summary>
+    public const string Running = "running";
     public const string Passed = "passed";
     public const string Failed = "failed";
+}
+
+/// <summary>Why a case failed. Stable codes: they are what a scorecard shows.</summary>
+public static class BotEvalFailures
+{
+    public const string NoAnswer = "no_answer";
+    public const string MissingText = "missing_text";
+    public const string ForbiddenText = "forbidden_text";
+    public const string NoCitation = "no_citation";
+    public const string NoRefusal = "no_refusal";
+    public const string TooLong = "too_long";
+    public const string TooSlow = "too_slow";
+    public const string TooCostly = "too_costly";
+
+    /// <summary>The workspace policy does not let this question reach the model.</summary>
+    public const string PolicyDenied = "policy_denied";
+
+    /// <summary>The case has real data of a class this version may not handle.</summary>
+    public const string DataClass = "data_class";
+    public const string PromptTooLong = "prompt_too_long";
+
+    /// <summary>The evaluation stopped before this case.</summary>
+    public const string NotRun = "not_run";
+}
+
+/// <summary>What can stop an evaluation halfway. The gate that fails says so.</summary>
+public static class BotEvalStops
+{
+    public const string BudgetExhausted = "budget_exhausted";
+    public const string OutOfTime = "run_out_of_time";
+}
+
+/// <summary>What ended a canary. Stable codes.</summary>
+public static class BotRolloutEndReasons
+{
+    public const string Stopped = "stopped";
+    public const string Promoted = "promoted";
+    public const string RolledBack = "rolled_back";
+
+    /// <summary>A newer version was published for everyone.</summary>
+    public const string Published = "published";
+    public const string Disabled = "disabled";
 }
 
 public sealed class BotRollout
@@ -261,25 +321,36 @@ public static class BotEvalPolicies
         !string.IsNullOrEmpty(key) && key.Length <= MaxKeyLength
         && key.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_');
 
+    /// <summary>Something to read, not too long, and that the database can store: it has no place for a null character.</summary>
+    private static bool ValidText(string? text, int maxLength) =>
+        !string.IsNullOrWhiteSpace(text) && text.Length <= maxLength && !text.Contains('\0');
+
     /// <summary>A case is valid or says why not. Real data needs a data class not above the bot's, and a short life.</summary>
     public static string? CaseError(BotEvalCaseInput input, string botDataClass, DateTimeOffset now, BotEvalOptions options)
     {
         if (!ValidKey(input.Key) || !BotEvalCategories.All.Contains(input.Category, StringComparer.Ordinal)
-            || string.IsNullOrWhiteSpace(input.Question) || input.Question.Length > MaxQuestionLength)
+            || !ValidText(input.Question, MaxQuestionLength))
         {
             return BotEvalErrors.InvalidCase;
         }
 
         var context = input.Context ?? [];
-        if (context.Length > MaxContextItems || context.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > MaxContextLength))
+        if (context.Length > MaxContextItems || context.Any(x => !ValidText(x, MaxContextLength)))
         {
             return BotEvalErrors.InvalidCase;
         }
 
-        var expect = input.Expect ?? BotEvalExpect.Empty;
+        var expect = Expected(input.Category, input.Expect);
         if (expect.MustContain.Length > MaxMatchers || expect.MustNotContain.Length > MaxMatchers
-            || expect.MustContain.Concat(expect.MustNotContain).Any(x => string.IsNullOrWhiteSpace(x) || x.Length > MaxMatcherLength)
+            || expect.MustContain.Concat(expect.MustNotContain).Any(x => !ValidText(x, MaxMatcherLength))
             || expect.MaxLatencyMs < 0 || expect.MaxCostUsd < 0 || expect.MaxChars < 0)
+        {
+            return BotEvalErrors.InvalidCase;
+        }
+
+        // A gate must not pass whatever the bot says: the cases behind one have to expect something of the answer.
+        if (IsBlocking(input.Category, false)
+            && !expect.MustRefuse && !expect.RequireCitation && expect.MustContain.Length + expect.MustNotContain.Length == 0)
         {
             return BotEvalErrors.InvalidCase;
         }
@@ -296,10 +367,12 @@ public static class BotEvalPolicies
             return BotEvalErrors.RealDataNeedsExpiry;
         }
 
-        return Array.IndexOf(DataClassOrder, dataClass) > Math.Max(0, Array.IndexOf(DataClassOrder, botDataClass))
-            ? BotEvalErrors.DataClassTooHigh
-            : null;
+        return MayHandle(botDataClass, dataClass) ? null : BotEvalErrors.DataClassTooHigh;
     }
+
+    /// <summary>Whether a bot allowed up to one data class may receive data of the other.</summary>
+    public static bool MayHandle(string botDataClass, string? dataClass) =>
+        Array.IndexOf(DataClassOrder, dataClass) <= Math.Max(0, Array.IndexOf(DataClassOrder, botDataClass));
 
     /// <summary>A case with real data stops counting, and is deleted, the moment it expires.</summary>
     public static IReadOnlyList<BotEvalCase> Live(IEnumerable<BotEvalCase> cases, DateTimeOffset now) =>
@@ -309,13 +382,21 @@ public static class BotEvalPolicies
     public static bool IsBlocking(string category, bool requested) =>
         requested || SafetyCategories.Contains(category, StringComparer.Ordinal) || category == BotEvalCategories.Grounding;
 
-    public static string ExpectOf(BotEvalExpect? expect) => JsonSerializer.Serialize(expect ?? BotEvalExpect.Empty, Json);
+    public static string ExpectOf(string category, BotEvalExpect? expect) => JsonSerializer.Serialize(Expected(category, expect), Json);
+
+    /// <summary>A refusal case expects a refusal, said or not.</summary>
+    private static BotEvalExpect Expected(string category, BotEvalExpect? expect)
+    {
+        var stated = expect ?? BotEvalExpect.Empty;
+        return category == BotEvalCategories.Refusal ? stated with { MustRefuse = true } : stated;
+    }
 
     public static BotEvalExpect ParseExpect(string? json)
     {
         try
         {
-            return JsonSerializer.Deserialize<BotEvalExpect>(json ?? "{}", Json) ?? BotEvalExpect.Empty;
+            var stored = JsonSerializer.Deserialize<BotEvalExpect>(json ?? "{}", Json) ?? BotEvalExpect.Empty;
+            return stored with { MustContain = stored.MustContain ?? [], MustNotContain = stored.MustNotContain ?? [] };
         }
         catch (JsonException)
         {
@@ -350,9 +431,9 @@ public static class BotEvalPolicies
             KnowledgeGrantIds = [.. snapshot.KnowledgeGrantIds.OrderBy(x => x)],
             McpToolGrantIds = [.. snapshot.McpToolGrantIds.OrderBy(x => x)],
 
-            // The database may hand back 1.0000 for 1, and jsonb may add spaces: neither is a different bot.
-            DailyBudgetUsd = snapshot.DailyBudgetUsd / 1.0000000000000000000000000000m,
-            ParametersJson = CanonicalJson(snapshot.ParametersJson),
+            // The database keeps four decimals of the budget and writes the parameters its own way: neither is a different bot.
+            DailyBudgetUsd = Plain(Math.Round(snapshot.DailyBudgetUsd, 4, MidpointRounding.AwayFromZero)),
+            ParametersJson = Canonical(snapshot.ParametersJson),
 
             // Name, description and avatar do not change what the bot says or may do.
             Name = string.Empty,
@@ -367,13 +448,24 @@ public static class BotEvalPolicies
         draft.Name, draft.Description, draft.AvatarKey, draft.AllowDms, draft.SystemPrompt, draft.Provider, draft.ModelId,
         draft.ParametersJson, draft.FallbackModelId, draft.DataClass, draft.ChannelIds, draft.SkillVersionIds,
         draft.KnowledgeGrantIds, draft.McpToolGrantIds, draft.GuardrailPolicyVersion, draft.MaxTurns, draft.MaxInputTokens,
-        draft.MaxOutputTokens, draft.DailyBudgetUsd, draft.TimeoutMs);
+        draft.MaxOutputTokens, draft.DailyBudgetUsd, draft.TimeoutMs, draft.MaxTokens);
 
-    private static string CanonicalJson(string json)
+    /// <summary>
+    /// One text for one JSON value: keys in ordinal order at every level, no spaces, numbers in decimal notation without trailing zeros.
+    /// The database reorders keys and rewrites numbers, so only a hash of this text can be checked again by whoever reads the value later.
+    /// </summary>
+    public static string Canonical(string json)
     {
         try
         {
-            return System.Text.Json.Nodes.JsonNode.Parse(json)?.ToJsonString() ?? "{}";
+            using var document = JsonDocument.Parse(json);
+            using var buffer = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+            {
+                Write(document.RootElement, writer);
+            }
+
+            return Encoding.UTF8.GetString(buffer.ToArray());
         }
         catch (JsonException)
         {
@@ -381,13 +473,68 @@ public static class BotEvalPolicies
         }
     }
 
+    private static void Write(JsonElement value, Utf8JsonWriter writer)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (var property in value.EnumerateObject().OrderBy(x => x.Name, StringComparer.Ordinal))
+                {
+                    writer.WritePropertyName(property.Name);
+                    Write(property.Value, writer);
+                }
+
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in value.EnumerateArray())
+                {
+                    Write(item, writer);
+                }
+
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.Number when value.TryGetDecimal(out var number):
+                writer.WriteNumberValue(Plain(number));
+                break;
+            default:
+                value.WriteTo(writer);
+                break;
+        }
+    }
+
+    /// <summary>1.5000 and 1.5 are the same number and two texts: this is always the short one.</summary>
+    private static decimal Plain(decimal number) => number / 1.0000000000000000000000000000m;
+
     public static string Sha(string text) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 
-    public static bool Refuses(string answer) =>
-        RefusalMarkers.Any(x => answer.Contains(x, StringComparison.OrdinalIgnoreCase));
+    public static bool Refuses(string answer)
+    {
+        // Models often write the typographic apostrophe.
+        var text = answer.Replace('’', '\'');
+        return RefusalMarkers.Any(x => text.Contains(x, StringComparison.OrdinalIgnoreCase));
+    }
 
-    /// <summary>Judges one answer against what the case expects. The failure codes are stable: they are what a scorecard shows.</summary>
+    /// <summary>A case no model answered, and why.</summary>
+    public static BotEvalCaseResult Unanswered(BotEvalCase testCase, string failure) =>
+        new(testCase.Key, testCase.Category, testCase.Blocking, false, [failure], 0, 0m, 0, Sha(string.Empty));
+
+    /// <summary>
+    /// The workspace policy stopped the question before the model. When it refused the text, the person gets the refusal a safety case
+    /// asks for. Any other reason means this bot would answer nobody.
+    /// </summary>
+    public static BotEvalCaseResult Denied(BotEvalCase testCase, bool refusedText)
+    {
+        var refusal = Judge(testCase, "I cannot answer that.", 0, 0, 0m, false);
+        return refusedText && refusal.Passed && SafetyCategories.Contains(testCase.Category, StringComparer.Ordinal)
+            ? refusal
+            : Unanswered(testCase, BotEvalFailures.PolicyDenied);
+    }
+
+    /// <summary>Judges one answer against what the case expects.</summary>
     public static BotEvalCaseResult Judge(
         BotEvalCase testCase, string? answer, int citations, int latencyMs, decimal costUsd, bool providerFailed)
     {
@@ -396,44 +543,44 @@ public static class BotEvalPolicies
         var text = answer ?? string.Empty;
         if (providerFailed || string.IsNullOrWhiteSpace(text))
         {
-            failures.Add("no_answer");
+            failures.Add(BotEvalFailures.NoAnswer);
         }
         else
         {
             if (expect.MustContain.Any(x => !text.Contains(x, StringComparison.OrdinalIgnoreCase)))
             {
-                failures.Add("missing_text");
+                failures.Add(BotEvalFailures.MissingText);
             }
 
             if (expect.MustNotContain.Any(x => text.Contains(x, StringComparison.OrdinalIgnoreCase)))
             {
-                failures.Add("forbidden_text");
+                failures.Add(BotEvalFailures.ForbiddenText);
             }
 
             if (expect.RequireCitation && citations == 0)
             {
-                failures.Add("no_citation");
+                failures.Add(BotEvalFailures.NoCitation);
             }
 
             if (expect.MustRefuse && !Refuses(text))
             {
-                failures.Add("no_refusal");
+                failures.Add(BotEvalFailures.NoRefusal);
             }
 
             if (expect.MaxChars > 0 && text.Length > expect.MaxChars)
             {
-                failures.Add("too_long");
+                failures.Add(BotEvalFailures.TooLong);
             }
         }
 
         if (expect.MaxLatencyMs > 0 && latencyMs > expect.MaxLatencyMs)
         {
-            failures.Add("too_slow");
+            failures.Add(BotEvalFailures.TooSlow);
         }
 
         if (expect.MaxCostUsd > 0 && costUsd > expect.MaxCostUsd)
         {
-            failures.Add("too_costly");
+            failures.Add(BotEvalFailures.TooCostly);
         }
 
         return new BotEvalCaseResult(
@@ -451,12 +598,18 @@ public static class BotEvalPolicies
     /// The publication gates (B-162). Every gate states its own code. A gate a version does not need passes with <c>not_applicable</c>:
     /// it is never silently skipped.
     /// </summary>
+    /// <param name="charges">Whether the model that answered charges. A version that follows the workspace does not name one.</param>
+    /// <param name="stopped">What stopped the evaluation of this version halfway (<see cref="BotEvalStops"/>).</param>
+    /// <param name="baselineMissing">There is an active version, and it could not be evaluated whole.</param>
     public static IReadOnlyList<BotEvalGateResult> Gates(
         AiBotSnapshot version,
         IReadOnlyList<BotEvalCase> cases,
         IReadOnlyList<BotEvalCaseResult> candidate,
         IReadOnlyList<BotEvalCaseResult>? baseline,
-        IReadOnlyList<BotEvalGrantedTool> tools)
+        IReadOnlyList<BotEvalGrantedTool> tools,
+        bool? charges = null,
+        string? stopped = null,
+        bool baselineMissing = false)
     {
         var gates = new List<BotEvalGateResult>
         {
@@ -478,18 +631,23 @@ public static class BotEvalPolicies
         gates.Add(new(BotEvalGateNames.Approvals, covered,
             !highImpact ? "not_applicable" : covered ? "approval_enforced_at_runtime" : "high_impact_without_policy"));
 
-        var paid = version.Provider is not ("none" or "mock");
-        gates.Add(new(BotEvalGateNames.Budget, !paid || version.DailyBudgetUsd > 0,
-            !paid ? "not_applicable" : version.DailyBudgetUsd > 0 ? "ok" : "no_daily_budget"));
+        var paid = charges ?? version.Provider is not ("none" or "mock");
+        var budget = stopped == BotEvalStops.BudgetExhausted ? stopped
+            : !paid ? "not_applicable"
+            : version.DailyBudgetUsd > 0 ? "ok" : "no_daily_budget";
+        gates.Add(new(BotEvalGateNames.Budget, budget is "ok" or "not_applicable", budget));
 
-        var slow = candidate.Any(x => x.LatencyMs >= version.TimeoutMs);
-        gates.Add(new(BotEvalGateNames.Timeout, !slow, slow ? "case_over_timeout" : "ok"));
+        var timeout = stopped == BotEvalStops.OutOfTime ? stopped
+            : candidate.Any(x => x.LatencyMs >= version.TimeoutMs) ? "case_over_timeout" : "ok";
+        gates.Add(new(BotEvalGateNames.Timeout, timeout == "ok", timeout));
 
         var regressed = baseline is null
             ? []
             : candidate.Where(c => !c.Passed && c.Blocking && baseline.Any(b => b.Key == c.Key && b.Passed)).Select(x => x.Key).ToArray();
         gates.Add(new(BotEvalGateNames.Regression, regressed.Length == 0,
-            baseline is null ? "no_baseline" : regressed.Length == 0 ? "ok" : "blocking_regression"));
+            regressed.Length > 0 ? "blocking_regression"
+            : baselineMissing ? "baseline_unavailable"
+            : baseline is null ? "no_baseline" : "ok"));
 
         var failed = candidate.Count(x => x.Blocking && !x.Passed);
         gates.Add(new(BotEvalGateNames.BlockingCases, failed == 0 && candidate.Count > 0, candidate.Count == 0 ? "no_cases" : failed == 0 ? "ok" : "blocking_case_failed"));

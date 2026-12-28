@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -94,9 +93,8 @@ public sealed class MockAiProvider : IAiCompletionProvider
 
     public Task<AiCompletionResponse> CompleteAsync(AiCompletionRequest request, CancellationToken cancellationToken)
     {
-        if (QuestionOf(request.UserPrompt) is { } question)
+        if (MockBotAnswers.To(request.UserPrompt) is { } answer)
         {
-            var answer = $"Mock answer: {question}";
             return Task.FromResult(new AiCompletionResponse(answer, request.UserPrompt.Length / 4, answer.Length / 4, 1));
         }
 
@@ -117,21 +115,6 @@ public sealed class MockAiProvider : IAiCompletionProvider
                 : $"Mock summary: {count} recent messages discuss {string.Join(", ", lines.Take(count).Select((_, i) => $"point {i + 1}"))}.");
 
         return Task.FromResult(new AiCompletionResponse(text, request.UserPrompt.Length / 4, text.Length / 4, 1));
-    }
-
-    /// <summary>A question to a bot comes fenced (B-161); everything else is a summary, a suggestion or a transcript.</summary>
-    private static string? QuestionOf(string prompt)
-    {
-        const string open = "<question>";
-        var start = prompt.LastIndexOf(open, StringComparison.Ordinal);
-        var end = prompt.LastIndexOf("</question>", StringComparison.Ordinal);
-        if (start < 0 || end <= start)
-        {
-            return null;
-        }
-
-        var text = WebUtility.HtmlDecode(prompt[(start + open.Length)..end]).Trim();
-        return text.Length > 200 ? text[..200] : text;
     }
 }
 

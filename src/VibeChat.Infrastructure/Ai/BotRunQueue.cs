@@ -67,15 +67,7 @@ public sealed class BotRunQueue(
                 tenantId,
                 async () =>
                 {
-                    var now = clock.UtcNow;
-
-                    // A release that nobody approved yet still holds: what is deleted here does not come back.
-                    var held = await db.LegalHolds.AsNoTracking()
-                        .Where(x => (x.Status == LegalHoldStatus.Active || x.Status == LegalHoldStatus.ReleaseRequested)
-                            && (x.ExpiresAt == null || x.ExpiresAt > now))
-                        .Select(x => x.WorkspaceId)
-                        .Distinct()
-                        .ToListAsync(ct);
+                    var held = await BotRetention.HeldAsync(db, clock.UtcNow, ct);
                     await db.BotConversationRuns
                         .Where(x => x.CompletedAt < limit && BotRunStates.Finished.Contains(x.Status) && !held.Contains(x.WorkspaceId))
                         .ExecuteDeleteAsync(ct);

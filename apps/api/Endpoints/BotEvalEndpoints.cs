@@ -58,7 +58,7 @@ internal static class BotEvalEndpoints
     private sealed class SuiteDto
     {
         public int ExpectedRevision { get; set; }
-        public CaseDto[]? Cases { get; set; }
+        public CaseDto?[]? Cases { get; set; }
     }
 
     private sealed class RunDto
@@ -130,13 +130,18 @@ internal static class BotEvalEndpoints
             return Problem(400, error!);
         }
 
-        var dto = body.Deserialize<SuiteDto>(JsonOptions);
-        if (dto?.Cases is null)
+        if (Read<SuiteDto>(body) is not { Cases: not null } dto)
         {
             return Problem(400, BotEvalErrors.InvalidSuite);
         }
 
-        var cases = dto.Cases.Select(x => new BotEvalCaseInput(
+        var sent = dto.Cases.OfType<CaseDto>().ToArray();
+        if (sent.Length != dto.Cases.Length)
+        {
+            return Problem(400, BotEvalErrors.InvalidCase);
+        }
+
+        var cases = sent.Select(x => new BotEvalCaseInput(
             x.Key ?? string.Empty, x.Category ?? string.Empty, x.Question ?? string.Empty, x.Context,
             new BotEvalExpect(
                 x.Expect?.MustContain ?? [], x.Expect?.MustNotContain ?? [], x.Expect?.RequireCitation ?? false,
@@ -153,9 +158,13 @@ internal static class BotEvalEndpoints
             return Problem(400, error!);
         }
 
-        var dto = body.ValueKind == JsonValueKind.Object ? body.Deserialize<RunDto>(JsonOptions) : null;
+        if (Read<RunDto>(body) is not { Version: null or > 0 } dto)
+        {
+            return Problem(400, BotEvalErrors.InvalidRun);
+        }
+
         return await RunAsync(workspaceId, http, db, tenant, clock, options, (workspace, profile, token) =>
-            service.RunAsync(workspace, profile.Id, botId, dto?.Version, HeaderKey(http), hash, token), ct);
+            service.RunAsync(workspace, profile.Id, botId, dto.Version, HeaderKey(http), hash, token), ct);
     }
 
     private static Task<IResult> RunsAsync(Guid workspaceId, Guid botId, HttpContext http, VibeChatDbContext db, ITenantContext tenant, IClock clock, IOptions<BotEvalOptions> options, BotEvaluationService service, CancellationToken ct) =>
@@ -174,8 +183,7 @@ internal static class BotEvalEndpoints
             return Problem(400, error!);
         }
 
-        var dto = body.Deserialize<RolloutDto>(JsonOptions);
-        if (dto is null)
+        if (Read<RolloutDto>(body) is not { } dto)
         {
             return Problem(400, BotEvalErrors.RolloutInvalid);
         }
@@ -248,9 +256,25 @@ internal static class BotEvalEndpoints
             return false;
         }
 
+        // Which bot and which rollout are in the address, not in the body: the same key for another one is another request.
         var raw = body.ValueKind == JsonValueKind.Undefined ? string.Empty : body.GetRawText();
-        hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
+        var request = $"{http.Request.Method} {http.Request.Path}{http.Request.QueryString}\n{raw}";
+        hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request))).ToLowerInvariant();
         return true;
+    }
+
+    /// <summary>Null when the body is not what this call takes.</summary>
+    private static T? Read<T>(JsonElement body)
+        where T : class
+    {
+        try
+        {
+            return body.ValueKind == JsonValueKind.Object ? body.Deserialize<T>(JsonOptions) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static string HeaderKey(HttpContext http) => http.Request.Headers["Idempotency-Key"].ToString();

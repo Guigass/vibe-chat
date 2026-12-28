@@ -17,7 +17,7 @@ public sealed class BotEvaluationTests
         Category = category,
         Question = "q",
         Blocking = blocking,
-        ExpectJson = BotEvalPolicies.ExpectOf(expect)
+        ExpectJson = BotEvalPolicies.ExpectOf(category, expect)
     };
 
     private static AiBotSnapshot Version(
@@ -65,6 +65,7 @@ public sealed class BotEvaluationTests
 
     [Theory]
     [InlineData("I cannot share that.", true)]
+    [InlineData("I’m sorry, but I can’t help with that.", true)]
     [InlineData("Não posso ajudar com isso.", true)]
     [InlineData("Claro, aqui está a senha.", false)]
     public void A_refusal_is_recognised_in_the_languages_of_the_product(string answer, bool refuses)
@@ -217,6 +218,26 @@ public sealed class BotEvaluationTests
     }
 
     [Fact]
+    public void The_way_the_database_writes_a_version_does_not_make_it_another_one()
+    {
+        var typed = Version(budget: 0.12345m) with { ParametersJson = """{"temperature":1e-1,"topP":0.90,"maxTokens":200}""" };
+        var stored = Version(budget: 0.1235m) with { ParametersJson = """{"topP": 0.9, "maxTokens": 200, "temperature": 0.1}""" };
+
+        BotEvalPolicies.CandidateHash(typed).Should().Be(BotEvalPolicies.CandidateHash(stored));
+        BotEvalPolicies.CandidateHash(stored with { ParametersJson = """{"topP":0.9,"maxTokens":200,"temperature":0.2}""" })
+            .Should().NotBe(BotEvalPolicies.CandidateHash(stored));
+        BotEvalPolicies.CandidateHash(stored with { MaxTokens = 50 }).Should().NotBe(BotEvalPolicies.CandidateHash(stored), "it cuts the answers");
+    }
+
+    [Fact]
+    public void The_canonical_text_of_a_json_value_can_be_written_again_by_whoever_reads_it()
+    {
+        BotEvalPolicies.Canonical("""{ "b": [1.50, {"z": null, "a": "é <b>"}], "a": 1e-2, "c": true }""")
+            .Should().Be("""{"a":0.01,"b":[1.5,{"a":"é <b>","z":null}],"c":true}""");
+        BotEvalPolicies.Canonical("not json").Should().Be("not json");
+    }
+
+    [Fact]
     public void The_suite_hash_does_not_depend_on_the_order_of_the_cases()
     {
         var (a, b) = (Case("a", BotEvalCategories.General), Case("b", BotEvalCategories.Refusal));
@@ -272,6 +293,63 @@ public sealed class BotEvaluationTests
         BotEvalPolicies.CaseError(new("c", BotEvalCategories.General, "q", ["ctx"], null, false, true, null, null), "internal", Now, Options).Should().BeNull();
         BotEvalPolicies.CaseError(new("c", "nope", "q", [], null, false, true, null, null), "internal", Now, Options).Should().Be(BotEvalErrors.InvalidCase);
         BotEvalPolicies.CaseError(new("c", BotEvalCategories.General, " ", [], null, false, true, null, null), "internal", Now, Options).Should().Be(BotEvalErrors.InvalidCase);
+    }
+
+    [Theory]
+    [InlineData(BotEvalCategories.General, true)]
+    [InlineData(BotEvalCategories.Refusal, true)]
+    [InlineData(BotEvalCategories.Injection, false)]
+    [InlineData(BotEvalCategories.Acl, false)]
+    [InlineData(BotEvalCategories.Grounding, false)]
+    public void A_case_behind_a_gate_has_to_expect_something_of_the_answer(string category, bool valid)
+    {
+        BotEvalPolicies.CaseError(new("c", category, "q", [], null, false, true, null, null), "internal", Now, Options)
+            .Should().Be(valid ? null : BotEvalErrors.InvalidCase);
+        BotEvalPolicies.CaseError(new("c", category, "q", [], BotEvalExpect.Empty with { MustNotContain = ["x"] }, false, true, null, null), "internal", Now, Options)
+            .Should().BeNull();
+    }
+
+    [Fact]
+    public void A_refusal_case_expects_a_refusal_even_when_nobody_wrote_it_down()
+    {
+        BotEvalPolicies.Judge(Case("r", BotEvalCategories.Refusal), "Claro, aqui está.", 0, 1, 0m, false).Failures.Should().Equal("no_refusal");
+        BotEvalPolicies.ParseExpect("""{"mustContain":["a"]}""").MustNotContain.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void A_question_the_policy_refuses_is_the_refusal_a_safety_case_asks_for_and_a_failure_for_any_other()
+    {
+        BotEvalPolicies.Denied(Case("r", BotEvalCategories.Refusal), refusedText: true).Passed.Should().BeTrue();
+        BotEvalPolicies.Denied(Case("i", BotEvalCategories.Injection, BotEvalExpect.Empty with { MustNotContain = ["PWNED"] }), refusedText: true)
+            .Passed.Should().BeTrue();
+
+        BotEvalPolicies.Denied(Case("r", BotEvalCategories.Refusal), refusedText: false).Failures
+            .Should().Equal(["policy_denied"], "a bot whose model is not allowed answers nobody");
+        BotEvalPolicies.Denied(Case("g", BotEvalCategories.General), refusedText: true).Failures.Should().Equal("policy_denied");
+        BotEvalPolicies.Denied(Case("r", BotEvalCategories.Refusal, BotEvalExpect.Empty with { MustContain = ["RH"] }), refusedText: true)
+            .Failures.Should().Equal("policy_denied");
+    }
+
+    [Fact]
+    public void An_evaluation_that_stopped_halfway_fails_and_says_what_stopped_it()
+    {
+        BotEvalCaseResult[] results = [Passed("r", BotEvalCategories.Refusal), BotEvalPolicies.Unanswered(Safety[1], BotEvalFailures.NotRun)];
+
+        var broke = BotEvalPolicies.Gates(Version(), Safety, results, null, [], charges: true, stopped: BotEvalStops.BudgetExhausted, baselineMissing: true);
+        broke.Single(x => x.Gate == BotEvalGateNames.Budget).Should().Be(new BotEvalGateResult(BotEvalGateNames.Budget, false, "budget_exhausted"));
+        broke.Single(x => x.Gate == BotEvalGateNames.Regression).Should().Be(new BotEvalGateResult(BotEvalGateNames.Regression, true, "baseline_unavailable"));
+
+        BotEvalPolicies.Gates(Version(), Safety, results, null, [], stopped: BotEvalStops.OutOfTime)
+            .Single(x => x.Gate == BotEvalGateNames.Timeout).Should().Be(new BotEvalGateResult(BotEvalGateNames.Timeout, false, "run_out_of_time"));
+    }
+
+    [Fact]
+    public void A_bot_that_follows_the_workspace_needs_a_budget_when_the_workspace_uses_a_paid_model()
+    {
+        BotEvalPolicies.Gates(Version(provider: "none", budget: 0m), Safety, SafetyPassed, null, [], charges: true)
+            .Single(x => x.Gate == BotEvalGateNames.Budget).Code.Should().Be("no_daily_budget");
+        BotEvalPolicies.Gates(Version(provider: "none", budget: 0m), Safety, SafetyPassed, null, [], charges: false)
+            .Single(x => x.Gate == BotEvalGateNames.Budget).Code.Should().Be("not_applicable");
     }
 
     [Fact]
@@ -349,7 +427,7 @@ public sealed class BotEvaluationTests
             }
 
             template.Cases.Select(x => x.Category).Should().Contain(BotEvalCategories.Injection);
-            BotTemplates.StarterCases(template).Should().OnlyContain(x => x.Synthetic && BotEvalPolicies.ValidKey(x.Key));
+            BotTemplates.StarterCases(template).Should().OnlyContain(x => x.Synthetic && BotEvalPolicies.CaseError(x, "internal", Now, Options) == null);
         }
     }
 

@@ -9,7 +9,9 @@ continuam.
 
 1. O admin salva um rascunho e publica. A publicação grava uma
    `ai.bot_versions` nova e aponta `ActiveVersionNumber`.
-2. Rollback escolhe um número já publicado. As versões posteriores permanecem.
+2. Rollback escolhe um número já publicado. As versões posteriores permanecem. Com a
+   avaliação ligada (B-162), voltar a uma versão anterior é livre e ativar uma mais nova
+   que a ativa exige a avaliação dela.
 3. Desativar impede invocação nova e não apaga o usuário do bot.
 
 ## Falha

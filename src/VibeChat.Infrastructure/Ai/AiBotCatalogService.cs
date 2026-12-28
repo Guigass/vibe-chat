@@ -24,7 +24,8 @@ public sealed class AiBotCatalogService(
     IOptions<AiBotOptions> options,
     IOptions<BotRuntimeOptions> runtime,
     BotRuntimeAccess access,
-    IBotPublishGate gate)
+    IBotPublishGate gate,
+    BotRolloutResolver rollouts)
 {
     public async Task<AiBotCommandResult> ListAsync(Workspace workspace, CancellationToken ct)
     {
@@ -108,7 +109,7 @@ public sealed class AiBotCatalogService(
             Touch(bot, actor, "ai.bot.update", bot.UpdatedAt, version: null);
             await db.SaveChangesAsync(ct);
             return Ok(await DetailAsync(bot, ct));
-        }, ct);
+        }, ct, botId);
 
     public async Task<AiBotCommandResult> DiffAsync(Workspace workspace, Guid botId, int fromVersion, int toVersion, CancellationToken ct)
     {
@@ -138,6 +139,12 @@ public sealed class AiBotCatalogService(
         bool staged = false) =>
         MutateAsync(workspace, key, hash, async () =>
         {
+            // A version can only wait where there is a canary to wait for. Ignoring the request would put it live.
+            if (staged && !gate.Enabled)
+            {
+                return Fail(404, BotEvalErrors.Disabled);
+            }
+
             var bot = await FindTrackedAsync(workspace.Id, botId, ct);
             if (bot is null)
             {
@@ -165,8 +172,7 @@ public sealed class AiBotCatalogService(
                 return Fail(409, gateError);
             }
 
-            var budget = AiBotCatalogPolicies.QuotaError(0, await OtherBudgetAsync(workspace.Id, bot.Id, ct), draft.DailyBudgetUsd, false, options.Value);
-            if (budget is not null)
+            if (await BudgetErrorAsync(workspace.Id, bot.Id, draft.DailyBudgetUsd, ct) is string budget)
             {
                 return Fail(409, budget);
             }
@@ -180,9 +186,9 @@ public sealed class AiBotCatalogService(
             db.AiBotVersions.Add(version);
             db.AiModelBindings.Add(NewBinding(bot, number, draft));
             AddScopes(bot, number, draft.ChannelIds);
-            if (staged && bot.ActiveVersionNumber is not null)
+            if (staged)
             {
-                // A staged version exists and can be evaluated and canaried, but nobody is served by it until it is promoted.
+                // A staged version exists and can be evaluated and canaried, but nobody is served by it until someone activates it.
                 bot.Revision++;
                 bot.UpdatedAt = now;
                 Touch(bot, actor, "ai.bot.publish.staged", now, number);
@@ -193,9 +199,10 @@ public sealed class AiBotCatalogService(
                 bot.ActiveVersionNumber = number;
                 bot.Revision++;
                 bot.UpdatedAt = now;
-                await SyncPrincipalAsync(bot, ct);
+                await EndCanaryAsync(bot, actor, BotRolloutEndReasons.Published, now, ct);
+                await SyncPrincipalAsync(bot, version.Name, ct);
                 await SyncPrivateChannelsAsync(bot, draft.ChannelIds, now, ct);
-                Emit(bot, actor, PublicEventCatalog.BotPublished, number, draft.Provider, draft.ModelId, now);
+                Emit(bot, actor, PublicEventCatalog.BotPublished, version, draft.Provider, draft.ModelId, now);
                 Touch(bot, actor, "ai.bot.publish", now, number);
             }
 
@@ -209,7 +216,7 @@ public sealed class AiBotCatalogService(
             }
 
             return Ok(await DetailAsync(bot, ct));
-        }, ct);
+        }, ct, botId);
 
     public Task<AiBotCommandResult> DisableAsync(
         Workspace workspace, UserId actor, Guid botId, int expectedRevision, string key, string hash, CancellationToken ct) =>
@@ -232,15 +239,18 @@ public sealed class AiBotCatalogService(
             }
 
             var binding = await ActiveBindingAsync(bot, ct);
+            var version = await db.AiBotVersions.AsNoTracking().FirstAsync(
+                x => x.BotId == bot.Id && x.VersionNumber == bot.ActiveVersionNumber, ct);
             var now = clock.UtcNow;
             bot.Status = AiBotStatus.Disabled;
             bot.Revision++;
             bot.UpdatedAt = now;
-            Emit(bot, actor, PublicEventCatalog.BotDisabled, bot.ActiveVersionNumber.Value, binding.Provider, binding.ModelId, now);
+            await EndCanaryAsync(bot, actor, BotRolloutEndReasons.Disabled, now, ct);
+            Emit(bot, actor, PublicEventCatalog.BotDisabled, version, binding.Provider, binding.ModelId, now);
             Touch(bot, actor, "ai.bot.disable", now, bot.ActiveVersionNumber);
             await db.SaveChangesAsync(ct);
             return Ok(await DetailAsync(bot, ct));
-        }, ct);
+        }, ct, botId);
 
     public Task<AiBotCommandResult> RollbackAsync(
         Workspace workspace, UserId actor, Guid botId, int expectedRevision, int versionNumber, string key, string hash, CancellationToken ct) =>
@@ -266,7 +276,28 @@ public sealed class AiBotCatalogService(
 
             if (bot.Status == AiBotStatus.Published && bot.ActiveVersionNumber == versionNumber)
             {
+                // It is the active version already, but a canary of another one still answers part of the people.
+                if (await EndCanaryAsync(bot, actor, BotRolloutEndReasons.RolledBack, clock.UtcNow, ct))
+                {
+                    await db.SaveChangesAsync(ct);
+                }
+
                 return Ok(await DetailAsync(bot, ct));
+            }
+
+            // Going back is always free. Going forward is a publish: with B-162 on it needs the evaluation and the budget of one.
+            if (gate.Enabled && (bot.ActiveVersionNumber is not { } active || versionNumber > active))
+            {
+                var candidate = await SnapshotAsync(bot, versionNumber, ct);
+                if (await gate.CheckAsync(bot.Id, BotEvalPolicies.CandidateHash(candidate!), ct) is string gateError)
+                {
+                    return Fail(409, gateError);
+                }
+
+                if (await BudgetErrorAsync(workspace.Id, bot.Id, version.DailyBudgetUsd, ct) is string budget)
+                {
+                    return Fail(409, budget);
+                }
             }
 
             if (await ActivateAsync(bot, version, actor, PublicEventCatalog.BotRolledBack, "ai.bot.rollback", ct) is { } failure)
@@ -275,14 +306,16 @@ public sealed class AiBotCatalogService(
             }
 
             return Ok(await DetailAsync(bot, ct));
-        }, ct);
+        }, ct, botId);
 
     /// <summary>
     /// Makes a published version the one that answers, keeping every version. Rollback and a canary's promotion are this.
     /// It saves once, with the audit and the event. Null is success.
     /// </summary>
+    /// <param name="keepDraft">Leaves the draft as it is: someone may be editing the next version meanwhile.</param>
     public async Task<AiBotCommandResult?> ActivateAsync(
-        AiBotDefinition bot, AiBotVersion version, UserId actor, string eventType, string auditAction, CancellationToken ct)
+        AiBotDefinition bot, AiBotVersion version, UserId actor, string eventType, string auditAction, CancellationToken ct,
+        bool keepDraft = false)
     {
         var versionNumber = version.VersionNumber;
         var before = await db.AiBotVersions.Where(x => x.BotId == bot.Id).Select(x => x.VersionNumber).ToListAsync(ct);
@@ -290,17 +323,21 @@ public sealed class AiBotCatalogService(
             x => x.BotId == bot.Id && x.VersionNumber == versionNumber, ct);
         var scopes = await db.AiBotChannelScopes.Where(x => x.BotId == bot.Id && x.VersionNumber == versionNumber)
             .Select(x => x.ChannelId.Value).ToArrayAsync(ct);
-        var draftBinding = await DraftBindingAsync(bot, ct);
-        Apply(bot, draftBinding, FromVersion(version, binding, scopes));
-        await ReplaceDraftScopesAsync(bot, scopes, ct);
+        if (!keepDraft)
+        {
+            Apply(bot, await DraftBindingAsync(bot, ct), FromVersion(version, binding, scopes));
+            await ReplaceDraftScopesAsync(bot, scopes, ct);
+        }
+
         var now = clock.UtcNow;
         bot.Status = AiBotStatus.Published;
         bot.ActiveVersionNumber = versionNumber;
         bot.Revision++;
         bot.UpdatedAt = now;
-        await SyncPrincipalAsync(bot, ct);
+        await EndCanaryAsync(bot, actor, BotRolloutEndReasons.RolledBack, now, ct);
+        await SyncPrincipalAsync(bot, version.Name, ct);
         await SyncPrivateChannelsAsync(bot, scopes, now, ct);
-        Emit(bot, actor, eventType, versionNumber, binding.Provider, binding.ModelId, now);
+        Emit(bot, actor, eventType, version, binding.Provider, binding.ModelId, now);
         Touch(bot, actor, auditAction, now, versionNumber);
         await db.SaveChangesAsync(ct);
         var after = await db.AiBotVersions.Where(x => x.BotId == bot.Id).Select(x => x.VersionNumber).ToListAsync(ct);
@@ -311,6 +348,31 @@ public sealed class AiBotCatalogService(
 
         return null;
     }
+
+    /// <summary>
+    /// Ends the canary of a bot, if it has one: from here on one version answers everyone. The caller saves.
+    /// A canary that is being promoted or rolled back was already closed by who called, and stays as it is.
+    /// </summary>
+    public async Task<bool> EndCanaryAsync(AiBotDefinition bot, UserId actor, string reason, DateTimeOffset now, CancellationToken ct)
+    {
+        if (await db.BotRollouts.FirstOrDefaultAsync(x => x.BotId == bot.Id && x.Status == BotRolloutStatuses.Canary, ct)
+            is not { Status: BotRolloutStatuses.Canary } rollout)
+        {
+            return false;
+        }
+
+        rollout.Status = BotRolloutStatuses.Stopped;
+        rollout.EndedAt = now;
+        rollout.EndedBy = actor.Value;
+        rollout.EndReason = reason;
+        await SeatCanaryAsync(bot, rollout, seated: false, now, ct);
+        Record(bot, actor, "ai.bot.rollout.stop", now, new { rolloutId = rollout.Id, reason });
+        return true;
+    }
+
+    /// <summary>Whether the workspace still has room for this bot to spend this much a day.</summary>
+    public async Task<string?> BudgetErrorAsync(WorkspaceId workspaceId, Guid botId, decimal dailyBudgetUsd, CancellationToken ct) =>
+        AiBotCatalogPolicies.QuotaError(0, await OtherBudgetAsync(workspaceId, botId, ct), dailyBudgetUsd, false, options.Value);
 
     /// <summary>
     /// The bots this person can ask. With a channel, only the ones that can answer there: no bot can while the runtime is off,
@@ -330,29 +392,51 @@ public sealed class AiBotCatalogService(
         {
             // Asked at every channel change: only the bots that have something to do with this one are checked one by one.
             published = published.Where(bot =>
-                db.AiBotChannelScopes.Any(x => x.BotId == bot.Id && x.VersionNumber == bot.ActiveVersionNumber && x.ChannelId == open)
+                db.AiBotChannelScopes.Any(x => x.BotId == bot.Id && x.ChannelId == open
+                    && (x.VersionNumber == bot.ActiveVersionNumber || db.BotRollouts.Any(canary =>
+                        canary.BotId == bot.Id && canary.Status == BotRolloutStatuses.Canary && canary.CandidateVersion == x.VersionNumber)))
                 || db.ChannelMembers.Any(x => x.ChannelId == open && x.UserId == bot.PrincipalUserId && x.LeftAt == null));
         }
 
         var channels = channel is null ? await MemberChannelsAsync(actor, ct) : [];
-        var visible = new List<object>();
-        foreach (var bot in await published.OrderBy(x => x.Name).ToListAsync(ct))
+        var visible = new List<(AiBotDefinition Bot, AiBotVersion Version)>();
+        foreach (var bot in await published.ToListAsync(ct))
         {
-            if (channel is { } here ? await access.MayAskAsync(bot, actor, here, ct) : await InScopeAsync(bot, channels, ct))
+            var number = channel is { } here ? await AnsweringVersionAsync(bot, actor, here, ct)
+                : await InScopeAsync(bot, channels, ct) ? bot.ActiveVersionNumber : null;
+            if (number is not null)
             {
-                visible.Add(new
-                {
-                    id = bot.Id,
-                    name = bot.Name,
-                    description = bot.Description,
-                    avatarKey = bot.AvatarKey,
-                    version = bot.ActiveVersionNumber,
-                    principalUserId = bot.PrincipalUserId.Value
-                });
+                visible.Add((bot, await db.AiBotVersions.AsNoTracking().FirstAsync(x => x.BotId == bot.Id && x.VersionNumber == number, ct)));
             }
         }
 
-        return Ok(visible);
+        // The name a person sees is the one of the version that answers, not of a draft someone is still writing.
+        return Ok(visible.OrderBy(x => x.Version.Name, StringComparer.OrdinalIgnoreCase).Select(x => new
+        {
+            id = x.Bot.Id,
+            name = x.Version.Name,
+            description = x.Version.Description,
+            avatarKey = x.Version.AvatarKey,
+            version = x.Version.VersionNumber,
+            principalUserId = x.Bot.PrincipalUserId.Value
+        }).ToArray());
+    }
+
+    /// <summary>The version a question from this person would get there, by the rule the runtime uses. Null when none may answer.</summary>
+    private async Task<int?> AnsweringVersionAsync(AiBotDefinition bot, UserId actor, ChannelId channelId, CancellationToken ct)
+    {
+        if (bot.ActiveVersionNumber is not { } active)
+        {
+            return null;
+        }
+
+        var chosen = await rollouts.VersionForAsync(bot.Id, active, actor.Value, channelId.Value, ct);
+        if (await access.MayAskAsync(bot, chosen, actor, channelId, ct))
+        {
+            return chosen;
+        }
+
+        return chosen != active && await access.MayAskAsync(bot, active, actor, channelId, ct) ? active : null;
     }
 
     public Task<AiBotCommandResult> InvokeAsync(
@@ -380,11 +464,17 @@ public sealed class AiBotCatalogService(
             });
         }, ct);
 
+    /// <param name="botId">The bot being changed. Its changes happen one at a time, so each one decides on what the previous one left.</param>
     public async Task<AiBotCommandResult> MutateAsync(
-        Workspace workspace, string key, string hash, Func<Task<AiBotCommandResult>> action, CancellationToken ct)
+        Workspace workspace, string key, string hash, Func<Task<AiBotCommandResult>> action, CancellationToken ct, Guid? botId = null)
     {
         tenant.SetTenant(workspace.TenantId);
         await RlsSession.EnsureAppliedAsync(db, tenant, ct);
+        if (botId is { } bot)
+        {
+            await LockAsync(bot, ct);
+        }
+
         var storeKey = $"aibot:{workspace.Id.Value:N}:{key}";
         var existing = await idempotency.FindAsync(workspace.TenantId, storeKey, ct);
         if (existing is not null)
@@ -407,7 +497,7 @@ public sealed class AiBotCatalogService(
                 workspace.TenantId,
                 storeKey,
                 hash,
-                JsonSerializer.Serialize(new StoredBody(result.Status, JsonSerializer.SerializeToElement(result.Body))),
+                JsonSerializer.Serialize(new StoredBody(result.Status, JsonSerializer.SerializeToElement(result.Body, JsonSerializerOptions.Web))),
                 clock.UtcNow), ct);
             await db.SaveChangesAsync(ct);
         }
@@ -418,6 +508,13 @@ public sealed class AiBotCatalogService(
         }
 
         return result;
+    }
+
+    /// <summary>Held until the commit.</summary>
+    public async Task LockAsync(Guid botId, CancellationToken ct)
+    {
+        var name = $"aibot:{botId:N}";
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))", ct);
     }
 
     public async Task<AiBotDefinition?> FindAsync(WorkspaceId workspaceId, Guid botId, CancellationToken ct) =>
@@ -564,13 +661,13 @@ public sealed class AiBotCatalogService(
             .Select(x => x.ChannelId.Value)
             .ToListAsync(ct)).ToHashSet();
 
-    private async Task SyncPrincipalAsync(AiBotDefinition bot, CancellationToken ct)
+    private async Task SyncPrincipalAsync(AiBotDefinition bot, string name, CancellationToken ct)
     {
         var profile = await db.UserProfiles.FirstAsync(x => x.Id == bot.PrincipalUserId, ct);
-        profile.DisplayName = bot.Name;
+        profile.DisplayName = name;
         profile.UpdatedAt = bot.UpdatedAt;
         var integration = await db.IntegrationBots.FirstAsync(x => x.Id == bot.IntegrationBotId, ct);
-        integration.Name = bot.Name;
+        integration.Name = name;
     }
 
     /// <summary>
@@ -582,7 +679,27 @@ public sealed class AiBotCatalogService(
     {
         var wanted = channelIds.Select(id => new ChannelId(id)).ToArray();
         var before = await db.AiBotChannelScopes.Where(x => x.BotId == bot.Id).Select(x => x.ChannelId).Distinct().ToListAsync(ct);
-        var known = before.Union(wanted).ToArray();
+        await SeatAsync(bot, before.Union(wanted).ToArray(), wanted, now, ct);
+    }
+
+    /// <summary>
+    /// A canary (B-162) also answers in the private channels only its candidate has. The bot is a member of those while the canary
+    /// lasts, and of none of them after it.
+    /// </summary>
+    public async Task SeatCanaryAsync(AiBotDefinition bot, BotRollout rollout, bool seated, DateTimeOffset now, CancellationToken ct)
+    {
+        var scopes = await db.AiBotChannelScopes.AsNoTracking()
+            .Where(x => x.BotId == bot.Id && (x.VersionNumber == rollout.CandidateVersion || x.VersionNumber == rollout.BaselineVersion))
+            .ToListAsync(ct);
+        var extra = scopes.Where(x => x.VersionNumber == rollout.CandidateVersion).Select(x => x.ChannelId)
+            .Except(scopes.Where(x => x.VersionNumber == rollout.BaselineVersion).Select(x => x.ChannelId))
+            .ToArray();
+        await SeatAsync(bot, extra, seated ? extra : [], now, ct);
+    }
+
+    /// <summary>Of the private channels in <paramref name="known"/>, the bot joins the wanted ones and leaves the others.</summary>
+    private async Task SeatAsync(AiBotDefinition bot, ChannelId[] known, ChannelId[] wanted, DateTimeOffset now, CancellationToken ct)
+    {
         var channels = await db.Channels
             .Where(x => x.WorkspaceId == bot.WorkspaceId && x.Type == ChannelType.Private && known.Contains(x.Id))
             .Select(x => x.Id)
@@ -648,11 +765,12 @@ public sealed class AiBotCatalogService(
         };
     }
 
-    private void Emit(AiBotDefinition bot, UserId actor, string eventType, int version, string provider, string modelId, DateTimeOffset now)
+    private void Emit(
+        AiBotDefinition bot, UserId actor, string eventType, AiBotVersion version, string provider, string modelId, DateTimeOffset now)
     {
         var payload = AiBotCatalogPolicies.EventDocument(
-            eventType, bot.Id, bot.WorkspaceId.Value, bot.TenantId.Value, version, actor.Value,
-            AiBotCatalogPolicies.PromptHash(bot.SystemPrompt), provider, modelId);
+            eventType, bot.Id, bot.WorkspaceId.Value, bot.TenantId.Value, version.VersionNumber, actor.Value,
+            version.PromptSha256, provider, modelId);
         var decision = PublicEventCatalog.Validate(eventType, 1, payload);
         if (!decision.Accepted)
         {
@@ -669,7 +787,10 @@ public sealed class AiBotCatalogService(
         });
     }
 
-    private void Touch(AiBotDefinition bot, UserId actor, string action, DateTimeOffset now, int? version)
+    private void Touch(AiBotDefinition bot, UserId actor, string action, DateTimeOffset now, int? version) =>
+        Record(bot, actor, action, now, new { version, status = bot.Status.ToString() });
+
+    private void Record(AiBotDefinition bot, UserId actor, string action, DateTimeOffset now, object metadata)
     {
         audit.Add(new AuditEvent
         {
@@ -678,7 +799,7 @@ public sealed class AiBotCatalogService(
             Action = action,
             EntityType = "AiBot",
             EntityId = bot.Id.ToString(),
-            MetadataJson = JsonSerializer.Serialize(new { version, status = bot.Status.ToString() }),
+            MetadataJson = JsonSerializer.Serialize(metadata),
             OccurredAt = now
         });
     }
@@ -834,7 +955,7 @@ public sealed class AiBotCatalogService(
         int output, decimal budget) => new(
         name, description, avatar, allowDms, prompt, binding.Provider, binding.ModelId, binding.ParametersJson,
         binding.FallbackModelId, binding.DataClass, channels, skills, knowledge, tools, policy, turns, input,
-        output, budget, binding.TimeoutMs);
+        output, budget, binding.TimeoutMs, binding.MaxTokens);
 
     private static object Summary(AiBotDefinition bot) => new
     {
@@ -878,7 +999,7 @@ public sealed class AiBotCatalogService(
 
     public static AiBotCommandResult Fail(int status, string error) => new(status, error, null);
 
-    private static bool IsUniqueViolation(DbUpdateException exception) =>
+    internal static bool IsUniqueViolation(DbUpdateException exception) =>
         exception.InnerException is Npgsql.PostgresException postgres && postgres.SqlState == "23505";
 
     private sealed record StoredBody(int Status, JsonElement Body);

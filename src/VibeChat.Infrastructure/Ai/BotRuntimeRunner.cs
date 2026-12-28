@@ -192,7 +192,7 @@ public sealed class BotRuntimeRunner(
             Depth: run.Depth,
             DurationMs: run.ActiveMs,
             ConcurrentRuns: 1,
-            SpentUsd: gates.PolicyEnabled && session.Paid ? await model.SpentAsync(run, ct) : 0m);
+            SpentUsd: gates.PolicyEnabled && session.Paid ? await model.SpentAsync(run.BotId, ct) : 0m);
         var decision = await gates.EvaluateAsync(
             cast.Workspace,
             cast.Place.Channel,
@@ -264,7 +264,7 @@ public sealed class BotRuntimeRunner(
                 break;
             }
 
-            if (!await model.MaySpendAsync(run, session, limits, ct))
+            if (!await model.MaySpendAsync(run.TenantId, run.WorkspaceId, run.BotId, session, limits, ct))
             {
                 return Verdict.Fail(BotRuntimeErrors.DailyBudget);
             }
@@ -275,7 +275,7 @@ public sealed class BotRuntimeRunner(
                 return Verdict.Cancel();
             }
 
-            var response = await model.AskAsync(run, session, name, prompt.Text, ct);
+            var response = await model.AskAsync(run.Id, session, name, prompt.Text, ct);
             await ledger.EnterAsync(run.TenantId, ct);
             if (response is not null)
             {
@@ -359,7 +359,7 @@ public sealed class BotRuntimeRunner(
         }
 
         return new BotPromptInput(
-            cast.Version.SystemPrompt, await sources.SkillsAsync(cast.Version, ct), allowed, lines, work.Question,
+            cast.Version.SystemPrompt, await sources.SkillsAsync(cast.Version.SkillVersionIds, ct), allowed, lines, work.Question,
             offered.Select(x => x.Spec).ToArray(), work.Progress.Exchanges);
     }
 

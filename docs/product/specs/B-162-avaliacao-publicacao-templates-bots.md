@@ -81,10 +81,11 @@ Flag `Features:BotEval:Enabled` off, na API e no Worker. O gate de publicação
 |--------|--------|
 | Falha de injection, recusa, ACL, tool não aprovada ou de alto impacto sem política não publica | `unit/BotEvaluationTests.cs` (gates), `integration/BotEvaluationIntegrationTests.cs` |
 | Candidata comparável à ativa, com evidence bundle e hash reproduzível | `integration/BotEvaluationIntegrationTests.cs` (`regression`, `evidenceSha256`) |
-| Canary interrompido; rollback preserva versões e audit | `integration/BotEvaluationIntegrationTests.cs` |
-| Quatro templates criam rascunho seguro, nunca bot ativo ou credenciado | `unit/BotEvaluationTests.cs`, `integration/BotEvaluationIntegrationTests.cs` |
-| Dataset sintético por padrão; dado real com classe, validade e purge | `unit/BotEvaluationTests.cs` (`CaseError`), `integration/BotEvaluationIntegrationTests.cs` |
-| Feedback por run/versão sem prompt, resposta ou autor | `integration`: rota `…/eval/feedback` lê só `run`, `version`, `reason` |
+| Canary interrompido; rollback preserva versões e audit; canary antigo não muda decisão mais nova | `integration/BotRolloutIntegrationTests.cs` |
+| Quatro templates criam rascunho seguro, nunca bot ativo ou credenciado, e chegam à publicação numa instalação nova | `unit/BotEvaluationTests.cs`, `integration/BotEvaluationIntegrationTests.cs`, `integration/BotEvaluationSpendingTests.cs` |
+| Dataset sintético por padrão; dado real com classe, validade, purge e legal hold | `unit/BotEvaluationTests.cs` (`CaseError`), `integration/BotEvaluationIntegrationTests.cs` |
+| Avaliação pelo modelo do bot, dentro do orçamento diário e da cota de IA | `integration/BotEvaluationSpendingTests.cs`, `unit/MockBotAnswersTests.cs` |
+| Feedback por run/versão sem prompt, resposta ou autor | `integration/BotRolloutIntegrationTests.cs` |
 | Outro tenant, outra pessoa, flag off | `security/BotEvaluationSecurityTests.cs` |
 
 Decisões e limites desta entrega:
@@ -92,6 +93,10 @@ Decisões e limites desta entrega:
 - A avaliação roda o prompt do runtime **sem tool**: tools, grants e política são
   gates. Um modelo que "tenta" uma tool não é medido aqui; o runtime segue
   protegido por B-158/B-160.
+- Quem responde na avaliação é o modelo do bot. Se ele for pago, o operador precisa
+  ligar `AllowPaidProvider`; sem isso o bot não é avaliado nem, com o gate, publicado.
+- O mock responde aos casos iniciais como um assistente cuidadoso: numa instalação
+  nova ele prova o caminho até a publicação, não a qualidade de um modelo.
 - O detector de recusa é por marcadores de texto (en, pt, es, fr); a suite pode
   exigir `mustContain` próprio quando precisa de algo mais específico.
 - Feedback reaproveita `ai.bot_run_reports` (B-159); não há tabela nova.
