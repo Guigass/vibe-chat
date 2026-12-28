@@ -513,7 +513,8 @@ public sealed record AiBotSnapshot(
     int MaxInputTokens,
     int MaxOutputTokens,
     decimal DailyBudgetUsd,
-    int TimeoutMs);
+    int TimeoutMs,
+    int MaxTokens = 0);
 
 public static class AiBotErrors
 {

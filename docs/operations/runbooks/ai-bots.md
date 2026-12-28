@@ -9,7 +9,9 @@ continuam.
 
 1. O admin salva um rascunho e publica. A publicação grava uma
    `ai.bot_versions` nova e aponta `ActiveVersionNumber`.
-2. Rollback escolhe um número já publicado. As versões posteriores permanecem.
+2. Rollback escolhe um número já publicado. As versões posteriores permanecem. Com a
+   avaliação ligada (B-162), voltar a uma versão anterior é livre e ativar uma mais nova
+   que a ativa exige a avaliação dela.
 3. Desativar impede invocação nova e não apaga o usuário do bot.
 
 ## Falha
@@ -30,3 +32,4 @@ Auditoria de execução (B-159) usa `Features:BotAudit:Enabled` e o runbook `bot
 Guardrails, políticas e aprovações (B-160) usam `Features:BotGuardrails:Enabled` e o runbook `bot-guardrails.md`.
 
 Runtime conversacional (B-161) usa `Features:BotRuntime:Enabled` e o runbook `bot-runtime.md`.
+Avaliação, canary e templates (B-162) usam `Features:BotEval:Enabled` e o runbook `bot-evaluation.md`.

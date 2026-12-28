@@ -98,18 +98,18 @@ public sealed class BotRuntimeSources(
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<string>> SkillsAsync(AiBotVersion version, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> SkillsAsync(Guid[] skillVersionIds, CancellationToken ct)
     {
-        if (version.SkillVersionIds.Length == 0)
+        if (skillVersionIds.Length == 0)
         {
             return [];
         }
 
         var rows = await db.AiSkillVersions.AsNoTracking()
-            .Where(x => version.SkillVersionIds.Contains(x.Id))
+            .Where(x => skillVersionIds.Contains(x.Id))
             .Select(x => new { x.Id, x.Instructions })
             .ToDictionaryAsync(x => x.Id, x => x.Instructions, ct);
-        return version.SkillVersionIds.Select(id => rows.GetValueOrDefault(id, string.Empty)).ToArray();
+        return skillVersionIds.Select(id => rows.GetValueOrDefault(id, string.Empty)).ToArray();
     }
 
     /// <summary>Same rule as the message list: only a group direct message hides what came before the person joined.</summary>

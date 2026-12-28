@@ -636,6 +636,8 @@ public sealed class OpenRouterWire : HttpMessageHandler
 
     public decimal CostPerCall { get; set; } = 0.01m;
 
+    public string Answer { get; set; } = "resposta paga";
+
     /// <summary>Models that are down.</summary>
     public HashSet<string> Down { get; } = [];
 
@@ -650,7 +652,7 @@ public sealed class OpenRouterWire : HttpMessageHandler
 
         var answer = new JsonObject
         {
-            ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["content"] = "resposta paga" } }),
+            ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["content"] = Answer } }),
             ["usage"] = new JsonObject { ["prompt_tokens"] = 100, ["completion_tokens"] = 20, ["cost"] = CostPerCall }
         };
         return new HttpResponseMessage(HttpStatusCode.OK)

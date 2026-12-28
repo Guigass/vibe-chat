@@ -21,7 +21,8 @@ public sealed class BotRuntimeService(
     IClock clock,
     IOptions<BotRuntimeOptions> options,
     BotRuntimeAccess access,
-    BotRuntimeTrail trail)
+    BotRuntimeTrail trail,
+    BotRolloutResolver rollouts)
 {
     private BotRuntimeOptions Options => options.Value;
 
@@ -75,6 +76,10 @@ public sealed class BotRuntimeService(
         var gate = $"botruns:{workspace.Id.Value:N}";
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({gate}, 0))", ct);
 
+        // A canary (B-162) answers the people it names; anyone else, and anyone the candidate may not serve here, keeps the active version.
+        var activeVersion = versionNumber;
+        versionNumber = await rollouts.VersionForAsync(botId, activeVersion, actor.Value, request.ChannelId, ct);
+
         // The version is frozen here; a publish after this point never changes what this run does.
         // One message is one question whatever the version, and its key can never be one a client chose.
         var key = trigger == BotRuntimeTriggers.Ask
@@ -88,6 +93,12 @@ public sealed class BotRuntimeService(
 
         var channelId = new ChannelId(request.ChannelId);
         var seat = await access.CheckAsync(bot, versionNumber, actor, channelId, request.TopicId, request.ThreadId, ct);
+        if (seat.Place is null && versionNumber != activeVersion)
+        {
+            versionNumber = activeVersion;
+            seat = await access.CheckAsync(bot, versionNumber, actor, channelId, request.TopicId, request.ThreadId, ct);
+        }
+
         if (seat.Place is not { } place)
         {
             return (Fail(StatusOf(seat.Error), seat.Error ?? BotRuntimeErrors.ChannelDenied), null);

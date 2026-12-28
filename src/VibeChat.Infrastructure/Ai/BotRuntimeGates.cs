@@ -27,8 +27,9 @@ public sealed class BotRuntimeGates(
     public static bool Passes(BotGateDecision decision) =>
         string.Equals(decision.Outcome, BotGuardrailOutcomes.Allow, StringComparison.Ordinal);
 
+    /// <param name="channel">Null when there is no conversation, as in an evaluation (B-162): what holds for a whole workspace holds there too.</param>
     /// <exception cref="InvalidOperationException">Nobody could read the policy. That is no decision, so the pass is tried again.</exception>
-    public async Task<BotGateDecision> EvaluateAsync(Workspace workspace, Channel channel, BotGateRequest request, CancellationToken ct)
+    public async Task<BotGateDecision> EvaluateAsync(Workspace workspace, Channel? channel, BotGateRequest request, CancellationToken ct)
     {
         if (PolicyEnabled)
         {
@@ -47,7 +48,7 @@ public sealed class BotRuntimeGates(
     }
 
     /// <summary>DLP alone, for text no policy gate describes: a conversation line or a tool result.</summary>
-    public async Task<bool> AllowsTextAsync(Workspace workspace, Channel channel, string? text, CancellationToken ct)
+    public async Task<bool> AllowsTextAsync(Workspace workspace, Channel? channel, string? text, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(text) || !dlp.Enabled)
         {
@@ -55,7 +56,7 @@ public sealed class BotRuntimeGates(
         }
 
         var outcome = await dlp.EvaluateAsync(
-            workspace.TenantId, workspace.Id, channel.SpaceId, channel.Id.Value, channel.Type.ToString(),
+            workspace.TenantId, workspace.Id, channel?.SpaceId, channel?.Id.Value, channel?.Type.ToString(),
             DlpActions.Ai, text, null, false, ct);
         return outcome.Proceed;
     }

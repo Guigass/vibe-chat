@@ -4,7 +4,7 @@
 -- Session GUCs (SET LOCAL / set_config is_local preferred inside transactions):
 --   app.tenant_id  — required for tenant-scoped reads/writes (fail closed when unset)
 --   app.user_id    — bootstrap membership discovery before tenant is known
---   app.job_role   — 'outbox' | 'retention' | 'polls' | 'schedule' | 'digest' | 'tasks' | 'automation' | 'connector' | 'siem' | 'chatbackup' | 'botruntime' for worker cross-tenant claim paths only
+--   app.job_role   — 'outbox' | 'retention' | 'polls' | 'schedule' | 'digest' | 'tasks' | 'automation' | 'connector' | 'siem' | 'chatbackup' | 'botruntime' | 'boteval' for worker cross-tenant claim paths only
 --   app.invite_token_hash — B-040 accept lookup only; reveals the single matching invite row
 --   app.integration_token_hash — B-109 token lookup only; reveals the single matching bot token row
 --   app.scim_token_hash — B-128 token lookup only; reveals the single matching SCIM token row
@@ -1028,6 +1028,14 @@ ALTER TABLE IF EXISTS ai.bot_run_transcripts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS ai.bot_run_transcripts FORCE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS ai.bot_run_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS ai.bot_run_reports FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_eval_suites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_eval_suites FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_eval_cases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_eval_cases FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_eval_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_eval_runs FORCE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_rollouts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS ai.bot_rollouts FORCE ROW LEVEL SECURITY;
 
 ALTER TABLE IF EXISTS ai.bot_policies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS ai.bot_policies FORCE ROW LEVEL SECURITY;
@@ -1092,6 +1100,29 @@ CREATE POLICY tenant_isolation_bot_run_transcripts ON ai.bot_run_transcripts
 
 DROP POLICY IF EXISTS tenant_isolation_bot_run_reports ON ai.bot_run_reports;
 CREATE POLICY tenant_isolation_bot_run_reports ON ai.bot_run_reports
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_bot_eval_suites ON ai.bot_eval_suites;
+CREATE POLICY tenant_isolation_bot_eval_suites ON ai.bot_eval_suites
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_bot_eval_cases ON ai.bot_eval_cases;
+CREATE POLICY tenant_isolation_bot_eval_cases ON ai.bot_eval_cases
+    USING (
+        "TenantId" = app.current_tenant_id()
+        OR app.current_job_role() = 'boteval'
+    )
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_bot_eval_runs ON ai.bot_eval_runs;
+CREATE POLICY tenant_isolation_bot_eval_runs ON ai.bot_eval_runs
+    USING ("TenantId" = app.current_tenant_id())
+    WITH CHECK ("TenantId" = app.current_tenant_id());
+
+DROP POLICY IF EXISTS tenant_isolation_bot_rollouts ON ai.bot_rollouts;
+CREATE POLICY tenant_isolation_bot_rollouts ON ai.bot_rollouts
     USING ("TenantId" = app.current_tenant_id())
     WITH CHECK ("TenantId" = app.current_tenant_id());
 

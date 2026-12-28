@@ -61,9 +61,8 @@ public sealed class BotRuntimeAccess(
     /// <summary>
     /// Whether the panel should offer this bot in a channel. A missing topic is not a refusal: the person still has to open one.
     /// </summary>
-    public async Task<bool> MayAskAsync(AiBotDefinition bot, UserId actor, ChannelId channelId, CancellationToken ct) =>
-        bot.ActiveVersionNumber is { } version
-        && (await CheckAsync(bot, version, actor, channelId, null, null, ct)).Error is null or BotRuntimeErrors.TopicRequired;
+    public async Task<bool> MayAskAsync(AiBotDefinition bot, int versionNumber, UserId actor, ChannelId channelId, CancellationToken ct) =>
+        (await CheckAsync(bot, versionNumber, actor, channelId, null, null, ct)).Error is null or BotRuntimeErrors.TopicRequired;
 
     /// <summary>
     /// Publishing a bot puts it in the private channels of its scope. One published before the runtime existed was never put

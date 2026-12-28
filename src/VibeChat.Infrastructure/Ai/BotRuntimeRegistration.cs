@@ -28,6 +28,16 @@ internal static class BotRuntimeRegistration
         services.AddScoped<BotRuntimeRunner>();
         services.AddScoped<BotRuntimeService>();
         services.AddScoped<BotRuntimeIntake>();
+        services.Configure<BotEvalOptions>(configuration.GetSection(BotEvalOptions.SectionName));
+
+        // Without the bots (B-155) there is nothing to evaluate.
+        services.AddOptions<BotEvalOptions>()
+            .PostConfigure<IOptions<AiBotOptions>>((eval, bots) => eval.Enabled &= bots.Value.Enabled);
+        services.AddScoped<IBotPublishGate, BotPublishGate>();
+        services.AddScoped<BotRolloutResolver>();
+        services.AddScoped<BotEvalRunner>();
+        services.AddScoped<BotEvalRetention>();
+        services.AddScoped<BotEvaluationService>();
         return services;
     }
 }

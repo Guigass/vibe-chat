@@ -13,6 +13,7 @@ builder.Services.AddHostedService<VibeChat.Infrastructure.Messaging.TaskOverdueD
 builder.Services.AddHostedService<AutomationDispatchDispatcher>();
 builder.Services.AddHostedService<ChatBackupDispatchDispatcher>();
 builder.Services.AddHostedService<VibeChat.Infrastructure.Ai.BotRuntimeDispatcher>();
+builder.Services.AddHostedService<VibeChat.Infrastructure.Ai.BotEvalRetentionDispatcher>();
 
 var host = builder.Build();
 

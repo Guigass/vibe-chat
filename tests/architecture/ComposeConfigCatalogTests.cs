@@ -52,7 +52,7 @@ public sealed class ComposeConfigCatalogTests
     {
         string[] obeyed =
         [
-            "Ai__OpenRouter__ApiKey", "RuntimeSettings__", "Features__AiBots__Enabled", "Features__BotAudit__Enabled",
+            "Ai__OpenRouter__ApiKey", "RuntimeSettings__", "Features__AiBots__Enabled", "Features__BotAudit__Enabled", "Features__BotEval__",
             "Features__BotGuardrails__", "Features__BotKnowledge__Enabled", "Features__BotRuntime__", "Features__BotToolWrites__",
             "Features__DelegatedAdmin__Enabled", "Features__Dlp__Enabled", "Features__Mcp__Enabled", "Features__Mcp__TimeoutSeconds",
             "Features__Mcp__MaxResultBytes", "Features__Mcp__MaxCallsPerTool", "Features__PolicyPacks__Enabled"

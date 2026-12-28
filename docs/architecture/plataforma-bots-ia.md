@@ -358,7 +358,7 @@ passada.
 5. B-159 — audit/observabilidade;
 6. B-160 — guardrails;
 7. B-161 — runtime conversacional;
-8. B-162 — avaliação, publicação e templates.
+8. B-162 — avaliação, publicação e templates (**Done**, ADR-073, flag `Features:BotEval:Enabled` off): suite por bot, gates, evidence bundle, versão preparada, canary/rollback e quatro templates em rascunho.
 
 As specs em [`product/specs/`](../product/specs/README.md) são o contrato
 executável de cada fatia.

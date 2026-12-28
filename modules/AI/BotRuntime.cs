@@ -177,19 +177,26 @@ public sealed record BotRunRequest(
 /// <summary>What one run may use: the bot's own limits, lowered by the workspace policy when there is one.</summary>
 public sealed record BotRunLimits(int MaxInputTokens, int MaxTurns, int MaxToolCalls, int MaxActiveMs, decimal DailyBudgetUsd)
 {
-    public static BotRunLimits Of(AiBotVersion version, int modelTimeoutMs, BotPolicyLimits? policy)
+    public static BotRunLimits Of(AiBotVersion version, int modelTimeoutMs, BotPolicyLimits? policy) =>
+        Of(version.MaxInputTokens, version.MaxTurns, version.DailyBudgetUsd, modelTimeoutMs, policy);
+
+    /// <summary>The same limits for a version that is only being evaluated (B-162), a draft included.</summary>
+    public static BotRunLimits Of(AiBotSnapshot version, BotPolicyLimits? policy) =>
+        Of(version.MaxInputTokens, version.MaxTurns, version.DailyBudgetUsd, version.TimeoutMs, policy);
+
+    private static BotRunLimits Of(int maxInputTokens, int maxTurns, decimal dailyBudgetUsd, int modelTimeoutMs, BotPolicyLimits? policy)
     {
         // One model time limit per turn; queueing and waiting for a person do not count.
-        var turns = Math.Max(1, version.MaxTurns);
+        var turns = Math.Max(1, maxTurns);
         var active = (int)Math.Min(int.MaxValue, (long)Math.Max(1000, modelTimeoutMs) * turns);
         return policy is null
-            ? new(version.MaxInputTokens, turns, BotRuntimePolicies.MaxToolCalls, active, version.DailyBudgetUsd)
+            ? new(maxInputTokens, turns, BotRuntimePolicies.MaxToolCalls, active, dailyBudgetUsd)
             : new(
-                Math.Min(version.MaxInputTokens, policy.MaxPromptTokens),
+                Math.Min(maxInputTokens, policy.MaxPromptTokens),
                 Math.Min(turns, policy.MaxTurns),
                 Math.Min(BotRuntimePolicies.MaxToolCalls, policy.MaxToolCalls),
                 Math.Min(active, policy.MaxDurationMs),
-                Math.Min(version.DailyBudgetUsd, policy.DailyBudgetUsd));
+                Math.Min(dailyBudgetUsd, policy.DailyBudgetUsd));
     }
 
     public bool OutOfTime(int activeMs) => activeMs >= MaxActiveMs;

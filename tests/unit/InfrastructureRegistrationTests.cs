@@ -139,6 +139,9 @@ public sealed class InfrastructureRegistrationTests
             "Scoped:BotRuntimeRunner:BotRuntimeRunner",
             "Scoped:BotRuntimeService:BotRuntimeService",
             "Scoped:BotRuntimeIntake:BotRuntimeIntake",
+            "Scoped:IBotPublishGate:BotPublishGate",
+            "Scoped:BotRolloutResolver:BotRolloutResolver", "Scoped:BotEvalRunner:BotEvalRunner", "Scoped:BotEvalRetention:BotEvalRetention",
+            "Scoped:BotEvaluationService:BotEvaluationService",
             "Scoped:IBotPolicyEvaluator:factory",
             "Scoped:BotAuditService:BotAuditService");
 
@@ -187,12 +190,16 @@ public sealed class InfrastructureRegistrationTests
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await using var scope = provider.CreateAsyncScope();
 
-        foreach (var needed in new[] { typeof(BotRunQueue), typeof(BotRuntimeRunner), typeof(BotRuntimeIntake), typeof(BotRuntimeService) })
+        foreach (var needed in new[]
+        {
+            typeof(BotRunQueue), typeof(BotRuntimeRunner), typeof(BotRuntimeIntake), typeof(BotRuntimeService), typeof(BotEvalRetention)
+        })
         {
             scope.ServiceProvider.GetRequiredService(needed).Should().BeOfType(needed);
         }
 
         ActivatorUtilities.CreateInstance<BotRuntimeDispatcher>(provider).Should().NotBeNull();
+        ActivatorUtilities.CreateInstance<BotEvalRetentionDispatcher>(provider).Should().NotBeNull();
     }
 
     private static IReadOnlyList<string> Describe(bool useSignalRPublisher)
