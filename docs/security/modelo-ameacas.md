@@ -68,7 +68,8 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
     exaustão de storage
 14. **Support bundle/repair** — exfiltração de secret/PII e ação administrativa
     destrutiva
-15. **Link preview / egress HTTP** — SSRF via URL em mensagem (B-091 / ADR-021)
+15. **Link preview / egress HTTP** — SSRF via URL em mensagem (B-091 / ADR-021) ou via
+    destino de integração (SEC-EGRESS-ADDRESS)
 16. **Web Push** — prévia em tela bloqueada; chave VAPID vazada; push após sair do canal (B-095 / ADR-022)
 17. **Group DM** — vazamento de histórico ao adicionar participante; peer de outro tenant/workspace; hub após sair (B-101 / ADR-023)
 18. **Membros de canal privado** — add de usuário de outro workspace/tenant; membro removido continua lendo histórico ou no hub (B-186)
@@ -176,7 +177,7 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
 | Flag | `Features:Siem:Enabled` off → 404 `SiemDisabled` e nenhum POST |
 | Payload | Envelope `audit.event.recorded` v1. Body de mensagem não sai. Minimização é o default |
 | Segredo | HMAC só no envelope AES-GCM. A API mostra o valor uma vez |
-| Egress | HTTPS, sem redirect, DNS duas vezes, rede privada bloqueada |
+| Egress | HTTPS, sem redirect, DNS duas vezes, só endereço público, conferido de novo na conexão (SEC-EGRESS-ADDRESS) |
 | Retry | Um `eventId` por destino. 4xx abre o circuito; 5xx abre na terceira falha |
 | Backfill | No máximo 24 h e 100 eventos do tenant do destino |
 | Cross-tenant | RLS FORCE em `compliance.siem_destinations` e `compliance.siem_deliveries`. O claim `siem` só lê destinos |
@@ -390,12 +391,29 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
 
 | Item | Controle |
 |------|----------|
-| Egress | Só `http`/`https`; IP privado/loopback/link-local/metadata recusado após DNS e cada redirect |
+| Egress | Só `http`/`https`; só endereço público, conferido após DNS, em cada redirect e na conexão (SEC-EGRESS-ADDRESS) |
 | Redirect | Máx. 3; `AllowAutoRedirect=false` + revalidação; `ConnectCallback` só a IPs públicos |
 | Limites | Timeout `LinkPreview:TimeoutMs` (default 8s); HTML ≤ 1,5 MB / imagem ≤ 512 KB; sem cookies/creds |
 | Isolamento | Cache por `TenantId`+`UrlHash`; imagem no MinIO do tenant; kill switch processo + admin |
 | AuthZ remoção | Autor ou `workspace.admin`; alheio → 403 |
 | Hot path | Fetch só no worker via outbox `MessageCreated` |
+
+### SEC-EGRESS-ADDRESS — Destino escolhido por pessoa ou tenant
+
+Vale para prévia de link, conectores, export SIEM, servidores MCP, fontes de bot por
+URL e callback de plugin.
+
+| Item | Controle |
+|------|----------|
+| Regra | Uma só, `EgressAddress.IsPublic` em `modules/BuildingBlocks`, pelos registros de uso especial da IANA. IPv4: recusa as faixas sem alcance público, multicast e `168.63.129.16`, o serviço interno da Azure. IPv6: aceita só `2000::/3`, menos Teredo, 6to4, documentação e as outras atribuições de protocolo. A URL base do OpenRouter usa a mesma regra para endereço literal |
+| IPv4 dentro de IPv6 | Mapeado (`::ffff:0:0/96`) e NAT64 (`64:ff9b::/96`) valem pelo IPv4 que carregam |
+| Antes do pedido | O nome é resolvido. Um endereço não público recusa o destino; a prévia segue só com os públicos, se houver |
+| Na conexão | `EgressHttpHandler` confere o endereço que o socket vai usar. Um nome que muda de resposta entre a conferência e a conexão não conecta |
+| Certificado do destino | O emissor que falta na cadeia não é baixado, nem a lista de revogação: os dois endereços vêm escritos no certificado, e o .NET os pediria por fora desta conferência. Site que não envia o certificado intermediário não abre |
+| Cookies | Nenhum é guardado: o mesmo cliente HTTP atende todos os tenants |
+| Exceção: lab de plugin | `localhost`, `127.0.0.1` e `::1`, só no callback de plugin |
+| Exceção: proxy do operador | Com um proxy HTTP em `HTTPS_PROXY`, a conexão até o proxy pode ser privada, e é ele que resolve o nome do destino. A conferência antes do pedido continua. A prévia não tem essa exceção: só usa proxy em endereço público, e aí também é ele que resolve o nome |
+| Residual | Prefixo NAT64 próprio da rede, fora de `64:ff9b::/96`, não é reconhecido. Proxy SOCKS em endereço privado é recusado. Endereço público que só o servidor alcança, como o dele mesmo ou um IPv6 global da rede interna, é aceito: isso é do firewall de saída. O cartão gerado antes desta regra continua na mensagem até alguém o remover, e o mesmo link publicado de novo em até 7 dias o repete |
 
 ### B-095 / ADR-022 — Web Push / VAPID
 
@@ -506,7 +524,7 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
 | Código | Manifesto continua JSON. `entry`, script e hook desconhecido não instalam. Nenhum JS/DLL entra no processo ou no browser |
 | Loja | Não existe rota de marketplace, registry ou download. Built-ins saem do binário |
 | Slash | Namespace `plugin/comando`. Sem capability ou canal fora do escopo → 403. Idempotência por chave |
-| Callback | HTTPS + HMAC. Segredo só no create, envelope AES-GCM. SSRF bloqueia metadata, IP privado e redirect. Evento filtrado por tenant, capability e escopo |
+| Callback | HTTPS + HMAC. Segredo só no create, envelope AES-GCM. SSRF bloqueia redirect e endereço não público, também na conexão (SEC-EGRESS-ADDRESS). Evento filtrado por tenant, capability e escopo |
 | Ganchos | Allowlist `message.badge.bot` e `message.menu` |
 | Rollback | Flag off no mesmo binário. `Down` remove colunas de callback; bots e mensagens ficam |
 
@@ -694,11 +712,12 @@ RLS `FORCE` em `integrations.mcp_servers`, `mcp_auth_references`, `mcp_tools`,
 `mcp_tool_versions` e `bot_mcp_grants`; `integration.mcp.manage` registra e
 `ai.bot.manage` só concede tool já aprovada; transporte diferente de
 Streamable HTTP responde `StdioRejected` e não há subprocesso; allowlist, DNS
-em duas leituras e bloqueio de redirect; audience e resource iguais ao
-endpoint; segredo só no envelope ADR-020; schema novo fica bloqueado; chamada
-exige a interseção do grant; alto impacto e comunicação externa ficam 403 até
-B-160; resultado grande ou com instrução injetada volta 422 sem o texto. Outro
-tenant recebe 404 sem o token. ADR-069.
+em duas leituras, endereço conferido de novo na conexão (SEC-EGRESS-ADDRESS) e
+bloqueio de redirect; audience e resource iguais ao endpoint; segredo só no
+envelope ADR-020; schema novo fica bloqueado; chamada exige a interseção do
+grant; alto impacto e comunicação externa ficam 403 até B-160; resultado grande
+ou com instrução injetada volta 422 sem o texto. Outro tenant recebe 404 sem o
+token. ADR-069.
 
 ## Fontes de conhecimento para bots (B-157)
 
@@ -707,8 +726,8 @@ revogação, uma URL alcançar a rede interna ou um chunk de outro tenant voltar
 na pergunta. O controle é: flag `Features:BotKnowledge:Enabled` off; RLS
 `FORCE` nas cinco tabelas `ai.knowledge_*` e `ai.bot_knowledge_grants`;
 `ai.knowledge.manage` só no admin do workspace; allowlist, DNS em duas
-leituras e bloqueio de loopback, privado, link-local e metadata em cada
-redirect; scan B-131 antes de gravar arquivo ou URL; E2EE recusado; o Qdrant
+leituras e só endereço público, em cada redirect e na conexão
+(SEC-EGRESS-ADDRESS); scan B-131 antes de gravar arquivo ou URL; E2EE recusado; o Qdrant
 não leva o texto e a leitura revalida o grant no Postgres; delete zera o
 trecho e devolve checksum. Outro tenant recebe 404 sem o texto. ADR-019.
 
@@ -758,10 +777,10 @@ travando a outbox de mensagens. O controle é: flag off por default; RLS `FORCE`
 em `connectors.installations`, `effects`, `deliveries` e `checkpoints`; inbound
 resolve o tenant pela chave opaca e pela assinatura, nunca pelo JSON; escopos
 mínimos vêm do catálogo; segredo só no envelope AES-GCM e a resposta só tem
-máscara; egress exige HTTPS, allowlist do provedor e duas resoluções sem IP
-privado, loopback, link-local ou metadata; revogação limpa o envelope e não
-chama a rede; falha externa grava `deliveries` e não a outbox geral. Member
-recebe 403. Outro tenant recebe 403. ADR-037.
+máscara; egress exige HTTPS, allowlist do provedor e duas resoluções só com
+endereço público, conferido de novo na conexão (SEC-EGRESS-ADDRESS); revogação
+limpa o envelope e não chama a rede; falha externa grava `deliveries` e não a
+outbox geral. Member recebe 403. Outro tenant recebe 403. ADR-037.
 
 ## Incident rooms (B-126)
 

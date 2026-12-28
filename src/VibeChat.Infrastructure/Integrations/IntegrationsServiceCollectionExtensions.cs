@@ -36,10 +36,8 @@ internal static class IntegrationsServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(5);
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "VibeChat-Plugins/1.0");
         })
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            AllowAutoRedirect = false
-        });
+        .ConfigurePrimaryHttpMessageHandler(() => EgressHttpHandler.Create(context =>
+            EgressHttpHandler.IsOperatorProxy(context) || PluginManifestRules.IsLabHost(context.DnsEndPoint.Host)));
         services.AddScoped<IPluginCallbackDispatcher, PluginCallbackDispatcher>();
         services.Configure<PluginSdkOptions>(configuration.GetSection(PluginSdkOptions.SectionName));
         services.AddScoped<PluginSdkService>();
@@ -51,19 +49,13 @@ internal static class IntegrationsServiceCollectionExtensions
             client.Timeout = SiemLimits.HttpTimeout;
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "VibeChat-SIEM/1.0");
         })
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            AllowAutoRedirect = false
-        });
+        .ConfigurePrimaryHttpMessageHandler(() => EgressHttpHandler.Create(EgressHttpHandler.IsOperatorProxy));
         services.AddHttpClient(HttpConnectorTransport.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(5);
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "VibeChat-Connectors/1.0");
         })
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            AllowAutoRedirect = false
-        });
+        .ConfigurePrimaryHttpMessageHandler(() => EgressHttpHandler.Create(EgressHttpHandler.IsOperatorProxy));
         return services;
     }
 }

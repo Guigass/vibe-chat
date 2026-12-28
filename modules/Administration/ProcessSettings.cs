@@ -1,5 +1,5 @@
 using System.Net;
-using System.Net.Sockets;
+using VibeChat.BuildingBlocks;
 using VibeChat.SharedKernel;
 
 namespace VibeChat.Administration;
@@ -81,7 +81,7 @@ public static class OpenRouterBaseUrlPolicies
             return false;
         }
 
-        if (IPAddress.TryParse(uri.Host, out var address) && IsPrivateOrLoopback(address))
+        if (IPAddress.TryParse(uri.Host, out var address) && !EgressAddress.IsPublic(address))
         {
             return false;
         }
@@ -90,50 +90,4 @@ public static class OpenRouterBaseUrlPolicies
     }
 
     public static string Normalize(string url) => url.Trim().TrimEnd('/');
-
-    private static bool IsPrivateOrLoopback(IPAddress address)
-    {
-        if (IPAddress.IsLoopback(address))
-        {
-            return true;
-        }
-
-        if (address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6UniqueLocal || address.IsIPv6Teredo)
-        {
-            return true;
-        }
-
-        if (address.IsIPv4MappedToIPv6)
-        {
-            return IsPrivateOrLoopback(address.MapToIPv4());
-        }
-
-        if (address.AddressFamily != AddressFamily.InterNetwork)
-        {
-            return false;
-        }
-
-        var bytes = address.GetAddressBytes();
-        if (bytes[0] == 0 || bytes[0] == 10 || bytes[0] == 127)
-        {
-            return true;
-        }
-
-        if (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
-        {
-            return true;
-        }
-
-        if (bytes[0] == 169 && bytes[1] == 254)
-        {
-            return true;
-        }
-
-        if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
-        {
-            return true;
-        }
-
-        return bytes[0] == 192 && bytes[1] == 168;
-    }
 }

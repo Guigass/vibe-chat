@@ -194,8 +194,8 @@ public sealed class OutboxSavesThenTellsTests(VibeChatApiFactory factory) : IAsy
     [Fact]
     public async Task Link_preview_is_told_when_its_image_can_be_opened()
     {
-        // An address kept for documentation: public to the SSRF guard, and nobody's.
-        var link = $"https://203.0.113.7/{Guid.NewGuid():N}";
+        // Any public address passes the egress guard; LinkedSite is what answers.
+        var link = $"https://1.1.1.1/{Guid.NewGuid():N}";
         var fetched = await SendAsync(Channel, $"olha {link}");
         await DrainAsync();
         var fromCache = await SendAsync(Channel, $"de novo {link}");

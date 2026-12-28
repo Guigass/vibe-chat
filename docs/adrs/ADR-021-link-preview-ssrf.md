@@ -51,3 +51,24 @@ A spec e o pacote R3 exigem ADR, threat model, flag e rollback no mesmo PR.
 - **+** Controles SSRF auditáveis e cobertos por unit tests
 - **−** Worker faz egress HTTP; exige timeout/concorrência cuidadosos
 - **−** Sites sem OG não geram cartão (comportamento esperado)
+
+## Emenda (SEC-EGRESS-ADDRESS, 2026-12-28)
+
+A regra de endereço tinha três cópias, uma por módulo, e cada uma deixava passar faixas
+diferentes. Agora:
+
+1. há uma só, `EgressAddress` em `modules/BuildingBlocks`, usada também por conectores
+   (ADR-037), SIEM (ADR-045), plugins (ADR-049), MCP (ADR-069), fontes de bot e pela URL
+   base do OpenRouter;
+2. em IPv6 a regra é uma lista do que é aceito (`2000::/3`), e não do que é recusado: uma
+   faixa que ninguém previu já nasce fechada;
+3. o `ConnectCallback` saiu da prévia para `EgressHttpHandler`, e conectores, SIEM, MCP,
+   fontes de bot e callback de plugin passam por ele. Resolver o nome antes do pedido não
+   basta: o cliente HTTP resolve de novo ao conectar;
+4. o cliente não guarda cookies, porque é o mesmo para todos os tenants, e não baixa o
+   certificado do emissor nem a lista de revogação, porque esses endereços vêm no
+   certificado que o site envia. Site que não envia o intermediário fica sem cartão.
+
+O proxy HTTP do operador (`HTTPS_PROXY`) continua valendo onde já valia, mesmo com
+endereço privado. A prévia segue sem essa exceção, porque o destino dela é de qualquer
+membro: ela só usa proxy em endereço público.

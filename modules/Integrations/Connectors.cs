@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using VibeChat.BuildingBlocks;
 using VibeChat.SharedKernel;
 
 namespace VibeChat.Integrations;
@@ -505,8 +505,8 @@ public static class ConnectorPolicies
             return new EgressDecision(false, "EgressBlocked");
         }
 
-        var firstBlocked = firstLookup.Any(IsBlockedAddress);
-        var secondBlocked = secondLookup.Any(IsBlockedAddress);
+        var firstBlocked = !firstLookup.All(EgressAddress.IsPublic);
+        var secondBlocked = !secondLookup.All(EgressAddress.IsPublic);
         if (secondBlocked && !firstBlocked)
         {
             return new EgressDecision(false, "DnsRebinding");
@@ -536,68 +536,6 @@ public static class ConnectorPolicies
         return name.EndsWith(".local", StringComparison.Ordinal)
             || name.EndsWith(".internal", StringComparison.Ordinal)
             || name.EndsWith(".localhost", StringComparison.Ordinal);
-    }
-
-    public static bool IsBlockedAddress(IPAddress address)
-    {
-        if (address.IsIPv4MappedToIPv6)
-        {
-            address = address.MapToIPv4();
-        }
-
-        if (IPAddress.IsLoopback(address))
-        {
-            return true;
-        }
-
-        if (address.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            if (address.IsIPv6LinkLocal || address.IsIPv6Multicast || address.IsIPv6SiteLocal)
-            {
-                return true;
-            }
-
-            var bytes = address.GetAddressBytes();
-            return (bytes[0] & 0xFE) == 0xFC;
-        }
-
-        var v4 = address.GetAddressBytes();
-        if (v4[0] is 0 or 10 or 127 || v4[0] >= 224)
-        {
-            return true;
-        }
-
-        if (v4[0] == 100 && v4[1] is >= 64 and <= 127)
-        {
-            return true;
-        }
-
-        if (v4[0] == 169 && v4[1] == 254)
-        {
-            return true;
-        }
-
-        if (v4[0] == 172 && v4[1] is >= 16 and <= 31)
-        {
-            return true;
-        }
-
-        if (v4[0] == 192 && v4[1] == 168)
-        {
-            return true;
-        }
-
-        if (v4[0] == 192 && v4[1] == 0 && v4[2] == 2)
-        {
-            return true;
-        }
-
-        if (v4[0] == 198 && v4[1] == 51 && v4[2] == 100)
-        {
-            return true;
-        }
-
-        return v4[0] == 203 && v4[1] == 0 && v4[2] == 113;
     }
 
     public static IReadOnlyList<IPAddress> AddressesFor(Uri url, IConnectorAddressLookup lookup)

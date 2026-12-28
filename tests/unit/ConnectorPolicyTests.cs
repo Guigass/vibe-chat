@@ -28,11 +28,6 @@ public sealed class ConnectorPolicyTests
     [Fact]
     public void Private_metadata_and_rebinding_targets_are_blocked()
     {
-        ConnectorPolicies.IsBlockedAddress(IPAddress.Parse("169.254.169.254")).Should().BeTrue();
-        ConnectorPolicies.IsBlockedAddress(IPAddress.Parse("10.1.2.3")).Should().BeTrue();
-        ConnectorPolicies.IsBlockedAddress(IPAddress.Parse("127.0.0.1")).Should().BeTrue();
-        ConnectorPolicies.IsBlockedAddress(IPAddress.Parse("192.168.1.9")).Should().BeTrue();
-        ConnectorPolicies.IsBlockedAddress(IPAddress.Parse("1.1.1.1")).Should().BeFalse();
         ConnectorPolicies.IsBlockedHost("metadata.google.internal").Should().BeTrue();
 
         var allow = new[] { "api.github.com", "github.com" };
