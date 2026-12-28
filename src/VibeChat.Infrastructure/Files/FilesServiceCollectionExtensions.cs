@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -46,7 +47,12 @@ internal static class FilesServiceCollectionExtensions
         services.AddScoped<LinkPreviewFetcher>();
         services.AddScoped<LinkPreviewGenerator>();
         services.AddHttpClient(LinkPreviewFetcher.HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(LinkPreviewHttpHandlerFactory.Create)
+            .ConfigurePrimaryHttpMessageHandler(() =>
+            {
+                var handler = EgressHttpHandler.Create();
+                handler.AutomaticDecompression = DecompressionMethods.All;
+                return handler;
+            })
             .ConfigureHttpClient(client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(15);
