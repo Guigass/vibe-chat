@@ -27,8 +27,22 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-053 | API / idempotência | Mesma chave com outro conteúdo responde 202, e o conteúdo novo não é gravado | Média      | Aberto                                       |
+| BUG-052 | Threads / DM / pins | Duas pessoas criam a mesma thread, DM ou fixação juntas, e uma recebe erro 500 | Média      | Aberto                                       |
+| BUG-051 | Paleta / foco     | Histórico que chega tarde tira o foco da busca e o põe no campo de mensagem | Média      | Aberto                                       |
+| BUG-050 | Knowledge / editor | Conflito ao salvar: o aviso fica fora da vista, e recarregar apaga o texto de quem escreveu | Alta       | Aberto                                       |
+| BUG-049 | Anexos / antivírus | A tela não acompanha a nova tentativa nem a liberação da quarentena até recarregar | Média      | Aberto                                       |
+| BUG-048 | Sidebar / unread  | Contador de não lidas conta a mesma mensagem duas vezes ou deixa uma de fora | Média      | Aberto                                       |
+| BUG-047 | Shell / pedidos   | Cada mensagem refaz os pedidos do canal em cada aba e cancela a confirmação aberta | Média      | Aberto                                       |
+| BUG-046 | API / perfil      | Cada pedido grava o perfil de quem pede; com várias abas, o Enviar trava por segundos | Média      | Aberto                                       |
 | BUG-045 | Outbox / entrega  | Evento que derruba a API ou o worker volta sempre à frente da fila, e as mensagens seguintes não chegam | Alta       | **Done** — PR #261 |
+| BUG-044 | Anexos / mover    | Mensagem movida ou encaminhada durante a verificação do arquivo chega sem ele | Média      | Aberto                                       |
+| BUG-043 | Paleta / busca    | “Buscar mensagens” termina com o foco no campo de mensagem, e não na busca | Média      | Aberto                                       |
+| BUG-042 | Realtime / hub    | Passada a cota do hub, canais deixam de receber ao vivo, sem aviso, até recarregar | Alta       | Aberto                                       |
+| BUG-041 | Timeline / scroll | Imagem que carrega tira a conversa do fim, e trocar de canal some com “Novas mensagens” | Média      | Aberto                                       |
 | BUG-040 | Outbox / anexos  | Lote do outbox desfeito e repetido quando termina em outro tenant; quem recebe um arquivo fica em "Verificando arquivo" | Alta       | **Done** — PR #260 |
+| BUG-039 | Composer / anexos | O clipe vira o controle de arquivo do navegador durante cada envio    | Média      | Aberto                                       |
+| BUG-038 | Composer / timeline | Digitar um texto longo tira a conversa do fim                         | Média      | Aberto                                       |
 | BUG-037 | Envio / mensagens | Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500 | Alta       | **Done** — PR #258 |
 | BUG-036 | Timeline / envio  | Mensagem em envio aparece acima do histórico, e a lista pode parar antes do fim | Média      | **Done** — PR #256 |
 | BUG-035 | Timeline / anexos | Mensagem movida chega sem os anexos no canal de destino até recarregar a página | Média      | **Done** — PR #257 |
@@ -61,6 +75,259 @@ Regras do registro:
 
 ## Detalhamento
 
+### BUG-053 — Mesma chave de idempotência com outro conteúdo é aceita, e o conteúdo se perde
+
+- Status: **Aberto**.
+- Severidade: **Média**. Quem chama a API recebe 202, mas o conteúdo novo não foi gravado.
+  Não é **Alta**: a web cria uma chave por envio, e a fila offline só a repete com o mesmo
+  conteúdo; a falha atinge integrações, bots e clientes de API que a reaproveitem. Não é
+  **Baixa**: a mensagem se perde, e a resposta diz que entrou.
+- Observado em: 2026-12-28, teste de integração em contêiner (API em memória, Postgres
+  real), `main` em `feb0b355`. Passos: enviar, encaminhar ou criar enquete duas vezes, com
+  a mesma chave e conteúdos diferentes. Esperado: 409 na segunda, como diz a tabela
+  "Idempotência" de
+  [fluxo-envio-mensagem.md](../architecture/fluxo-envio-mensagem.md#idempotência).
+  Observado, nos três: 202 nas duas, com o id da primeira, e nenhuma linha com o segundo
+  conteúdo. No envio e na enquete, a resposta ainda traz o texto novo.
+- Causa: `SendAsync()` e `ForwardAsync()` de `MessageWriter` e a criação de enquete gravam
+  o `RequestHash`, mas nunca o comparam. Outros comandos comparam e respondem 409
+  `IdempotencyConflict`, como `ReplayAsync()` em `ChannelTopicEndpoints.cs`.
+- Arquivos: `src/VibeChat.Infrastructure/Messaging/MessageWriter.cs`,
+  `src/VibeChat.Infrastructure/PollsInfrastructure.cs` e
+  `apps/api/Endpoints/MessagingEndpoints.cs`.
+- Resultado esperado: outro conteúdo com a mesma chave responde 409 `IdempotencyConflict`
+  e não grava nada; o mesmo conteúdo continua devolvendo o primeiro resultado. Quem já
+  repete a chave de propósito continua aceito: a mensagem agendada (`sched:{id}`), o passo
+  de automação (`AutomationPolicies.StepKey`) e a fila offline da web. O hash do envio
+  inclui o `MessageId`: a regra para quando só ele muda vai para o contrato.
+- Risk class: R2.
+- Owner automático: Messaging (C).
+- Critério de resolução: testes de integração do conflito nos três casos, que falham sem a
+  correção, e da repetição legítima de mensagem agendada, automação e fila offline;
+  `docs/architecture/contratos.md` descreve a regra; finding `Done`.
+
+### BUG-052 — Duas pessoas criam a mesma thread, DM ou fixação juntas, e uma recebe erro 500
+
+- Status: **Aberto**.
+- Severidade: **Média**. Quem chega um instante depois recebe um erro do servidor numa ação
+  comum. Não é **Alta**: o banco fica certo, com uma linha só, e tentar de novo funciona.
+  Não é **Baixa**: ninguém fez nada de errado.
+- Observado em: 2026-12-28, teste de integração em contêiner (API em memória, Postgres
+  real), `main` em `feb0b355`, com duas pessoas diferentes ao mesmo tempo, 8 vezes em cada
+  caso. Esperado: as duas recebem a mesma thread, DM ou fixação. Observado: uma delas
+  recebe HTTP 500 ao
+  - abrir a thread da mesma mensagem, em 6 de 8;
+  - abrir a DM entre as duas, em 8 de 8;
+  - fixar a mesma mensagem, em 7 de 8.
+- Causa: os três endpoints procuram, não acham e inserem. A segunda inserção viola o índice
+  único (`IX_threads_TenantId_ParentMessageId`, `IX_channels_WorkspaceId_Name` e o de
+  `messaging.pinned_messages`), e a exceção vira 500.
+- Arquivos: `apps/api/Endpoints/ConversationsEndpoints.cs` (thread e DM) e
+  `apps/api/Endpoints/MessagingEndpoints.cs` (fixação).
+- Resultado esperado: quem chega depois recebe o que a primeira pessoa criou, com o mesmo
+  id, sem repetir inscrição, evento, auditoria nem mensagem de sistema. Mover mensagem já
+  trava a chave com `IIdempotencyStore.ClaimAsync` antes de ler. A conversa é sempre a
+  última trava, como em [contratos.md](../architecture/contratos.md#geração-do-seq).
+- Risk class: R2.
+- Owner automático: Messaging (C).
+- Critério de resolução: nos três casos as duas pessoas recebem sucesso com o mesmo id, em
+  testes de integração que falham sem a correção. Eles usam pessoas diferentes, porque os
+  pedidos da mesma pessoa andam em fila (BUG-046). Finding `Done`.
+
+### BUG-051 — Histórico que chega tarde tira o foco de onde a pessoa já está
+
+- Status: **Aberto**.
+- Severidade: **Média**. O que a pessoa digita na busca passa a cair no campo de mensagem,
+  e Enter envia. Não é **Alta**: só acontece se ela for para a busca antes de o histórico
+  chegar, e nada fica bloqueado. Não é **Baixa**: uma busca pode virar mensagem para outra
+  pessoa.
+- Observado em: 2026-12-24, stack isolada em Docker, na `main` e com o PR #254, com o
+  histórico retido. Passos: Ctrl+K, escolher uma pessoa, clicar em `#vc-search` antes de a
+  conversa carregar. Esperado: o foco fica na busca. Observado: quando o histórico chega, o
+  foco vai para o campo de mensagem.
+- Causa: `execute()` (pessoa) e `openChannel()` em `command-palette.ts`, e
+  `cycleActiveChannel()` em `shell.page.ts` (Alt+↑/↓), só chamam `requestComposerFocus()`
+  depois de `await messages.loadChannel(...)`. A regra do BUG-033 (`composerFocusDue`) só
+  espera a paleta e a folha de atalhos.
+- Arquivos: `apps/web/src/app/features/chat/command-palette/command-palette.ts` e
+  `apps/web/src/app/layout/shell.page.ts`, os dois no teto de linhas de
+  `tests/architecture/SourceLineLimits.cs`, e
+  `apps/web/src/app/core/services/command-palette.service.ts`.
+- Resultado esperado: o campo de mensagem recebe o foco na troca de conversa, e o histórico
+  que chega depois não o tira de onde a pessoa estiver. O que for digitado logo após a
+  troca não é apagado pela restauração do rascunho (`composer-drafts.ts`) nem cai no
+  rascunho da conversa anterior.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: com o histórico retido, quem já está na busca continua nela; há
+  teste unitário e um caso em `tests/e2e/specs/command-palette.spec.ts` que falham sem a
+  correção; finding `Done`.
+
+### BUG-050 — Conflito na base de conhecimento: o aviso fica fora da vista e o texto se perde
+
+- Status: **Aberto**.
+- Severidade: **Alta**. Quem salva depois de outra pessoa não vê por que a gravação foi
+  recusada, e seguir o aviso ("Recarregue antes de salvar") apaga o que escreveu, sem
+  perguntar e sem volta. Não é **Média**: é trabalho perdido.
+- Observado em:
+  - trace do E2E na CI da `main` em `937930df` (run
+    [51699754056](https://github.com/Guigass/vibe-chat/actions/runs/51699754056)), em
+    1280x720: depois do 409 a coluna do painel estava rolada 773 px, e nada mudou na parte
+    visível. O aviso saiu duas vezes, com o mesmo texto, cada uma com `role="alert"`;
+  - 2026-12-28, teste de unidade da web com o `KnowledgeStore` real e API falsa, `main` em
+    `feb0b355`: depois do 409 o texto ainda está no campo. "Recarregar" o troca pelo da
+    outra pessoa e apaga o rascunho local, sem avisar. Reabrir a página com um rascunho
+    feito sobre a versão anterior perde o texto do mesmo jeito.
+- Causa:
+  1. `knowledge-panel.ts` desenha o erro e o conflito no topo do painel, e o botão Salvar
+     fica bem abaixo. Todo erro ao salvar sai no mesmo lugar;
+  2. `save()` e `restore()` ligam `conflictSignal` e `errorSignal` com o mesmo texto, e o
+     painel desenha os dois;
+  3. `reloadPage()` apaga o rascunho antes de buscar a página, e `selectPage()` descarta o
+     que foi feito sobre outra versão.
+- Arquivos: `apps/web/src/app/core/services/knowledge.store.ts` e
+  `apps/web/src/app/features/chat/knowledge-panel/knowledge-panel.ts`. Nenhum dos dois tem
+  teste de unidade hoje.
+- Resultado esperado: o conflito amigável e o rascunho local que a spec
+  [B-120](specs/B-120-base-conhecimento.md) promete. Os erros ao salvar aparecem à vista de
+  quem clicou, uma vez só, no computador e no celular. Nada apaga o texto sem a pessoa
+  escolher, e ninguém grava por cima sem ver: o `PATCH` só passa com a versão atual. Vale
+  também com a coedição ativa (`vc-canvas-editor`).
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: o E2E vê o aviso com `toBeInViewport()`, porque `toBeVisible()`
+  passa com ele fora da tela; testes de unidade mostram que Recarregar, reabrir a página e
+  recarregar o navegador não perdem o texto, e falham sem a correção; finding `Done`. A
+  espera que falta no teste atual é `OPS-E2E-KNOWLEDGE-RACE`, em
+  [operational-findings.md](../roadmap/operational-findings.md#ops-e2e-knowledge-race).
+
+### BUG-049 — Antivírus: a tela não acompanha a nova tentativa nem a liberação da quarentena
+
+- Status: **Aberto**.
+- Severidade: **Média**. Quem pede nova verificação fica em "Verificando arquivo" com o
+  arquivo já limpo, e quem está no canal não vê o que saiu da quarentena. Não é **Alta**:
+  só acontece com o antivírus ligado (`Files:MalwareScan:Enabled`, desligado por padrão), e
+  recarregar mostra o estado certo. Não é **Baixa**: nada na tela diz que o arquivo já abre.
+- Observado em: 2026-12-28, `main` em `feb0b355`:
+  - web, teste de unidade com os stores reais e rede falsa: em "Arquivo indisponível", o
+    autor clica em "Tentar de novo" e passa a ver "Verificando arquivo". O resultado limpo
+    chega ao store, e a tela não muda. Se ele sai do canal e volta durante a nova
+    verificação, o servidor diz `PendingScan`, e a tela mostra a falha antiga;
+  - API, teste de integração em contêiner: liberar da quarentena responde 200, grava
+    `Clean` e só publica `files.attachment.ready`, que a web não escuta. Excluir responde
+    204 e não publica nada.
+- Causa:
+  1. em `message-attachments.ts`, `shown()` prefere sempre a resposta que `retry()` guardou,
+     mesmo depois de o resultado chegar;
+  2. em `known-attachments.ts`, `completeScan()` completa toda cópia em `PendingScan` com o
+     último resultado lembrado, e a nova tentativa não o apaga;
+  3. só `AttachmentScanRunner` publica `AttachmentScanCompleted`. A liberação e a exclusão,
+     em `FilesEndpoints.cs`, não publicam.
+- Arquivos: `apps/web/src/app/shared/ui/message-bubble/message-attachments.ts`,
+  `apps/web/src/app/core/services/known-attachments.ts` e
+  `apps/api/Endpoints/FilesEndpoints.cs`.
+- Resultado esperado: autor e destinatários veem o estado certo depois da nova tentativa, da
+  liberação e da exclusão, sem recarregar. O evento sai pelo outbox, na mesma gravação. O
+  BUG-040 cobriu só a primeira verificação.
+- Risk class: R2.
+- Owner automático: Files (C) + Frontend (D).
+- Critério de resolução: em três percursos (falha, nova tentativa e resultado; bloqueio e
+  liberação; bloqueio e exclusão) as duas sessões mostram o estado certo; há testes na web e
+  de integração que falham sem a correção; `docs/architecture/contratos.md` diz quem publica
+  o evento; finding `Done`.
+
+### BUG-048 — Contador de não lidas conta a mesma mensagem duas vezes ou deixa uma de fora
+
+- Status: **Aberto**.
+- Severidade: **Média**. O número na lateral fica errado até a próxima leitura do contador.
+  Não é **Alta**: as mensagens chegam, e abrir o canal zera o número. Não é **Baixa**: é por
+  ele que a pessoa decide o que ler, e o de menções erra igual.
+- Observado em: 2026-12-24, no navegador, "5" para 4 mensagens, em duas versões da web; e
+  2026-12-28, `main` em `feb0b355`, em teste de unidade da web com os stores reais e rede e
+  hub falsos, controlando a ordem. Esperado: o total do servidor. Observado:
+  - 4 mensagens, a leitura já conta a quarta e o evento dela chega depois: 5;
+  - 4 mensagens, o evento da quarta chega e uma leitura mais antiga responde depois: 3;
+  - uma mensagem com menção: 2 menções e 2 não lidas;
+  - página aberta com 2 não lidas: 3.
+- Causa: `syncOneChannelUnread()` e `refreshChannelUnreads()` gravam o total do servidor, e
+  `bumpChannelUnread()` e `bumpChannelMention()` somam 1 a cada `MessageCreated`. Ninguém
+  compara o `seq`. O evento sai pelo outbox até 750 ms depois de a mensagem ser gravada, e
+  nesse intervalo as duas contas se cruzam.
+- Arquivos: `channel-unread.ts` e `message-ingest.ts`, em `apps/web/src/app/core/services/`.
+- Resultado esperado: nas duas ordens a tela mostra o total do servidor, em não lidas e em
+  menções. Uma opção, não testada: o servidor devolver também o maior `seq` que contou, e a
+  web só somar eventos acima dele. Ela muda o contrato de `unread-count`.
+- Risk class: R2.
+- Owner automático: Frontend (D) + Messaging/Realtime (C).
+- Critério de resolução: testes de unidade das duas ordens, para não lidas e menções, que
+  falham sem a correção; contrato atualizado, se mudar; finding `Done`.
+
+### BUG-047 — Cada mensagem refaz os pedidos do canal e cancela a confirmação aberta
+
+- Status: **Aberto**.
+- Severidade: **Média**. Cada aba relê do servidor o que a mensagem não mudou, e quem vai
+  desligar uma ponte num canal movimentado perde a confirmação a cada mensagem. Não é
+  **Alta**: a conversa continua, e a confirmação pode ser refeita. Não é **Baixa**: o volume
+  cresce com abas e mensagens e piora a fila do BUG-046.
+- Observado em:
+  - 2026-12-24, stack isolada em Docker, `main` em `ca02dc6f`: 20 mensagens no `#geral`, uma
+    por vez, com 5 abas (4 da mesma pessoa), geraram 3.610 pedidos. Membros, fixados, rótulo
+    de DLP, ponte e federação foram lidos, cada um, 2,3 vezes por mensagem na aba de quem
+    tinha uma só e 5,2 vezes em cada aba de quem tinha quatro; `inbox`, 4,7 vezes;
+  - 2026-12-28, `main` em `feb0b355`, teste de unidade da web com o `ChannelStore` real e
+    rede falsa: 10 mensagens no canal aberto refizeram 10 vezes a leitura de ponte, de
+    federação e de DLP; em outro canal, nenhuma. Reler o contador, mesmo sem mudança, também
+    as refez. Com "Confirmar desligamento" na tela, a mensagem de outra pessoa voltou o
+    botão para "Desligar ponte".
+- Causa: quatro efeitos do shell leem `channels.activeChannel()`, que é outro objeto a cada
+  atualização da lista de canais, e rodam de novo. Estão em `dlp-badge.ts`,
+  `bridge-banner.ts`, `federation-banner.ts` e `shell.page.ts`; neste, a leitura vem de
+  `refreshMemberCount()` e arrasta membros e fixados. Os dois banners ainda fazem
+  `confirming.set(false)` no mesmo efeito. O comentário de `activeChannelId`, em
+  `channel.store.ts`, já recomenda usá-lo ali. À parte, `syncAttachmentUrls()` repete um
+  pedido em andamento: 14 para 10 imagens. Por que `inbox` é relida não foi apurado.
+- Arquivos: os quatro acima, em `apps/web/src/app/layout/`, e
+  `apps/web/src/app/shared/ui/message-bubble/message-media.ts`.
+- Resultado esperado: cada rota só é relida quando mudam o canal, o workspace ou um campo
+  que ela usa, ou quando chega um evento do assunto dela. Pedido em andamento não se repete,
+  e mensagem nova não cancela confirmação.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: em testes de unidade que falham sem a correção, atualizar a lista
+  sem trocar de canal não faz pedido, trocar de canal faz, e a confirmação aberta sobrevive
+  a uma mensagem; membros, fixados, DLP e banners continuam se atualizando quando devem;
+  finding `Done`.
+
+### BUG-046 — Cada pedido grava o perfil de quem pede, e os pedidos da pessoa andam em fila
+
+- Status: **Aberto**.
+- Severidade: **Média**. Com várias abas abertas, o botão Enviar fica desligado por
+  segundos. Não é **Alta**: o envio termina, e com a máquina livre é raro. Não é **Baixa**:
+  atinge o envio, e toda leitura autenticada vira também uma gravação no banco.
+- Observado em:
+  - 2026-12-24, stack isolada em Docker, `main` em `ca02dc6f`, máquina ocupada: 5 abas no
+    `#geral` (4 da mesma pessoa) e 20 envios com anexo, um por vez. O botão Enviar ficou
+    desligado por 6,1, 8,1, 9,7 e 16,5 s em 4 dos 20, uma miniatura levou 34,7 s, e alguns
+    comandos passaram dos 30 s do `CommandTimeout`. As 6.225 esperas acima de 0,3 s vistas
+    no Postgres eram todas na linha do perfil, com até 28 pedidos na fila. Com a máquina
+    livre, 1 de 20 envios travou, por 5,9 s;
+  - 2026-12-28, teste de integração em contêiner, `main` em `feb0b355`: `UpdatedAt` mudou em
+    3 de 3 `GET`, sem nome nem e-mail novo. Com a linha do perfil presa por outra transação,
+    o `GET` só terminou depois que ela foi solta.
+- Causa: `RequestAuth.EnsureProfileAsync` atualiza `UpdatedAt` e grava em todo pedido
+  autenticado. Roda no filtro de permissão e de novo no endpoint, dentro da transação do
+  RLS, que só fecha no fim do pedido. `SsoProfileLinker` faz o mesmo com o SSO ligado. No
+  código só se achou quem grava `UserProfile.UpdatedAt`, e não quem o lê.
+- Arquivos: `apps/api/RequestAuth.cs` e `src/VibeChat.Infrastructure/SsoProfileLinker.cs`.
+- Resultado esperado: o perfil só é gravado quando nome, e-mail ou `Subject` mudam.
+  Continuam iguais o primeiro login, a ligação do convite pendente (`pending:{email}`,
+  B-068) e as regras de conflito do SSO.
+- Risk class: R2.
+- Owner automático: Directory (B).
+- Critério de resolução: um pedido sem mudança termina com outra transação segurando a linha
+  do perfil e não altera `UpdatedAt`; nome ou e-mail novo continua sendo gravado, com e sem
+  SSO; os testes falham sem a correção; finding `Done`.
+
 ### BUG-045 — Evento que derruba o processo não conta tentativa e prende a fila
 
 - Status: **Done** — PR #261. A tentativa é gravada antes do trabalho. A linha que derruba
@@ -78,6 +345,128 @@ Regras do registro:
 - Risk class: R2.
 - Owner automático: Backend (C).
 - Critério de resolução: `OutboxUnfinishedAttemptTests` passa, e falha sem a correção;
+  finding `Done`.
+
+### BUG-044 — Mensagem movida ou encaminhada durante a verificação do arquivo chega sem ele
+
+- Status: **Aberto**.
+- Severidade: **Média**. Quem recebe não sabe que faltou um arquivo, e a resposta não avisa
+  quem moveu ou encaminhou. Não é **Alta**: só acontece com o antivírus ligado
+  (`Files:MalwareScan:Enabled`, desligado por padrão) e enquanto o arquivo não foi liberado.
+  Não é **Baixa**: o arquivo faz parte da mensagem.
+- Observado em: 2026-12-28, teste de integração em contêiner (API em memória, Postgres e
+  MinIO reais), `main` em `feb0b355`, com o antivírus ligado e o arquivo em `PendingScan`.
+  Esperado: o arquivo acompanha a mensagem, ou a operação é recusada com um motivo.
+  Observado: mover responde 200 e encaminhar, 202; nos dois a mensagem chega ao destino com
+  zero anexos.
+- Causa: `CopyAttachmentsAsync()`, ao mover, e `ForwardAsync()` só copiam anexos com
+  `Status == Ready`. Pelo código, um arquivo em `ScanFailed` cai no mesmo filtro; isso não
+  foi medido.
+- Arquivos: `MessageHistoryCommands.cs` e `MessageWriter.cs`, em
+  `src/VibeChat.Infrastructure/Messaging/`.
+- Resultado esperado: a cópia acompanha o estado da verificação e recebe o resultado, ou a
+  operação é recusada com um código de erro claro e texto na tela. A cópia nunca libera um
+  arquivo não verificado nem um em quarentena. Distinto do BUG-035, em que os anexos
+  apareciam ao recarregar.
+- Risk class: R2.
+- Owner automático: Messaging + Files (C).
+- Critério de resolução: mover e encaminhar com arquivo em `PendingScan`, `ScanFailed` e
+  `Quarantined` têm comportamento definido, na API e na tela, com testes que falham sem a
+  correção; finding `Done`.
+
+### BUG-043 — "Buscar mensagens" pela paleta não leva à busca
+
+- Status: **Aberto**.
+- Severidade: **Média**. O foco volta para o campo de mensagem, e a busca digitada em
+  seguida cai na conversa. Não é **Alta**: clicar no campo de busca funciona. Não é
+  **Baixa**: Enter envia a busca como mensagem.
+- Observado em: 2026-12-24, stack isolada em Docker, na `main`. Passos: com o cursor no
+  campo de mensagem, Ctrl+K, "Buscar mensagens", Enter. Esperado: foco em `#vc-search`.
+  Observado: o foco termina no campo de mensagem.
+- Hipótese: `execute()` chama `focusSearch()` com o diálogo ainda aberto. Quando ele é
+  destruído, o `cdkTrapFocusAutoCapture` devolve o foco a quem o tinha antes.
+- Arquivos: `apps/web/src/app/features/chat/command-palette/command-palette.ts`
+  (`execute`, `focusSearch`), no teto de linhas de `tests/architecture/SourceLineLimits.cs`.
+- Resultado esperado: "Buscar mensagens" termina com o foco no campo de busca, esteja onde
+  estiver o cursor antes de abrir a paleta. Distinto do BUG-051, em que o foco sai da busca
+  quando o histórico chega.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: teste unitário e um caso em
+  `tests/e2e/specs/command-palette.spec.ts`, com o cursor antes no campo de mensagem, que
+  falham sem a correção; finding `Done`.
+
+### BUG-042 — Cota do hub esgotada interrompe o tempo real até recarregar a página
+
+- Status: **Aberto**.
+- Severidade: **Alta**. A pessoa deixa de receber mensagens ao vivo em parte dos canais, sem
+  nenhum aviso, até recarregar. Com 60 canais e conversas, um F5 basta; com 120, basta abrir
+  a página. Não é **Média**: receber mensagens é a tarefa principal, e a tela não mostra que
+  parou.
+- Observado em: 2026-12-24, stack isolada em Docker, com a web do PR #256, hoje na `main`.
+  Cada pessoa tem 120 chamadas ao hub por minuto por tenant, somando abas e aparelhos, e
+  abrir a página gasta uma por canal. Esperado: quando a cota volta, a página se recupera.
+  Observado:
+  - 65 canais, página aberta duas vezes em 13 s: 134 chamadas, 14 recusadas e 13 canais sem
+    entrada. Com a cota já renovada, a mensagem chegou ao vivo em 20 de 20 canais com
+    entrada e em 0 de 4 sem ela;
+  - cota já esgotada ao abrir: a faixa "Reconectando ao tempo real…" continuava aos 105 s,
+    com a cota renovada antes dos 45 s, e a mensagem de outra pessoa no canal aberto não
+    apareceu. Só recarregar resolveu.
+- Causa, lida no código: a API recusa com `HubException("Rate limit exceeded.")`, e a web
+  não tenta de novo.
+  1. `joinChannel()` põe o canal em `joinedChannelIds` antes da resposta. Recusado, ele
+     continua contando como dentro, e `joinChannels()` não o pede outra vez;
+  2. `rejoinAllChannels()` engole cada recusa e só roda ao conectar e ao reconectar;
+  3. `startConnection()` trata a recusa do primeiro `Heartbeat` como queda. A nova tentativa
+     (`HubRetrySession`) chama `connect()`, que desiste porque a conexão está aberta;
+  4. no servidor, `EnsureHubRateLimitAsync` conta `JoinChannel`, `Heartbeat`, `SetAway` e
+     `SendTyping` na mesma cota.
+- Arquivos: `chat-hub.service.ts` e `chat-hub-session.ts`, em
+  `apps/web/src/app/core/services/`; `src/VibeChat.Infrastructure/Redis/ChatHub.cs`.
+- Resultado esperado: a web se recupera sozinha. Só conta como dentro o canal aceito, repete
+  os recusados quando a cota volta e não confunde recusa com queda. Aumentar a cota não
+  resolve. Entrar em todos os canais com uma chamada só é uma opção, com autorização canal a
+  canal; ela muda o contrato do hub.
+- Risk class: R2. Preservar a autorização por canal e o isolamento entre tenants.
+- Owner automático: Frontend (D) + Realtime (C).
+- Critério de resolução: com a cota esgotada, a página volta a receber ao vivo em todos os
+  canais depois que ela renova, sem recarregar, e a faixa sai sozinha; há teste unitário e
+  E2E que falham sem a correção; finding `Done`. Distinto do BUG-006, em que a conexão caía.
+
+### BUG-041 — Imagem que carrega e troca de canal tiram a conversa do lugar
+
+- Status: **Aberto**. É o B4 de [refatoracao-ui.md](refatoracao-ui.md), que não tinha sido
+  reproduzido.
+- Severidade: **Média**. A conversa abre ou fica antes do fim, com o botão "Ir para a mais
+  recente" na tela, sem ninguém ter rolado; em outro caso, some a marca de onde começam as
+  novas. Não é **Alta**: nada se perde, e o botão leva ao fim. Não é **Baixa**: acontece na
+  maioria das vezes em conversa com imagens.
+- Observado em: 2026-12-24, stack isolada em Docker, `main` em `f71c960e`, e de novo com o
+  PR #256. Esperado: a conversa fica no fim, ou no divisor de não lidas. Observado:
+  1. imagem que carrega. De 6 imagens enviadas em seguida, 5 deixaram a lista de quem envia
+     de 180 a 414 px antes do fim. Ao abrir uma conversa que termina em 6 imagens, a lista
+     parou de 181 a 1.635 px antes do fim em 5 de 6 vezes (6 de 6 com o PR #256);
+  2. divisor "Novas mensagens". Quem está no fim de um canal longo e abre outro, menor, com
+     não lidas, não o vê: 6 de 6 vezes. A lista para no lugar certo e o botão conta as
+     novas, mas nada mostra onde elas começam.
+- Causa: `onScroll()` mede a distância até o fim em qualquer evento de rolagem, também nos
+  que o navegador ou o próprio app causaram, e trata o resultado como gesto da pessoa.
+  1. a `<img>` de `attachment-preview.ts` nasce sem altura e cresce ao carregar. O evento
+     chega um quadro depois e já lê mais que `NEAR_BOTTOM_PX` (80): `setNearBottom(false)`
+     solta a lista do fim;
+  2. a lista herda o `scrollTop` do canal anterior. `dismissUnreadIfPast()` acha o divisor
+     acima da janela e o descarta antes da âncora de `afterChannelOpen()`.
+- Arquivos: `timeline.ts` (no teto de linhas de `tests/architecture/SourceLineLimits.cs`) e
+  `timeline-scroll.ts`, em `apps/web/src/app/features/chat/timeline/`, e
+  `apps/web/src/app/shared/ui/attachment-preview/attachment-preview.ts`.
+- Resultado esperado: a conversa só sai do fim por gesto da pessoa. A imagem ocupa o lugar
+  dela antes de carregar, com a proporção que o placeholder já usa (`aspectRatio()`). O
+  divisor só sai depois de ter aparecido. Quem lê o histórico não é puxado para o fim.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: os dois casos caem a zero nas mesmas condições; há teste unitário e
+  E2E para cada um, que falham sem a correção; os E2E `timeline-*` passam com `--retries=0`;
   finding `Done`.
 
 ### BUG-040 — Lote do outbox desfeito ao terminar em outro tenant, e avisos antes de gravar
@@ -129,6 +518,60 @@ Regras do registro:
 - Critério de resolução: os testes de `OutboxSavesThenTellsTests` e de
   `known-attachments.spec.ts` passam, e sem a correção acusam as três causas; finding
   `Done`.
+
+### BUG-039 — Clipe de anexo vira o controle do navegador durante o envio
+
+- Status: **Aberto**.
+- Severidade: **Média**. A cada envio o ícone some, e no lugar aparece, cortado, o texto do
+  campo de arquivo do navegador, no idioma dele. Não é **Alta**: nada fica bloqueado, e o
+  clipe volta na confirmação. Não é **Baixa**: acontece em todo envio, para todos, na tela
+  mais usada.
+- Observado em: 2026-12-24, stack isolada em Docker, `main` em `ca02dc6f`. Passos: enviar
+  uma mensagem e olhar o clipe até o servidor confirmar. Esperado: o clipe, esmaecido.
+  Observado: no lugar dele fica "Choo", começo de "Choose Files". Pelo código, o mesmo deve
+  acontecer com o limite de anexos atingido, porque o `[disabled]` é o mesmo; isso não foi
+  medido.
+- Causa: a regra global de campo desligado em `styles.scss`, com `opacity: 1 !important` e
+  fundo próprio, vence o `.composer__attach input { opacity: 0 }` de `composer.scss`. No
+  envio a `opacity` calculada vai de 0 a 1. Forçando 0, o clipe continua à vista.
+- Arquivos: `apps/web/src/styles.scss` e
+  `apps/web/src/app/features/chat/composer/composer.scss`.
+- Resultado esperado: o campo fica escondido de um jeito que a regra global não desfaz, como
+  o `clip-path` do `vc-file-input`, sem perder o clique, o foco por teclado nem o nome
+  acessível. Outro campo escondido só com `opacity: 0` que fique desligado tem o mesmo
+  defeito.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: com o envio retido e com o limite de anexos atingido, o clipe
+  continua na tela, esmaecido, nos temas claro e escuro; há um teste que falha sem a
+  correção; finding `Done`.
+
+### BUG-038 — Digitar um texto longo tira a conversa do fim
+
+- Status: **Aberto**.
+- Severidade: **Média**. Com a conversa no fim, escrever várias linhas deixa a lista parada
+  antes dele, sem a pessoa ter rolado. Não é **Alta**: nada se perde, e descer a lista
+  resolve. Não é **Baixa**: acontece a cada texto longo num canal com rolagem.
+- Observado em: 2026-12-24, stack isolada em Docker, `main` em `ca02dc6f` e com o PR #256; o
+  `autosize()` não mudou até `feb0b355`. Passos: num canal com rolagem, no fim, digitar
+  tecla por tecla um texto de várias linhas. Esperado: a lista acompanha o fim. Observado:
+  - fora do fim em 674 de 820 quadros na `main` e em 780 de 941 com o PR #256;
+  - a lista para 60 px antes do fim com o campo em algumas linhas e 98 px com ele mais alto.
+    Com 98 px aparece o botão "Ir para a mais recente".
+- Causa: `autosize()` põe `height: auto`, lê `scrollHeight`, o que força um layout, e só
+  então define a altura, duas vezes por tecla: em `onInput()` e no efeito do valor. Durante
+  a leitura o campo volta a uma linha, a janela da lista cresce, e o navegador reduz o
+  `scrollTop`. Como a janela termina do mesmo tamanho, o `ResizeObserver` de
+  `TimelineStickyBottomPin` não dispara, e a rolagem parece a pessoa saindo do fim.
+- Arquivos: `apps/web/src/app/shared/ui/textarea/textarea.ts` (`autosize`).
+- Resultado esperado: a altura do texto é medida sem encolher o campo na página e sem
+  `setTimeout`. O `vc-textarea` continua crescendo e encolhendo nas outras telas, e quem lê
+  o histórico não é puxado para o fim. Distinto do BUG-036, que tratou só o envio.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+- Critério de resolução: digitando e apagando de uma linha até a altura máxima, a lista fica
+  no fim em todos os quadros, e o botão não aparece; há um teste que falha sem a correção;
+  finding `Done`.
 
 ### BUG-037 — Mensagens enviadas ao mesmo tempo na mesma conversa falham com erro 500
 

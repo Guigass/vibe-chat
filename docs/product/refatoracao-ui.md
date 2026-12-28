@@ -14,13 +14,14 @@ espaçamento sem ser notado, porque ninguém tinha aberto o perfil.
 | --- | --- | --- |
 | B1 | O perfil abria **atrás** das mensagens, com o fundo escuro sem escurecer nada: `display: contents` no host anulava o `z-index` de modal que ele mesmo declarava. | corrigido |
 | B2 | O composer abria o seletor de emoji e o menu de mais ações **empilhados no mesmo canto**, um por cima do outro, e nenhum cancelava o outro. | corrigido |
-| B4 | Ao abrir uma conversa a rolagem não fica na mensagem mais recente. | **não reproduzido** — ver abaixo |
+| B4 | Ao abrir uma conversa a rolagem não fica na mensagem mais recente. | **reproduzido** com imagens — é o BUG-041 de [bug-findings.md](bug-findings.md) |
 | B3 | Cada elemento focado mostrava **dois anéis ao mesmo tempo**: o `outline` global, com `!important` e por isso impossível de desligar, e um halo `--vc-focus-ring` por cima, de outra cor. | corrigido |
 | B5 | Texto formatado sai com espaços a mais: em `São **30 dias** por ano` são **dois de cada lado** do negrito, e um código no fim da frase se separa do ponto. Os espaços são do template de `markdown-inlines.ts`, e o `pre-wrap` do parágrafo os mostra. | aberto |
 | B6 | O aviso dentro do app mostra a marcação crua: `> @Alice …`, `**30 dias**`. | aberto |
 | B7 | Na thread, responder citando mostra o id de quem foi mencionado, `<@…>`, no lugar do nome: falta ao `citePreview` de `thread-panel.ts` o que `composer-context-bar.ts` já faz. | aberto |
 | B8 | Um bot aparece como **offline** nos detalhes do canal, embora responda. | aberto |
 | B9 | Faltam no admin as telas de B-162: scorecard da avaliação (casos, gates, regressões, custo e latência), diff de versão com os grants, lista de templates com o que falta configurar e controle do canary (iniciar, parar, promover, voltar). A API já entrega os dados (`…/eval/*`, `…/rollouts*`, `/admin/ai/bots/templates`). Até lá, com a flag ligada, **Publicar** e **Reativar esta versão** só mostram o erro genérico quando falta a avaliação (`BotEvalGate*`). | aberto |
+| B10 | Na paleta (Ctrl+K) sem nada digitado, o item escolhido aparece destacado **em dois lugares** quando está em "Recentes" e no próprio grupo: `command-palette.ts` compara só o `id`, na cor e no `aria-selected`. As setas funcionam. | aberto |
 
 ## Layout
 
@@ -59,6 +60,11 @@ Não refazer sem motivo — há teste guardando cada um:
 - As gavetas flutuantes do composer abrem uma de cada vez.
 
 ## B4: a rolagem que não abre no mais recente
+
+**Atualização de 2026-12-28:** a primeira das duas pistas do fim desta seção estava
+certa. Numa conversa que termina em imagens, a lista parou antes da mensagem mais
+recente em 5 de 6 aberturas. Medidas, causa e correção esperada estão no BUG-041, em
+[bug-findings.md](bug-findings.md). Abaixo, o que tinha sido medido antes.
 
 Não consegui reproduzir, e isso é informação, não desistência. O que medi:
 
