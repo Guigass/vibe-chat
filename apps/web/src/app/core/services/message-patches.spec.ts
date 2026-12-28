@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MOVED_BODY } from '../../shared/messaging/message-history';
 import { ChatMessage } from '../../shared/models/chat.models';
 import {
   applyMessageDelete,
@@ -65,6 +66,52 @@ describe('message-patches', () => {
     expect(deleted[0].body).toBe('');
     expect(deleted[1].replyTo?.deleted).toBe(true);
     expect(deleted[1].replyTo?.preview).toBe('');
+  });
+
+  it('takes the file, the preview and the card away when the message is moved or deleted (BUG-054)', () => {
+    const full = msg({
+      id: 'm1',
+      channelId: 'c1',
+      attachments: [{ id: 'a1', fileName: 'contrato.pdf', contentType: 'application/pdf', sizeBytes: 9 }],
+      linkPreview: { id: 'lp1', url: 'https://example.com', title: 'Example', hasImage: true, status: 'Ready' },
+      pluginCard: { pluginId: 'p1', pluginName: 'Plugin', expiresAt: '2026-01-02T00:00:00.000Z', actions: ['ok'] },
+    });
+    const editedAt = '2026-01-02T00:00:00.000Z';
+    const gone = { attachments: [], linkPreview: null, pluginCard: null };
+
+    const [moved] = applyMessageEdit([full], { id: 'm1', body: MOVED_BODY, editedAt });
+    expect(moved).toMatchObject({ body: MOVED_BODY, ...gone });
+
+    const [deleted] = applyMessageDelete([full], { id: 'm1', deletedAt: editedAt });
+    expect(deleted).toMatchObject({ body: '', ...gone });
+
+    const [edited] = applyMessageEdit([full], { id: 'm1', body: 'corrigido', editedAt });
+    expect(edited.attachments).toHaveLength(1);
+    expect(edited.linkPreview?.id).toBe('lp1');
+    expect(edited.pluginCard?.pluginId).toBe('p1');
+  });
+
+  it('shows the notice in the replies that quote a moved message (BUG-054)', () => {
+    const editedAt = '2026-01-02T00:00:00.000Z';
+    const quote = (messageId: string, deleted = false) => ({
+      messageId,
+      authorName: 'Alice',
+      preview: deleted ? '' : 'contrato',
+      deleted,
+    });
+    const list = [
+      msg({ id: 'm1', channelId: 'c1', body: 'contrato' }),
+      msg({ id: 'm2', channelId: 'c1', replyTo: quote('M1') }),
+      msg({ id: 'm3', channelId: 'c1', replyTo: quote('other') }),
+      msg({ id: 'm4', channelId: 'c1', replyTo: quote('m1', true) }),
+    ];
+
+    const moved = applyMessageEdit(list, { id: 'M1', body: MOVED_BODY, editedAt });
+    expect(moved.map((m) => m.replyTo?.preview)).toEqual([undefined, MOVED_BODY, 'contrato', '']);
+    expect(moved[0].body).toBe(MOVED_BODY);
+
+    const edited = applyMessageEdit(list, { id: 'm1', body: 'contrato novo', editedAt });
+    expect(edited[1].replyTo?.preview).toBe('contrato');
   });
 
   it('toggles a local reaction without duplicating the emoji', () => {

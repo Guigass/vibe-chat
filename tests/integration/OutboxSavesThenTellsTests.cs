@@ -32,6 +32,7 @@ public sealed class OutboxSavesThenTellsTests(VibeChatApiFactory factory) : IAsy
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     private readonly ConcurrentQueue<(Uri Url, string Body)> _posts = new();
+    private readonly ConcurrentQueue<Uri> _visits = new();
     private Func<string, JsonNode, Task> _beforeTelling = (_, _) => Task.CompletedTask;
     private Func<Task> _beforeScanning = () => Task.CompletedTask;
     private RecordingPublisher _heard = null!;
@@ -50,7 +51,7 @@ public sealed class OutboxSavesThenTellsTests(VibeChatApiFactory factory) : IAsy
             var asked = name switch
             {
                 "AttachmentScanCompleted" => $"{Channel}/attachments/{payload["attachmentId"]}/download",
-                "LinkPreviewReady" => $"{Channel}/messages/{payload["messageId"]}/link-preview/image",
+                "LinkPreviewReady" => $"/api/v1/channels/{payload["channelId"]}/messages/{payload["messageId"]}/link-preview/image",
                 _ => null
             };
             return asked is null ? null : (await _alice.GetAsync(asked)).StatusCode;
@@ -209,6 +210,63 @@ public sealed class OutboxSavesThenTellsTests(VibeChatApiFactory factory) : IAsy
         }
     }
 
+    /// <summary>BUG-054 — the generator runs only for a message that was sent, so the move takes the card along.</summary>
+    [Fact]
+    public async Task Moved_message_takes_its_link_preview_along()
+    {
+        var message = await SendAsync(Channel, $"olha https://1.1.1.1/{Guid.NewGuid():N}");
+        await DrainAsync();
+        var (channel, copy) = await MoveAsync(message);
+
+        await DrainAsync();
+
+        var names = _heard.All.Where(x => x.Payload["messageId"]?.GetValue<Guid>() == copy).ToArray();
+        names.Select(x => x.Name).Should().Equal("MessageMoved", "LinkPreviewReady");
+        names[1].Payload["title"]!.GetValue<string>().Should().Be("Contrato");
+        names[1].Answer.Should().Be(HttpStatusCode.OK, "the client asks for it as soon as it hears");
+        (await _alice.GetStringAsync($"/api/v1/channels/{channel}/messages")).Should().Contain("\"title\":\"Contrato\"");
+        (await _alice.GetStringAsync($"{Channel}/messages?limit=100")).Should().Contain(message.ToString());
+    }
+
+    /// <summary>
+    /// BUG-054 — title, text and image of the link say what the message was about. Once its turn comes nobody deletes or
+    /// moves the message before the card is saved: the queue holds the row.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Message_that_left_before_its_turn_gets_no_link_preview(bool moved)
+    {
+        await DrainAsync();
+        var link = new Uri($"https://1.1.1.1/{Guid.NewGuid():N}");
+        var message = await SendAsync(Channel, $"olha {link}");
+        await (moved ? MoveAsync(message) : DeleteAsync(message));
+
+        await DrainAsync();
+
+        _visits.Should().NotContain(link);
+        _heard.All.Should().NotContain(x => x.Name == "LinkPreviewReady" && x.Speaks("messageId", message));
+    }
+
+    /// <summary>BUG-054 — the event of a file that is ready says its name.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task File_that_becomes_ready_late_is_not_told_where_the_message_was(bool moved)
+    {
+        await DrainAsync();
+        var (gone, kept) = (await UploadAsync(), await UploadAsync());
+        var message = await SendAsync(Channel, "segue", gone);
+        await SendAsync(Channel, "segue", kept);
+        // The scan is what makes the file ready, and it ends after the message left.
+        await (moved ? MoveAsync(message) : DeleteAsync(message));
+
+        await DrainAsync();
+
+        var told = _heard.All.Where(x => x.Name == "files.attachment.ready").Select(x => x.Payload["attachmentId"]!.GetValue<Guid>());
+        told.Should().Contain(kept).And.NotContain(gone);
+    }
+
     /// <summary>When the scan ends, seen from the message that carries the file.</summary>
     public enum Scanned
     {
@@ -281,6 +339,23 @@ public sealed class OutboxSavesThenTellsTests(VibeChatApiFactory factory) : IAsy
         var id = Guid.NewGuid();
         await PostAsync<IdDto>(_alice, $"{path}/messages", new SendMessageRequest(id, $"idem-{id:N}", body, null, null, files));
         return id;
+    }
+
+    private async Task DeleteAsync(Guid message) =>
+        (await _alice.DeleteAsync($"{Channel}/messages/{message}")).EnsureSuccessStatusCode();
+
+    /// <summary>To a new public channel, with the notice left behind.</summary>
+    private async Task<(Guid Channel, Guid Copy)> MoveAsync(Guid message)
+    {
+        var channel = await PostAsync<IdDto>(
+            _demo,
+            $"/api/v1/workspaces/{SeedData.DemoWorkspaceId.Value}/channels",
+            new { name = $"moved-{Guid.NewGuid():N}"[..28], type = "Public" });
+        var moved = await PostAsync<MovedDto>(
+            _demo,
+            $"{Channel}/messages/{message}/move",
+            new { idempotencyKey = $"move-{Guid.NewGuid():N}", targetChannelId = channel.Id, leaveTombstone = true, scope = "message" });
+        return (channel.Id, moved.DestinationMessageId);
     }
 
     private async Task<string> OpenThreadAsync()
@@ -380,8 +455,9 @@ public sealed class OutboxSavesThenTellsTests(VibeChatApiFactory factory) : IAsy
         return new HttpResponseMessage(HttpStatusCode.OK);
     }
 
-    private static Task<HttpResponseMessage> LinkedSite(HttpRequestMessage request)
+    private Task<HttpResponseMessage> LinkedSite(HttpRequestMessage request)
     {
+        _visits.Enqueue(request.RequestUri!);
         HttpContent content = new StringContent(
             """<html><head><meta property="og:title" content="Contrato"><meta property="og:image" content="/capa.png"></head></html>""",
             Encoding.UTF8,
@@ -442,4 +518,5 @@ public sealed class OutboxSavesThenTellsTests(VibeChatApiFactory factory) : IAsy
     private sealed record ScanDto(string Status, string? ScanStatus);
     private sealed record UploadDto(Guid AttachmentId, string UploadUrl);
     private sealed record IdDto(Guid Id);
+    private sealed record MovedDto(Guid DestinationMessageId);
 }

@@ -304,6 +304,31 @@ public sealed class ConversationSequenceIntegrationTests(VibeChatApiFactory fact
         await ShouldBeContiguousAsync(channel, 2);
     }
 
+    /// <summary>The move reads the pins before it waits for the destination (BUG-054).</summary>
+    [Fact]
+    public async Task Message_unpinned_while_its_move_waits_is_still_moved()
+    {
+        var people = await PeopleAsync(2, Role.Admin);
+        var origin = await CreateChannelAsync(people[0]);
+        var destination = await CreateChannelAsync(people[0]);
+        var message = await IdAsync(await SendAsync(people[0], origin));
+        await JsonAsync(await SendAsync(people[0], destination));
+        (await PinAsync(people[0], origin, message)).EnsureSuccessStatusCode();
+        await using var other = factory.CreateMigratorDbContext();
+        await using var inFlight = await other.Database.BeginTransactionAsync();
+        await other.ConversationSequences.IgnoreQueryFilters()
+            .Where(x => x.ConversationId == new ChannelId(destination))
+            .ExecuteUpdateAsync(x => x.SetProperty(y => y.LastSequence, y => y.LastSequence));
+
+        var move = MoveAsync(people[0], origin, message, destination);
+        (await StopsSomeoneAsync(other, move)).Should().BeTrue("someone else is writing in the destination");
+        (await people[1].Client.DeleteAsync($"/api/v1/channels/{origin}/messages/{message}/pin")).EnsureSuccessStatusCode();
+        await inFlight.CommitAsync();
+
+        await JsonAsync(await move);
+        await ShouldBeContiguousAsync(destination, 2);
+    }
+
     [Fact]
     public async Task Attachment_sent_twice_at_the_same_time_stays_in_one_message()
     {

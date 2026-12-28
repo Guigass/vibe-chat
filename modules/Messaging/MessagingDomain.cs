@@ -29,6 +29,13 @@ public sealed class Message : AggregateRoot
     public UserId? DeletedBy { get; set; }
 
     public bool IsDeleted => DeletedAt is not null;
+
+    /// <summary>
+    /// Deleted, or moved to another channel. The row left behind is only a notice: files, link preview and
+    /// earlier versions are not this channel's to show any more (ADR-018, ADR-029). Read it from here and
+    /// not from <see cref="Body"/>, which the author can still edit.
+    /// </summary>
+    public bool ContentGone => DeletedAt is not null || MovedToMessageId is not null;
 }
 
 /// <summary>
@@ -690,6 +697,13 @@ public static class MessageForwardPolicies
 
 public static class MessageIdempotency
 {
+    /// <summary>
+    /// The key of a forward counts for whoever sent it: the answer carries the forwarded text, and someone else could arrive
+    /// with the same key (BUG-054). As a hash it also fits the column whatever the client sends.
+    /// </summary>
+    public static string ForwardKey(UserId userId, string idempotencyKey) =>
+        "fwd:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{userId.Value:N}:{idempotencyKey}")));
+
     public static string ComputeRequestHash(SendMessageCommand command)
     {
         var attachmentPart = command.AttachmentIds is { Count: > 0 }

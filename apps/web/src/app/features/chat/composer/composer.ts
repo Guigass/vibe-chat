@@ -208,7 +208,8 @@ export class Composer {
 
     effect(() => {
       const editing = this.messages.editingMessage();
-      if (!editing) return;
+      // Also when it ends without being asked to: the message was deleted or moved while it was edited.
+      if (!editing) return untracked(() => this.drafts.restoreAfterEdit(this.draft));
       untracked(() => {
         if (!this.state.draftBeforeEdit) this.state.draftBeforeEdit = { body: this.draft() };
         this.draft.set(this.mentions.toComposerDisplay(editing.body));

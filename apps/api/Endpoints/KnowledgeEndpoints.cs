@@ -1076,7 +1076,7 @@ internal static class KnowledgeEndpoints
 
                 var attachmentChannel = await db.Channels.AsNoTracking().FirstOrDefaultAsync(row => row.Id == attachment.ChannelId, ct);
                 var source = await db.Messages.AsNoTracking().FirstOrDefaultAsync(row => row.Id == attachment.MessageId, ct);
-                if (attachmentChannel is null || source is null || source.DeletedAt is not null
+                if (attachmentChannel is null || source is null || source.ContentGone
                     || !await CanReadChannelAsync(db, attachmentChannel, viewer, ct))
                 {
                     return Redacted(token);

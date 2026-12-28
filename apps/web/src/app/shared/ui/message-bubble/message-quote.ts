@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { ui } from '../../../core/i18n/strings';
 import { formatMentionPreview } from '../../markdown/mention-tokens';
+import { MOVED_BODY } from '../../messaging/message-history';
 import { ChatMessage } from '../../models/chat.models';
 
 @Component({
@@ -16,6 +17,6 @@ export class MessageQuote {
   readonly ui = ui;
 
   previewText(preview: string): string {
-    return formatMentionPreview(preview, this.mentionLabels());
+    return preview === MOVED_BODY ? ui.historyMoved : formatMentionPreview(preview, this.mentionLabels());
   }
 }

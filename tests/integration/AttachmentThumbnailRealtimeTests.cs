@@ -192,6 +192,11 @@ public sealed class AttachmentThumbnailRealtimeTests(VibeChatApiFactory factory)
         var rows = await AttachmentsAsync(x => originals.Contains(x.Id) || copies.Contains(x.Id));
         rows.Should().OnlyContain(x => x.ThumbnailStatus == ThumbnailStatus.Ready);
         rows.Select(x => x.ThumbnailKey).Distinct().Should().HaveSameCount(originals);
+        if (ready != Ready.BeforeSend)
+        {
+            originals.SelectMany(_heard.About).Should().NotContain(
+                x => x.Event == "AttachmentThumbnailReady", "the message had left that channel (BUG-054)");
+        }
     }
 
     [Fact]

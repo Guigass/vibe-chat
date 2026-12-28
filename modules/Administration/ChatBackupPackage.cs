@@ -16,7 +16,9 @@ public sealed record ChatBackupMessageEntry(
     DateTimeOffset CreatedAt,
     DateTimeOffset? EditedAt,
     DateTimeOffset? DeletedAt,
-    Guid? DeletedBy);
+    Guid? DeletedBy,
+    Guid? MovedToMessageId = null,
+    Guid? MovedToChannelId = null);
 
 public sealed record ChatBackupAttachmentEntry(
     Guid Id,

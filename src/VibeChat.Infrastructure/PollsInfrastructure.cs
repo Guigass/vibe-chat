@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using VibeChat.Audit;
 using VibeChat.BuildingBlocks;
 using VibeChat.Conversations;
+using VibeChat.Infrastructure.Messaging;
 using VibeChat.Messaging;
 using VibeChat.SharedKernel;
 
@@ -269,10 +270,7 @@ public sealed class PollWriter(
         tenantContext.SetUser(command.UserId);
         await RlsSession.EnsureAppliedAsync(dbContext, tenantContext, cancellationToken);
 
-        var poll = await dbContext.Polls
-            .FirstOrDefaultAsync(x => x.MessageId == command.PollId && x.TenantId == command.TenantId, cancellationToken)
-            ?? throw new PollNotFoundException();
-
+        var poll = await FindAsync(command.TenantId, command.PollId, cancellationToken);
         if (poll.ClosedAt is not null)
         {
             throw new PollClosedException();
@@ -332,10 +330,7 @@ public sealed class PollWriter(
         tenantContext.SetUser(userId);
         await RlsSession.EnsureAppliedAsync(dbContext, tenantContext, cancellationToken);
 
-        var poll = await dbContext.Polls
-            .FirstOrDefaultAsync(x => x.MessageId == pollId && x.TenantId == tenantId, cancellationToken)
-            ?? throw new PollNotFoundException();
-
+        var poll = await FindAsync(tenantId, pollId, cancellationToken);
         if (poll.ClosedAt is not null)
         {
             throw new PollClosedException();
@@ -365,10 +360,7 @@ public sealed class PollWriter(
         tenantContext.SetUser(userId);
         await RlsSession.EnsureAppliedAsync(dbContext, tenantContext, cancellationToken);
 
-        var poll = await dbContext.Polls
-            .FirstOrDefaultAsync(x => x.MessageId == pollId && x.TenantId == tenantId, cancellationToken)
-            ?? throw new PollNotFoundException();
-
+        var poll = await FindAsync(tenantId, pollId, cancellationToken);
         if (poll.ClosedAt is not null)
         {
             return;
@@ -388,6 +380,15 @@ public sealed class PollWriter(
         await PublishChangedAsync(poll, userId, AuditActions.PollClose, poll.ClosedAt.Value, new { }, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>The poll goes with its message: every change here sends the question and the options to the channel again (BUG-054).</summary>
+    private async Task<Poll> FindAsync(TenantId tenantId, MessageId pollId, CancellationToken cancellationToken) =>
+        await dbContext.Polls.FirstOrDefaultAsync(
+            x => x.MessageId == pollId
+                && x.TenantId == tenantId
+                && dbContext.Messages.WithContent().Any(m => m.Id == x.MessageId),
+            cancellationToken)
+        ?? throw new PollNotFoundException();
 
     private async Task PublishChangedAsync(
         Poll poll,
@@ -521,23 +522,30 @@ public sealed class PollCloseProcessor(
             tenant.SetTenant(group.Key);
             await RlsSession.EnsureAppliedAsync(db, tenant, cancellationToken);
 
+            var ids = group.Select(x => x.MessageId).ToArray();
+            var shown = await db.Messages.WithContent().Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(cancellationToken);
             foreach (var poll in group)
             {
                 poll.ClosedAt = now;
-                var snapshot = await PollQuery.LoadAsync(db, poll.MessageId, poll.CreatedByUserId, includeVoters: !poll.Anonymous, canVote: false, cancellationToken);
-                outbox.Add(new OutboxMessage
+                // Closed all the same, but the channel hears nothing of a poll whose message was deleted (BUG-054).
+                if (shown.Contains(poll.MessageId))
                 {
-                    TenantId = poll.TenantId,
-                    Type = nameof(PollChangedEvent),
-                    Payload = JsonSerializer.Serialize(new
+                    var snapshot = await PollQuery.LoadAsync(db, poll.MessageId, poll.CreatedByUserId, includeVoters: !poll.Anonymous, canVote: false, cancellationToken);
+                    outbox.Add(new OutboxMessage
                     {
-                        tenantId = poll.TenantId.Value,
-                        channelId = poll.ChannelId.Value,
-                        pollId = poll.MessageId.Value,
-                        messageId = poll.MessageId.Value,
-                        poll = snapshot
-                    }, PollAggregator.HubJsonOptions)
-                });
+                        TenantId = poll.TenantId,
+                        Type = nameof(PollChangedEvent),
+                        Payload = JsonSerializer.Serialize(new
+                        {
+                            tenantId = poll.TenantId.Value,
+                            channelId = poll.ChannelId.Value,
+                            pollId = poll.MessageId.Value,
+                            messageId = poll.MessageId.Value,
+                            poll = snapshot
+                        }, PollAggregator.HubJsonOptions)
+                    });
+                }
+
                 audit.Add(new AuditEvent
                 {
                     TenantId = poll.TenantId,

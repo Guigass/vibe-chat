@@ -222,14 +222,17 @@ Membership + RLS idênticos ao histórico anterior; `seq` de outro canal nunca v
 |-------|------|-------|
 | TargetChannelIds | Guid[] | 1–5 destinos; membership obrigatória em cada um |
 | Comment | string? | Opcional; se vazio, body da nova mensagem copia o da origem |
-| IdempotencyKey | string | Obrigatório; reenvio não duplica o fan-out |
+| IdempotencyKey | string | Obrigatório; vale só para quem encaminha. Reenvio não duplica o fan-out |
 
 - Membership na origem **e** em cada destino; qualquer destino inválido → **403** e **nenhum** envio parcial.
+- Mensagem apagada, ou já movida para outro canal, não encaminha → **403** (BUG-054).
+- Reenvio devolve só as cópias que a pessoa ainda abre. Ficam de fora a que foi apagada, movida ou expurgada e a de um canal que ela deixou. Se ela não abre mais nenhum dos canais → **403** (BUG-054).
+- A recusa da política de DLP só vai para quem abre a mensagem de origem; os outros recebem **403** sem corpo.
 - Cria uma mensagem nova por destino (`seq` + outbox `MessageCreated` próprios). As conversas de destino são travadas juntas, na ordem do id.
 - Anexos por **referência**: novas linhas em `files.attachments` com o mesmo `StorageKey`; `ReferenceCount` compartilhado. Índice de `StorageKey` **não** é único.
 - Miniatura da cópia (B-090): se a do original já está pronta, a cópia nasce com ela e nenhum `AttachmentThumbnailReady` sai; os campos chegam no `MessageCreated`. Se ainda está `Pending`, a cópia ganha o próprio `files.attachment.ready`.
 - Audit `message.forward` com origem e destinos.
-- Purge (B-047): se o blob ainda tem irmãos com o mesmo `StorageKey`, remove só a linha da mensagem purgada e ajusta `ReferenceCount`; blob MinIO só seria elegível a delete quando `AttachmentReferencePolicies.CanDeleteBlob` (0 linhas).
+- Purge (B-047): se o blob ainda tem irmãos com o mesmo `StorageKey`, remove só a linha da mensagem purgada e ajusta `ReferenceCount`; blob MinIO só seria elegível a delete quando `AttachmentReferencePolicies.CanDeleteBlob` (0 linhas). Se não tem irmãos, a linha fica sem mensagem e com `Status=Failed`: ninguém mais a baixa.
 ### EditMessage
 
 | Campo | Tipo | Notas |
@@ -268,11 +271,11 @@ Flag `Messaging:History:Enabled` default **false**. Off → edição não grava 
 | Tabela | `messaging.message_versions` (`TenantId`, `MessageId`, `VersionNumber`, `Body`, `ActorUserId`, `CreatedAt`); unique `(TenantId, MessageId, VersionNumber)`; RLS FORCE |
 | Move | `messaging.message_moves` (`TenantId`, `IdempotencyKey`, origem, destino, `DestinationSequence`, `Scope`, `LeaveTombstone`); unique `(TenantId, IdempotencyKey)` e `(TenantId, SourceMessageId)` |
 | Colunas | `MovedFromMessageId/ChannelId` no destino; `MovedToMessageId/ChannelId` na origem |
-| `GET …/messages/{messageId}/history` | `message.read` + `message.history.read`. `{ versions: [{ version, body, actorUserId, createdAt }], currentBody, editedAt }`. Política oculta → **403** `HistoryHidden` (admin `workspace.admin` lê e audita `message.history.read`) |
+| `GET …/messages/{messageId}/history` | `message.read` + `message.history.read`. `{ versions: [{ version, body, actorUserId, createdAt }], currentBody, editedAt }`. **403** `HistoryHidden` em três casos: a política oculta; a mensagem foi apagada; ela foi movida, e quem pede não abre o canal onde ela está agora (até 20 movimentações seguidas, BUG-054). Admin `workspace.admin` lê nos três e audita `message.history.read` |
 | `GET …/messages/{messageId}/move` | `message.read`. `{ destination, origin }` com `{ accessible }` e, só se membro, `channelId`, `messageId`, `sequence`. Sem body |
-| `POST …/messages/{messageId}/move` | `message.move` + membership nos dois canais do mesmo workspace. Body `{ idempotencyKey, targetChannelId, scope?: "message"\|"thread", leaveTombstone? }`. Origem vira `<system:moved>` (ou soft-delete se `leaveTombstone=false`). Destino recebe mensagem nova e `seq` novo. Replay da mesma chave devolve o mesmo destino. Dois pedidos ao mesmo tempo para a mesma mensagem: o segundo espera e recebe o mesmo destino (mesma chave) ou `AlreadyMoved` |
+| `POST …/messages/{messageId}/move` | `message.move` + membership nos dois canais do mesmo workspace. Body `{ idempotencyKey, targetChannelId, scope?: "message"\|"thread", leaveTombstone? }`. Origem vira `<system:moved>` (ou soft-delete se `leaveTombstone=false`). Destino recebe mensagem nova e `seq` novo, com a prévia de link que já estava pronta. Replay da mesma chave devolve o mesmo destino. Dois pedidos ao mesmo tempo para a mesma mensagem: o segundo espera e recebe o mesmo destino (mesma chave) ou `AlreadyMoved` |
 | Erros | `SameChannel` 400, `InvalidMoveScope` 400, `NoThread` 400, `MessageHasThread` 409, `AlreadyMoved` 409, `MessageNotMovable` 409, `IdempotencyConflict` 409. Canal de outro tenant → **403** e nenhuma linha |
-| Hub | `MessageMoved` no destino, com os anexos da cópia (sem push/webhook). Origem: `MessageEdited` do tombstone ou `MessageDeleted` |
+| Hub | `MessageMoved` no destino, com os anexos da cópia (sem push/webhook), e `LinkPreviewReady` se havia prévia. Origem: `MessageEdited` do tombstone ou `MessageDeleted`, e `PinChanged` se estava fixada |
 | Export | `message-versions.json` no ZIP de workspace. Purge de retenção apaga versões e moves com a mensagem |
 
 ### Soft-delete Message
@@ -280,13 +283,43 @@ Flag `Messaging:History:Enabled` default **false**. Off → edição não grava 
 - `DELETE /api/v1/channels/{channelId}/messages/{messageId}`
 - Autor com `message.delete.own` dentro de `messaging.delete.*`, **ou** papel com `message.delete.any` quando `messaging.delete.allowModeratorOverride` (default **ligado**)
 - Códigos estáveis: `DeleteDisabled` (403), `DeleteRoleDenied` (403), `DeleteWindowExpired` (422); não autor sem override continua 403 vazio
-- Soft-delete (`DeletedAt`); body oculto nas leituras (ADR-018)
+- Soft-delete (`DeletedAt`); body, arquivos, prévia e versões ocultos nas leituras (ADR-018; ver “Conteúdo que saiu do canal”, abaixo)
 - Também cobre replies de thread do canal (authZ por membership do canal pai)
 - Com `contentAuditEnabled=true` (default, B-169 / ADR-043), o evento `message.delete`
   em `audit.audit_events` inclui `channelId`, `threadId?`, `sequence`, `authorId`,
   `deletedAt` e `body` no `metadataJson`. O snapshot sobrevive ao purge da linha.
   Com `false`, os mesmos ids e timestamps, sem `body`. Políticas de quem/quando
   pode apagar: B-107 (`messaging.delete.*`).
+
+### Conteúdo que saiu do canal (BUG-054)
+
+Apagar ou mover tira a mensagem do canal com tudo o que ela levava. Na origem fica só o
+aviso, para todos, inclusive o autor:
+
+| Caminho na origem | Resposta |
+|-------------------|----------|
+| Mensagens e thread | `attachments` vazio; `linkPreview` e `pluginCard` nulos |
+| `PUT …/messages/{messageId}` e `POST …/messages/{messageId}/pin` | **404** |
+| `GET …/pins` | A mensagem não aparece nem conta no limite |
+| `GET …/attachments/{id}/download` e `…/thumbnail` | **404** |
+| `GET …/messages/{messageId}/link-preview/image` | **404** |
+| `GET …/messages/{messageId}/history` | **403** `HistoryHidden`, salvo para quem abre o canal onde a mensagem está agora |
+| `POST …/messages/{messageId}/forward` | **403** |
+| `POST …/messages/{messageId}/share-to-channel` | **403** se foi movida, **404** se foi apagada |
+| `POST …/attachments/{attachmentId}/transcribe` | **404** |
+| Votar, retirar o voto e fechar a enquete | **404** |
+| Edição que chega pela ponte | `applied: false`, e nada muda |
+| Busca | O arquivo não aparece em `attachments`. `hasAttachment`, `hasLink` e `attachmentKind` não contam o que saiu |
+| Página de conhecimento com `[[attachment:uuid]]` | `redacted`, sem nome |
+| Formulário com campo `attachment` | **400**, como id inexistente |
+
+O que ainda ia acontecer com a mensagem também para: `files.attachment.ready` não sai, a
+prévia de link não é buscada, o bot cancela a resposta, a enquete fecha no prazo sem
+`PollChanged` e, se um backup a restaura, não há `MessageCreated`.
+
+No destino a cópia abre normalmente. Arquivo enviado e ainda sem mensagem segue aberto a
+quem está no canal. URL pré-assinada já entregue vale até o prazo dela. Auditoria, export,
+e-discovery, backup, retenção e quarentena leem as tabelas e continuam vendo o original.
 
 ### Reactions
 
@@ -302,13 +335,13 @@ Flag `Messaging:History:Enabled` default **false**. Off → edição não grava 
 | Artefato | Contrato |
 |----------|----------|
 | Tabela | `messaging.pinned_messages` (`TenantId`, `ChannelId`, `MessageId`, `PinnedByUserId`, `PinnedAt`); unique `(TenantId, ChannelId, MessageId)`; limite **20** por canal |
-| `POST /api/v1/channels/{channelId}/messages/{messageId}/pin` | Membership + `message.pin`; mensagem do mesmo canal (não thread reply) → senão **400**; idempotente se já fixada; **400** `PinLimitReached` na 21ª |
+| `POST /api/v1/channels/{channelId}/messages/{messageId}/pin` | Membership + `message.pin`; mensagem do mesmo canal (não thread reply) → senão **400**; apagada ou movida → **404**; idempotente se já fixada; **400** `PinLimitReached` na 21ª |
 | `DELETE /api/v1/channels/{channelId}/messages/{messageId}/pin` | Membership + `message.pin`; **204** se removida ou já ausente |
 | `GET /api/v1/channels/{channelId}/pins` | Membership + `message.read`; lista `{ messageId, sequence, bodyPreview, authorName, pinnedByUserId, pinnedByName, pinnedAt }[]` + `{ count, limit }` |
 | Hub | Outbox `PinChangedEvent` → `PinChanged` (`messageId`, `pinned`, `byUserId`) |
 | Audit | `message.pin` / `message.unpin` |
 | Sistema | Fixar/desafixar insere mensagem com corpo `<system:pin:{messageId}>` / `<system:unpin:{messageId}>` (transparência no canal) |
-| Cascata | Soft-delete remove pin da lista e emite `PinChanged pinned=false` |
+| Cascata | Soft-delete e move tiram a mensagem da lista e emitem `PinChanged pinned=false` |
 | `MessageDto` | `isPinned: bool` no history |
 
 Permissão `message.pin` (default: Member, Moderator, Admin, Bot — não Guest/Auditor).
@@ -357,7 +390,7 @@ trânsito. Não lidas são calculadas em leitura (`ConversationSequences.LastSeq
 | `DELETE /api/v1/threads/{threadId}/subscription` | **204** se removida ou já ausente |
 | `PUT /api/v1/threads/{threadId}/subscription/read-cursor` | Body `{ lastReadSequence, allowRetrograde? }`; **404** sem assinatura |
 | `GET /api/v1/workspaces/{workspaceId}/threads/following?cursor=&limit=` | Só threads do usuário; revalida membership por linha (omite sem apagar, como B-093); ordenado por atividade recente; `{ items: [{ threadId, channelId, channelName, channelType, rootPreview, rootDeleted, unreadCount, lastActivityAt }], nextCursor }` |
-| `POST /api/v1/threads/{threadId}/messages/{messageId}/share-to-channel` | Membership + `message.send`; reusa o writer de forward (B-085) com o próprio canal da thread como único alvo — referência, não cópia de texto solto; `Message.ThreadId` da origem propagado no payload de forward (`ForwardedFromResponse.threadId`) para o client linkar de volta à thread |
+| `POST /api/v1/threads/{threadId}/messages/{messageId}/share-to-channel` | Membership + `message.send`; Body `{ idempotencyKey }`, sem ela **400** `IdempotencyKeyRequired`; reusa o writer de forward (B-085) com o próprio canal da thread como único alvo — referência, não cópia de texto solto; `Message.ThreadId` da origem propagado no payload de forward (`ForwardedFromResponse.threadId`) para o client linkar de volta à thread |
 | Auto-follow (mesma transação) | Autor da mensagem raiz → `Source=Author` na criação da thread (`POST .../messages/{messageId}/threads`); quem responde → `Source=Reply`, `LastReadSeq` = seq da própria resposta; quem é mencionado na thread → `Source=Mention`, sem tocar `LastReadSeq` se já existia |
 | `notifications.channel_preferences.FollowAllThreads` | Bool; ativado via `PUT /api/v1/notifications/preferences/channels/{channelId}/follow-all-threads` (`{ enabled }`); auto-segue só threads **novas** do canal, não retroativo; `Level` da mesma tabela virou `NotificationLevel?` — linha pode existir só para carregar este flag, sem mute ativo |
 | Web Push | `PushDispatcher` trata seguidor de thread como mention (`isMentioned \|\| followingThreadSet.Contains(userId)`) — passa do gate "None a menos que mencionado", mas DND/mute/read-cursor seguem suprimindo normalmente |
@@ -371,7 +404,7 @@ Enquete é uma mensagem (`seq` + outbox `MessageCreated` + idempotência). Discr
 |----------|----------|
 | Tabelas | `messaging.polls` (`TenantId`, `MessageId`, `ChannelId`, `CreatedByUserId`, `Question` 1–500, `AllowMultiple`, `Anonymous`, `ClosesAt?`, `ClosedAt?`); `messaging.poll_options` (`TenantId`, `Id`, `PollId`, `Text` 1–100, `Position` único por enquete); `messaging.poll_votes` (`TenantId`, `Id`, `PollId`, `OptionId`, `UserId`, `CreatedAt`); unique `(TenantId, PollId, OptionId, UserId)` |
 | `POST /api/v1/channels/{channelId}/polls` | Body `{ messageId, idempotencyKey, question, options[2–10], allowMultiple?, anonymous?, closesAt? }`; membership + `message.send`; DM/grupo → **403**; `closesAt` no passado → **400**; **202** + `MessageResponse.poll` |
-| `POST /api/v1/polls/{pollId}/votes` | Body `{ optionIds: uuid[] }`; membership + `message.send`; único: 1 opção (substitui); múltiplo: conjunto completo; fechada → **409**; outra tenant / invisível → **403** |
+| `POST /api/v1/polls/{pollId}/votes` | Body `{ optionIds: uuid[] }`; membership + `message.send`; único: 1 opção (substitui); múltiplo: conjunto completo; fechada → **409**; outra tenant / invisível → **403**; mensagem apagada → **404**, também ao retirar o voto e ao fechar |
 | `DELETE /api/v1/polls/{pollId}/votes` | Retira todos os votos do caller; fechada → **409**; invisível → **403** |
 | `POST /api/v1/polls/{pollId}/close` | Autor ou `workspace.admin`; idempotente se já fechada; invisível → **403** |
 | History / admin | `MessageDto.poll` / `AdminConversationMessageResponse.poll` agregado (contagens, `%`, `canVote`, `closedAt`); anônima **sem** `userId`/`voters` |
@@ -647,7 +680,7 @@ Flag `Features:BotRuntime:Enabled` (**off**; 404 `BotRuntimeDisabled`; ligar na 
 | `POST /api/v1/bots/{botId}/runs` | Corpo `{ workspaceId, channelId, question (1–2000), contextMessages (0–20), topicId?, threadId?, triggerMessageId?, trigger? ("ask") }`; `Idempotency-Key` obrigatória (8–80). `topicId` é obrigatório em canal de tópicos; os três ids precisam ser da conversa aberta. **202** com o run em `queued`; repetição idêntica **200** com o mesmo run; mesma chave com outro corpo **409** `BotRuntimeIdempotencyConflict`. A chave interna deriva de invocation + versão do bot |
 | Menção e conversa direta | A mensagem vira run depois do commit, pelo outbox; não há chamada à API. A linha da mensagem grava, na mesma transação, uma linha `ai.bot.question` por bot chamado, só com ids, com as 20 tentativas de qualquer linha do outbox. Esse tipo é interno: não sai em hub, webhook nem automação. Uma mensagem é uma pergunta. Mensagem de bot, encaminhada, importada, enquete ou E2EE não dispara. Acima da concorrência o bot responde uma vez que está ocupado |
 | `GET …/runs/{runId}?workspaceId=` | Quem perguntou lê; quem tem `ai.audit.read` também; outro membro recebe **404** |
-| `POST …/runs/{runId}/cancel?workspaceId=` | Só quem perguntou. Em `queued`/`waiting_approval` cancela na hora; em `running` devolve `cancelRequested: true` e o Worker encerra sem publicar. Terminal → **409** `BotRuntimeAlreadyFinished`. Apagar a mensagem que perguntou também cancela |
+| `POST …/runs/{runId}/cancel?workspaceId=` | Só quem perguntou. Em `queued`/`waiting_approval` cancela na hora; em `running` devolve `cancelRequested: true` e o Worker encerra sem publicar. Terminal → **409** `BotRuntimeAlreadyFinished`. Apagar ou mover a mensagem que perguntou também cancela |
 | `GET /api/v1/workspaces/{id}/ai/bots?channelId=` | Só os bots que podem responder a quem pede naquele canal; em conversa direta, só o bot dela. Runtime off → **404** `BotRuntimeDisabled`. Sem `channelId`, é a lista de B-155 |
 | Erros do pedido | **400** `BotRuntimeInvalid`, `BotRuntimeTopicRequired`, `BotRuntimeIdempotencyRequired`; **403** `BotRuntimeChannelDenied`, `BotRuntimeReplyDenied` (o bot não pode escrever ali); **404** `BotRuntimeNotFound`; **409** `BotRuntimeNotInvocable`, `BotRuntimeConfidentialChannel`, `BotRuntimeLoop`; **429** `BotRuntimeConcurrency` |
 | Erros no run (`error`) | `BotRuntimeProviderUnavailable` e `BotRuntimeCrashed` (banco ou avaliador de política fora do ar), retentáveis enquanto `queued`, `BotRuntimeAccessRevoked`, `BotRuntimePolicyDenied`, `BotRuntimeBudget`, `BotRuntimeDailyBudget`, `BotRuntimeTimeout`, `BotRuntimeReplyDenied`, `BotRuntimeApprovalDenied`, `BotRuntimeApprovalExpired`, `BotRuntimeActionUnconfirmed` (escrita sem confirmação; nunca repetida) |
@@ -948,7 +981,8 @@ de `Clean` ou release). No caminho sem scan, o `complete` segue direto. Anexos
 `image/*` e `application/pdf` entram com `thumbnailStatus=Pending`; o worker
 gera a miniatura no processamento deste outbox (nunca no hot path do envio), antes do
 lote das mensagens: até 5 arquivos por ciclo, entre varreduras e miniaturas, cada um na
-própria transação.
+própria transação. Se, na vez do arquivo, a mensagem dele já foi apagada ou movida, nem este
+evento nem `AttachmentThumbnailReady` saem no canal onde ela estava (BUG-054).
 Das imagens, só PNG, JPEG, WebP e GIF são decodificados; as outras terminam em
 `Failed`, assim como imagem acima de 8192 px de lado ou de 25 milhões de pixels, e
 página de PDF acima de 14.400 pontos de lado, o máximo do formato. A miniatura de
@@ -988,7 +1022,7 @@ Job: no `OutboxProcessor` após realtime de `MessageCreated` — **nunca** no ho
 
 ### `LinkPreviewReady` (outbox e SignalR)
 
-`{ tenantId, channelId, messageId, linkPreviewId, url, title?, description?, siteName?, hasImage, status }` — fan-out quando o cartão fica `Ready`.
+`{ tenantId, channelId, messageId, linkPreviewId, url, title?, description?, siteName?, hasImage, status }` — fan-out quando o cartão fica `Ready` e, no canal de destino, quando uma mensagem com cartão é movida. A que foi apagada ou movida antes da vez dela na fila não ganha cartão (BUG-054).
 
 A linha do outbox é gravada na mesma transação do cartão, então o evento só sai depois
 dele: quem o ouve já pode pedir `GET …/link-preview/image` (BUG-040).
@@ -1079,13 +1113,13 @@ clona os campos de thumbnail junto com `StorageKey`.
 |----------|-------|
 | `POST /api/v1/channels/{channelId}/attachments` | Body `{ fileName, contentType, sizeBytes, kind?, durationMs?, waveform?, width?, height? }` → URL pré-assinada PUT; exige membership + `file.upload`; `kind=Audio` exige `durationMs` e aceita `waveform` (0–100, ≤100 pts); `kind=Video` exige `durationMs`, aceita `width`/`height` |
 | `POST /api/v1/channels/{channelId}/attachments/{id}/complete` | Confirma objeto no MinIO. Flag de scan off: `Ready` + `scanStatus=NotRequired` e, para image/PDF, `ThumbnailStatus=Pending` + outbox `files.attachment.ready`. Flag on: `PendingScan` + outbox `attachment.scan.requested` (B-131) |
-| `GET /api/v1/channels/{channelId}/attachments/{id}/download` | URL pré-assinada GET do original; exige membership + `file.download`. `PendingScan`, `Quarantined` e `ScanFailed` (fail-closed) respondem 404 |
+| `GET /api/v1/channels/{channelId}/attachments/{id}/download` | URL pré-assinada GET do original; exige membership + `file.download`. `PendingScan`, `Quarantined` e `ScanFailed` (fail-closed) respondem 404, assim como o arquivo de mensagem apagada ou movida (BUG-054) |
 | `POST /api/v1/channels/{channelId}/attachments/{id}/rescan` | Reenfileira `ScanFailed`. `PendingScan` repete o estado. Flag off → 404 `MalwareScanDisabled` |
 | `GET /api/v1/workspaces/{workspaceId}/quarantine` | Lista do tenant; `file.quarantine.manage`; sem storage key |
 | `POST /api/v1/workspaces/{workspaceId}/quarantine/{id}/release` | `Clean` + audit; justificativa 3–500 |
 | `POST /api/v1/workspaces/{workspaceId}/quarantine/{id}/delete` | Apaga o objeto se não houver outra referência; audit |
-| `GET /api/v1/channels/{channelId}/attachments/{id}/thumbnail` | URL pré-assinada GET da miniatura WebP; mesma authZ do download; `404` se não `Ready`; cross-tenant → 403 |
-| `POST /api/v1/workspaces/{workspaceId}/channels/{channelId}/messages/{messageId}/attachments/{attachmentId}/transcribe` | membership + `ai.transcribe`; `{ text, language, provider }` efêmero (não persiste); `503 AiDisabled` se IA off |
+| `GET /api/v1/channels/{channelId}/attachments/{id}/thumbnail` | URL pré-assinada GET da miniatura WebP; mesma authZ do download; `404` se não `Ready` ou se a mensagem foi apagada ou movida; cross-tenant → 403 |
+| `POST /api/v1/workspaces/{workspaceId}/channels/{channelId}/messages/{messageId}/attachments/{attachmentId}/transcribe` | membership + `ai.transcribe`; `{ text, language, provider }` efêmero (não persiste); `404` se a mensagem foi apagada ou movida; `503 AiDisabled` se IA off |
 
 Regras: keys prefixadas por tenant (`tenants/{tenantId}/…`); MIME/tamanho via resolver efetivo (`Files:*` env como teto + `files.settings` por tenant quando ADR-020 habilitado); body da mensagem pode ser vazio se houver `AttachmentIds` prontos no `SendMessage`.
 
@@ -1122,7 +1156,7 @@ Fase 1: implementação PostgreSQL FTS (ADR-011). Filtros (B-098) só restringem
 
 | Endpoint | Notas |
 |----------|-------|
-| `GET /api/v1/search/messages?workspaceId=&q=&channelId=&authorId=&from=&to=&hasAttachment=&hasLink=&attachmentKind=&sort=&cursor=&limit=` | FTS em mensagens (`tsvector`/`GIN`, config `public.portuguese_unaccent`); exige membership no workspace + `search.messages` + `message.read`; filtra por ACL de canal (público via workspace, privado/DM via `channel_members`); nunca retorna mensagens soft-deleted nem fora da membership. `authorId`/`channelId` de outro tenant ou sem visibilidade → **403**. `q` pode ficar vazio quando há filtro estruturado. `q` aceita sintaxe websearch: frase entre aspas, `OR` e `-termo`, com prefixo `:*` nos termos soltos e acento irrelevante (B-188). `from`/`to` ISO-8601 (data só: início/fim do dia UTC). `attachmentKind`: `image`\|`audio`\|`document`. `sort`: `relevance` (default, recência + boost de frase exata) \| `date`. `limit` máx. 50. |
+| `GET /api/v1/search/messages?workspaceId=&q=&channelId=&authorId=&from=&to=&hasAttachment=&hasLink=&attachmentKind=&sort=&cursor=&limit=` | FTS em mensagens (`tsvector`/`GIN`, config `public.portuguese_unaccent`); exige membership no workspace + `search.messages` + `message.read`; filtra por ACL de canal (público via workspace, privado/DM via `channel_members`); nunca retorna mensagens soft-deleted nem fora da membership. `authorId`/`channelId` de outro tenant ou sem visibilidade → **403**. `q` pode ficar vazio quando há filtro estruturado. `q` aceita sintaxe websearch: frase entre aspas, `OR` e `-termo`, com prefixo `:*` nos termos soltos e acento irrelevante (B-188). `from`/`to` ISO-8601 (data só: início/fim do dia UTC). `attachmentKind`: `image`\|`audio`\|`document`. Aviso de mensagem movida conta como sem anexo e sem link. `sort`: `relevance` (default, recência + boost de frase exata) \| `date`. `limit` máx. 50. |
 | `GET /api/v1/workspaces/{workspaceId}/semantic/settings` | B-121. `ai.search`. `404 SemanticSearchDisabled` se o kill switch de processo está off. Devolve `enabled`, orçamento, `tokensUsed`, `indexedChunks` e `embeddingProfile`. Não devolve texto indexado. |
 | `PUT /api/v1/workspaces/{workspaceId}/semantic/settings` | B-121. `workspace.admin`. Body `{ enabled }`. Off apaga a projeção do workspace (chunks). On não indexa sozinho — o outbox e `rebuild` preenchem. |
 | `POST /api/v1/workspaces/{workspaceId}/semantic/query` | B-121. `ai.search` + `search.messages`. Body `{ q }`. Resposta `{ evidence: cited\|none, answer, confidence, tokensCharged, citations[] }`. `answer` só repete trechos citados. ACL revalidada na leitura. `404 SemanticSearchDisabled`, `429 SemanticBudgetExceeded` \| `SemanticRateLimited`, `400 InvalidSemanticQuery`. Não substitui o FTS. |
@@ -1131,7 +1165,7 @@ Fase 1: implementação PostgreSQL FTS (ADR-011). Filtros (B-098) só restringem
 
 `SearchMessageHit`: `messageId`, `channelId`, `channelName`, `channelType`, `sequence`, `authorUserId`, `authorDisplayName`, `bodyPreview`, `createdAt`, `rank`, `kind` (`message`). Com termo, `bodyPreview` é `ts_headline` (marcas U+0001/U+0002 em volta do trecho).
 
-`SearchMessagesResponse`: `total` (contagem do recorte de mensagens) e `cursor` (próxima página de mensagens; ausente na última). Na primeira página, com termo positivo, também `channels` (`kind=channel`), `people` (`kind=person`) e `attachments` (`kind=attachment`, só anexo `Ready` ligado a mensagem visível). Mesma ACL de membership. Filtros B-098 continuam só restringindo. `cursor` não pagina esses três grupos.
+`SearchMessagesResponse`: `total` (contagem do recorte de mensagens) e `cursor` (próxima página de mensagens; ausente na última). Na primeira página, com termo positivo, também `channels` (`kind=channel`), `people` (`kind=person`) e `attachments` (`kind=attachment`, só anexo `Ready` ligado a mensagem visível, nem apagada nem movida). Mesma ACL de membership. Filtros B-098 continuam só restringindo. `cursor` não pagina esses três grupos.
 
 Sintaxe no campo (cliente): `de:@alice em:#geral antes:2026-07-01 depois:2026-06-01 tem:anexo|link|imagem|audio|documento`. Operadores viram query params; texto restante é `q` (aspas, `OR` e `-termo` ficam no termo).
 
@@ -1385,7 +1419,7 @@ Flag `Integrations:Bridges:Enabled` default **false**. Off → 404 `BridgesDisab
 
 Envelope `vibechat.bridge.envelope.v1` (schemaVersion 1). A API não abre conexão: o processo externo puxa `POST /bridges/{bridgeId}/outbound` e empurra `POST /bridges/{bridgeId}/events` com o token do bot (`X-VibeChat-Integration-Token`). Destino `http`/`https` → 400 `BridgeEgressBlocked`. Host fora de `PinnedHosts` → 400 `BridgeDestinationUnpinned`.
 
-Uma ponte por canal, nunca DM. Estado `pending` até `acknowledgeCopy`. Sem consentimento, inbound e outbound respondem 409 `BridgeTrafficBlocked`. Pause e disconnect também. Disconnect desativa o bot. O mesmo `eventId` não cria outra mensagem. Eco com `InstanceId` local, ou id já emitido no pull, é loop e não grava mensagem. `deleteRemoteGuaranteed` é sempre false. Sem capability `deletes`, a mensagem local permanece e a auditoria registra `integration.bridge.delete.limited`. DLP `federation` que não prossegue omite o corpo.
+Uma ponte por canal, nunca DM. Estado `pending` até `acknowledgeCopy`. Sem consentimento, inbound e outbound respondem 409 `BridgeTrafficBlocked`. Pause e disconnect também. Disconnect desativa o bot. O mesmo `eventId` não cria outra mensagem. Eco com `InstanceId` local, ou id já emitido no pull, é loop e não grava mensagem. `deleteRemoteGuaranteed` é sempre false. Sem capability `deletes`, a mensagem local permanece e a auditoria registra `integration.bridge.delete.limited`. Edição remota de mensagem que aqui foi apagada ou movida não muda nada e responde `applied: false` (BUG-054). DLP `federation` que não prossegue omite o corpo.
 
 | Método | Caminho | AuthZ |
 |--------|---------|--------|
@@ -1629,7 +1663,7 @@ Flag `Features:ChatBackup:Enabled` default **false**. Off → 404 `ChatBackupDis
 | POST | `/api/v1/workspaces/{workspaceId}/chat-backup/import/validate` | `workspace.admin`; corpo ZIP; não grava |
 | POST | `/api/v1/workspaces/{workspaceId}/chat-backup/import/execute?confirm=true` | `workspace.admin`; `Idempotency-Key`; sem `confirm` → 400 `ChatBackupConfirmationRequired` |
 
-Formato `vibechat.chat.backup.v1`: `manifest.json` com checksum SHA-256 de cada entrada e `payload/messages.json`. Anexos opcionais em `objects/{id}`. Checksum divergente → 400 `ChatBackupChecksumMismatch`. Caminho com `..` → 400 `ChatBackupUnsafePath`.
+Formato `vibechat.chat.backup.v1`: `manifest.json` com checksum SHA-256 de cada entrada e `payload/messages.json`. Anexos opcionais em `objects/{id}`. Checksum divergente → 400 `ChatBackupChecksumMismatch`. Caminho com `..` → 400 `ChatBackupUnsafePath`. Cada mensagem leva `movedToMessageId` e `movedToChannelId`, para o aviso restaurado continuar sem o conteúdo; pacote gerado antes do BUG-054 não traz esses campos.
 
 A resposta de destino traz `configured` e `secretMask`. Nunca o segredo. Falha de destino grava run `failed` e responde 200 com o run; a API continua de pé. Três falhas abrem o circuito (`ChatBackupCircuitOpen`).
 

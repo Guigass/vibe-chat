@@ -6,7 +6,7 @@ import { ChannelStore } from './channel.store';
 import { editLifecycle, messagingPolicyOf } from '../../shared/messaging/messaging-policy';
 import { ChatMessage, ChatThread } from '../../shared/models/chat.models';
 import { KnownAttachments } from './known-attachments';
-import { compareMessagesBySeq, gapFillAfterSeq, idsEqual, mergeMessagesById } from './message-sync';
+import { compareMessagesBySeq, gapFillAfterSeq, idsEqual, isOwnEditable, mergeMessagesById } from './message-sync';
 import {
   ThreadPatchState,
   applyThreadDelete,
@@ -16,6 +16,7 @@ import {
   applyThreadScan,
   applyThreadThumbnail,
   clearThreadLinkPreview,
+  closeBarsOfGone,
   demoThread,
   ingestThreadMessage,
   normalizeThreadMessage,
@@ -133,9 +134,7 @@ export class ThreadStore {
   startEdit(message: ChatMessage | null): void {
     if (
       !message ||
-      message.deletedAt ||
-      !message.mine ||
-      message.status !== 'persisted' ||
+      !isOwnEditable(message) ||
       editLifecycle({
         policy: messagingPolicyOf(this.channels),
         role: this.channels.activeWorkspace?.()?.role,
@@ -160,7 +159,7 @@ export class ThreadStore {
     const candidates = [...(parent ? [parent] : []), ...this.sortedMessages()];
     for (let i = candidates.length - 1; i >= 0; i--) {
       const m = candidates[i];
-      if (m.mine && !m.deletedAt && m.status === 'persisted') return m;
+      if (isOwnEditable(m)) return m;
     }
     return null;
   }
@@ -203,14 +202,12 @@ export class ThreadStore {
       const incoming = after > 0 ? messages.filter((m) => (m.seq ?? 0) > after) : messages;
       const mergeSource = incoming.length ? incoming : messages;
       if (!mergeSource.length) return;
-      this.messagesSignal.update((current) =>
-        mergeMessagesById(
-          current,
-          mergeSource.map((m) => this.normalize(m)),
-        ),
-      );
+      const read = mergeSource.map((m) => this.normalize(m));
+      this.messagesSignal.update((current) => mergeMessagesById(current, read));
+      closeBarsOfGone(this.patchState(), read);
       const detailed = await this.api.getThread(thread.id);
       this.setActive(detailed);
+      if (detailed.parentMessage) closeBarsOfGone(this.patchState(), [detailed.parentMessage]);
     } catch {
       // best-effort
     } finally {
@@ -393,6 +390,7 @@ export class ThreadStore {
       messages: this.messagesSignal,
       active: this.activeSignal,
       editing: this.editingMessageSignal,
+      replyTarget: this.replyTargetSignal,
       profileId: () => this.auth.profile()?.id,
     };
   }

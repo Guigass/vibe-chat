@@ -20,6 +20,7 @@ import {
 import { updateTextareaSelection } from '../../../shared/markdown/markdown-format';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
 import { MessageAnnouncer } from '../../../shared/ui/message-announcer';
+import { ThreadShare } from './thread-share';
 
 @Component({
   selector: 'vc-thread-panel',
@@ -59,7 +60,7 @@ import { MessageAnnouncer } from '../../../shared/ui/message-announcer';
           <button type="button" (click)="undoAutoFollow()">{{ ui.threadFollowToastUndo }}</button>
         </div>
       }
-      @if (shareNotice(); as notice) {
+      @if (sharing.notice(); as notice) {
         <div class="thread__auto-follow" role="status">
           <span>{{ notice }}</span>
         </div>
@@ -331,8 +332,8 @@ export class ThreadPanel {
   readonly messages = inject(MessageStore);
   readonly followedThreads = inject(FollowedThreadsStore);
   readonly autoFollowNotice = signal(false);
-  readonly shareNotice = signal<string | null>(null);
   private readonly api = inject(ApiService);
+  readonly sharing = new ThreadShare((...reply) => this.api.shareThreadReplyToChannel(...reply));
   private readonly hub = inject(ChatHubService);
   private readonly drafts = inject(DraftStoreService);
   private readonly userStatus = inject(UserStatusStore);
@@ -418,11 +419,9 @@ export class ThreadPanel {
 
     effect(() => {
       const editing = this.threads.editingMessage();
-      if (!editing) return;
+      if (!editing) return untracked(() => this.restoreDraftAfterEdit());
       untracked(() => {
-        if (!this.draftBeforeEdit) {
-          this.draftBeforeEdit = { body: this.draft() };
-        }
+        this.draftBeforeEdit ??= { body: this.draft() };
         this.draft.set(editing.body);
       });
       queueMicrotask(() => this.threadTextarea()?.nativeElement()?.focus());
@@ -459,14 +458,7 @@ export class ThreadPanel {
 
   async onShareToChannel(messageId: string): Promise<void> {
     const thread = this.threads.active();
-    if (!thread) return;
-    try {
-      await this.api.shareThreadReplyToChannel(thread.id, messageId);
-      this.shareNotice.set(ui.threadSharedToChannel);
-    } catch {
-      this.shareNotice.set(ui.threadShareError);
-    }
-    setTimeout(() => this.shareNotice.set(null), 4000);
+    if (thread) await this.sharing.share(thread.id, messageId);
   }
 
   onReply(message: ChatMessage): void {
@@ -485,10 +477,11 @@ export class ThreadPanel {
 
   private restoreDraftAfterEdit(): void {
     const snapshot = this.draftBeforeEdit;
+    if (!snapshot) return;
     this.draftBeforeEdit = null;
     this.restoringDraft = true;
     try {
-      this.draft.set(snapshot?.body ?? '');
+      this.draft.set(snapshot.body);
     } finally {
       this.restoringDraft = false;
     }

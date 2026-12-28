@@ -20,6 +20,7 @@ using StackExchange.Redis;
 using VibeChat.Administration;
 using VibeChat.AI;
 using VibeChat.Infrastructure.Compliance;
+using VibeChat.Infrastructure.Messaging;
 using VibeChat.Audit;
 using VibeChat.BuildingBlocks;
 using VibeChat.Conversations;
@@ -888,15 +889,22 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
         var attachmentId = root["attachmentId"]?.GetValue<Guid>()
             ?? throw new InvalidOperationException("Outbox payload missing attachmentId");
 
-        // Fan-out legacy ready event for any listeners.
-        await publisher.PublishAsync(
-            new RealtimeMessage("files.attachment.ready", tenantId, channelId, payloadNode),
-            cancellationToken);
-
         var attachment = await dbContext.Attachments.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 x => x.Id == attachmentId && x.TenantId == tenantId && x.ChannelId == channelId,
                 cancellationToken);
+        // Deleted or moved while it waited here: the channel it left hears nothing of the file, and this event
+        // says its name. The copy at the destination of a move has a row of its own (BUG-054).
+        var left = attachment?.MessageId is { } messageId
+            && !await dbContext.Messages.IgnoreQueryFilters().WithContent()
+                .AnyAsync(x => x.Id == messageId && x.TenantId == tenantId, cancellationToken);
+        if (!left)
+        {
+            // Fan-out legacy ready event for any listeners.
+            await publisher.PublishAsync(
+                new RealtimeMessage("files.attachment.ready", tenantId, channelId, payloadNode),
+                cancellationToken);
+        }
 
         if (attachment is not null
             && AttachmentPolicies.IsThumbnailEligible(attachment.ContentType)
@@ -905,24 +913,27 @@ public sealed class OutboxProcessor(IServiceScopeFactory scopeFactory, ILogger<O
             var generator = services.GetRequiredService<AttachmentThumbnailGenerator>();
             await generator.TryGenerateAsync(attachment, cancellationToken);
 
-            dbContext.OutboxMessages.Add(new OutboxMessage
+            if (!left)
             {
-                TenantId = tenantId,
-                Type = "AttachmentThumbnailReady",
-                // The place of the upload in the queue: ahead of the message that carries it.
-                OccurredAt = outbox.OccurredAt,
-                Payload = JsonSerializer.Serialize(new
+                dbContext.OutboxMessages.Add(new OutboxMessage
                 {
-                    tenantId = tenantId.Value,
-                    channelId = channelId.Value,
-                    attachmentId = attachment.Id,
-                    thumbnailStatus = attachment.ThumbnailStatus?.ToString(),
-                    width = attachment.Width,
-                    height = attachment.Height,
-                    pageCount = attachment.PageCount,
-                    thumbnailKey = attachment.ThumbnailKey
-                })
-            });
+                    TenantId = tenantId,
+                    Type = "AttachmentThumbnailReady",
+                    // The place of the upload in the queue: ahead of the message that carries it.
+                    OccurredAt = outbox.OccurredAt,
+                    Payload = JsonSerializer.Serialize(new
+                    {
+                        tenantId = tenantId.Value,
+                        channelId = channelId.Value,
+                        attachmentId = attachment.Id,
+                        thumbnailStatus = attachment.ThumbnailStatus?.ToString(),
+                        width = attachment.Width,
+                        height = attachment.Height,
+                        pageCount = attachment.PageCount,
+                        thumbnailKey = attachment.ThumbnailKey
+                    })
+                });
+            }
         }
 
         outbox.ProcessedAt = now;

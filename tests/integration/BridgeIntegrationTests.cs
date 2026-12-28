@@ -226,6 +226,66 @@ public sealed class BridgeIntegrationTests(VibeChatApiFactory factory)
         }
     }
 
+    /// <summary>BUG-054 — the event of an edit carries the text: open screens would show what had left the channel.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Edit_on_the_other_side_does_not_bring_back_what_left_the_channel(bool moved)
+    {
+        using var admin = Client(factory, "demo");
+        var channel = await CreateChannelAsync(admin);
+        try
+        {
+            var created = await CreateAsync(admin, channel, ["message", "edit"], ["message", "edit"]);
+            (await admin.PostAsJsonAsync(ConsentUrl(created.Body.Id), new { acknowledgeCopy = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var token = created.Body.Token!;
+            var ids = new Dictionary<string, Guid>();
+            foreach (var name in new[] { "gone", "kept" })
+            {
+                var sent = await PostEventAsync(token, created.Body.Id, $"remote-{name}-event", "other-net", "olá da rede");
+                sent.StatusCode.Should().Be(HttpStatusCode.Created);
+                ids[name] = (await sent.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("messageId").GetGuid();
+            }
+
+            var path = $"/api/v1/channels/{channel}/messages/{ids["gone"]}";
+            var left = moved
+                ? await admin.PostAsJsonAsync($"{path}/move", new { idempotencyKey = $"mv-{Guid.NewGuid():N}", targetChannelId = SeedData.DemoChannelId.Value, leaveTombstone = true, scope = "message" })
+                : await admin.DeleteAsync(path);
+            left.EnsureSuccessStatusCode();
+            var before = await BodyAsync(ids["gone"]);
+
+            foreach (var (name, applied) in new[] { ("gone", false), ("kept", true) })
+            {
+                var edited = await PostEventAsync(
+                    token, created.Body.Id, $"remote-edit-{name}", "other-net", "olá de novo", eventType: "edit", target: $"remote-{name}-event");
+                edited.StatusCode.Should().Be(HttpStatusCode.OK);
+                (await edited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("applied").GetBoolean().Should().Be(applied);
+            }
+
+            (await BodyAsync(ids["gone"])).Should().Be(before);
+            (await BodyAsync(ids["kept"])).Should().Be("olá de novo");
+            await using var db = factory.CreateMigratorDbContext();
+            var told = await db.OutboxMessages.IgnoreQueryFilters()
+                .Where(item => item.Type == "MessageEditedEvent" && item.Payload.Contains(channel.ToString()))
+                .Select(item => item.Payload)
+                .ToListAsync();
+            told.Where(item => item.Contains("de novo", StringComparison.Ordinal)).Should().ContainSingle().Which.Should().Contain(ids["kept"].ToString());
+        }
+        finally
+        {
+            await CleanupAsync(channel);
+        }
+    }
+
+    private async Task<string> BodyAsync(Guid message)
+    {
+        await using var db = factory.CreateMigratorDbContext();
+        return await db.Messages.IgnoreQueryFilters()
+            .Where(item => item.Id == new MessageId(message))
+            .Select(item => item.Body)
+            .SingleAsync();
+    }
+
     private async Task<Guid> CreateChannelAsync(HttpClient client)
     {
         var response = await client.PostAsJsonAsync(

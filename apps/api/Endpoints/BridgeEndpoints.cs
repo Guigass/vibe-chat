@@ -338,6 +338,15 @@ internal static class BridgeEndpoints
                 return Error(StatusCodes.Status400BadRequest, BridgeErrors.EnvelopeInvalid);
             }
 
+            if (message.ContentGone)
+            {
+                // Deleted or moved here: an edit on the other side does not bring the text back (BUG-054).
+                AddEvent(db, bridge, BridgeRules.Inbound, eventType, eventId, messageId, subject, displayName, link, request.Cursor, BridgeRules.Skipped, clock.UtcNow);
+                bridge.UpdatedAt = clock.UtcNow;
+                await db.SaveChangesAsync(ct);
+                return Results.Json(new { applied = false, duplicated = false, messageId, deleteRemoteGuaranteed = false });
+            }
+
             message.Body = nextBody;
             message.EditedAt = clock.UtcNow;
             outbox.Add(new OutboxMessage

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { MOVED_BODY } from '../../shared/messaging/message-history';
 import { ChatMessage } from '../../shared/models/chat.models';
+import { ui } from '../i18n/strings';
 import {
   bumpChannelParentForThreadReply,
   compareMessagesBySeq,
@@ -319,6 +321,10 @@ describe('message-sync', () => {
     expect(replyPreviewText('  hello\nworld  ')).toBe('hello world');
     expect(replyPreviewText('x'.repeat(200)).length).toBe(140);
     expect(replyPreviewText('x'.repeat(200)).endsWith('…')).toBe(true);
+  });
+
+  it('replyPreviewText says in words that the message was moved (BUG-054)', () => {
+    expect(replyPreviewText(MOVED_BODY)).toBe(ui.historyMoved);
   });
 
   it('markReplyQuotesDeleted marks cite previews', () => {

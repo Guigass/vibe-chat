@@ -217,13 +217,19 @@ public sealed class ThreadFollowIntegrationTests(VibeChatApiFactory factory)
         var replyId = await SendThreadReplyAsync(bob, thread.Id, "bob-reply-to-share");
         var idempotencyKey = $"share-{Guid.NewGuid():N}";
 
+        // Without a key, every share of one person would pass for a repetition of the first (BUG-054).
+        var withoutKey = await bob.PostAsJsonAsync(
+            $"/api/v1/threads/{thread.Id}/messages/{replyId}/share-to-channel",
+            new { });
+        withoutKey.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
         var share = await bob.PostAsJsonAsync(
             $"/api/v1/threads/{thread.Id}/messages/{replyId}/share-to-channel",
             new { idempotencyKey });
         share.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         var history = await bob.GetFromJsonAsync<ChannelMessagesPageDto>(
-            $"/api/v1/channels/{DemoChannelId}/messages?after=0&limit=100", JsonOptions);
+            $"/api/v1/channels/{DemoChannelId}/messages?limit=100", JsonOptions);
         var shared = history!.Messages.Should().ContainSingle(m => m.ForwardedFromMessageId == replyId).Subject;
         shared.ForwardedFrom.Should().NotBeNull();
         shared.ForwardedFrom!.ThreadId.Should().Be(thread.Id, "so the client can link back to the thread, not just the channel");
@@ -236,7 +242,7 @@ public sealed class ThreadFollowIntegrationTests(VibeChatApiFactory factory)
         again.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         var historyAfterRetry = await bob.GetFromJsonAsync<ChannelMessagesPageDto>(
-            $"/api/v1/channels/{DemoChannelId}/messages?after=0&limit=100", JsonOptions);
+            $"/api/v1/channels/{DemoChannelId}/messages?limit=100", JsonOptions);
         historyAfterRetry!.Messages.Count(m => m.ForwardedFromMessageId == replyId).Should().Be(1);
     }
 

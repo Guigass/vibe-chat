@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using VibeChat.BuildingBlocks;
 using VibeChat.Files;
+using VibeChat.Infrastructure.Messaging;
 using VibeChat.Messaging;
 using VibeChat.SharedKernel;
 
@@ -61,7 +62,9 @@ public sealed class LinkPreviewGenerator(
             .FirstOrDefaultAsync(
                 x => x.TenantId == tenantId && x.MessageId == messageId && x.RemovedAt == null,
                 cancellationToken);
-        if (existingLink is not null)
+        // The card says what the message was about: none for one deleted or moved while it waited here (BUG-054).
+        if (existingLink is not null
+            || !await dbContext.Messages.AsNoTracking().WithContent().AnyAsync(x => x.Id == messageId, cancellationToken))
         {
             return;
         }
@@ -100,7 +103,7 @@ public sealed class LinkPreviewGenerator(
                 LinkPreviewId = preview.Id,
                 CreatedAt = now
             });
-            AddReadyEvent(channelId, messageId, preview, sentAt);
+            dbContext.OutboxMessages.Add(ReadyEvent(channelId, messageId, preview, sentAt));
             await dbContext.SaveChangesAsync(cancellationToken);
             return;
         }
@@ -182,7 +185,7 @@ public sealed class LinkPreviewGenerator(
 
         if (preview.Status == LinkPreviewStatus.Ready)
         {
-            AddReadyEvent(channelId, messageId, preview, sentAt);
+            dbContext.OutboxMessages.Add(ReadyEvent(channelId, messageId, preview, sentAt));
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -192,25 +195,24 @@ public sealed class LinkPreviewGenerator(
     /// BUG-040: a row of the outbox, saved with the preview. Clients ask for the image as soon as
     /// they hear of it, and before the commit the API answers 404.
     /// </summary>
-    private void AddReadyEvent(ChannelId channelId, MessageId messageId, LinkPreview preview, DateTimeOffset sentAt) =>
-        dbContext.OutboxMessages.Add(new OutboxMessage
+    /// <param name="sentAt">The place of the message in the queue: the card goes out right after it. Without one, the end of the queue.</param>
+    internal static OutboxMessage ReadyEvent(ChannelId channelId, MessageId messageId, LinkPreview preview, DateTimeOffset sentAt = default) => new()
+    {
+        TenantId = preview.TenantId,
+        Type = "LinkPreviewReady",
+        OccurredAt = sentAt,
+        Payload = JsonSerializer.Serialize(new
         {
-            TenantId = preview.TenantId,
-            Type = "LinkPreviewReady",
-            // The place of the message in the queue: the card goes out right after it.
-            OccurredAt = sentAt,
-            Payload = JsonSerializer.Serialize(new
-            {
-                tenantId = preview.TenantId.Value,
-                channelId = channelId.Value,
-                messageId = messageId.Value,
-                linkPreviewId = preview.Id,
-                url = preview.Url,
-                title = preview.Title,
-                description = preview.Description,
-                siteName = preview.SiteName,
-                hasImage = !string.IsNullOrWhiteSpace(preview.ImageKey),
-                status = preview.Status.ToString()
-            })
-        });
+            tenantId = preview.TenantId.Value,
+            channelId = channelId.Value,
+            messageId = messageId.Value,
+            linkPreviewId = preview.Id,
+            url = preview.Url,
+            title = preview.Title,
+            description = preview.Description,
+            siteName = preview.SiteName,
+            hasImage = !string.IsNullOrWhiteSpace(preview.ImageKey),
+            status = preview.Status.ToString()
+        })
+    };
 }

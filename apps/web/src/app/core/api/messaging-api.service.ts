@@ -435,10 +435,10 @@ export class MessagingApiService extends HttpApiClient {
     };
   }
 
-  async shareThreadReplyToChannel(threadId: string, messageId: string): Promise<void> {
+  async shareThreadReplyToChannel(threadId: string, messageId: string, idempotencyKey: string): Promise<void> {
     await this.request(`/api/v1/threads/${threadId}/messages/${messageId}/share-to-channel`, {
       method: 'POST',
-      body: JSON.stringify({ idempotencyKey: `share-${threadId}-${messageId}` }),
+      body: JSON.stringify({ idempotencyKey }),
     });
   }
 

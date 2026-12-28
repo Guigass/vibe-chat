@@ -51,6 +51,21 @@ public sealed class DlpIntegrationTests(VibeChatApiFactory factory)
             blockedShare.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await blockedShare.Content.ReadAsStringAsync()).Should().Contain(DlpErrors.Blocked);
 
+            // What the policy says of a message is for who can read it.
+            var closed = await CreateChannelAsync(demo, "Private");
+            (await PutAsync(alice, Assignments(), new { scopeKind = "channel", scopeId = closed, labelKey = "restricted" }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            var unseen = Guid.NewGuid();
+            (await demo.PostAsJsonAsync(
+                $"/api/v1/channels/{closed}/messages",
+                new { messageId = unseen, idempotencyKey = $"idem-{unseen:N}", body = $"dlp-{unseen:N}" })).StatusCode.Should().Be(HttpStatusCode.Accepted);
+            foreach (var (who, told) in new[] { (demo, true), (alice, false) })
+            {
+                var refused = await PostAsync(who, Forward(unseen), new { idempotencyKey = $"fwd-{unseen:N}", targetChannelIds = new[] { target } });
+                refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+                (await refused.Content.ReadAsStringAsync()).Contains(DlpErrors.Blocked).Should().Be(told);
+            }
+
             var blockedGuest = await PostAsync(demo, Invites(channel), new { email = "guest-dlp@example.com" });
             blockedGuest.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
@@ -141,11 +156,11 @@ public sealed class DlpIntegrationTests(VibeChatApiFactory factory)
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.OK);
     }
 
-    private async Task<Guid> CreateChannelAsync(HttpClient client)
+    private async Task<Guid> CreateChannelAsync(HttpClient client, string type = "Public")
     {
         var response = await client.PostAsJsonAsync(
             $"/api/v1/workspaces/{WorkspaceId}/channels",
-            new { name = $"dlp-{Guid.NewGuid():N}"[..18], type = "Public" });
+            new { name = $"dlp-{Guid.NewGuid():N}"[..18], type });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         return (await response.Content.ReadFromJsonAsync<IdDto>(Json))!.Id;
     }

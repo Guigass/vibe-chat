@@ -6,7 +6,7 @@ import { ChannelStore } from './channel.store';
 import { ThreadStore } from './thread.store';
 import { PushNotificationService } from './push-notification.service';
 import { ChatMessage, PollSummary } from '../../shared/models/chat.models';
-import { idsEqual, maxSeqForChannel } from './message-sync';
+import { idsEqual, isOwnEditable, maxSeqForChannel } from './message-sync';
 import {
   ChannelPaginationState,
   MessageScrollRequest,
@@ -116,13 +116,7 @@ export class MessageStore {
 
   /** Enter composer edit mode (B-173). Mutual exclusion with reply cite. */
   startEdit(message: ChatMessage | null): void {
-    if (
-      !message ||
-      message.deletedAt ||
-      !message.mine ||
-      message.status !== 'persisted' ||
-      !this.runtime.allowsEdit(message)
-    ) {
+    if (!message || !isOwnEditable(message) || !this.runtime.allowsEdit(message)) {
       this.editingMessageSignal.set(null);
       return;
     }
@@ -139,7 +133,7 @@ export class MessageStore {
     const list = this.forActiveChannel();
     for (let i = list.length - 1; i >= 0; i--) {
       const m = list[i];
-      if (m.mine && !m.deletedAt && m.status === 'persisted') return m;
+      if (isOwnEditable(m)) return m;
     }
     return null;
   }

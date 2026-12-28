@@ -27,6 +27,7 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-054 | Mover / apagar    | Quem fica no canal de origem ainda abre o arquivo, a prévia e as versões da mensagem movida ou apagada | Alta       | **Done** — PR #265 |
 | BUG-053 | API / idempotência | Mesma chave com outro conteúdo responde 202, e o conteúdo novo não é gravado | Média      | Aberto                                       |
 | BUG-052 | Threads / DM / pins | Duas pessoas criam a mesma thread, DM ou fixação juntas, e uma recebe erro 500 | Média      | Aberto                                       |
 | BUG-051 | Paleta / foco     | Histórico que chega tarde tira o foco da busca e o põe no campo de mensagem | Média      | Aberto                                       |
@@ -74,6 +75,90 @@ Regras do registro:
 | BUG-018 | Timeline / scroll | Scroll não fica colado no fim ao enviar/receber (às vezes)           | Média      | Done                                         |
 
 ## Detalhamento
+
+### BUG-054 — Mensagem movida ou apagada ainda entrega o conteúdo no canal de origem
+
+- Status: **Done** — PR #265. Na origem fica só o aviso, para todos, inclusive o autor:
+  arquivo, miniatura, prévia de link, cartão de plugin e versões não saem mais na lista
+  nem pelo id, e a mensagem não encaminha, não transcreve, não entra em formulário, não se
+  edita e não se fixa. O arquivo e a prévia que ficavam prontos depois também não são mais
+  anunciados. Na tela, a conversa, a thread, as respostas que citam a mensagem e a barra de
+  edição ou de resposta mudam na hora, sem recarregar. Quem abre a mensagem no destino
+  continua com tudo. Coberto por testes de segurança, de integração, de unidade e da web.
+- Severidade: **Alta**. Apagar, ou mover para um canal restrito, é como se tira um
+  conteúdo da vista de um canal, e ele continuava aberto. Apagar vale em toda instalação.
+  Mover depende de `Messaging:History:Enabled`, que vem desligado.
+- Observado em: 2026-12-24 e 2026-12-28, `main` em `209a9d62`, API, Postgres e MinIO em
+  contêiner, DevAuth. Passos: Alice envia em `#geral` uma mensagem com arquivo e link e
+  edita o texto uma vez. Demo, dono do workspace, move a mensagem para um canal privado em
+  que Bob não está; em outra rodada, Alice a apaga. Esperado: Bob vê o aviso, ou nada.
+  Observado, com Bob só na origem:
+
+  | Caminho | Movida com aviso | Movida sem aviso ou apagada |
+  |---------|------------------|-----------------------------|
+  | Nome do arquivo e prévia de link na lista e na thread; nome na página de conhecimento | aparecem | somem |
+  | Arquivo e aviso nos filtros da busca | aparecem | somem |
+  | `/download`, `/thumbnail` e a imagem da prévia, pelo id | 200 | 200 |
+  | `/history`, com o texto das versões anteriores | 200 | 200 |
+  | Encaminhar | 202, com cópia do arquivo | 403 |
+  | Transcrever o áudio, usar o arquivo num formulário | 200 | 200 |
+
+  Depois que a retenção remove a mensagem apagada, `/download` continua em 200.
+- A revisão da correção achou outros casos no mesmo código, corrigidos junto:
+  - Repetir o encaminhar de outra pessoa, com a chave dela, devolvia o texto e o arquivo da
+    cópia, mesmo a quem não abre o canal de destino. A web montava a chave com os ids da
+    mensagem e dos canais.
+  - Ao encaminhar, a recusa da política de DLP dizia, a quem não lê a mensagem, que ela
+    casa com uma regra.
+  - O autor editava o aviso, e mover a thread depois levava o aviso como se fosse resposta.
+  - Enquete de mensagem apagada aceitava voto, e cada voto reenviava a pergunta ao canal. A
+    edição que chega pela ponte e o backup restaurado também mandavam o texto de volta às
+    telas abertas.
+  - Arquivo que ficava pronto, e prévia de link que chegava, depois de a mensagem sair eram
+    anunciados com nome e título.
+  - A mensagem movida perdia a prévia de link no destino e seguia na lista de fixadas da
+    origem.
+  - Na web, encaminhar para 5 canais respondia 500, porque a chave não cabia na coluna.
+    Encaminhar a mesma mensagem de novo ao mesmo canal dizia que deu certo, sem enviar.
+- Causa:
+  - As rotas conferiam o canal e o arquivo, não o estado da mensagem, e a fila também não o
+    relia. Mover copia os arquivos para o destino e deixa os da origem ligados ao aviso;
+    apagar só grava `DeletedAt`.
+  - A chave de idempotência do encaminhar valia para o tenant inteiro, e a resposta repetida
+    não conferia o acesso.
+  - A retenção solta o arquivo da mensagem, e arquivo sem mensagem é tratado como
+    recém-enviado, aberto ao canal.
+  - O pacote do backup de chat não levava o vínculo com o destino, e o aviso restaurado
+    voltava a listar os arquivos.
+  - A web troca só o corpo quando a mensagem é movida, então o arquivo ficava na tela.
+- Arquivos: `modules/Messaging/MessagingDomain.cs` (`Message.ContentGone` e
+  `MessageIdempotency.ForwardKey`), `ChannelContent.cs`, `MessageWriter.cs` e
+  `MessageHistoryCommands.cs` em `src/VibeChat.Infrastructure/Messaging/`, os endpoints de
+  arquivos, mensagens, histórico, conhecimento, formulários e ponte,
+  `PollsInfrastructure.cs`, `LinkPreviewGenerator.cs`, `OutboxProcessor.cs`,
+  `BotRuntimeRunner.cs`, `SearchInfrastructure.cs`, `MessageRetention.cs`,
+  `ChatBackupService.cs` e, na web, `message-patches.ts`, `thread-patches.ts`,
+  `message-runtime.ts`, `message-media.ts` e `forward-dialog.ts`.
+- Resultado esperado: quem só lê a origem não alcança o conteúdo por nenhum caminho.
+  Destino, auditoria, export, e-discovery, backup, retenção e quarentena continuam com ele.
+- Fora da correção:
+  - URL pré-assinada entregue antes de mover ou apagar vale até o prazo dela, 5 minutos
+    por padrão.
+  - Arquivo que a retenção soltou antes desta versão não se distingue de um arquivo
+    enviado e ainda sem mensagem, e continua abrindo para quem está no canal e tem o id.
+  - Pacote de backup gerado antes desta versão não traz o vínculo com o destino.
+  - O que já foi entregue não volta: push, webhook, plugin e ponte recebem a mensagem logo
+    que ela é enviada. Busca, inbox e salvos abertos na tela guardam o que mostravam até a
+    próxima leitura.
+  - Tarefa e decisão criadas a partir da mensagem são itens próprios: o título fica, ao
+    mover e ao apagar.
+  - O cartão de plugin não acompanha a mensagem movida, nem a prévia de link que ainda não
+    estava pronta.
+- Risk class: R3.
+- Owner automático: Messaging + Files (C).
+- Critério de resolução: `GoneMessageContentTests`, `GoneMessageContentIntegrationTests` e
+  os casos novos das suítes de fila, ponte, bot, DLP, plugin e web passam, e falham sem a
+  correção; finding `Done`.
 
 ### BUG-053 — Mesma chave de idempotência com outro conteúdo é aceita, e o conteúdo se perde
 

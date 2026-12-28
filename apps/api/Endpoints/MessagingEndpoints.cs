@@ -766,6 +766,7 @@ internal static class MessagingEndpoints
             IMessageWriter writer,
             IRateLimiter rateLimiter,
             RateLimitSettingsResolver rateLimits,
+            IChannelMembershipReader channels,
             IClock clock,
             DlpService dlp,
             CancellationToken ct) =>
@@ -809,7 +810,7 @@ internal static class MessagingEndpoints
                 return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             }
 
-            var source = await db.Messages.AsNoTracking()
+            var source = await db.Messages.AsNoTracking().WithContent()
                 .FirstOrDefaultAsync(x => x.Id == new MessageId(messageId), ct);
             if (source is not null)
             {
@@ -824,22 +825,26 @@ internal static class MessagingEndpoints
                     }
                 }
 
-                var sourceChannel = await db.Channels.AsNoTracking()
-                    .FirstOrDefaultAsync(x => x.Id == sourceChannelId, ct);
-                var denied = await DlpGuard.BlockAsync(
-                    dlp,
-                    membership.TenantId,
-                    new WorkspaceId(workspaceId),
-                    sourceChannel?.SpaceId,
-                    sourceChannelId.Value,
-                    sourceChannel?.Type.ToString(),
-                    DlpActions.Share,
-                    source.Body,
-                    source.Id.Value,
-                    ct);
-                if (denied is not null)
+                // A refusal by the policy tells what is in the text: only to who can read it. The writer refuses the others.
+                if (await channels.CanAccessAsync(membership.TenantId, sourceChannelId, profile.Id, ct))
                 {
-                    return denied;
+                    var sourceChannel = await db.Channels.AsNoTracking()
+                        .FirstOrDefaultAsync(x => x.Id == sourceChannelId, ct);
+                    var denied = await DlpGuard.BlockAsync(
+                        dlp,
+                        membership.TenantId,
+                        new WorkspaceId(workspaceId),
+                        sourceChannel?.SpaceId,
+                        sourceChannelId.Value,
+                        sourceChannel?.Type.ToString(),
+                        DlpActions.Share,
+                        source.Body,
+                        source.Id.Value,
+                        ct);
+                    if (denied is not null)
+                    {
+                        return denied;
+                    }
                 }
             }
 
@@ -854,8 +859,12 @@ internal static class MessagingEndpoints
                     request.TargetChannelIds.Select(x => new ChannelId(x)).ToArray(),
                     normalizedComment), ct);
 
+                // The same request again: a copy moved, deleted or purged in between stays out of the answer.
                 var messageIds = result.Messages.Select(x => x.MessageId).ToArray();
-                var createdIds = messageIds.Select(x => (MessageId?)x).ToArray();
+                var createdRows = await db.Messages.AsNoTracking().WithContent()
+                    .Where(x => messageIds.Contains(x.Id))
+                    .ToDictionaryAsync(x => x.Id, ct);
+                var createdIds = createdRows.Keys.Select(x => (MessageId?)x).ToArray();
                 var targetIds = result.Messages.Select(x => x.ChannelId).ToArray();
                 var attachments = await db.Attachments.AsNoTracking()
                     .Where(x => targetIds.Contains(x.ChannelId) && createdIds.Contains(x.MessageId))
@@ -879,18 +888,15 @@ internal static class MessagingEndpoints
                             x.Height,
                             x.PageCount)).ToArray());
 
-                var createdRows = await db.Messages.AsNoTracking()
-                    .Where(x => messageIds.Contains(x.Id))
-                    .ToArrayAsync(ct);
                 var forwardedFromById = await LoadForwardedFromByIdsAsync(
                     db,
-                    createdRows.Select(x => (x.ForwardedFromMessageId, x.ForwardedFromChannelId)),
+                    createdRows.Values.Select(x => (x.ForwardedFromMessageId, x.ForwardedFromChannelId)),
                     profile.Id,
                     ct);
 
-                var responses = result.Messages.Select(m =>
+                var responses = result.Messages.Where(m => createdRows.ContainsKey(m.MessageId)).Select(m =>
                 {
-                    var row = createdRows.First(x => x.Id == m.MessageId);
+                    var row = createdRows[m.MessageId];
                     forwardedFromById.TryGetValue(row.ForwardedFromMessageId?.Value ?? Guid.Empty, out var forwarded);
                     attachmentsByMessage.TryGetValue(m.MessageId.Value, out var atts);
                     return new MessageResponse(
@@ -999,7 +1005,7 @@ internal static class MessagingEndpoints
             }
 
             var message = await FindMessageInChannelAsync(db, channel.Id, new MessageId(messageId), ct);
-            if (message is null || message.DeletedAt is not null)
+            if (message is null || message.ContentGone)
             {
                 return Results.NotFound();
             }
@@ -1259,7 +1265,7 @@ internal static class MessagingEndpoints
                 return Results.BadRequest(new { error = "WrongChannel", message = "Message does not belong to this channel." });
             }
 
-            if (message.DeletedAt is not null)
+            if (message.ContentGone)
             {
                 return Results.NotFound();
             }
@@ -1383,10 +1389,10 @@ internal static class MessagingEndpoints
 
             var rawRows = await (
                 from pin in db.PinnedMessages.AsNoTracking()
-                join msg in db.Messages.AsNoTracking() on pin.MessageId equals msg.Id
+                join msg in db.Messages.AsNoTracking().WithContent() on pin.MessageId equals msg.Id
                 join author in db.UserProfiles.AsNoTracking() on msg.AuthorId equals author.Id
                 join pinner in db.UserProfiles.AsNoTracking() on pin.PinnedByUserId equals pinner.Id
-                where pin.ChannelId == channel.Id && msg.DeletedAt == null
+                where pin.ChannelId == channel.Id
                 orderby pin.PinnedAt descending
                 select new
                 {
@@ -1943,7 +1949,7 @@ internal static class MessagingEndpoints
             }
 
             var message = await FindMessageInChannelAsync(db, channel.Id, new MessageId(messageId), ct);
-            if (message is null || message.DeletedAt is not null)
+            if (message is null || message.ContentGone)
             {
                 return Results.NotFound();
             }

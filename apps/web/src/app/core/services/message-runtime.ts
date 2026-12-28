@@ -5,6 +5,7 @@ import { ChatHubService } from './chat-hub.service';
 import { ChannelStore } from './channel.store';
 import { ThreadStore } from './thread.store';
 import { PushNotificationService } from './push-notification.service';
+import { MOVED_BODY } from '../../shared/messaging/message-history';
 import { editLifecycle, messagingPolicyOf } from '../../shared/messaging/messaging-policy';
 import { ChatMessage, PollSummary } from '../../shared/models/chat.models';
 import { KnownAttachments } from './known-attachments';
@@ -28,6 +29,7 @@ import { ReadCursorScheduler } from './message-read-cursor';
 import { ingestChannelMessage } from './message-ingest';
 import { MessageTimeline, createMessageTimeline } from './message-timeline';
 import { MessageCommandDeps } from './message-commands';
+import { closeBarsOf, closeBarsOfGone } from './thread-patches';
 import type { OfflineQueuePort } from '../offline/offline-engine';
 
 export interface MessageRuntimeHost {
@@ -195,6 +197,7 @@ export class MessageRuntime {
     seq?: number;
   }): void {
     this.host.messages.update((list) => applyMessageEdit(list, patch));
+    if (patch.body === MOVED_BODY) closeBarsOf(this.host, patch.id);
   }
 
   private applyDelete(patch: {
@@ -204,6 +207,8 @@ export class MessageRuntime {
     seq?: number;
   }): void {
     this.host.messages.update((list) => applyMessageDelete(list, patch));
+    closeBarsOf(this.host, patch.id);
+    this.host.channels.forgetPendingAnnouncement(patch.id);
   }
 
   private applyReactions(
@@ -282,7 +287,10 @@ export class MessageRuntime {
       activeChannelId: () => this.host.channels.activeChannelId(),
       activeChannel: () => this.host.channels.activeChannel(),
       messages: () => this.host.messages(),
-      updateMessages: (fn: (list: ChatMessage[]) => ChatMessage[]) => this.host.messages.update(fn),
+      updateMessages: (fn: (list: ChatMessage[]) => ChatMessage[]) => {
+        this.host.messages.update(fn);
+        closeBarsOfGone(this.host, this.host.messages());
+      },
       setMessages: (list: ChatMessage[]) => this.host.messages.set(list),
       pagination: () => this.host.pagination(),
       patchPagination: (channelId: string, patch: Partial<ChannelPaginationState>) =>

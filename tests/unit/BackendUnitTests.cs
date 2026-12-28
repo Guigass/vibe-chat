@@ -120,6 +120,22 @@ public sealed class BackendUnitTests
     }
 
     [Fact]
+    public void Forward_key_counts_for_one_person_and_fits_the_column()
+    {
+        const int columnLength = 200;
+        var alice = UserId.New();
+        var asked = string.Join('-', Enumerable.Repeat(Guid.NewGuid(), 6));
+        asked.Length.Should().BeGreaterThan(columnLength, "the web used to join the message and up to five channels");
+
+        var key = MessageIdempotency.ForwardKey(alice, asked);
+
+        key.Length.Should().BeLessThanOrEqualTo(columnLength);
+        MessageIdempotency.ForwardKey(alice, asked).Should().Be(key);
+        MessageIdempotency.ForwardKey(alice, asked + "-").Should().NotBe(key);
+        MessageIdempotency.ForwardKey(UserId.New(), asked).Should().NotBe(key);
+    }
+
+    [Fact]
     public void Attachment_policies_sanitize_file_name_and_validate_content_type()
     {
         AttachmentPolicies.SanitizeFileName(@"..\evil/report.pdf").Should().Be("report.pdf");

@@ -231,13 +231,25 @@ public sealed class BotRuntimeConversationTests(BotRuntimeHost host) : IClassFix
         (await host.RunsAsync(elsewhere)).Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task Deleting_the_question_cancels_it()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Deleting_or_moving_the_question_cancels_it(bool moves)
     {
         var bot = await host.PublishBotAsync();
         var question = await host.MentionAsync(host.Alice, bot, "esquece");
         await host.DeliverAsync();
-        await host.OkAsync(host.Alice, HttpMethod.Delete, $"/api/v1/channels/{BotRuntimeHost.Geral}/messages/{question}");
+        var path = $"/api/v1/channels/{BotRuntimeHost.Geral}/messages/{question}";
+        if (moves)
+        {
+            await host.OkAsync(host.Admin, HttpMethod.Post, $"{path}/move",
+                new { idempotencyKey = $"mv-{Guid.NewGuid():N}", targetChannelId = await host.CreateChannelAsync("Private"), leaveTombstone = true, scope = "message" });
+        }
+        else
+        {
+            await host.OkAsync(host.Alice, HttpMethod.Delete, path);
+        }
+
         await host.WorkAsync();
 
         (await host.RunsAsync(bot)).Should().ContainSingle().Which.Status.Should().Be(BotRunStates.Cancelled);

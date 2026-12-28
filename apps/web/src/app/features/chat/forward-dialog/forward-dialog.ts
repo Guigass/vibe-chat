@@ -235,12 +235,14 @@ export class ForwardDialog {
   readonly sourceIsPrivate = input(false);
   readonly submitting = input(false);
   readonly cancel = output<void>();
-  readonly confirm = output<{ targetChannelIds: string[]; comment: string }>();
+  readonly confirm = output<{ targetChannelIds: string[]; comment: string; idempotencyKey: string }>();
 
   readonly maxTargets = MAX_TARGETS;
   readonly query = signal('');
   readonly comment = signal('');
   readonly selected = signal<Channel[]>([]);
+  /** Trying again after a failure must not send twice. Another choice, or the dialog opened again, is another send. */
+  private attempt = { request: '', key: '' };
 
   readonly filtered = computed(() => {
     const q = this.query().trim().toLowerCase();
@@ -278,14 +280,18 @@ export class ForwardDialog {
   }
 
   submit(): void {
-    const ids = this.selected().map((c) => c.id);
-    if (!ids.length) return;
-    this.confirm.emit({ targetChannelIds: ids, comment: this.comment().trim() });
+    const targetChannelIds = this.selected().map((c) => c.id);
+    if (!targetChannelIds.length) return;
+    const comment = this.comment().trim();
+    const request = JSON.stringify([[...targetChannelIds].sort(), comment]);
+    if (request !== this.attempt.request) this.attempt = { request, key: `fwd-${crypto.randomUUID()}` };
+    this.confirm.emit({ targetChannelIds, comment, idempotencyKey: this.attempt.key });
   }
 
   reset(): void {
     this.query.set('');
     this.comment.set('');
     this.selected.set([]);
+    this.attempt = { request: '', key: '' };
   }
 }

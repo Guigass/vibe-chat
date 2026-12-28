@@ -54,7 +54,8 @@ internal static class MessageHistoryEndpoints
 
             var policy = await db.MessageLifecyclePolicies.AsNoTracking()
                 .FirstOrDefaultAsync(x => x.TenantId == channel.TenantId, ct);
-            var visible = policy?.HistoryEnabled ?? true;
+            var visible = (policy?.HistoryEnabled ?? true)
+                && await CanReadVersionsAsync(db, tenant, profile.Id, message, ct);
             var isAdmin = await permissions.HasPermissionAsync(channel.TenantId, profile.Id, Permissions.Workspace.Admin, ct);
             if (!visible && !isAdmin)
             {
@@ -201,6 +202,39 @@ internal static class MessageHistoryEndpoints
                 success.DestinationSequence,
                 success.Tombstone));
         }).RequirePermission(Permissions.Message.Move);
+    }
+
+    /// <summary>
+    /// The versions hold the text that left the channel. After a move they belong to whoever can open the
+    /// message where it is now, however many moves away; after a delete, to nobody in the channel.
+    /// </summary>
+    private static async Task<bool> CanReadVersionsAsync(
+        VibeChatDbContext db,
+        ITenantContext tenant,
+        UserId viewerId,
+        Message message,
+        CancellationToken ct)
+    {
+        var current = message;
+        ChannelId? destination = null;
+        for (var moves = 0; current.MovedToMessageId is { } next; moves++)
+        {
+            destination = current.MovedToChannelId;
+            var moved = moves < MessageHistoryPolicies.MaxMovesFollowed
+                ? await db.Messages.AsNoTracking().FirstOrDefaultAsync(x => x.Id == next, ct)
+                : null;
+            if (moved is null)
+            {
+                return false;
+            }
+
+            current = moved;
+        }
+
+        return current.DeletedAt is null
+            && (current.Id == message.Id
+                || (destination is { } channelId
+                    && await ResolveChannelAsync(channelId, viewerId, db, tenant, ct) is not null));
     }
 
     internal static async Task<MessageResponse[]> ApplyMoveLinksAsync(

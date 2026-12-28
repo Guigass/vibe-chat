@@ -448,6 +448,11 @@ public sealed class MessageWriter(
         tenantContext.SetUser(command.UserId);
         await RlsSession.EnsureAppliedAsync(dbContext, tenantContext, cancellationToken);
 
+        if (string.IsNullOrWhiteSpace(command.IdempotencyKey))
+        {
+            throw new ArgumentException("IdempotencyKeyRequired");
+        }
+
         var targetIds = (command.TargetChannelIds ?? [])
             .Where(x => x.Value != Guid.Empty)
             .Distinct()
@@ -469,11 +474,11 @@ public sealed class MessageWriter(
             TargetChannelIds = targetIds,
             Comment = comment
         });
-        var existing = await idempotencyStore.ClaimAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
+        var key = MessageIdempotency.ForwardKey(command.UserId, command.IdempotencyKey);
+        var existing = await idempotencyStore.ClaimAsync(command.TenantId, key, cancellationToken);
         if (existing is not null)
         {
-            var idempotentResult = JsonSerializer.Deserialize<ForwardMessageResult>(existing.ResultJson)!;
-            return idempotentResult with { Idempotent = true };
+            return await ReplayForwardAsync(command, existing, cancellationToken);
         }
 
         if (!await permissions.HasPermissionAsync(command.TenantId, command.UserId, Permissions.Message.Send, cancellationToken))
@@ -483,7 +488,7 @@ public sealed class MessageWriter(
 
         var source = await dbContext.Messages
             .FirstOrDefaultAsync(x => x.Id == command.SourceMessageId && x.TenantId == command.TenantId, cancellationToken);
-        if (source is null || source.DeletedAt is not null)
+        if (source is null || source.ContentGone)
         {
             throw new UnauthorizedAccessException("Source message not accessible.");
         }
@@ -754,10 +759,31 @@ public sealed class MessageWriter(
 
         var result = new ForwardMessageResult(created, false);
         await idempotencyStore.StoreAsync(
-            new IdempotencyRecord(command.TenantId, command.IdempotencyKey, hash, JsonSerializer.Serialize(result), now),
+            new IdempotencyRecord(command.TenantId, key, hash, JsonSerializer.Serialize(result), now),
             cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         return result;
+    }
+
+    /// <summary>The same request again gets the copies it made, minus the ones in a channel this person can no longer open.</summary>
+    private async Task<ForwardMessageResult> ReplayForwardAsync(
+        ForwardMessageCommand command,
+        IdempotencyRecord record,
+        CancellationToken cancellationToken)
+    {
+        var made = JsonSerializer.Deserialize<ForwardMessageResult>(record.ResultJson)!;
+        var open = new List<ForwardedMessageResult>(made.Messages.Count);
+        foreach (var copy in made.Messages)
+        {
+            if (await channels.CanAccessAsync(command.TenantId, copy.ChannelId, command.UserId, cancellationToken))
+            {
+                open.Add(copy);
+            }
+        }
+
+        return open.Count > 0
+            ? new ForwardMessageResult(open, true)
+            : throw new UnauthorizedAccessException("User cannot access the channels of this forward.");
     }
 
     private sealed record MentionBuildResult(

@@ -1,3 +1,5 @@
+import { ui } from '../i18n/strings';
+import { MOVED_BODY } from '../../shared/messaging/message-history';
 import { ChatMessage } from '../../shared/models/chat.models';
 import { preferRicherPoll } from '../../shared/polls/poll-summary';
 
@@ -210,8 +212,31 @@ export function markReplyQuotesDeleted(
   });
 }
 
+/** A reply keeps a piece of what it cites: when that is moved away, it shows the notice instead (BUG-054). */
+export function markReplyQuotesMoved(
+  messages: readonly ChatMessage[],
+  movedMessageId: string,
+): ChatMessage[] {
+  return messages.map((m) =>
+    m.replyTo && !m.replyTo.deleted && idsEqual(m.replyTo.messageId, movedMessageId)
+      ? { ...m, replyTo: { ...m.replyTo, preview: MOVED_BODY } }
+      : m,
+  );
+}
+
+/** Deleted, or moved away with only the notice left behind. */
+export function hasLeft(message: ChatMessage): boolean {
+  return !!message.deletedAt || message.body === MOVED_BODY;
+}
+
+/** Own, saved and still in the channel. The notice of a move has the author of the message, but no text to edit. */
+export function isOwnEditable(message: ChatMessage): boolean {
+  return !!message.mine && message.status === 'persisted' && !hasLeft(message);
+}
+
 /** Plain-text preview for composer quote bar (max 140 chars). */
 export function replyPreviewText(body: string, max = 140): string {
+  if (body === MOVED_BODY) return ui.historyMoved;
   const flat = body.replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat;
   return `${flat.slice(0, max - 1)}…`;

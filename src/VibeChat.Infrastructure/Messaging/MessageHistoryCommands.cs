@@ -128,7 +128,7 @@ public static class MessageHistoryCommands
         var moving = normalizedScope == MessageHistoryPolicies.ScopeThread
             ? new[] { root }.Concat(replies).ToArray()
             : new[] { source };
-        if (moving.Any(x => x.DeletedAt is not null || MessageHistoryPolicies.IsTombstone(x.Body) || x.Body.StartsWith("<system:", StringComparison.Ordinal)))
+        if (moving.Any(x => x.ContentGone || x.Body.StartsWith("<system:", StringComparison.Ordinal)))
         {
             return Fail(MessageHistoryPolicies.NotMovable, 409);
         }
@@ -148,6 +148,13 @@ public static class MessageHistoryCommands
         var names = await db.UserProfiles.AsNoTracking()
             .Where(x => authorIds.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.DisplayName, ct);
+        var cards = await (
+            from link in db.MessageLinkPreviews.AsNoTracking()
+            join preview in db.LinkPreviews.AsNoTracking() on link.LinkPreviewId equals preview.Id
+            where movingIds.Contains(link.MessageId) && link.RemovedAt == null && preview.Status == LinkPreviewStatus.Ready
+            select new { link.MessageId, Preview = preview }).ToListAsync(ct);
+        var pins = db.PinnedMessages.Where(x => x.ChannelId == sourceChannel.Id && movingIds.Contains(x.MessageId));
+        var pinned = await pins.Select(x => x.MessageId).ToListAsync(ct);
 
         Message? destinationRoot = null;
         MessageThread? destinationThread = null;
@@ -193,6 +200,8 @@ public static class MessageHistoryCommands
 
         // Numbered only after every read above: the destination stays locked from here to the commit (BUG-037).
         await sequences.LockAsync(source.TenantId, copies.Select(x => x.Copy.ConversationId).ToArray(), ct);
+        // The list of pinned messages repeats the text: it leaves with the message, as it does when one is deleted.
+        await pins.ExecuteDeleteAsync(ct);
         foreach (var (piece, copy, files) in copies)
         {
             var isReply = copy.ConversationId != destinationChannel.Id;
@@ -235,6 +244,36 @@ public static class MessageHistoryCommands
                 })
             });
             AttachmentEvents.RequestThumbnails(outbox, files);
+            foreach (var card in cards.Where(x => x.MessageId == piece.Id))
+            {
+                db.MessageLinkPreviews.Add(new MessageLinkPreview
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = source.TenantId,
+                    MessageId = copy.Id,
+                    ChannelId = destinationChannel.Id,
+                    LinkPreviewId = card.Preview.Id,
+                    CreatedAt = now
+                });
+                outbox.Add(LinkPreviewGenerator.ReadyEvent(destinationChannel.Id, copy.Id, card.Preview));
+            }
+
+            if (pinned.Contains(piece.Id))
+            {
+                outbox.Add(new OutboxMessage
+                {
+                    TenantId = source.TenantId,
+                    Type = nameof(PinChangedEvent),
+                    Payload = JsonSerializer.Serialize(new
+                    {
+                        tenantId = source.TenantId.Value,
+                        channelId = sourceChannel.Id.Value,
+                        messageId = piece.Id.Value,
+                        pinned = false,
+                        byUserId = actorId.Value
+                    })
+                });
+            }
 
             if (tombstone)
             {

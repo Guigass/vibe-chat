@@ -7,6 +7,8 @@ import { ChatHubService } from './chat-hub.service';
 import { ChannelStore } from './channel.store';
 import { MessageStore } from './message.store';
 import { ThreadStore } from './thread.store';
+import { MOVED_BODY } from '../../shared/messaging/message-history';
+import { ChatMessage } from '../../shared/models/chat.models';
 
 describe('MessageStore loadChannel (OPS-E2E-B097)', () => {
   const channelId = '11111111-1111-1111-1111-111111111111';
@@ -131,6 +133,27 @@ describe('MessageStore loadChannel (OPS-E2E-B097)', () => {
     release();
     await pending;
     expect(store.loading()).toBe(false);
+  });
+
+  it('closes the bar of a message that left while the connection was down (BUG-054)', async () => {
+    const read = (patch: Partial<ChatMessage>) =>
+      getMessages.mockResolvedValue({
+        messages: [{ id: 'M-1', channelId, authorUserId: 'u-bob', body: 'olá', seq: 1, ...patch }],
+        hasMoreBefore: false,
+        hasMoreAfter: false,
+      });
+    for (const patch of [{ body: MOVED_BODY }, { deletedAt: '2026-08-10T12:05:00.000Z' }]) {
+      read({});
+      await store.loadChannel(channelId);
+      store.setReplyTarget(store.forActiveChannel()[0]);
+
+      await store.gapFillChannel(channelId);
+      expect(store.replyTarget()?.id).toBe('M-1');
+
+      read(patch);
+      await store.gapFillChannel(channelId);
+      expect(store.replyTarget()).toBeNull();
+    }
   });
 
   it('loads history when the realtime join is rejected', async () => {
