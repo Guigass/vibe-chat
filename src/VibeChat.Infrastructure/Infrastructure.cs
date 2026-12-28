@@ -53,10 +53,7 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(15);
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "VibeChat-MCP/1.0");
         })
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            AllowAutoRedirect = false
-        });
+        .ConfigurePrimaryHttpMessageHandler(() => EgressHttpHandler.Create(EgressHttpHandler.IsOperatorProxy));
         services.AddSingleton<VibeChat.Integrations.IMcpTransport, HttpMcpTransport>();
         services.AddScoped<McpServerService>();
         services.Configure<VibeChat.AI.BotGuardrailOptions>(configuration.GetSection(VibeChat.AI.BotGuardrailOptions.SectionName));

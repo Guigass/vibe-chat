@@ -46,7 +46,7 @@ public sealed class HttpBotKnowledgeDirectory : IBotKnowledgeDirectory
 
     public async Task<BotKnowledgeHttpResult> GetAsync(Uri url, int maxBytes, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        using var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = timeout };
+        using var client = new HttpClient(EgressHttpHandler.Create(EgressHttpHandler.IsOperatorProxy)) { Timeout = timeout };
         using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if ((int)response.StatusCode is >= 300 and < 400)
         {

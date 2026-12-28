@@ -196,20 +196,6 @@ public sealed class BackendUnitTests
         LinkPreviewPolicies.ComputeUrlHash("https://example.com/").Should().Be(hash);
     }
 
-    [Theory]
-    [InlineData("127.0.0.1", true)]
-    [InlineData("10.0.0.1", true)]
-    [InlineData("192.168.1.1", true)]
-    [InlineData("169.254.169.254", true)]
-    [InlineData("172.16.5.5", true)]
-    [InlineData("8.8.8.8", false)]
-    [InlineData("1.1.1.1", false)]
-    public void Link_preview_blocks_private_and_metadata_ips(string ip, bool blocked)
-    {
-        var address = System.Net.IPAddress.Parse(ip);
-        LinkPreviewPolicies.IsBlockedIp(address).Should().Be(blocked);
-    }
-
     [Fact]
     public void Open_graph_parser_reads_og_tags_and_title_fallback()
     {

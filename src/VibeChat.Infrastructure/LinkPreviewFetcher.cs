@@ -1,8 +1,8 @@
 using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using VibeChat.BuildingBlocks;
 using VibeChat.Messaging;
 
 namespace VibeChat.Infrastructure;
@@ -37,7 +37,7 @@ public sealed class LinkPreviewFetcher(IHttpClientFactory httpClientFactory, ILo
         }
 
         if (LinkPreviewPolicies.TryParseHostAsIp(uri.Host, out var literalIp)
-            && LinkPreviewPolicies.IsBlockedIp(literalIp))
+            && !EgressAddress.IsPublic(literalIp))
         {
             return Blocked("PrivateOrMetadataIp");
         }
@@ -303,7 +303,7 @@ public sealed class LinkPreviewFetcher(IHttpClientFactory httpClientFactory, ILo
     private static async Task<bool> EnsureHostSafeAsync(string host, CancellationToken cancellationToken)
     {
         if (LinkPreviewPolicies.TryParseHostAsIp(host, out var literal)
-            && LinkPreviewPolicies.IsBlockedIp(literal))
+            && !EgressAddress.IsPublic(literal))
         {
             return false;
         }
@@ -316,11 +316,11 @@ public sealed class LinkPreviewFetcher(IHttpClientFactory httpClientFactory, ILo
     {
         if (LinkPreviewPolicies.TryParseHostAsIp(host, out var literal))
         {
-            return LinkPreviewPolicies.IsBlockedIp(literal) ? [] : [literal];
+            return EgressAddress.IsPublic(literal) ? [literal] : [];
         }
 
         var all = await Dns.GetHostAddressesAsync(host, cancellationToken);
-        return all.Where(a => !LinkPreviewPolicies.IsBlockedIp(a)).ToArray();
+        return all.Where(EgressAddress.IsPublic).ToArray();
     }
 
     private static async Task<byte[]> ReadLimitedAsync(Stream stream, int maxBytes, CancellationToken cancellationToken)
@@ -448,51 +448,4 @@ public static class OpenGraphParser
 
     private static string Decode(string value) =>
         System.Net.WebUtility.HtmlDecode(value ?? string.Empty).Trim();
-}
-
-/// <summary>Pins TCP connect to public DNS answers so redirects/DNS rebinding cannot hit private IPs mid-request.</summary>
-public static class LinkPreviewHttpHandlerFactory
-{
-    public static SocketsHttpHandler Create()
-    {
-        return new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            AutomaticDecompression = DecompressionMethods.All,
-            ConnectCallback = async (context, cancellationToken) =>
-            {
-                var host = context.DnsEndPoint.Host;
-                IPAddress[] addresses;
-                if (LinkPreviewPolicies.TryParseHostAsIp(host, out var literal))
-                {
-                    addresses = [literal];
-                }
-                else
-                {
-                    addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
-                }
-
-                foreach (var address in addresses)
-                {
-                    if (LinkPreviewPolicies.IsBlockedIp(address))
-                    {
-                        continue;
-                    }
-
-                    var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-                    try
-                    {
-                        await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), cancellationToken);
-                        return new NetworkStream(socket, ownsSocket: true);
-                    }
-                    catch
-                    {
-                        socket.Dispose();
-                    }
-                }
-
-                throw new HttpRequestException($"No safe public address for host '{host}'.");
-            }
-        };
-    }
 }

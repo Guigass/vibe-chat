@@ -55,6 +55,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 | SEC-RLS-RUNTIME | Isolamento multi-tenant | Roles `vibechat_migrator`/`vibechat_app`/`vibechat_backup`, FORCE+WITH CHECK, `RlsSession` SET LOCAL, testes runtime | Critical | Resolved | PR #72 + #73 — roles/FORCE + SET LOCAL na txn + validação de role app |
 | SEC-IMAGESHARP-KEY | Dependências | `SixLabors.ImageSharp` 3.1.11 tem 4 advisories High; a versão corrigida (3.2.0) exige chave de licença no build Release | High | Resolved | [#252](https://github.com/Guigass/vibe-chat/pull/252) — o ImageSharp saiu e as miniaturas usam o SkiaSharp (MIT). Por decisão do dono, nada que exija chave entra no projeto |
 | SEC-THUMBNAIL-MEMORY | Anexos / worker | A miniatura decodifica o anexo inteiro antes de checar o limite: um GIF de 0,5 KB leva o worker a 1,93 GB | High | Resolved | [#252](https://github.com/Guigass/vibe-chat/pull/252) — formato e tamanho conferidos antes de decodificar; só o primeiro quadro é lido; texto comprimido do PNG é descartado; PDF desenhado no tamanho da miniatura |
+| SEC-EGRESS-ADDRESS | Prévia de link e integrações | O filtro de endereço interno deixa passar formatos de IPv6 e faixas reservadas: com um nome que aponta para `::`, a prévia mostra o título de uma página do próprio servidor | High | Resolved | [#266](https://github.com/Guigass/vibe-chat/pull/266) — uma regra só, pelos registros da IANA; conectores, SIEM, MCP, fontes de bot e callback de plugin conferem também o endereço usado na conexão; nenhum guarda cookies nem baixa o emissor do certificado |
 | OPS-E2E-B097 | CI / E2E | `main` RED pós-#142: timeline-anchor (distância ~2780) + history-scroll (scrollTop ~3200) | Critical | Resolved | #145 lista com cache; #149 `releaseBottom()` no scroll sintético |
 | OPS-E2E-B098 | CI / E2E | `main` RED pós-#146: 15 specs — `heading` `#geral` hidden (caixa 0×n) | Critical | Resolved | Título `min-width: 6.5rem`; `.shell__search` com `flex: 0 1` + `min-width: 10rem` |
 | OPS-E2E-B099 | CI / E2E | `main` RED pós-#151: paleta sem foco + gitleaks `keys:` no histórico | Critical | Resolved | [#154](https://github.com/Guigass/vibe-chat/pull/154) — foco no input; E2E sem omnibox; `combo` + allowlist `.gitleaks.toml` |
@@ -617,6 +618,50 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
   2. miniaturas de imagens paradas dentro do limite sem mudança visível, fora a foto
      com rotação no EXIF, que passa a sair em pé;
   3. CI verde.
+- Rollback: revert do PR; não há migration nem configuração nova.
+
+### SEC-EGRESS-ADDRESS
+
+- Status: **Resolved** — [#266](https://github.com/Guigass/vibe-chat/pull/266).
+- Observado em: `LinkPreviewPolicies`, `ConnectorPolicies` e `OpenRouterBaseUrlPolicies`,
+  cada uma com a sua cópia da regra de endereço. Na prévia de link, desde a entrega
+  (B-091).
+- Base/head SHA: `209a9d62179138f752c3607d08e8ec96b03e13f8` (#264).
+- Reprodução: `EgressAddressTests` e `EgressHttpHandlerTests` contra esse SHA.
+  - 27 dos 42 endereços não públicos testados passam em pelo menos uma das entradas.
+  - 5 dos 6 clientes HTTP conectam em um endereço local, porque resolvem o nome de novo
+    sem conferir.
+  - Com um nome que resolve para `::` e um servidor na mesma máquina, a prévia volta
+    `Ready` com o título da página interna.
+  - Nos 6 clientes, um site que não envia o emissor do seu certificado faz o servidor
+    pedi-lo no endereço escrito no certificado, sem conferência.
+  - Em 5 deles, o cookie que um site devolve num pedido vai no pedido seguinte ao mesmo
+    site, também quando é de outro tenant.
+- Resultado esperado: a prévia e essas integrações só alcançam endereço público, qualquer
+  que seja o formato do endereço e mesmo que o nome mude de resposta depois da
+  conferência. Nada que um site devolve a um tenant segue no pedido de outro.
+- Resultado atual: a prévia do mesmo nome volta `Blocked` sem abrir conexão.
+  - `EgressAddress` é a única regra. Em IPv6 ela lista o que é aceito.
+  - `EgressHttpHandler` confere o endereço que o socket vai usar, não guarda cookies e não
+    baixa certificado nem lista de revogação.
+  - Nada que era recusado passou a ser aceito: as três regras antigas e a nova foram
+    comparadas em todos os /24 do IPv4 e em 2,5 milhões de endereços IPv6.
+- Impacto: a prévia vem ligada, e quem publica um link escolhe para onde o nome aponta.
+  Título, descrição e imagem de uma página que só o servidor alcança apareciam no canal.
+  Nas integrações o alcance era menor: o destino é de administrador, as flags vêm
+  desligadas e o HTTPS exige certificado válido para o nome. Pelo certificado, o servidor
+  só dispara o pedido: a resposta não aparece para ninguém.
+- Efeito: site com o certificado mal montado, sem o intermediário, deixa de ter cartão, e
+  uma integração com um destino assim falha até ele enviar a cadeia completa.
+- Risk class: R3.
+- Owner automático: Security + Backend.
+- Critério de resolução:
+  1. uma regra só, com teste por faixa em todas as entradas;
+  2. prévia, conectores, SIEM, MCP, fontes de bot e callback de plugin recusam endereço
+     não público na conexão, não guardam cookies e não baixam o emissor, com teste;
+  3. laboratório de plugin em `localhost` e proxy do operador preservados, com teste por
+     cliente;
+  4. CI verde.
 - Rollback: revert do PR; não há migration nem configuração nova.
 
 ### SEC-RLS-RUNTIME

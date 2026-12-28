@@ -591,7 +591,7 @@ Arquivo, página B-120 ou URL HTTPS que um bot pode citar. Flag `Features:BotKno
 | `POST …/admin/ai/knowledge/workspaces/{workspaceId}` | `{ name, classification, kind, text? \| pageId? \| url? }`. `Idempotency-Key`. Acima de 100 fontes → **409** `KnowledgeQuotaExceeded` |
 | Arquivo | Texto ou base64 `text/plain`. EICAR ou MIME divergente → fonte `Failed` / `MalwareQuarantined`, sem chunk. `application/vnd.vibechat.e2ee` → **400** `E2eeNotIndexed` |
 | Página | `pageId` do mesmo workspace e não apagada. Fora → **404** `KnowledgePageNotFound` sem o body |
-| URL | HTTPS, allowlist, duas resoluções e a mesma decisão após cada redirect. Loopback, privado, link-local ou metadata → `Failed` / `EgressBlocked` ou `DnsRebinding`. Sem corpo remoto gravado nesse caso |
+| URL | HTTPS, allowlist, duas resoluções e a mesma decisão após cada redirect. Endereço não público → `Failed` / `EgressBlocked` ou `DnsRebinding`. Sem corpo remoto gravado nesse caso |
 | Estado | `Queued`, `Scanning`, `Parsing`, `Embedding`, `Ready`, `Failed`, `Stale`, `Deleting`, `Paused`. Checksum estável para o mesmo texto |
 | Grant | `POST …/grants` `{ botId }` no mesmo workspace. Revogar tira a citação na hora. O array do rascunho do bot aponta o grant; a versão publicada não é reescrita |
 | Retrieval | `POST …/retrieve` `{ botId, query }`. Só fonte `Ready` com grant ativo. Resposta `cited` com versão e excerpt, ou `insufficient` sem excerpt |
@@ -978,7 +978,14 @@ Tabelas (RLS por `TenantId`):
 
 Flags: `LinkPreview:Enabled` (default `true`) e `LinkPreview:TimeoutMs` (default `8000`).
 
-Job: no `OutboxProcessor` após realtime de `MessageCreated` — **nunca** no hot path de envio. Fetcher com guarda SSRF (scheme allowlist, IP privado/metadata após DNS e cada redirect, máx. 3 redirects, HTML ≤ 1,5 MB, imagem ≤ 512 KB).
+Job: no `OutboxProcessor` após realtime de `MessageCreated` — **nunca** no hot path de envio. Fetcher com guarda SSRF (scheme allowlist, só endereço público após DNS, em cada redirect e na conexão, máx. 3 redirects, HTML ≤ 1,5 MB, imagem ≤ 512 KB).
+
+"Endereço público" é a mesma regra na prévia, em conectores, SIEM, MCP, fontes de bot e
+callback de plugin: `EgressAddress.IsPublic`, pelos registros de uso especial da IANA
+([modelo de ameaças](../security/modelo-ameacas.md#sec-egress-address--destino-escolhido-por-pessoa-ou-tenant)).
+Um IPv4 dentro de IPv6 (mapeado ou NAT64) vale pelo IPv4. Nenhum desses clientes guarda
+cookies. Destino HTTPS precisa enviar a cadeia de certificados completa: o emissor que
+falta não é baixado, e a conexão falha.
 
 | Endpoint | Notas |
 |----------|--------|
@@ -1337,7 +1344,7 @@ Mesma flag `Integrations:Bots:Enabled`. Off → 404 `IntegrationDisabled`. O plu
 
 Manifesto v1 (`vibechat.plugin.manifest.v1`): `id`, `name`, `version` (`N.N.N`), `capabilities`. Campo desconhecido → 400 `InvalidPluginManifest`. Capability fora de `messages.send`, `commands.slash`, `events.subscribe`, `ui.hooks`, `messages.interact`, `history.read` e `attachments.send` → 400 `UnknownPluginCapability`. Corpo acima de 4 KiB → 400 `PluginManifestTooLarge`. Built-ins do binário: `incoming-messages` e, com a flag abaixo, `slash-note` e `action-ack`. Não há loja nem download de pacote.
 
-Flag `Features:Plugins:Enabled` default **false** (ADR-049). Off preserva `messages.send` e responde 404 `PluginPlatformDisabled` para capability extra, slash e callback. `commands.slash` exige `commands[]` (`name` slug + `description`). Comando na paleta: `pluginId/comando`. Execução `POST /api/v1/workspaces/{workspaceId}/channels/{channelId}/plugin-commands` com `{ name, args, idempotencyKey }`, permissão `message.send`, capability e canal no escopo do bot. Fora do escopo → 403 `PluginCommandOutOfScope`. O built-in `slash-note` publica o argumento como mensagem do bot. Manifesto customizado não executa código: `callback.url` recebe POST HMAC (`X-VibeChat-Signature`, paridade B-048). URL http só em `localhost` / `127.0.0.1`; metadata, IP privado e redirect → `EgressBlocked` / falha fechada. Segredo `vc_cb_` uma vez, envelope AES-GCM. `events.subscribe` usa o mesmo callback no outbox (`MessageCreated`, `MessageEdited`, `MessageDeleted`, `ReactionChanged`) e não reenvia o eco do próprio bot. `ui.hooks` aceita só `message.badge.bot` e `message.menu` como dados.
+Flag `Features:Plugins:Enabled` default **false** (ADR-049). Off preserva `messages.send` e responde 404 `PluginPlatformDisabled` para capability extra, slash e callback. `commands.slash` exige `commands[]` (`name` slug + `description`). Comando na paleta: `pluginId/comando`. Execução `POST /api/v1/workspaces/{workspaceId}/channels/{channelId}/plugin-commands` com `{ name, args, idempotencyKey }`, permissão `message.send`, capability e canal no escopo do bot. Fora do escopo → 403 `PluginCommandOutOfScope`. O built-in `slash-note` publica o argumento como mensagem do bot. Manifesto customizado não executa código: `callback.url` recebe POST HMAC (`X-VibeChat-Signature`, paridade B-048). URL http só em `localhost` / `127.0.0.1`; endereço não público e redirect → `EgressBlocked` / falha fechada. Segredo `vc_cb_` uma vez, envelope AES-GCM. `events.subscribe` usa o mesmo callback no outbox (`MessageCreated`, `MessageEdited`, `MessageDeleted`, `ReactionChanged`) e não reenvia o eco do próprio bot. `ui.hooks` aceita só `message.badge.bot` e `message.menu` como dados.
 
 B-111 (ADR-050), mesma flag. `messages.interact` exige `actions[]`. O cartão na mensagem é dado (`pluginId`, nome, expiração, ações `pluginId/ação`). Clique `POST …/plugin-actions` com `{ action, idempotencyKey }`, permissão `message.send` e membership do canal. Built-in `action-ack` confirma no servidor. Callback customizado é HMAC `plugin.action.invoked`; timeout → 502 `PluginCallbackFailed` e a mesma chave pode repetir. Expirada → 409 `PluginActionExpired`. `history.read` exige grant de canal e janela (máx. 7 dias), distinto do escopo do bot. Sem grant, ou canal inexistente, → 404 `PluginHistoryGrantNotFound`. Janela fora do grant → 403 `PluginHistoryWindowDenied`. Revogação grava `RevokedAt` e a leitura seguinte falha. `attachments.send` inicia e completa o upload pelo pipeline de anexos (tipo, tamanho, quota, scan, tenant) e rejeita script/DLL antes do objeto. O envio com `attachmentIds` no POST de mensagem do bot exige essa capability. Quotas diárias por plugin: interact 200, history 100, attachments 20. Acima → 429 `PluginQuotaExceeded`. Grant, revoke, leitura, ação e anexo entram em audit.
 

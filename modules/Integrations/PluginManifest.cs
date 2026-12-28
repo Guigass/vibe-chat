@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using VibeChat.BuildingBlocks;
 using VibeChat.SharedKernel;
 
 namespace VibeChat.Integrations;
@@ -220,7 +221,7 @@ public static class PluginManifestRules
             return false;
         }
 
-        if (IPAddress.TryParse(host, out var address) && !lab && ConnectorPolicies.IsBlockedAddress(address))
+        if (IPAddress.TryParse(host, out var address) && !lab && !EgressAddress.IsPublic(address))
         {
             error = PluginPlatformErrors.EgressBlocked;
             return false;
@@ -253,7 +254,7 @@ public static class PluginManifestRules
 
         if (IPAddress.TryParse(host, out var literal))
         {
-            return !ConnectorPolicies.IsBlockedAddress(literal);
+            return EgressAddress.IsPublic(literal);
         }
 
         try
@@ -265,8 +266,7 @@ public static class PluginManifestRules
                 return false;
             }
 
-            return !first.Any(ConnectorPolicies.IsBlockedAddress)
-                && !second.Any(ConnectorPolicies.IsBlockedAddress);
+            return first.All(EgressAddress.IsPublic) && second.All(EgressAddress.IsPublic);
         }
         catch (SocketException)
         {

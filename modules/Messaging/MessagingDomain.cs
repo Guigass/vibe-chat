@@ -858,67 +858,6 @@ public static class LinkPreviewPolicies
         return trimmed.Length <= max ? trimmed : trimmed[..max];
     }
 
-    public static bool IsBlockedIp(System.Net.IPAddress address)
-    {
-        if (System.Net.IPAddress.IsLoopback(address))
-        {
-            return true;
-        }
-
-        if (address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6UniqueLocal || address.IsIPv6Teredo)
-        {
-            return true;
-        }
-
-        if (address.IsIPv4MappedToIPv6)
-        {
-            return IsBlockedIp(address.MapToIPv4());
-        }
-
-        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
-        {
-            return false;
-        }
-
-        var bytes = address.GetAddressBytes();
-        if (bytes[0] == 0 || bytes[0] == 10 || bytes[0] == 127)
-        {
-            return true;
-        }
-
-        if (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
-        {
-            return true;
-        }
-
-        if (bytes[0] == 169 && bytes[1] == 254)
-        {
-            return true;
-        }
-
-        if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
-        {
-            return true;
-        }
-
-        if (bytes[0] == 192 && bytes[1] == 168)
-        {
-            return true;
-        }
-
-        if (bytes[0] == 192 && bytes[1] == 0 && bytes[2] == 2)
-        {
-            return true;
-        }
-
-        if (bytes[0] >= 224)
-        {
-            return true;
-        }
-
-        return false;
-    }
-
     public static bool TryParseHostAsIp(string host, out System.Net.IPAddress address) =>
         System.Net.IPAddress.TryParse(host, out address!);
 }
