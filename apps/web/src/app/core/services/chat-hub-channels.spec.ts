@@ -1,100 +1,133 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HubChannelMembership, isHubRateLimited, nextJoinRetryDelayMs } from './chat-hub-channels';
+import { HubChannelMembership } from './chat-hub-channels';
 
-const rateLimit = () => new Error("An unexpected error occurred invoking 'JoinChannel': Rate limit exceeded.");
-
-function setup(refuse: Set<string>) {
-  const accepted: string[] = [];
-  const onRecovered = vi.fn();
-  const membership = new HubChannelMembership({
-    invoke: async (id) => {
-      if (refuse.has(id)) throw rateLimit();
-      accepted.push(id);
-    },
-    canInvoke: () => true,
-    onRecovered,
-    retryDelayMs: () => 1000,
-  });
-  return { membership, accepted, onRecovered };
-}
+const hubError = (detail = '') =>
+  new Error(`An unexpected error occurred invoking 'JoinChannel' on the server.${detail}`);
+const QUOTA_SPENT = hubError(' HubException: Rate limit exceeded.');
+const NO_ACCESS = hubError(' HubException: Not authorized for channel.');
+const SERVER_ERROR = hubError();
+const FIRST_RETRY_MS = 1_200;
+const LONGEST_RETRY_MS = 12_000;
 
 describe('HubChannelMembership (BUG-042)', () => {
-  beforeEach(() => vi.useFakeTimers());
+  let asked: string[];
+  let refusals: Map<string, Error>;
+  let connected: boolean;
+  let slowAnswer: Promise<void> | undefined;
+  let onRecovered: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  let membership: HubChannelMembership;
+
+  /** The channels asked for since the last call. */
+  const takeAsked = () => asked.splice(0);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    asked = [];
+    refusals = new Map();
+    connected = true;
+    slowAnswer = undefined;
+    onRecovered = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    membership = new HubChannelMembership({
+      invoke: async (channelId) => {
+        asked.push(channelId);
+        await slowAnswer;
+        const refusal = refusals.get(channelId);
+        if (refusal) throw refusal;
+      },
+      canInvoke: () => connected,
+      onRecovered,
+    });
+  });
+
   afterEach(() => vi.useRealTimers());
 
-  it('recognises the hub quota refusal', () => {
-    expect(isHubRateLimited(rateLimit())).toBe(true);
-    expect(isHubRateLimited(new Error('Forbidden'))).toBe(false);
-    expect(nextJoinRetryDelayMs(0)).toBe(5000);
-    expect(nextJoinRetryDelayMs(50)).toBe(30_000);
-  });
-
-  it('does not count a refused channel as joined and retries it when the quota renews', async () => {
-    const refuse = new Set(['b']);
-    const { membership, accepted, onRecovered } = setup(refuse);
-
+  it.each([
+    { reason: 'the quota is spent', refusal: QUOTA_SPENT },
+    { reason: 'the server fails', refusal: SERVER_ERROR },
+  ])('asks again on its own when $reason, and tells when the channel gets in', async ({ refusal }) => {
+    refusals.set('b', refusal);
     await membership.joinMany(['a', 'b']);
-    expect(membership.isConfirmed('a')).toBe(true);
-    expect(membership.isConfirmed('b')).toBe(false);
-    expect(membership.isWanted('b')).toBe(true);
+    expect(takeAsked()).toEqual(['a', 'b']);
 
-    // Still refused: stays pending and keeps retrying.
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(membership.isConfirmed('b')).toBe(false);
+    await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS);
+    expect(new Set(takeAsked())).toEqual(new Set(['b']));
     expect(onRecovered).not.toHaveBeenCalled();
 
-    refuse.clear();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(membership.isConfirmed('b')).toBe(true);
-    expect(accepted).toContain('b');
+    refusals.clear();
+    await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS);
+    expect(takeAsked()).toEqual(['b']);
     expect(onRecovered).toHaveBeenCalledTimes(1);
   });
 
-  it('asks again for a refused channel on the next joinMany', async () => {
-    const refuse = new Set(['b']);
-    const { membership, accepted } = setup(refuse);
-    await membership.joinMany(['b']);
-    refuse.clear();
-    await membership.joinMany(['b']);
-    expect(accepted).toEqual(['b']);
+  it('does not insist on a channel without access', async () => {
+    refusals.set('private', NO_ACCESS);
+    await membership.joinMany(['private']);
+    takeAsked();
+
+    await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS);
+    await membership.joinMany(['private']);
+    expect(takeAsked()).toEqual([]);
   });
 
-  it('rejoins every wanted channel after reconnect and retries the refused ones', async () => {
-    const refuse = new Set<string>();
-    const { membership, accepted, onRecovered } = setup(refuse);
-    await membership.joinMany(['a', 'b', 'c']);
-    accepted.length = 0;
+  it('asks every time a channel is opened: the API removes people without telling', async () => {
+    await membership.join('private');
+    refusals.set('private', NO_ACCESS);
+    await membership.join('private');
+    refusals.clear();
+    await membership.join('private');
+    expect(takeAsked()).toEqual(['private', 'private', 'private']);
+  });
 
-    refuse.add('b');
-    await membership.rejoinAll();
-    expect(accepted).toEqual(['a']);
-    expect(membership.isConfirmed('a')).toBe(true);
-    expect(membership.isConfirmed('c')).toBe(false);
+  it('opening a channel waits for the answer that is on its way', async () => {
+    let answer!: () => void;
+    slowAnswer = new Promise((resolve) => (answer = resolve));
+    const opened = vi.fn();
+    void membership.joinMany(['a']);
+    const opening = membership.join('a').then(opened);
+    await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS);
+    expect(opened).not.toHaveBeenCalled();
 
-    refuse.clear();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(accepted).toEqual(['a', 'b', 'c']);
+    answer();
+    await opening;
+    expect(takeAsked()).toEqual(['a']);
+  });
+
+  it('asks for every channel again on a new connection', async () => {
+    refusals.set('b', QUOTA_SPENT);
+    await membership.joinMany(['a', 'b']);
+    takeAsked();
+    refusals.clear();
+
+    connected = false;
+    membership.reset();
+    await membership.joinMany(['c']);
+    await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS);
+    expect(takeAsked()).toEqual([]);
+
+    connected = true;
+    await membership.joinPending();
+    expect(takeAsked()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('does not let a channel that keeps failing hold the others', async () => {
+    connected = false;
+    await membership.joinMany(['broken', 'b', 'c']);
+    connected = true;
+    refusals.set('broken', SERVER_ERROR);
+    await membership.joinPending();
+    expect(takeAsked()).toEqual(['broken']);
+
+    await vi.advanceTimersByTimeAsync(FIRST_RETRY_MS);
+    expect(takeAsked()).toEqual(['b', 'c', 'broken']);
     expect(onRecovered).toHaveBeenCalledTimes(1);
   });
 
-  it('stops retrying a channel that was forgotten', async () => {
-    const refuse = new Set(['b']);
-    const { membership, accepted } = setup(refuse);
+  it('stops asking for a channel the person left', async () => {
+    refusals.set('b', QUOTA_SPENT);
     await membership.joinMany(['b']);
-    expect(membership.forget('b')).toBe(false);
-    refuse.clear();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(accepted).toEqual([]);
-  });
-
-  it('rethrows refusals that are not the quota', async () => {
-    const membership = new HubChannelMembership({
-      invoke: async () => {
-        throw new Error('Forbidden');
-      },
-      canInvoke: () => true,
-      onRecovered: () => undefined,
-    });
-    await expect(membership.join('a')).rejects.toThrow('Forbidden');
+    takeAsked();
+    membership.forget('b');
+    await vi.advanceTimersByTimeAsync(LONGEST_RETRY_MS);
+    expect(takeAsked()).toEqual([]);
   });
 });

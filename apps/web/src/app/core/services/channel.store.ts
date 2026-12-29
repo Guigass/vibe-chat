@@ -125,9 +125,6 @@ export class ChannelStore {
       if (!me || event.userId !== me) return;
       void this.syncChannelUnread(event.channelId);
     });
-    this.hub.onReconnected(() => {
-      void this.refreshPendingAnnouncements();
-    });
   }
 
   /** Ephemeral draft injection from AI suggest-reply (B-045); composer consumes once. */
@@ -178,8 +175,8 @@ export class ChannelStore {
     }
   }
 
-  refreshUnreads(): Promise<void> {
-    return refreshChannelUnreads(this.unreadDeps());
+  refreshUnreads(reading: string | null = null): Promise<void> {
+    return refreshChannelUnreads(this.unreadDeps(), reading);
   }
 
   refreshPendingAnnouncements(): Promise<void> {

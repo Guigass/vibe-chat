@@ -78,8 +78,10 @@ export class MessageRuntime {
     hub.onPollChanged((event) => this.applyRemotePoll(event.messageId, event.poll));
     hub.onAnnouncementAcknowledged((event) => this.applyAnnouncementEvent(event));
     hub.onReconnected(() => {
+      const { channels, threads, viewingLatest } = this.host;
       void this.timeline.gapFillActive();
-      void this.host.threads.gapFillActive();
+      void threads.gapFillActive();
+      void channels.refreshUnreads(viewingLatest() ? channels.activeChannelId() : null);
     });
     if (typeof window !== 'undefined') {
       window.addEventListener('blur', () => this.readCursor.flushPending());

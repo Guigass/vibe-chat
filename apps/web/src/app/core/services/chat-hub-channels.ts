@@ -1,139 +1,118 @@
-/** True when the API refused a hub call because the per-user quota is spent (BUG-042). */
-export function isHubRateLimited(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error ?? '');
-  return message.includes('Rate limit exceeded');
-}
+import { nextHubRetryDelayMs } from './chat-hub-reconnect';
 
 export interface HubChannelHooks {
-  /** Invokes `JoinChannel` for one channel; rejects when the API refuses. */
+  /** Calls `JoinChannel`. Rejects when the API refuses it or the call fails. */
   invoke: (channelId: string) => Promise<void>;
-  /** False while there is no connected hub or tenant. */
+  /** False while there is no open connection or no tenant. */
   canInvoke: () => boolean;
-  /** Called after channels refused by the quota were finally accepted (gap-fill hook). */
-  onRecovered: () => void | Promise<void>;
-  /** Delay before the next retry, by consecutive refusal count. */
-  retryDelayMs?: (attempt: number) => number;
+  /** Channels that were left out got in: what they missed has to be read again. */
+  onRecovered: () => Promise<void>;
 }
 
-/** 5s, 10s, 15s … capped at 30s: the API quota renews every minute. */
-export function nextJoinRetryDelayMs(attempt: number): number {
-  return Math.min(30_000, (Math.max(0, attempt) + 1) * 5_000);
+/** Asking again is useless without access. Any other failure passes: the hub quota, a server error. */
+function isAccessDenied(error: unknown): boolean {
+  return String(error).includes('Not authorized');
 }
 
 /**
- * Tracks which channels the client wants (every visited channel) and which ones the
- * API actually accepted. A channel refused by the hub quota stays wanted but
- * unconfirmed, and is retried until accepted, so live delivery recovers by itself.
+ * Keeps this client in the SignalR group of every channel it wants to hear (BUG-042).
+ *
+ * A channel is pending until the API answers yes or no, and pending channels are asked for again
+ * on their own. An answer only holds while the connection that got it is open.
  */
 export class HubChannelMembership {
   private readonly wanted = new Set<string>();
-  private readonly confirmed = new Set<string>();
-  private readonly inflight = new Set<string>();
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  private attempt = 0;
+  private readonly answered = new Set<string>();
+  private readonly asking = new Map<string, Promise<boolean>>();
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retries = 0;
 
   constructor(private readonly hooks: HubChannelHooks) {}
 
-  isWanted(channelId: string): boolean {
-    return this.wanted.has(channelId);
-  }
-
-  isConfirmed(channelId: string): boolean {
-    return this.confirmed.has(channelId);
-  }
-
-  /** Marks the channel wanted and joins it now when possible. Quota refusals are retried. */
+  /**
+   * Someone is opening this channel, so ask even after a yes: when a person leaves or is removed,
+   * the API takes the connection out of the group and does not tell the client.
+   */
   async join(channelId: string): Promise<void> {
     this.wanted.add(channelId);
-    if (!this.hooks.canInvoke()) return;
-    if (this.confirmed.has(channelId) || this.inflight.has(channelId)) return;
-    this.inflight.add(channelId);
+    if (this.hooks.canInvoke() && !(await this.ask(channelId))) this.scheduleRetry();
+  }
+
+  /** Asks for the given channels that are still pending. */
+  async joinMany(channelIds: readonly string[]): Promise<void> {
+    await Promise.all(channelIds.filter((id) => !this.answered.has(id)).map((id) => this.join(id)));
+  }
+
+  /**
+   * Asks for every pending channel, one at a time, and stops at the first one the API cannot
+   * answer now. True when at least one got its answer.
+   */
+  async joinPending(): Promise<boolean> {
+    this.cancelRetry();
+    let progressed = false;
+    for (const channelId of [...this.wanted]) {
+      if (this.answered.has(channelId) || !this.wanted.has(channelId)) continue;
+      if (!this.hooks.canInvoke()) return progressed;
+      if (!(await this.ask(channelId))) {
+        // To the end of the line: a channel that keeps failing must not hold the others.
+        if (this.wanted.delete(channelId)) this.wanted.add(channelId);
+        this.scheduleRetry();
+        return progressed;
+      }
+      progressed = true;
+    }
+    this.retries = 0;
+    return progressed;
+  }
+
+  forget(channelId: string): void {
+    this.wanted.delete(channelId);
+    this.answered.delete(channelId);
+  }
+
+  /** The connection is gone, and its groups went with it. */
+  reset(): void {
+    this.cancelRetry();
+    this.retries = 0;
+    this.answered.clear();
+  }
+
+  /** Two callers share one call. False when the API could not answer now. */
+  private ask(channelId: string): Promise<boolean> {
+    const ongoing = this.asking.get(channelId);
+    if (ongoing) return ongoing;
+    const asked = this.invoke(channelId);
+    this.asking.set(channelId, asked);
+    return asked;
+  }
+
+  private async invoke(channelId: string): Promise<boolean> {
+    let answered = true;
     try {
       await this.hooks.invoke(channelId);
-      if (this.wanted.has(channelId)) this.confirmed.add(channelId);
     } catch (error) {
-      if (!isHubRateLimited(error)) throw error;
-      this.scheduleRetry();
-    } finally {
-      this.inflight.delete(channelId);
+      answered = isAccessDenied(error);
     }
-  }
-
-  /** Joins every given channel the API has not accepted yet. */
-  async joinMany(channelIds: readonly string[]): Promise<void> {
-    const pending = channelIds.filter((id) => !this.confirmed.has(id));
-    await Promise.all(pending.map((id) => this.join(id)));
-  }
-
-  /** Stops wanting the channel; returns whether the API had accepted it. */
-  forget(channelId: string): boolean {
-    this.wanted.delete(channelId);
-    return this.confirmed.delete(channelId);
-  }
-
-  /** The connection was (re)established: server-side groups are gone, join them all again. */
-  async rejoinAll(): Promise<void> {
-    this.cancelTimer();
-    this.confirmed.clear();
-    this.attempt = 0;
-    if (!this.hooks.canInvoke()) return;
-    for (const channelId of [...this.wanted]) {
-      try {
-        await this.hooks.invoke(channelId);
-        if (this.wanted.has(channelId)) this.confirmed.add(channelId);
-      } catch (error) {
-        if (isHubRateLimited(error)) {
-          this.scheduleRetry();
-          return;
-        }
-        // other refusals (e.g. lost access) are not retried here
-      }
-    }
-  }
-
-  dispose(): void {
-    this.cancelTimer();
-    this.confirmed.clear();
-    this.attempt = 0;
+    this.asking.delete(channelId);
+    if (answered && this.wanted.has(channelId)) this.answered.add(channelId);
+    else this.answered.delete(channelId);
+    return answered;
   }
 
   private scheduleRetry(): void {
-    if (this.timer) return;
-    const delay = (this.hooks.retryDelayMs ?? nextJoinRetryDelayMs)(this.attempt);
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      void this.retryPending();
-    }, delay);
+    if (this.retryTimer) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      void this.retry();
+    }, nextHubRetryDelayMs(this.retries++));
   }
 
-  private cancelTimer(): void {
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
+  private cancelRetry(): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
   }
 
-  private async retryPending(): Promise<void> {
-    if (!this.hooks.canInvoke()) return;
-    const pending = [...this.wanted].filter((id) => !this.confirmed.has(id));
-    if (pending.length === 0) return;
-    for (const channelId of pending) {
-      try {
-        await this.hooks.invoke(channelId);
-        if (this.wanted.has(channelId)) this.confirmed.add(channelId);
-      } catch (error) {
-        if (isHubRateLimited(error)) {
-          this.attempt += 1;
-          this.scheduleRetry();
-          return;
-        }
-      }
-    }
-    this.attempt = 0;
-    try {
-      await this.hooks.onRecovered();
-    } catch {
-      // stores handle their own errors
-    }
+  private async retry(): Promise<void> {
+    if (await this.joinPending()) await this.hooks.onRecovered();
   }
 }

@@ -108,8 +108,9 @@ as bolhas se reagrupam (`OPS-E2E-HISTORY`, `OPS-E2E-TOOLBAR`).
 
 **Cota do hub.** Cada pessoa tem 120 chamadas ao hub por minuto, e abrir a página
 gasta pelo menos uma por canal. A suíte abre a página da Alice tantas vezes que a
-cota dela pode acabar: o canal fica sem tempo real, sem erro na tela. Num spec
-que depende de receber ao vivo, quem recebe é o Bob.
+cota dela pode acabar: o canal fica sem tempo real, sem erro na tela, até ela
+renovar, o que leva até um minuto. Num spec que depende de receber ao vivo, quem
+recebe é o Bob.
 
 **Flags.** O `.env` local pode ligar o que o CI não liga. Com
 `Features__CanvasRealtime__Enabled=true`, o painel de conhecimento mostra o

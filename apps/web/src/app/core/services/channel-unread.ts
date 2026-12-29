@@ -15,7 +15,11 @@ export interface ChannelUnreadDeps {
   refreshPending: () => Promise<void>;
 }
 
-export async function refreshChannelUnreads(deps: ChannelUnreadDeps): Promise<void> {
+/** `reading` is the channel being read on screen: its messages are not unread, whatever the API says. */
+export async function refreshChannelUnreads(
+  deps: ChannelUnreadDeps,
+  reading: string | null = null,
+): Promise<void> {
   if (deps.isDemo()) return;
   const workspaceId = deps.workspaceId();
   if (!workspaceId) return;
@@ -26,10 +30,11 @@ export async function refreshChannelUnreads(deps: ChannelUnreadDeps): Promise<vo
       list.map((channel) => {
         const row = byId.get(channel.id.toLowerCase());
         if (!row) return channel;
+        const counts = idsEqual(channel.id, reading) ? channel : row;
         return {
           ...channel,
-          unreadCount: row.unreadCount,
-          mentionCount: row.mentionCount,
+          unreadCount: counts.unreadCount,
+          mentionCount: counts.mentionCount,
           pendingAnnouncementCount: row.pendingAnnouncementCount,
         };
       }),

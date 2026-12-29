@@ -141,6 +141,10 @@ Evento atrasado com `seq` já aplicado é ignorado de forma idempotente.
 
 SignalR reconectado sem sync não significa convergência.
 
+A entrada em um grupo pode falhar com a conexão de pé: cota do hub esgotada ou erro do
+servidor. Isso não é queda. O cliente repete a entrada até ter resposta, desiste só quando o
+acesso é negado e, ao entrar, reconcilia os gaps (BUG-042).
+
 ## Edição e conflito
 
 - Update envia `expected_version`/ETag.

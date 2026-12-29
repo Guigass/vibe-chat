@@ -83,7 +83,7 @@ O trabalho aberto concentra-se em:
 |-------|------|--------|
 | 1 | Safety lane `BUG-*` Alta | BUG-050 (conflito na base de conhecimento apaga o texto) |
 | 2 | Manutenção | Wave 18 concluída (B-162 Done, flag off); sem linha `Planned` nos roadmaps executáveis |
-| 3 | `BUG-*` Média | BUG-021, BUG-022, BUG-024, BUG-027, BUG-028, BUG-030, BUG-038, BUG-039, BUG-041, BUG-043, BUG-044, BUG-046…BUG-049 e BUG-051…BUG-053; dezoito dos vinte e três achados em aberto |
+| 3 | `BUG-*` Média | BUG-021, BUG-022, BUG-024, BUG-027, BUG-028, BUG-030, BUG-038, BUG-039, BUG-041, BUG-043, BUG-044, BUG-046…BUG-049 e BUG-051…BUG-053; dezoito dos vinte e dois achados em aberto |
 
 W7-5 / B-078 **Done** (limite de body 8000). W7-7 / B-105 **Done** (catálogo config).
 W7-9 / B-165 **Done** (versão/cache do cliente web; fecha UX-007).

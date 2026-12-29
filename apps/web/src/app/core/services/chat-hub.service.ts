@@ -13,7 +13,7 @@ import { HUB_KEEP_ALIVE_MS, HUB_SERVER_TIMEOUT_MS, nextHubRetryDelayMs } from '.
 import { bindChatHubHandlers } from './chat-hub-handlers';
 import { HubPresenceLoop } from './chat-hub-presence';
 import { HubRetrySession } from './chat-hub-session';
-import { HubChannelMembership, isHubRateLimited } from './chat-hub-channels';
+import { HubChannelMembership } from './chat-hub-channels';
 import { ui } from '../i18n/strings';
 import {
   AnnouncementAcknowledgedEvent,
@@ -60,15 +60,16 @@ export class ChatHubService {
    * Channels this client is subscribed to (SignalR groups). Unlike a single
    * "active channel" tracker, we keep every visited channel joined so unread
    * badges can bump live for channels the user isn't currently viewing (B-088).
-   * Only channels the API accepted count as joined; quota refusals are retried (BUG-042).
    */
   private readonly channels = new HubChannelMembership({
-    invoke: (channelId) => this.invokeJoin(channelId),
-    canInvoke: () => this.canInvoke(),
+    invoke: (channelId) => this.call('JoinChannel', channelId),
+    canInvoke: () => this.canCall(),
     onRecovered: () => this.notifyReconnected(),
   });
   /** True while the shell wants a live hub (until explicit disconnect). */
   private wantConnected = false;
+  /** There was a time without a connection: messages may have been missed until the next one opens. */
+  private missedMessages = false;
   private connectInFlight: Promise<void> | null = null;
   private visibilityRetryHandler: (() => void) | null = null;
 
@@ -130,15 +131,31 @@ export class ChatHubService {
 
     try {
       await this.connection.start();
-      this.retry.resetCount();
-      this.statusSignal.set('connected');
-      await this.heartbeat();
-      await this.rejoinAllChannels();
-      this.startPresenceLoop();
     } catch {
-      this.statusSignal.set('disconnected');
+      this.connectionLost('disconnected');
       this.retry.schedule(this.retryHooks());
+      return;
     }
+    this.startPresenceLoop();
+    await this.connectionOpened();
+  }
+
+  /** From here on the connection is up: a call the API refuses does not mean it dropped (BUG-042). */
+  private async connectionOpened(): Promise<void> {
+    const catchUp = this.missedMessages;
+    this.missedMessages = false;
+    this.retry.resetCount();
+    this.maintenanceSignal.set(false);
+    this.statusSignal.set('connected');
+    await this.heartbeat();
+    await this.channels.joinPending();
+    if (catchUp) await this.notifyReconnected();
+  }
+
+  private connectionLost(status: ConnectionStatus): void {
+    this.missedMessages = true;
+    this.channels.reset();
+    this.statusSignal.set(status);
   }
 
   private buildConnection(): HubConnection {
@@ -160,19 +177,8 @@ export class ChatHubService {
     connection.keepAliveIntervalInMilliseconds = HUB_KEEP_ALIVE_MS;
     connection.serverTimeoutInMilliseconds = HUB_SERVER_TIMEOUT_MS;
 
-    connection.onreconnecting(() => this.statusSignal.set('reconnecting'));
-    connection.onreconnected(async () => {
-      this.retry.resetCount();
-      this.maintenanceSignal.set(false);
-      this.statusSignal.set('connected');
-      try {
-        await this.heartbeat();
-        await this.rejoinAllChannels();
-        await this.notifyReconnected();
-      } catch {
-        // banner already reflects connection; next user action can retry join
-      }
-    });
+    connection.onreconnecting(() => this.connectionLost('reconnecting'));
+    connection.onreconnected(() => this.connectionOpened());
     connection.on('NodeDraining', () => {
       this.maintenanceSignal.set(true);
       void connection.stop();
@@ -182,7 +188,7 @@ export class ChatHubService {
     });
     connection.onclose(() => {
       this.stopPresenceLoop();
-      this.statusSignal.set('disconnected');
+      this.connectionLost('disconnected');
       // Automatic reconnect only arms after a successful start(); cover the rest.
       if (this.wantConnected) {
         this.retry.schedule(this.retryHooks());
@@ -229,71 +235,52 @@ export class ChatHubService {
     this.retry.removeNetworkListeners();
     this.stopPresenceLoop();
     if (!this.connection) {
-      this.channels.dispose();
       this.statusSignal.set('disconnected');
       return;
     }
-    this.channels.dispose();
     await this.connection.stop();
     this.connection = null;
     this.statusSignal.set('disconnected');
   }
 
-  private canInvoke(): boolean {
+  private canCall(): boolean {
     return (
       this.connection?.state === HubConnectionState.Connected && !!this.tenant.snapshot().tenantId
     );
   }
 
-  private async invokeJoin(channelId: string): Promise<void> {
-    const tenantId = this.tenant.snapshot().tenantId;
-    if (!this.connection || !tenantId) return;
-    await this.connection.invoke('JoinChannel', tenantId, channelId);
+  /** Every hub method takes the tenant first. Does nothing while there is no connection or tenant. */
+  private async call(method: string, ...args: string[]): Promise<void> {
+    if (!this.canCall()) return;
+    await this.connection?.invoke(method, this.tenant.snapshot().tenantId, ...args);
   }
 
   /** Join (and stay joined to) a channel's SignalR group; safe to call repeatedly. */
-  async joinChannel(channelId: string): Promise<void> {
-    await this.channels.join(channelId);
+  joinChannel(channelId: string): Promise<void> {
+    return this.channels.join(channelId);
   }
 
-  /** Join every given channel the API has not accepted yet (e.g. all channels/DMs in the workspace). */
-  async joinChannels(channelIds: readonly string[]): Promise<void> {
-    await this.channels.joinMany(channelIds);
+  /** Join every given channel not already joined (e.g. all channels/DMs in the workspace). */
+  joinChannels(channelIds: readonly string[]): Promise<void> {
+    return this.channels.joinMany(channelIds);
   }
 
   async leaveChannel(channelId: string): Promise<void> {
-    const wasJoined = this.channels.forget(channelId);
-    if (!wasJoined || !this.connection || this.connection.state !== HubConnectionState.Connected) return;
-    const tenantId = this.tenant.snapshot().tenantId;
-    if (!tenantId) return;
-    await this.connection.invoke('LeaveChannel', tenantId, channelId);
-  }
-
-  private async rejoinAllChannels(): Promise<void> {
-    await this.channels.rejoinAll();
+    this.channels.forget(channelId);
+    await this.call('LeaveChannel', channelId);
   }
 
   async sendTyping(channelId: string): Promise<void> {
-    if (!this.connection || this.connection.state !== HubConnectionState.Connected) return;
-    const tenantId = this.tenant.snapshot().tenantId;
-    const name = this.auth.profile()?.name ?? ui.userFallback;
-    if (!tenantId) return;
-    await this.connection.invoke('SendTyping', tenantId, channelId, name);
+    await this.call('SendTyping', channelId, this.auth.profile()?.name ?? ui.userFallback);
   }
 
+  /** Presence is best effort: the loop sends it again. */
   async heartbeat(): Promise<void> {
-    if (!this.connection || this.connection.state !== HubConnectionState.Connected) return;
-    const tenantId = this.tenant.snapshot().tenantId;
-    if (!tenantId) return;
-    // A spent quota must not read as a dropped connection (BUG-042).
-    await this.connection.invoke('Heartbeat', tenantId).catch(this.ignoreRateLimit);
+    await this.call('Heartbeat').catch(() => undefined);
   }
 
   async setAway(): Promise<void> {
-    if (!this.connection || this.connection.state !== HubConnectionState.Connected) return;
-    const tenantId = this.tenant.snapshot().tenantId;
-    if (!tenantId) return;
-    await this.connection.invoke('SetAway', tenantId).catch(this.ignoreRateLimit);
+    await this.call('SetAway').catch(() => undefined);
   }
 
   onMessage(handler: (message: ChatMessage) => void): () => void {
@@ -352,7 +339,7 @@ export class ChatHubService {
     return this.listen(this.userStatusHandlers, handler);
   }
 
-  /** Fired after automatic reconnect + re-JoinChannel (B-070 gap-fill hook). */
+  /** Fired when messages may have been missed: the connection is back, or a channel that was left out. */
   onReconnected(handler: () => void | Promise<void>): () => void {
     return this.listen(this.reconnectedHandlers, handler);
   }
@@ -363,10 +350,6 @@ export class ChatHubService {
       set.delete(handler);
     };
   }
-
-  private readonly ignoreRateLimit = (error: unknown): void => {
-    if (!isHubRateLimited(error)) throw error;
-  };
 
   private async notifyReconnected(): Promise<void> {
     for (const handler of this.reconnectedHandlers) {
