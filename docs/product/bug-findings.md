@@ -39,7 +39,7 @@ Regras do registro:
 | BUG-045 | Outbox / entrega  | Evento que derruba a API ou o worker volta sempre à frente da fila, e as mensagens seguintes não chegam | Alta       | **Done** — PR #261 |
 | BUG-044 | Anexos / mover    | Mensagem movida ou encaminhada durante a verificação do arquivo chega sem ele | Média      | Aberto                                       |
 | BUG-043 | Paleta / busca    | “Buscar mensagens” termina com o foco no campo de mensagem, e não na busca | Média      | Aberto                                       |
-| BUG-042 | Realtime / hub    | Passada a cota do hub, canais deixam de receber ao vivo, sem aviso, até recarregar | Alta       | Aberto                                       |
+| BUG-042 | Realtime / hub    | Passada a cota do hub, canais deixam de receber ao vivo, sem aviso, até recarregar | Alta       | **Done** — Build (BUG-042)                   |
 | BUG-041 | Timeline / scroll | Imagem que carrega tira a conversa do fim, e trocar de canal some com “Novas mensagens” | Média      | Aberto                                       |
 | BUG-040 | Outbox / anexos  | Lote do outbox desfeito e repetido quando termina em outro tenant; quem recebe um arquivo fica em "Verificando arquivo" | Alta       | **Done** — PR #260 |
 | BUG-039 | Composer / anexos | O clipe vira o controle de arquivo do navegador durante cada envio    | Média      | Aberto                                       |
@@ -483,7 +483,12 @@ Regras do registro:
 
 ### BUG-042 — Cota do hub esgotada interrompe o tempo real até recarregar a página
 
-- Status: **Aberto**.
+- Status: **Done** — resolvido pelo PR do Build (BUG-042). A web só conta como dentro o canal que a API
+  aceitou (`HubChannelMembership`, `chat-hub-channels.ts`), repete os recusados pela cota com espera de
+  5 s a 30 s e dispara o gap-fill ao recuperar; `Heartbeat`/`SetAway` recusados pela cota não derrubam
+  mais a conexão nem a faixa "Reconectando". Teste unitário `chat-hub-channels.spec.ts`. O E2E do critério
+  não foi escrito: a cota é de 120 chamadas por minuto e o caso fica coberto pelo teste unitário do
+  controle de entrada; o contrato do hub não mudou.
 - Severidade: **Alta**. A pessoa deixa de receber mensagens ao vivo em parte dos canais, sem
   nenhum aviso, até recarregar. Com 60 canais e conversas, um F5 basta; com 120, basta abrir
   a página. Não é **Média**: receber mensagens é a tarefa principal, e a tela não mostra que
