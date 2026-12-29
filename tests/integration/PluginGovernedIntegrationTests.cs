@@ -170,6 +170,36 @@ public sealed class PluginGovernedIntegrationTests(VibeChatApiFactory factory)
         await admin.DeleteAsync($"/api/v1/admin/workspaces/{WorkspaceId}/plugins/{created.Id}");
     }
 
+    /// <summary>BUG-054 — the actions left with the message; the notice has nothing to act on.</summary>
+    [Fact]
+    public async Task Notice_of_a_moved_message_shows_no_card()
+    {
+        using var admin = Client("demo");
+        await RemoveSlugAsync(PluginManifestRules.BuiltinActionAckId);
+        using var bot = BotClient((await InstallAsync(admin)).Token);
+        var posted = await bot.PostAsJsonAsync(
+            $"/api/v1/integrations/v1/channels/{ChannelId}/interactive-messages",
+            new { body = "aprovar", actions = new[] { "ack" }, idempotencyKey = $"ack-{Guid.NewGuid():N}" });
+        var message = (await posted.Content.ReadFromJsonAsync<InteractiveDto>(Json))!;
+        using var alice = Client("alice");
+        async Task<PluginCardDto?> CardAsync() =>
+            (await alice.GetFromJsonAsync<HistoryDto>(
+                $"/api/v1/channels/{ChannelId}/messages?after={message.Sequence - 1}&limit=1", Json))!
+            .Messages.Should().ContainSingle(item => item.Id == message.MessageId).Which.PluginCard;
+        (await CardAsync()).Should().NotBeNull();
+
+        var channel = await admin.PostAsJsonAsync(
+            $"/api/v1/workspaces/{WorkspaceId}/channels",
+            new { name = $"gone-{Guid.NewGuid():N}"[..28], type = "Private" });
+        var target = (await channel.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var moved = await admin.PostAsJsonAsync(
+            $"/api/v1/channels/{ChannelId}/messages/{message.MessageId}/move",
+            new { idempotencyKey = $"move-{Guid.NewGuid():N}", targetChannelId = target, leaveTombstone = true, scope = "message" });
+        moved.StatusCode.Should().Be(HttpStatusCode.OK, await moved.Content.ReadAsStringAsync());
+
+        (await CardAsync()).Should().BeNull();
+    }
+
     private static string HistoryUrl(Guid channelId, DateTimeOffset from, DateTimeOffset to, string key) =>
         $"/api/v1/integrations/v1/channels/{channelId}/history?from={Uri.EscapeDataString(from.ToString("O"))}&to={Uri.EscapeDataString(to.ToString("O"))}&idempotencyKey={key}";
 

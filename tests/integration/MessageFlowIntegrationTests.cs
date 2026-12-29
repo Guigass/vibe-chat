@@ -650,7 +650,7 @@ public sealed class MessageFlowIntegrationTests(VibeChatApiFactory factory)
         replyDto.ReplyTo.Preview.Should().Contain("cite-parent");
 
         var history = await client.GetFromJsonAsync<ChannelMessagesResponseDto>(
-            $"/api/v1/channels/{DemoChannelId}/messages?after=0&limit=100",
+            $"/api/v1/channels/{DemoChannelId}/messages?limit=100",
             JsonOptions);
         history.Should().NotBeNull();
         var fromHistory = history!.Messages.Single(m => m.Id == replyId);
@@ -1074,7 +1074,7 @@ public sealed class MessageFlowIntegrationTests(VibeChatApiFactory factory)
         var delete = await alice.DeleteAsync($"/api/v1/channels/{DemoChannelId}/messages/{messageId}");
         delete.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var memberHistory = await alice.GetAsync($"/api/v1/channels/{DemoChannelId}/messages?after=0&limit=100");
+        var memberHistory = await alice.GetAsync($"/api/v1/channels/{DemoChannelId}/messages?limit=100");
         memberHistory.EnsureSuccessStatusCode();
         var memberRows = await memberHistory.Content.ReadFromJsonAsync<ChannelMessagesResponseDto>(JsonOptions);
         var memberRow = memberRows!.Messages.Single(x => x.Id == messageId);

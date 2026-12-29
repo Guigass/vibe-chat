@@ -45,6 +45,8 @@ public static class MessageHistoryPolicies
     public const string ScopeMessage = "message";
     public const string ScopeThread = "thread";
     public const int MaxIdempotencyKeyLength = 200;
+    /// <summary>Moves followed to find where a message is now. Past it, the history stays closed.</summary>
+    public const int MaxMovesFollowed = 20;
 
     public const string Disabled = "HistoryDisabled";
     public const string Hidden = "HistoryHidden";

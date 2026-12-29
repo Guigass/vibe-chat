@@ -8,6 +8,7 @@ using VibeChat.Conversations;
 using VibeChat.Files;
 using VibeChat.Identity;
 using VibeChat.Infrastructure;
+using VibeChat.Infrastructure.Messaging;
 using VibeChat.Integrations;
 using VibeChat.Messaging;
 using VibeChat.SharedKernel;
@@ -29,8 +30,11 @@ internal static class MessagingEndpointHelpers
             x => x.Id == messageId && x.ConversationId == channelId,
             ct);
 
+    /// <summary>Counts what the list shows: a message moved before BUG-054 left its pin behind.</summary>
     internal static Task<int> CountPinsAsync(VibeChatDbContext db, ChannelId channelId, CancellationToken ct) =>
-        db.PinnedMessages.CountAsync(x => x.ChannelId == channelId, ct);
+        db.PinnedMessages.CountAsync(
+            x => x.ChannelId == channelId && db.Messages.WithContent().Any(m => m.Id == x.MessageId),
+            ct);
 
     internal static object? ValidateSavedNote(string? note, out string? normalized)
     {
@@ -705,7 +709,7 @@ internal static class MessagingEndpointHelpers
             x.EditedAt,
             x.DeletedAt,
             x.AuthorName,
-            x.DeletedAt == null && attachmentsByMessage.TryGetValue(x.Id.Value, out var atts) ? atts : [],
+            !x.ContentGone && attachmentsByMessage.TryGetValue(x.Id.Value, out var atts) ? atts : [],
             x.ThreadId,
             x.ReplyToMessageId?.Value,
             x.ThreadId is Guid tid && replyCounts.TryGetValue(tid, out var count) ? count : 0,
@@ -715,8 +719,8 @@ internal static class MessagingEndpointHelpers
             x.ForwardedFromMessageId?.Value,
             x.ForwardedFromChannelId?.Value,
             x.ForwardedFromMessageId is MessageId ffid && forwardedFromById.TryGetValue(ffid.Value, out var forwarded) ? forwarded : null,
-            x.DeletedAt == null && linkPreviewByMessage.TryGetValue(x.Id.Value, out var preview) ? preview : null,
-            pinnedIds.Contains(x.Id.Value),
+            !x.ContentGone && linkPreviewByMessage.TryGetValue(x.Id.Value, out var preview) ? preview : null,
+            !x.ContentGone && pinnedIds.Contains(x.Id.Value),
             x.DeletedAt == null && pollsByMessage.TryGetValue(x.Id.Value, out var poll) ? poll : null,
             Announcement: x.DeletedAt == null && announcementsByMessage.TryGetValue(x.Id.Value, out var announcement) ? announcement : null)).ToArray();
 
@@ -841,7 +845,9 @@ internal static class MessagingEndpointHelpers
         }
 
         var offers = await db.PluginInteractiveOffers.AsNoTracking()
-            .Where(offer => offer.TenantId == tenantId && ids.Contains(offer.MessageId))
+            .Where(offer => offer.TenantId == tenantId
+                && ids.Contains(offer.MessageId)
+                && db.Messages.WithContent().Any(m => m.Id == offer.MessageId))
             .ToListAsync(ct);
         if (offers.Count == 0)
         {
@@ -922,7 +928,8 @@ internal static class MessagingEndpointHelpers
                 m.ReplyToMessageId,
                 m.ForwardedFromMessageId,
                 m.ForwardedFromChannelId,
-                u != null ? u.DisplayName : m.AuthorId.Value.ToString()))
+                u != null ? u.DisplayName : m.AuthorId.Value.ToString(),
+                m.DeletedAt != null || m.MovedToMessageId != null))
             .ToArrayAsync(ct);
     }
 

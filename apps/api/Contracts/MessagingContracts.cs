@@ -65,7 +65,8 @@ public sealed record ChannelMessageRow(
     MessageId? ReplyToMessageId,
     MessageId? ForwardedFromMessageId,
     ChannelId? ForwardedFromChannelId,
-    string AuthorName);
+    string AuthorName,
+    bool ContentGone);
 
 public sealed record MessageResponse(
     Guid Id,

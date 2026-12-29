@@ -84,12 +84,13 @@ export function buildMessageMenuItems(
   const nowMs = Date.now();
   const edit = editLifecycle({ policy, role, mine: own, createdAt, nowMs });
   const remove = deleteLifecycle({ policy, role, mine: own, createdAt, nowMs });
+  const moved = message.body === MOVED_BODY;
   return menuActionsForMessage({
     mine: own,
-    showForward: flags.showForward,
-    showShareToChannel: flags.showShareToChannel,
+    showForward: flags.showForward && !moved,
+    showShareToChannel: flags.showShareToChannel && !moved,
     showThread: flags.showThread,
-    showPin: flags.showPin,
+    showPin: flags.showPin && !moved,
     isPinned: !!message.isPinned,
     showSave: flags.showSave,
     showCommit: flags.showCommit,
@@ -98,21 +99,22 @@ export function buildMessageMenuItems(
     showMarkUnread: flags.showMarkUnread,
     replyCount: message.replyCount,
     hasLinkPreview: flags.hasLinkPreview,
-    allowEdit: edit === 'allow',
+    allowEdit: edit === 'allow' && !moved,
     allowDelete: remove === 'allow',
     editExpiredTitle:
-      edit === 'expired' && policy.editWindowMinutes != null
+      edit === 'expired' && !moved && policy.editWindowMinutes != null
         ? fillTemplate(ui.menuEditExpired, { n: policy.editWindowMinutes })
         : undefined,
     deleteExpiredTitle:
       remove === 'expired' && policy.deleteWindowMinutes != null
         ? fillTemplate(ui.menuDeleteExpired, { n: policy.deleteWindowMinutes })
         : undefined,
-    showHistory: policy.historyEnabled && !message.deletedAt && (!!message.editedAt || message.body === MOVED_BODY),
+    showHistory:
+      policy.historyEnabled && !message.deletedAt && (moved ? !!message.movedToAccessible : !!message.editedAt),
     showMove:
       canMoveMessages(role) &&
       !message.deletedAt &&
-      message.body !== MOVED_BODY &&
+      !moved &&
       !message.body.startsWith('<system:'),
   });
 }

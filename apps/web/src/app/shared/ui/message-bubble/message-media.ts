@@ -13,11 +13,12 @@ import {
   MessageForwardedFrom,
   MessageLinkPreview,
 } from '../../models/chat.models';
+import { MOVED_BODY } from '../../messaging/message-history';
 import type { LightboxImage } from '../image-lightbox/image-lightbox';
 
 export function visibleLinkPreviewOf(message: ChatMessage): MessageLinkPreview | null {
   const preview = message.linkPreview;
-  if (!preview || message.deletedAt) return null;
+  if (!preview || message.deletedAt || message.body === MOVED_BODY) return null;
   const status = (preview.status ?? 'Ready').toLowerCase();
   if (status === 'failed' || status === 'blocked') return null;
   if (status === 'pending' || status === 'ready') return preview;

@@ -478,7 +478,7 @@ export class Timeline {
     this.forwardDialog()?.reset();
   }
 
-  async confirmForward(payload: { targetChannelIds: string[]; comment: string }): Promise<void> {
+  async confirmForward(payload: { targetChannelIds: string[]; comment: string; idempotencyKey: string }): Promise<void> {
     const source = this.forwardTarget();
     const workspace = this.channels.activeWorkspace();
     if (!source || !workspace) return;
@@ -490,7 +490,7 @@ export class Timeline {
         messageId: source.id,
         targetChannelIds: payload.targetChannelIds,
         comment: payload.comment || undefined,
-        idempotencyKey: `fwd-${source.id}-${payload.targetChannelIds.slice().sort().join('-')}`,
+        idempotencyKey: payload.idempotencyKey,
       });
       for (const msg of created) {
         this.messages.ingestRemote(msg);

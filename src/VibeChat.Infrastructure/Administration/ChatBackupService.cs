@@ -481,7 +481,7 @@ public sealed class ChatBackupService(
             var conversationId = new ChannelId(message.ConversationId);
             var sequence = await sequences.NextAsync(workspace.TenantId, conversationId, cancellationToken);
             var author = plan.Authors.Contains(message.AuthorId) ? new UserId(message.AuthorId) : actor;
-            db.Messages.Add(new Message
+            var restored = new Message
             {
                 Id = new MessageId(message.Id),
                 TenantId = workspace.TenantId,
@@ -496,8 +496,18 @@ public sealed class ChatBackupService(
                 CreatedAt = message.CreatedAt,
                 EditedAt = message.EditedAt,
                 DeletedAt = message.DeletedAt,
-                DeletedBy = message.DeletedBy is Guid deletedBy ? new UserId(deletedBy) : null
-            });
+                DeletedBy = message.DeletedBy is Guid deletedBy ? new UserId(deletedBy) : null,
+                // Without the link the restored notice would show the files of the moved message again.
+                MovedToMessageId = message.MovedToMessageId is Guid movedTo ? new MessageId(movedTo) : null,
+                MovedToChannelId = message.MovedToChannelId is Guid movedToChannel ? new ChannelId(movedToChannel) : null
+            };
+            db.Messages.Add(restored);
+            if (restored.ContentGone)
+            {
+                // The event carries the text: open screens would show what had been deleted.
+                continue;
+            }
+
             outbox.Add(new OutboxMessage
             {
                 Id = Guid.NewGuid(),
@@ -731,7 +741,9 @@ public sealed class ChatBackupService(
                 x.CreatedAt,
                 x.EditedAt,
                 x.DeletedAt,
-                x.DeletedBy?.Value))),
+                x.DeletedBy?.Value,
+                x.MovedToMessageId?.Value,
+                x.MovedToChannelId?.Value))),
             ["payload/message-versions.json"] = Json(versions)
         };
         var attachmentEntries = new List<ChatBackupAttachmentEntry>();

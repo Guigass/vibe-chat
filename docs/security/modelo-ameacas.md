@@ -334,7 +334,7 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
 | AuthZ | `retention.*` via `GET/PUT /admin/settings` exige `workspace.admin` (membro/Auditor → 403) |
 | Kill switch | Processo `MessageRetention:Enabled` off default (SoT DB de instância com overrides — B-187); sem ele o worker não hard-deleta |
 | Escopo | Purge só mensagens do tenant da política; `TenantContext` no job |
-| Cascata | Remove reactions; detach `attachments.MessageId` (sem delete MinIO neste slice) |
+| Cascata | Remove reactions. O arquivo sai do MinIO se nenhuma outra linha o usa, e a linha perde o `MessageId`; se outra usa, só a linha é removida. A linha solta passa a `Failed`, para o arquivo não voltar a abrir como rascunho do canal (BUG-054) |
 | Audit | `message.purge` em `audit.audit_events` |
 
 ### B-114 / ADR-029 — Histórico de edição e movimentação
@@ -346,6 +346,9 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
 | Leitura | `message.history.read`; política `historyEnabled=false` → 403 `HistoryHidden`; admin break-glass auditado, sem body no audit |
 | Move | `message.move` + membership nos dois canais do mesmo workspace; outro tenant não resolve o destino |
 | Tombstone | Corpo `<system:moved>` sem id de destino. Quem não é membro não recebe id, seq nem body do destino |
+| Conteúdo na origem | Movida ou apagada, a mensagem não entrega arquivo, miniatura, prévia de link, cartão de plugin nem versões na origem, também pelo id; não encaminha, não transcreve, não entra em formulário, não se edita e não se fixa (BUG-054). A regra está em `Message.ContentGone` e `ChannelContent`. As versões seguem a mensagem até o canal onde ela está |
+| Residual | URL pré-assinada entregue antes de mover ou apagar vale até o prazo dela (`Files:PresignDownloadTtlSeconds`, 5 minutos). Quem já baixou o arquivo fica com ele, e o que push, webhook, plugin e ponte já receberam não volta |
+| Encaminhar | A chave de idempotência vale só para quem encaminha: o banco guarda o SHA-256 do usuário com a chave. Repetir o pedido devolve só as cópias que a pessoa ainda abre. A recusa do DLP só vai para quem lê a origem (BUG-054) |
 | Seq | Origem conserva o seq; destino recebe identidade e seq novos |
 | Export / purge | Versões entram no ZIP; soft-delete as preserva; purge de retenção remove versões e moves |
 | Hold | Hold ativo (B-129) suspende o purge do escopo; versão e move da mensagem preservada permanecem |
@@ -360,7 +363,7 @@ Identificar ameaças relevantes ao chat corporativo self-hosted e controles mín
 | Override de edição | `message.edit.any` só com `allowModeratorOverride` default **false** |
 | Override de exclusão | `message.delete.any` com default **true** (preserva moderação atual) |
 | Janela | `0` e valores fora de 1…525600 rejeitados (`InvalidMessagingPolicy`) |
-| Soft-delete | Body permanece na linha (ADR-018). O snapshot em `message.delete` é B-169 / ADR-043, só com `contentAuditEnabled=true` |
+| Soft-delete | Body, versões e arquivos permanecem no banco (ADR-018) e só saem por auditoria, export, e-discovery e backup; no canal, valem as linhas “Conteúdo na origem” e “Residual” de B-114. O snapshot em `message.delete` é B-169 / ADR-043, só com `contentAuditEnabled=true` |
 | Rollback | Sem linha na tabela = default atual; sem kill switch que ignore a checagem |
 
 ### B-117 — Inbox unificada

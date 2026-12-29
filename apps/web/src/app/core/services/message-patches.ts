@@ -3,9 +3,10 @@ import {
   ChatMessage,
   PollSummary,
 } from '../../shared/models/chat.models';
+import { MOVED_BODY, NO_CONTENT } from '../../shared/messaging/message-history';
 import { mergeRemotePoll } from '../../shared/polls/poll-summary';
 import { withScan, withThumbnail } from './known-attachments';
-import { compareMessagesBySeq, idsEqual, isOwnAuthor, markReplyQuotesDeleted, mergeMessagesById } from './message-sync';
+import { compareMessagesBySeq, idsEqual, isOwnAuthor, markReplyQuotesDeleted, markReplyQuotesMoved, mergeMessagesById } from './message-sync';
 
 export interface ChannelPaginationState {
   hasMoreBefore: boolean;
@@ -63,21 +64,27 @@ export function normalizeChannelMessage(
   };
 }
 
+/** The notice of a move comes as an edit, and only the text is in the event. */
+export function editedMessage(
+  message: ChatMessage,
+  patch: { body: string; editedAt: string; seq?: number },
+): ChatMessage {
+  return {
+    ...message,
+    ...(patch.body === MOVED_BODY ? NO_CONTENT : {}),
+    body: patch.body,
+    editedAt: patch.editedAt,
+    seq: patch.seq ?? message.seq,
+    deletedAt: null,
+  };
+}
+
 export function applyMessageEdit(
   list: readonly ChatMessage[],
   patch: { id: string; body: string; editedAt: string; seq?: number },
 ): ChatMessage[] {
-  return list.map((m) =>
-    m.id === patch.id
-      ? {
-          ...m,
-          body: patch.body,
-          editedAt: patch.editedAt,
-          seq: patch.seq ?? m.seq,
-          deletedAt: null,
-        }
-      : m,
-  );
+  const edited = list.map((m) => (idsEqual(m.id, patch.id) ? editedMessage(m, patch) : m));
+  return patch.body === MOVED_BODY ? markReplyQuotesMoved(edited, patch.id) : edited;
 }
 
 export function applyMessageDelete(
@@ -88,6 +95,7 @@ export function applyMessageDelete(
     idsEqual(m.id, patch.id)
       ? {
           ...m,
+          ...NO_CONTENT,
           body: '',
           deletedAt: patch.deletedAt,
           seq: patch.seq ?? m.seq,

@@ -362,6 +362,31 @@ describe('Composer audio submit (BUG-004)', () => {
     expect(composer.primarySubmitLabel()).toBe('Enviar');
   });
 
+  it('gives the draft back once when the message being edited leaves the channel (BUG-054)', async () => {
+    composer.draft.set('rascunho');
+    editingMessage.set({
+      id: 'message-edit',
+      conversationId: 'channel-1',
+      channelId: 'channel-1',
+      authorUserId: 'me',
+      authorName: 'Eu',
+      body: 'contrato',
+      createdAt: new Date().toISOString(),
+      status: 'persisted',
+      mine: true,
+    });
+    fixture.detectChanges();
+    expect(composer.draft()).toBe('contrato');
+
+    editingMessage.set(null);
+    fixture.detectChanges();
+    expect(composer.draft()).toBe('rascunho');
+
+    composer.draft.set('rascunho que segue');
+    composer.cancelEdit();
+    expect(composer.draft()).toBe('rascunho que segue');
+  });
+
   it('ArrowUp on empty composer starts edit of last own message (B-173)', async () => {
     phase.set('idle');
     composer.draft.set('');

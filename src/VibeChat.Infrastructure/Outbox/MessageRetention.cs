@@ -275,6 +275,7 @@ public sealed class MessageRetentionPurgeProcessor(
                     }
 
                     attachment.MessageId = null;
+                    attachment.Status = AttachmentStatus.Failed;
                     attachment.ReferenceCount = 1;
                     attachment.ThumbnailKey = null;
                     attachment.ThumbnailStatus = null;

@@ -17,6 +17,7 @@ using Minio;
 using StackExchange.Redis;
 using VibeChat.Administration;
 using VibeChat.Infrastructure.Compliance;
+using VibeChat.Infrastructure.Messaging;
 using VibeChat.AI;
 using VibeChat.Audit;
 using VibeChat.BuildingBlocks;
@@ -261,6 +262,7 @@ public sealed class TranscribeAttachmentFeature(
         }
 
         var attachment = await dbContext.Attachments.AsNoTracking()
+            .OpenToMembers(dbContext)
             .FirstOrDefaultAsync(
                 x => x.Id == attachmentId
                     && x.TenantId == tenantId

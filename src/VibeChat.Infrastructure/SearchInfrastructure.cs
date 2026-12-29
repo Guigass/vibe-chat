@@ -136,16 +136,17 @@ public sealed class PostgresSearchQuery(VibeChatDbContext dbContext) : ISearchQu
                     .Matches(SearchSql.VersatileQuery(config, term)));
         }
 
+        // The notice of a moved message counts as having neither file nor link: what it had left with it.
         if (query.HasAttachment == true)
         {
-            joined = joined.Where(x => dbContext.Attachments.Any(a =>
+            joined = joined.Where(x => x.message.MovedToMessageId == null && dbContext.Attachments.Any(a =>
                 a.TenantId == query.TenantId
                 && a.MessageId == x.message.Id
                 && a.Status == AttachmentStatus.Ready));
         }
         else if (query.HasAttachment == false)
         {
-            joined = joined.Where(x => !dbContext.Attachments.Any(a =>
+            joined = joined.Where(x => x.message.MovedToMessageId != null || !dbContext.Attachments.Any(a =>
                 a.TenantId == query.TenantId
                 && a.MessageId == x.message.Id
                 && a.Status == AttachmentStatus.Ready));
@@ -156,26 +157,26 @@ public sealed class PostgresSearchQuery(VibeChatDbContext dbContext) : ISearchQu
             joined = joined.Where(x =>
                 x.message.Body.Contains("http://")
                 || x.message.Body.Contains("https://")
-                || dbContext.MessageLinkPreviews.Any(p =>
+                || (x.message.MovedToMessageId == null && dbContext.MessageLinkPreviews.Any(p =>
                     p.TenantId == query.TenantId
                     && p.MessageId == x.message.Id
-                    && p.RemovedAt == null));
+                    && p.RemovedAt == null)));
         }
         else if (query.HasLink == false)
         {
             joined = joined.Where(x =>
                 !x.message.Body.Contains("http://")
                 && !x.message.Body.Contains("https://")
-                && !dbContext.MessageLinkPreviews.Any(p =>
+                && (x.message.MovedToMessageId != null || !dbContext.MessageLinkPreviews.Any(p =>
                     p.TenantId == query.TenantId
                     && p.MessageId == x.message.Id
-                    && p.RemovedAt == null));
+                    && p.RemovedAt == null)));
         }
 
         var attachmentKind = query.AttachmentKind?.Trim().ToLowerInvariant();
         if (attachmentKind == "audio")
         {
-            joined = joined.Where(x => dbContext.Attachments.Any(a =>
+            joined = joined.Where(x => x.message.MovedToMessageId == null && dbContext.Attachments.Any(a =>
                 a.TenantId == query.TenantId
                 && a.MessageId == x.message.Id
                 && a.Status == AttachmentStatus.Ready
@@ -183,7 +184,7 @@ public sealed class PostgresSearchQuery(VibeChatDbContext dbContext) : ISearchQu
         }
         else if (attachmentKind == "image")
         {
-            joined = joined.Where(x => dbContext.Attachments.Any(a =>
+            joined = joined.Where(x => x.message.MovedToMessageId == null && dbContext.Attachments.Any(a =>
                 a.TenantId == query.TenantId
                 && a.MessageId == x.message.Id
                 && a.Status == AttachmentStatus.Ready
@@ -191,7 +192,7 @@ public sealed class PostgresSearchQuery(VibeChatDbContext dbContext) : ISearchQu
         }
         else if (attachmentKind == "document")
         {
-            joined = joined.Where(x => dbContext.Attachments.Any(a =>
+            joined = joined.Where(x => x.message.MovedToMessageId == null && dbContext.Attachments.Any(a =>
                 a.TenantId == query.TenantId
                 && a.MessageId == x.message.Id
                 && a.Status == AttachmentStatus.Ready
@@ -407,6 +408,7 @@ public sealed class PostgresSearchQuery(VibeChatDbContext dbContext) : ISearchQu
                 && attachment.MessageId != null
                 && message.TenantId == query.TenantId
                 && message.DeletedAt == null
+                && message.MovedToMessageId == null
                 && channel.TenantId == query.TenantId
                 && channel.WorkspaceId == query.WorkspaceId
                 && (channelFilter == null || channel.Id == channelFilter)

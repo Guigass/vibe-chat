@@ -9,6 +9,7 @@ using VibeChat.Conversations;
 using VibeChat.Files;
 using VibeChat.Infrastructure;
 using VibeChat.Infrastructure.Compliance;
+using VibeChat.Infrastructure.Messaging;
 using VibeChat.Messaging;
 using VibeChat.SharedKernel;
 using static VibeChat.Api.Endpoints.FilesEndpointHelpers;
@@ -267,6 +268,7 @@ internal static class FilesEndpoints
             }
 
             var attachment = await db.Attachments.AsNoTracking()
+                .OpenToMembers(db)
                 .FirstOrDefaultAsync(x => x.Id == attachmentId && x.ChannelId == channel.Id, ct);
             if (attachment is null || !AttachmentScanPolicies.CanDownload(attachment, scanOptions.Value.FailClosed))
             {
@@ -312,6 +314,7 @@ internal static class FilesEndpoints
 
 
             var attachment = await db.Attachments.AsNoTracking()
+                .OpenToMembers(db)
                 .FirstOrDefaultAsync(x => x.Id == attachmentId && x.ChannelId == channel.Id, ct);
             if (attachment is null
                 || attachment.Status != AttachmentStatus.Ready

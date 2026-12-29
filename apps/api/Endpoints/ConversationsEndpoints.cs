@@ -543,7 +543,7 @@ internal static class ConversationsEndpoints
                     parent.Message.EditedAt,
                     parent.Message.DeletedAt,
                     parent.AuthorName,
-                    parent.Message.DeletedAt == null && attachments.TryGetValue(parent.Message.Id.Value, out var atts) ? atts : [],
+                    !parent.Message.ContentGone && attachments.TryGetValue(parent.Message.Id.Value, out var atts) ? atts : [],
                     thread.Id,
                     parent.Message.ReplyToMessageId?.Value,
                     replyCount,
@@ -618,7 +618,8 @@ internal static class ConversationsEndpoints
                     m.ReplyToMessageId,
                     m.ForwardedFromMessageId,
                     m.ForwardedFromChannelId,
-                    AuthorName = u != null ? u.DisplayName : m.AuthorId.Value.ToString()
+                    AuthorName = u != null ? u.DisplayName : m.AuthorId.Value.ToString(),
+                    ContentGone = m.DeletedAt != null || m.MovedToMessageId != null
                 })
                 .Take(take)
                 .ToArrayAsync(ct);
@@ -644,7 +645,7 @@ internal static class ConversationsEndpoints
                 x.EditedAt,
                 x.DeletedAt,
                 x.AuthorName,
-                x.DeletedAt == null && attachmentsByMessage.TryGetValue(x.Id.Value, out var atts) ? atts : [],
+                !x.ContentGone && attachmentsByMessage.TryGetValue(x.Id.Value, out var atts) ? atts : [],
                 x.ThreadId ?? thread.Id,
                 x.ReplyToMessageId?.Value,
                 0,
@@ -654,7 +655,7 @@ internal static class ConversationsEndpoints
                 x.ForwardedFromMessageId?.Value,
                 x.ForwardedFromChannelId?.Value,
                 x.ForwardedFromMessageId is MessageId ffid && forwardedFromById.TryGetValue(ffid.Value, out var forwarded) ? forwarded : null,
-                x.DeletedAt == null && linkPreviewByMessage.TryGetValue(x.Id.Value, out var preview) ? preview : null,
+                !x.ContentGone && linkPreviewByMessage.TryGetValue(x.Id.Value, out var preview) ? preview : null,
                 false,
                 x.DeletedAt == null && pollsByMessage.TryGetValue(x.Id.Value, out var poll) ? poll : null)).ToArray();
             messages = await MarkBotAuthorsAsync(db, channel.TenantId, messages, ct);

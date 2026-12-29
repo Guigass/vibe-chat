@@ -64,7 +64,7 @@ public sealed class PollIntegrationTests(VibeChatApiFactory factory)
         (await alice.PostAsJsonAsync($"/api/v1/polls/{created.Id}/votes", new { optionIds = new[] { optionId } }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var history = await alice.GetAsync($"/api/v1/channels/{DemoChannelId}/messages?after=0&limit=100");
+        var history = await alice.GetAsync($"/api/v1/channels/{DemoChannelId}/messages?limit=100");
         history.StatusCode.Should().Be(HttpStatusCode.OK);
         using var doc = JsonDocument.Parse(await history.Content.ReadAsStringAsync());
         var poll = doc.RootElement.GetProperty("messages")

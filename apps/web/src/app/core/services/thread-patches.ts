@@ -1,12 +1,22 @@
 import { WritableSignal } from '@angular/core';
+import { MOVED_BODY, NO_CONTENT } from '../../shared/messaging/message-history';
 import { ChatMessage, ChatThread } from '../../shared/models/chat.models';
 import { withScan, withThumbnail } from './known-attachments';
-import { idsEqual, markReplyQuotesDeleted, upsertRemoteMessage, findMessageByCorrelators } from './message-sync';
+import { applyMessageEdit, editedMessage } from './message-patches';
+import {
+  findMessageByCorrelators,
+  hasLeft,
+  idsEqual,
+  markReplyQuotesDeleted,
+  markReplyQuotesMoved,
+  upsertRemoteMessage,
+} from './message-sync';
 
 export interface ThreadPatchState {
   messages: WritableSignal<ChatMessage[]>;
   active: WritableSignal<ChatThread | null>;
   editing: WritableSignal<ChatMessage | null>;
+  replyTarget: WritableSignal<ChatMessage | null>;
   profileId: () => string | undefined;
 }
 
@@ -49,7 +59,7 @@ export function applyThreadDelete(state: ThreadPatchState, messageId: string): v
   state.messages.update((list) => {
     const deleted = list.map((m) =>
       idsEqual(m.id, messageId)
-        ? { ...m, body: '', deletedAt: m.deletedAt ?? new Date().toISOString() }
+        ? { ...m, ...NO_CONTENT, body: '', deletedAt: m.deletedAt ?? new Date().toISOString() }
         : m,
     );
     return markReplyQuotesDeleted(deleted, messageId);
@@ -60,47 +70,40 @@ export function applyThreadDelete(state: ThreadPatchState, messageId: string): v
       ...active,
       parentMessage: {
         ...active.parentMessage,
+        ...NO_CONTENT,
         body: '',
         deletedAt: active.parentMessage.deletedAt ?? new Date().toISOString(),
       },
     });
   }
-  const editing = state.editing();
-  if (editing && idsEqual(editing.id, messageId)) {
-    state.editing.set(null);
-  }
+  closeBarsOf(state, messageId);
 }
 
 export function applyThreadEdit(
   state: ThreadPatchState,
   patch: { id: string; channelId: string; body: string; editedAt: string; seq?: number },
 ): void {
-  const patchList = (list: ChatMessage[]): ChatMessage[] =>
-    list.map((m) =>
-      idsEqual(m.id, patch.id)
-        ? {
-            ...m,
-            body: patch.body,
-            editedAt: patch.editedAt,
-            seq: patch.seq ?? m.seq,
-            deletedAt: null,
-          }
-        : m,
-    );
-
-  state.messages.update(patchList);
+  state.messages.update((list) => applyMessageEdit(list, patch));
   const active = state.active();
   if (active?.parentMessage && idsEqual(active.parentMessage.id, patch.id)) {
-    state.active.set({
-      ...active,
-      parentMessage: {
-        ...active.parentMessage,
-        body: patch.body,
-        editedAt: patch.editedAt,
-        seq: patch.seq ?? active.parentMessage.seq,
-        deletedAt: null,
-      },
-    });
+    state.active.set({ ...active, parentMessage: editedMessage(active.parentMessage, patch) });
+  }
+  if (patch.body === MOVED_BODY) closeBarsOf(state, patch.id);
+}
+
+type Bars = Pick<ThreadPatchState, 'editing' | 'replyTarget'>;
+
+/** The bars over the text box repeat the message: they close when it leaves the channel (BUG-054). */
+export function closeBarsOf(bars: Bars, messageId: string): void {
+  if (idsEqual(bars.editing()?.id, messageId)) bars.editing.set(null);
+  if (idsEqual(bars.replyTarget()?.id, messageId)) bars.replyTarget.set(null);
+}
+
+/** The same when the event was lost and the messages were read again. A reply to the notice itself stays open. */
+export function closeBarsOfGone(bars: Bars, read: readonly ChatMessage[]): void {
+  for (const bar of [bars.editing, bars.replyTarget]) {
+    const open = bar();
+    if (open && !hasLeft(open) && read.some((m) => idsEqual(m.id, open.id) && hasLeft(m))) bar.set(null);
   }
 }
 

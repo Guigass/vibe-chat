@@ -71,3 +71,22 @@ apaga versões e o registro de move junto com a mensagem.
 - **−** Cada edição com a flag ligada grava mais uma linha
 - **−** Hold que suspenda o purge fica para B-129
 - **−** Revisão profunda de segurança fica para a rodada humana final
+
+## Emenda (BUG-054, 2026-12-28)
+
+O item 7 fala do aviso e dos ids. Os arquivos, a prévia de link e as versões
+continuavam ligados à linha da origem, e quem ficou nela ainda os abria. Vale
+também para o apagar da ADR-018.
+
+1. Mensagem movida ou apagada não entrega nada na origem além do aviso, nem na
+   lista nem pelo id do arquivo ou da mensagem.
+2. As versões seguem a mensagem. Quem abre o canal onde ela está agora lê o
+   histórico também pelo aviso. Quem não abre recebe **403** `HistoryHidden`.
+   Apagada a mensagem, resta a leitura auditada do item 3.
+3. O que está no banco não muda. Auditoria, export, e-discovery, backup,
+   retenção e quarentena continuam lendo as tabelas.
+4. O backup de chat guarda o vínculo com o destino, para o aviso restaurado
+   continuar vazio.
+5. O aviso não se edita nem se fixa, e a mensagem movida deixa a lista de
+   fixadas. A prévia de link que já estava pronta vai com ela para o destino.
+6. Arquivo ou prévia que fica pronto depois de a mensagem sair não é anunciado.

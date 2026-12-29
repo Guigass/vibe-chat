@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VibeChat.AI;
 using VibeChat.BuildingBlocks;
+using VibeChat.Infrastructure.Messaging;
 using VibeChat.Messaging;
 using VibeChat.SharedKernel;
 using VibeChat.Tenancy;
@@ -148,7 +149,7 @@ public sealed class BotRuntimeRunner(
 
     /// <summary>
     /// Who takes part and where. Read again before every step and right before anything is said: a disabled bot, a person who
-    /// left the channel or a question that was deleted ends the run.
+    /// left the channel or a question that was deleted or moved ends the run.
     /// </summary>
     private async Task<(Cast? Cast, Verdict? Stop)> CastAsync(BotConversationRun run, CancellationToken ct)
     {
@@ -164,9 +165,9 @@ public sealed class BotRuntimeRunner(
         }
 
         if (run.TriggerMessageId is { } trigger
-            && !await db.Messages.AsNoTracking().AnyAsync(x => x.Id == new MessageId(trigger) && x.DeletedAt == null, ct))
+            && !await db.Messages.AsNoTracking().WithContent().AnyAsync(x => x.Id == new MessageId(trigger), ct))
         {
-            // Deleting the question is how a person says "never mind".
+            // Deleting the question is how a person says "never mind", and an answer would repeat what was moved away.
             return (null, Verdict.Cancel());
         }
 

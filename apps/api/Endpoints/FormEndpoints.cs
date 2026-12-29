@@ -865,7 +865,7 @@ internal static class FormEndpoints
             if (field.Type == "attachment")
             {
                 var attachmentId = property.Value.GetGuid();
-                var allowed = await db.Attachments.AnyAsync(
+                var allowed = await db.Attachments.OpenToMembers(db).AnyAsync(
                     row => row.Id == attachmentId
                         && row.TenantId == form.TenantId
                         && row.ChannelId == form.ChannelId

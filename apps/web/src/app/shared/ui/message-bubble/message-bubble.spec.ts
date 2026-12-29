@@ -12,6 +12,8 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { LocaleService } from '../../../core/i18n/locale.service';
 import type { ChatMessage } from '../../models/chat.models';
 import { userMentionToken } from '../../markdown/mention-tokens';
+import { MOVED_BODY } from '../../messaging/message-history';
+import { defaultMessagingPolicy } from '../../messaging/messaging-policy';
 
 function baseMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
   const mine = overrides.mine ?? true;
@@ -38,7 +40,7 @@ describe('MessageBubble (B-163)', () => {
       getAttachmentThumbnail: ReturnType<typeof vi.fn>;
       getLinkPreviewImage: ReturnType<typeof vi.fn>;
     }> = {},
-    channelOverrides: { mentionLabels?: Record<string, string> } = {},
+    channelOverrides: { mentionLabels?: Record<string, string>; historyEnabled?: boolean } = {},
   ) {
     TestBed.resetTestingModule();
     const getAttachmentDownload =
@@ -74,6 +76,10 @@ describe('MessageBubble (B-163)', () => {
           useValue: {
             mentionLabels: () => channelOverrides.mentionLabels ?? {},
             activeWorkspace: () => ({ id: 'w1' }),
+            messagingPolicy: () => ({
+              ...defaultMessagingPolicy,
+              historyEnabled: channelOverrides.historyEnabled ?? false,
+            }),
             isDemo: () => true,
             openDirectMessage,
             members: () => [],
@@ -203,6 +209,30 @@ describe('MessageBubble (B-163)', () => {
       originX: 'start',
       overlayX: 'end',
     });
+  });
+
+  it('offers no forward on a moved notice, and history only to who reads the destination (BUG-054)', async () => {
+    const actions = async (overrides: Partial<ChatMessage>) => {
+      const { fixture } = await setup(
+        baseMessage({ mine: false, editedAt: '2026-01-02T00:00:00.000Z', ...overrides }),
+        { showForwardAction: true, showShareToChannelAction: true, showPinAction: true },
+        {},
+        { historyEnabled: true },
+      );
+      return fixture.componentInstance.menuItems().map((item) => item.id);
+    };
+
+    expect(await actions({})).toEqual(['forward', 'share-to-channel', 'pin', 'history']);
+    expect(await actions({ body: MOVED_BODY, movedToAccessible: false })).toEqual([]);
+    expect(await actions({ body: MOVED_BODY, movedToAccessible: true })).toEqual(['history']);
+    expect(await actions({ mine: true })).toContain('edit');
+    expect(await actions({ mine: true, body: MOVED_BODY })).toEqual(['delete']);
+  });
+
+  it('says the quoted message was moved, not the token of the notice (BUG-054)', async () => {
+    const replyTo = { messageId: 'm0', authorName: 'Bob', preview: MOVED_BODY, deleted: false };
+    const { fixture } = await setup(baseMessage({ replyTo }));
+    expect(fixture.nativeElement.querySelector('.vc-msg__quote span')?.textContent).toBe('Mensagem movida');
   });
 
   it('emits startEdit from menu without inline textarea (B-173)', async () => {

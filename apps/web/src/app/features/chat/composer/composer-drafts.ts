@@ -93,12 +93,14 @@ export class ComposerDrafts {
     });
   }
 
+  /** Gives back what was being written before the edit. Nothing to do when that was already given back. */
   restoreAfterEdit(draft: WritableSignal<string>): void {
     const snapshot = this.state.draftBeforeEdit;
+    if (!snapshot) return;
     this.state.draftBeforeEdit = null;
     this.state.restoringDraft = true;
     try {
-      draft.set(snapshot?.body ?? '');
+      draft.set(snapshot.body);
     } finally {
       this.state.restoringDraft = false;
     }
