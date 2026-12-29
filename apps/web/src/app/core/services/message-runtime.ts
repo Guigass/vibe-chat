@@ -78,10 +78,13 @@ export class MessageRuntime {
     hub.onPollChanged((event) => this.applyRemotePoll(event.messageId, event.poll));
     hub.onAnnouncementAcknowledged((event) => this.applyAnnouncementEvent(event));
     hub.onReconnected(() => {
+      const { channels, threads, viewingLatest } = this.host;
       void this.timeline.gapFillActive();
-      void this.host.threads.gapFillActive();
+      void threads.gapFillActive();
+      void channels.refreshUnreads(() => (viewingLatest() ? channels.activeChannelId() : null));
     });
     if (typeof window !== 'undefined') {
+      window.addEventListener('focus', () => this.readCursor.resume());
       window.addEventListener('blur', () => this.readCursor.flushPending());
       window.addEventListener('pagehide', () => this.readCursor.flushPending());
     }
@@ -143,8 +146,8 @@ export class MessageRuntime {
         viewingLatest: () => this.host.viewingLatest(),
         scheduleReadCursor: (channelId, seq) => this.scheduleRead(channelId, seq),
         gapFillChannel: (channelId) => this.timeline.gapFillChannel(channelId),
-        bumpMention: (channelId) => this.host.channels.bumpMention(channelId),
-        bumpUnread: (channelId) => this.host.channels.bumpUnread(channelId),
+        bumpMention: (channelId, seq) => this.host.channels.bumpMention(channelId, seq),
+        bumpUnread: (channelId, seq) => this.host.channels.bumpUnread(channelId, seq),
         bumpThreadReply: (threadId) => this.host.threads.bumpReplyCount(threadId),
       },
       message,

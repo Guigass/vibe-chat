@@ -19,8 +19,8 @@ export interface MessageIngestDeps {
   viewingLatest: () => boolean;
   scheduleReadCursor: (channelId: string, seq: number) => void;
   gapFillChannel: (channelId: string) => Promise<void>;
-  bumpMention: (channelId: string) => void;
-  bumpUnread: (channelId: string) => void;
+  bumpMention: (channelId: string, seq?: number) => void;
+  bumpUnread: (channelId: string, seq?: number) => void;
   bumpThreadReply: (threadId: string) => void;
 }
 
@@ -80,10 +80,14 @@ export function ingestChannelMessage(deps: MessageIngestDeps, message: ChatMessa
   }
 
   if (!mine) {
+    // A topic of the channel has its own sequence.
+    const seq = idsEqual(normalized.conversationId, normalized.channelId)
+      ? normalized.seq
+      : undefined;
     if (normalized.mentionsMe) {
-      deps.bumpMention(normalized.channelId);
+      deps.bumpMention(normalized.channelId, seq);
     } else {
-      deps.bumpUnread(normalized.channelId);
+      deps.bumpUnread(normalized.channelId, seq);
     }
   }
 }

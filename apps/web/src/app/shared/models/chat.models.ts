@@ -38,6 +38,8 @@ export interface Channel {
   description?: string;
   unreadCount: number;
   mentionCount?: number;
+  /** The counters already include every message up to this `seq`. */
+  countedSeq?: number;
   pendingAnnouncementCount?: number;
   isPrivate?: boolean;
   isDirect?: boolean;

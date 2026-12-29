@@ -125,9 +125,6 @@ export class ChannelStore {
       if (!me || event.userId !== me) return;
       void this.syncChannelUnread(event.channelId);
     });
-    this.hub.onReconnected(() => {
-      void this.refreshPendingAnnouncements();
-    });
   }
 
   /** Ephemeral draft injection from AI suggest-reply (B-045); composer consumes once. */
@@ -178,8 +175,8 @@ export class ChannelStore {
     }
   }
 
-  refreshUnreads(): Promise<void> {
-    return refreshChannelUnreads(this.unreadDeps());
+  refreshUnreads(reading?: () => string | null): Promise<void> {
+    return refreshChannelUnreads(this.unreadDeps(), reading);
   }
 
   refreshPendingAnnouncements(): Promise<void> {
@@ -261,12 +258,12 @@ export class ChannelStore {
     return renameGroupDmDirectory(this.directoryDeps(), channelId, name);
   }
 
-  bumpUnread(channelId: string): void {
-    this.channelsSignal.update((list) => bumpChannelUnread(list, channelId));
+  bumpUnread(channelId: string, seq?: number): void {
+    this.channelsSignal.update((list) => bumpChannelUnread(list, channelId, seq));
   }
 
-  bumpMention(channelId: string): void {
-    this.channelsSignal.update((list) => bumpChannelMention(list, channelId));
+  bumpMention(channelId: string, seq?: number): void {
+    this.channelsSignal.update((list) => bumpChannelMention(list, channelId, seq));
   }
 
   mentionLabels(): Record<string, string> {

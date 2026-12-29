@@ -156,6 +156,50 @@ describe('MessageStore loadChannel (OPS-E2E-B097)', () => {
     }
   });
 
+  describe('catching up a channel (BUG-042)', () => {
+    const page = (seq: number) => ({
+      messages: [{ id: `M-${seq}`, channelId, seq }],
+      hasMoreBefore: true,
+      hasMoreAfter: false,
+    });
+    const shown = () => store.forActiveChannel().map((message) => message.seq);
+
+    it('reads from the last message it has', async () => {
+      getMessages.mockResolvedValueOnce(page(200));
+      await store.loadChannel(channelId);
+      getMessages.mockResolvedValueOnce(page(201));
+      await store.gapFillChannel(channelId);
+      expect(getMessages).toHaveBeenLastCalledWith(channelId, { after: 150, take: 100 });
+      expect(shown()).toEqual([200, 201]);
+    });
+
+    it('opens the latest page when the channel could not be loaded', async () => {
+      getMessages.mockRejectedValueOnce(new Error('offline'));
+      await store.loadChannel(channelId);
+      expect(store.paginationForActive().loadError).toBe('retry');
+
+      getMessages.mockResolvedValueOnce(page(200));
+      await store.gapFillChannel(channelId);
+      expect(getMessages).toHaveBeenLastCalledWith(channelId, { take: 50 });
+      expect(shown()).toEqual([200]);
+      expect(store.paginationForActive()).toMatchObject({ hasMoreBefore: true, loadError: null });
+    });
+
+    it('leaves no hole when another page gets there first', async () => {
+      let answer!: (value: unknown) => void;
+      getMessages.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      const catchingUp = store.gapFillChannel(channelId);
+      getMessages.mockResolvedValueOnce(page(60));
+      await store.loadChannel(channelId);
+
+      getMessages.mockResolvedValueOnce(page(61));
+      answer(page(200));
+      await catchingUp;
+      expect(getMessages).toHaveBeenLastCalledWith(channelId, { after: 10, take: 100 });
+      expect(shown()).toEqual([60, 61]);
+    });
+  });
+
   it('loads history when the realtime join is rejected', async () => {
     joinChannel.mockRejectedValue(new Error('Rate limit exceeded'));
 

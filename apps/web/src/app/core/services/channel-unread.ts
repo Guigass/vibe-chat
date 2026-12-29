@@ -15,21 +15,32 @@ export interface ChannelUnreadDeps {
   refreshPending: () => Promise<void>;
 }
 
-export async function refreshChannelUnreads(deps: ChannelUnreadDeps): Promise<void> {
+/** `reading` gives the channel being read on screen: its messages are not unread, whatever the API says. */
+export async function refreshChannelUnreads(
+  deps: ChannelUnreadDeps,
+  reading: () => string | null = () => null,
+): Promise<void> {
   if (deps.isDemo()) return;
   const workspaceId = deps.workspaceId();
   if (!workspaceId) return;
   try {
     const rows = await deps.api.getWorkspaceChannelUnreads(workspaceId);
     const byId = new Map(rows.map((row) => [row.channelId.toLowerCase(), row]));
+    // Only now: the person may have changed channel while the answer was on its way.
+    const onScreen = reading();
     deps.updateChannels((list) =>
       list.map((channel) => {
         const row = byId.get(channel.id.toLowerCase());
         if (!row) return channel;
+        // At least up to here: each unread message has its own `seq`, after the last one read.
+        const counts = idsEqual(channel.id, onScreen)
+          ? channel
+          : { ...row, countedSeq: row.lastReadSeq + row.unreadCount };
         return {
           ...channel,
-          unreadCount: row.unreadCount,
-          mentionCount: row.mentionCount,
+          unreadCount: counts.unreadCount,
+          mentionCount: counts.mentionCount,
+          countedSeq: counts.countedSeq,
           pendingAnnouncementCount: row.pendingAnnouncementCount,
         };
       }),
@@ -78,15 +89,30 @@ export async function syncOneChannelUnread(deps: ChannelUnreadDeps, channelId: s
   }
 }
 
-export function bumpChannelUnread(list: readonly Channel[], channelId: string): Channel[] {
+/** A message can arrive right after the API has counted it: it must not count twice (BUG-042). */
+function alreadyCounted(channel: Channel, seq?: number): boolean {
+  return seq !== undefined && seq <= (channel.countedSeq ?? 0);
+}
+
+export function bumpChannelUnread(
+  list: readonly Channel[],
+  channelId: string,
+  seq?: number,
+): Channel[] {
   return list.map((c) =>
-    idsEqual(c.id, channelId) ? { ...c, unreadCount: c.unreadCount + 1 } : c,
+    idsEqual(c.id, channelId) && !alreadyCounted(c, seq)
+      ? { ...c, unreadCount: c.unreadCount + 1 }
+      : c,
   );
 }
 
-export function bumpChannelMention(list: readonly Channel[], channelId: string): Channel[] {
+export function bumpChannelMention(
+  list: readonly Channel[],
+  channelId: string,
+  seq?: number,
+): Channel[] {
   return list.map((c) =>
-    idsEqual(c.id, channelId)
+    idsEqual(c.id, channelId) && !alreadyCounted(c, seq)
       ? { ...c, mentionCount: (c.mentionCount ?? 0) + 1, unreadCount: c.unreadCount + 1 }
       : c,
   );
