@@ -175,7 +175,7 @@ export class ChannelStore {
     }
   }
 
-  refreshUnreads(reading: string | null = null): Promise<void> {
+  refreshUnreads(reading?: () => string | null): Promise<void> {
     return refreshChannelUnreads(this.unreadDeps(), reading);
   }
 
@@ -258,12 +258,12 @@ export class ChannelStore {
     return renameGroupDmDirectory(this.directoryDeps(), channelId, name);
   }
 
-  bumpUnread(channelId: string): void {
-    this.channelsSignal.update((list) => bumpChannelUnread(list, channelId));
+  bumpUnread(channelId: string, seq?: number): void {
+    this.channelsSignal.update((list) => bumpChannelUnread(list, channelId, seq));
   }
 
-  bumpMention(channelId: string): void {
-    this.channelsSignal.update((list) => bumpChannelMention(list, channelId));
+  bumpMention(channelId: string, seq?: number): void {
+    this.channelsSignal.update((list) => bumpChannelMention(list, channelId, seq));
   }
 
   mentionLabels(): Record<string, string> {

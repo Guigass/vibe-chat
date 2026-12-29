@@ -9,6 +9,7 @@ import { ChatHubService } from './chat-hub.service';
 const RETRY_MS = 1_200;
 const PRESENCE_MS = 20_000;
 const QUOTA_SPENT = ' HubException: Rate limit exceeded.';
+const SERVER_CLOSES = 'closes';
 
 /** Stands in for the socket: the test says what the hub refuses and when the connection drops. */
 class FakeConnection {
@@ -50,6 +51,10 @@ class FakeConnection {
   async invoke(method: string, _tenantId: string, ...args: string[]): Promise<void> {
     this.calls.push([method, ...args].join(' '));
     const refusal = this.refusals.get(method);
+    if (refusal === SERVER_CLOSES) {
+      await this.stop();
+      throw new Error('Invocation canceled due to the underlying connection being closed.');
+    }
     if (refusal !== undefined) {
       throw new Error(`An unexpected error occurred invoking '${method}' on the server.${refusal}`);
     }
@@ -145,6 +150,58 @@ describe('ChatHubService connection (BUG-042)', () => {
     expect(hub.maintenance()).toBe(false);
     expect(connections[1].takeCalls()).toEqual(['Heartbeat', 'JoinChannel a']);
     expect(onReconnected).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps trying when it drops while the catch-up still waits for the API', async () => {
+    hub.onReconnected(() => new Promise(() => undefined));
+    await hub.connect();
+    await connections[0].stop();
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(hub.status()).toBe('connected');
+
+    await connections[1].stop();
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(connections).toHaveLength(3);
+    expect(hub.status()).toBe('connected');
+  });
+
+  describe('when a draining server accepts the connection and closes it', () => {
+    beforeEach(async () => {
+      await hub.connect();
+      refusals.set('Heartbeat', SERVER_CLOSES);
+      connections[0].emit('NodeDraining');
+      await vi.advanceTimersByTimeAsync(RETRY_MS);
+      expect(connections).toHaveLength(2);
+    });
+
+    it('keeps the notice, reads nothing and waits longer each time', async () => {
+      expect(hub.maintenance()).toBe(true);
+      expect(hub.status()).toBe('reconnecting');
+
+      await vi.advanceTimersByTimeAsync(RETRY_MS);
+      expect(connections).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(RETRY_MS);
+      expect(connections).toHaveLength(3);
+      expect(onReconnected).not.toHaveBeenCalled();
+    });
+
+    it('catches up when a server keeps the connection', async () => {
+      refusals.clear();
+      await vi.advanceTimersByTimeAsync(2 * RETRY_MS);
+      expect(hub.status()).toBe('connected');
+      expect(hub.maintenance()).toBe(false);
+      expect(onReconnected).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('is only connected when the server answers', async () => {
+    const seen: string[] = [];
+    vi.spyOn(FakeConnection.prototype, 'invoke').mockImplementation(async () => {
+      seen.push(hub.status());
+    });
+    await hub.connect();
+    expect(seen).toEqual(['connecting']);
+    expect(hub.status()).toBe('connected');
   });
 
   it('catches up when a channel that was refused gets in', async () => {

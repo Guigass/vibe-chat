@@ -489,11 +489,19 @@ Regras do registro:
   recusada não conta mais como queda, e a faixa não fica presa. Vale para a página que abre,
   para a conexão que cai e para outras falhas do servidor. A cota e o contrato do hub não
   mudaram. Coberto por testes unitários (`chat-hub-channels.spec.ts`,
-  `chat-hub-connection.spec.ts` e `message.store.reconnect.spec.ts`) e pelo E2E
+  `chat-hub-connection.spec.ts`, `message.store.reconnect.spec.ts`,
+  `message.store.load-channel.spec.ts` e `message-read-cursor.spec.ts`) e pelo E2E
   `hub-quota.spec.ts`.
-- Corrigido junto, no mesmo código: depois de qualquer queda da conexão, os outros canais não
-  contavam o que chegou durante ela; e, quando um servidor saía para manutenção, o aviso
-  ficava na tela e o que chegou durante a troca não aparecia no canal aberto.
+- Corrigido junto, no mesmo caminho:
+  - depois de qualquer queda da conexão, os outros canais não contavam o que chegou durante
+    ela;
+  - quando um servidor saía para manutenção, o aviso ficava na tela, e o que chegou durante a
+    troca não aparecia no canal aberto;
+  - o canal aberto sem rede continuava vazio depois que a conexão voltava;
+  - a mensagem que chegava com a janela sem foco continuava não lida no servidor depois que a
+    pessoa voltava;
+  - a mensagem que a API já tinha contado somava de novo quando chegava ao vivo logo depois. Já
+    acontecia ao abrir a página.
 - Severidade: **Alta**. A pessoa deixa de receber mensagens ao vivo em parte dos canais, sem
   nenhum aviso, até recarregar. Com 60 canais e conversas, um F5 basta; com 120, basta abrir
   a página. Não é **Média**: receber mensagens é a tarefa principal, e a tela não mostra que
@@ -517,8 +525,9 @@ Regras do registro:
      (`HubRetrySession`) chama `connect()`, que desiste porque a conexão está aberta;
   4. no servidor, `EnsureHubRateLimitAsync` conta `JoinChannel`, `Heartbeat`, `SetAway` e
      `SendTyping` na mesma cota.
-- Arquivos: `chat-hub.service.ts`, `chat-hub-channels.ts`, `channel-unread.ts` e
-  `message-runtime.ts`, em `apps/web/src/app/core/services/`. A cota fica em
+- Arquivos: `chat-hub.service.ts`, `chat-hub-channels.ts`, `channel-unread.ts`,
+  `message-runtime.ts`, `message-timeline.ts`, `message-ingest.ts` e `message-read-cursor.ts`,
+  em `apps/web/src/app/core/services/`. A cota fica em
   `src/VibeChat.Infrastructure/Redis/ChatHub.cs`.
 - Resultado esperado: a web se recupera sozinha. Só conta como dentro o canal aceito, repete
   os recusados quando a cota volta e não confunde recusa com queda. Aumentar a cota não

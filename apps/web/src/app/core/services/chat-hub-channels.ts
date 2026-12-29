@@ -22,7 +22,8 @@ function isAccessDenied(error: unknown): boolean {
  */
 export class HubChannelMembership {
   private readonly wanted = new Set<string>();
-  private readonly answered = new Set<string>();
+  /** One set per connection: an answer that arrives after `reset` goes to the old one. */
+  private answered = new Set<string>();
   private readonly asking = new Map<string, Promise<boolean>>();
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retries = 0;
@@ -74,7 +75,7 @@ export class HubChannelMembership {
   reset(): void {
     this.cancelRetry();
     this.retries = 0;
-    this.answered.clear();
+    this.answered = new Set();
   }
 
   /** Two callers share one call. False when the API could not answer now. */
@@ -87,16 +88,17 @@ export class HubChannelMembership {
   }
 
   private async invoke(channelId: string): Promise<boolean> {
-    let answered = true;
+    const { answered } = this;
+    let hasAnswer = true;
     try {
       await this.hooks.invoke(channelId);
     } catch (error) {
-      answered = isAccessDenied(error);
+      hasAnswer = isAccessDenied(error);
     }
     this.asking.delete(channelId);
-    if (answered && this.wanted.has(channelId)) this.answered.add(channelId);
-    else this.answered.delete(channelId);
-    return answered;
+    if (hasAnswer && this.wanted.has(channelId)) answered.add(channelId);
+    else answered.delete(channelId);
+    return hasAnswer;
   }
 
   private scheduleRetry(): void {

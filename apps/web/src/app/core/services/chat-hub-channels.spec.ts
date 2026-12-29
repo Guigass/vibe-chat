@@ -109,6 +109,19 @@ describe('HubChannelMembership (BUG-042)', () => {
     expect(takeAsked()).toEqual(['a', 'b', 'c']);
   });
 
+  it('asks again when the answer only arrives after the connection is gone', async () => {
+    let answer!: () => void;
+    slowAnswer = new Promise((resolve) => (answer = resolve));
+    const opening = membership.join('a');
+    membership.reset();
+    answer();
+    await opening;
+    takeAsked();
+
+    await membership.joinPending();
+    expect(takeAsked()).toEqual(['a']);
+  });
+
   it('does not let a channel that keeps failing hold the others', async () => {
     connected = false;
     await membership.joinMany(['broken', 'b', 'c']);

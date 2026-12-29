@@ -101,7 +101,7 @@ export class ChatHubService {
     this.wantConnected = true;
     this.retry.ensureNetworkListeners(this.retryHooks());
 
-    if (this.connection?.state === HubConnectionState.Connected) return;
+    if (this.isOpen()) return;
     if (
       this.connection?.state === HubConnectionState.Connecting ||
       this.connection?.state === HubConnectionState.Reconnecting
@@ -140,16 +140,19 @@ export class ChatHubService {
     await this.connectionOpened();
   }
 
-  /** From here on the connection is up: a call the API refuses does not mean it dropped (BUG-042). */
+  /** A call the API refuses does not mean the connection dropped (BUG-042). */
   private async connectionOpened(): Promise<void> {
     const catchUp = this.missedMessages;
     this.missedMessages = false;
+    await this.heartbeat();
+    // A server that is draining or full accepts the connection and closes it right after.
+    if (!this.isOpen()) return;
     this.retry.resetCount();
     this.maintenanceSignal.set(false);
     this.statusSignal.set('connected');
-    await this.heartbeat();
     await this.channels.joinPending();
-    if (catchUp) await this.notifyReconnected();
+    // `connect()` waits for this method, and a slow API must not hold the next attempt.
+    if (catchUp) void this.notifyReconnected();
   }
 
   private connectionLost(status: ConnectionStatus): void {
@@ -243,10 +246,12 @@ export class ChatHubService {
     this.statusSignal.set('disconnected');
   }
 
+  private isOpen(): boolean {
+    return this.connection?.state === HubConnectionState.Connected;
+  }
+
   private canCall(): boolean {
-    return (
-      this.connection?.state === HubConnectionState.Connected && !!this.tenant.snapshot().tenantId
-    );
+    return this.isOpen() && !!this.tenant.snapshot().tenantId;
   }
 
   /** Every hub method takes the tenant first. Does nothing while there is no connection or tenant. */

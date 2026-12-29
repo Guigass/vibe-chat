@@ -145,6 +145,17 @@ A entrada em um grupo pode falhar com a conexão de pé: cota do hub esgotada ou
 servidor. Isso não é queda. O cliente repete a entrada até ter resposta, desiste só quando o
 acesso é negado e, ao entrar, reconcilia os gaps (BUG-042).
 
+O contrário também acontece: um servidor em drain ou cheio aceita a conexão e a fecha em
+seguida. O cliente só se considera conectado depois da primeira resposta do hub. Até lá, o
+aviso de manutenção fica na tela, e a espera entre as tentativas continua crescendo.
+
+A reconciliação parte da última mensagem que o cliente tem no canal. Sem nenhuma, busca a
+página mais recente, e não o começo do histórico.
+
+O contador de não lidas vem da API e segue pelos eventos. Toda mensagem com `seq` até
+`lastReadSeq + unreadCount` já está na contagem: se o evento dela chega depois, o cliente não
+soma de novo.
+
 ## Edição e conflito
 
 - Update envia `expected_version`/ETag.

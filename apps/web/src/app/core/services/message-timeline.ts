@@ -137,7 +137,17 @@ export function createMessageTimeline(getDeps: () => MessageTimelineDeps): Messa
       if (gapFillInFlight.has(channelId)) return;
       gapFillInFlight.add(channelId);
       try {
-        const localMax = maxSeqForChannel(deps.messages(), channelId);
+        let localMax = maxSeqForChannel(deps.messages(), channelId);
+        if (localMax <= 0) {
+          // Nothing loaded: what is missing is the latest page, not the start of the history.
+          const latest = await deps.getMessages(channelId, { take: 50 });
+          // Unless another page got here first: then fill the gap from that one.
+          localMax = maxSeqForChannel(deps.messages(), channelId);
+          if (localMax <= 0) {
+            applyChannelPage(deps, channelId, latest);
+            return;
+          }
+        }
         const after = gapFillAfterSeq(localMax);
         const page = await deps.getMessages(channelId, { after, take: 100 });
         if (!page.messages.length) return;

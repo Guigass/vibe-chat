@@ -33,6 +33,26 @@ describe('ReadCursorScheduler', () => {
     expect(persist).not.toHaveBeenCalled();
   });
 
+  it('counts what was shown without focus as read only when the focus is back', async () => {
+    vi.useFakeTimers();
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const cursor = new ReadCursorScheduler(persist);
+
+    cursor.schedule('c1', 7, true);
+    cursor.schedule('c1', 5, true);
+    cursor.flushPending();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(persist).not.toHaveBeenCalled();
+
+    hasFocus.mockReturnValue(true);
+    cursor.resume();
+    await vi.advanceTimersByTimeAsync(1000);
+    cursor.resume();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(persist.mock.calls).toEqual([['c1', 7]]);
+  });
+
   it('flushes the pending cursor immediately', () => {
     vi.useFakeTimers();
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);

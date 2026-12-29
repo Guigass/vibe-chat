@@ -172,6 +172,29 @@ describe('MessageStore read cursor (BUG-002)', () => {
     expect(syncChannelUnread).toHaveBeenCalledWith(channelId);
   });
 
+  it('saves the cursor of what arrived without focus when the window is focused again', async () => {
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    messageHandler!({
+      id: 'm-unfocused',
+      conversationId: channelId,
+      channelId,
+      authorUserId: 'u-bob',
+      authorName: 'Bob',
+      body: 'psiu',
+      createdAt: '2026-08-10T12:02:00.000Z',
+      status: 'persisted',
+      mine: false,
+      seq: 15,
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(upsertReadCursor).not.toHaveBeenCalled();
+
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(upsertReadCursor).toHaveBeenCalledWith(channelId, 15);
+  });
+
   it('does not call upsertReadCursor for messages on inactive channels', async () => {
     activeChannelId.set('22222222-2222-2222-2222-222222222222');
     expect(messageHandler).toBeTruthy();
@@ -214,7 +237,7 @@ describe('MessageStore read cursor (BUG-002)', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(upsertReadCursor).not.toHaveBeenCalled();
-    expect(bumpUnread).toHaveBeenCalledWith(channelId);
+    expect(bumpUnread).toHaveBeenCalledWith(channelId, 21);
   });
 
   it('persists max seq when markViewedLatest is called', async () => {
