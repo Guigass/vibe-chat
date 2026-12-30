@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { translateErrorCode, ui } from '../i18n/strings';
+import { errorCode } from '../api/error-code';
 import {
   KnowledgeApiService,
   KnowledgeCollection,
@@ -8,22 +9,22 @@ import {
   KnowledgeVersion,
 } from '../api/knowledge-api.service';
 import { ChannelStore } from './channel.store';
+import { KeptDraft, KnowledgeDraft, KnowledgeDrafts, unsavedPart } from './knowledge-drafts';
 
-interface LocalDraft {
-  version: number;
-  title: string;
-  body: string;
-}
+/** The block of the panel an error belongs to, so it shows next to what was clicked. */
+export type KnowledgeErrorPlace = 'top' | 'collections' | 'pages' | 'page';
 
 @Injectable({ providedIn: 'root' })
 export class KnowledgeStore {
   private readonly api = inject(KnowledgeApiService);
   private readonly channels = inject(ChannelStore);
+  private readonly drafts = inject(KnowledgeDrafts);
+  private pageRequest = 0;
 
   private readonly panelOpenSignal = signal(false);
   private readonly loadingSignal = signal(false);
   private readonly savingSignal = signal(false);
-  private readonly errorSignal = signal<string | null>(null);
+  private readonly errorSignal = signal<{ place: KnowledgeErrorPlace; text: string } | null>(null);
   private readonly conflictSignal = signal(false);
   private readonly draftLocalSignal = signal(false);
   private readonly canEditSignal = signal(false);
@@ -36,7 +37,7 @@ export class KnowledgeStore {
   private readonly historySignal = signal<KnowledgeVersion[]>([]);
   private readonly titleSignal = signal('');
   private readonly bodySignal = signal('');
-  private readonly mineSignal = signal<LocalDraft | null>(null);
+  private readonly mineSignal = signal<KeptDraft[]>([]);
 
   readonly panelOpen = this.panelOpenSignal.asReadonly();
   readonly loading = this.loadingSignal.asReadonly();
@@ -54,7 +55,7 @@ export class KnowledgeStore {
   readonly history = this.historySignal.asReadonly();
   readonly title = this.titleSignal.asReadonly();
   readonly body = this.bodySignal.asReadonly();
-  /** Text the person wrote over an older version; kept until they choose. */
+  /** Texts the person wrote over other versions; each one waits until they use or discard it. */
   readonly mine = this.mineSignal.asReadonly();
 
   openPanel(): void {
@@ -80,56 +81,43 @@ export class KnowledgeStore {
       this.canEditSignal.set(listed.canEdit);
       this.canManageSignal.set(listed.canManage);
     } catch (error) {
-      this.errorSignal.set(this.message(error, ui.knowledgeLoadError));
+      this.fail('top', error, ui.knowledgeLoadError);
     } finally {
       this.loadingSignal.set(false);
     }
   }
 
   async selectCollection(id: string): Promise<void> {
+    this.pageRequest++;
+    this.leave();
     this.selectedCollectionIdSignal.set(id);
     this.pageSignal.set(null);
     this.resultsSignal.set(null);
+    this.errorSignal.set(null);
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
     try {
       this.pagesSignal.set(await this.api.listPages(workspaceId, id));
     } catch (error) {
-      this.errorSignal.set(this.message(error, ui.knowledgeLoadError));
+      this.fail('pages', error, ui.knowledgeLoadError);
     }
   }
 
   async selectPage(id: string): Promise<void> {
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
-    this.conflictSignal.set(false);
+    const request = ++this.pageRequest;
+    const place = this.isOpen(id) ? 'page' : this.selectedCollectionIdSignal() ? 'pages' : 'top';
     this.errorSignal.set(null);
     try {
       const page = await this.api.getPage(workspaceId, id);
-      const draft = this.readDraft(id);
-      if (draft && draft.version !== page.version) {
-        // Written over an older version: never dropped, offered next to the new one.
-        this.keepMine(id, draft, page);
-        this.clearDraft(id);
-      }
-      this.mineSignal.set(this.readMine(id));
-      if (draft && draft.version === page.version && draft.title.trim().length > 0) {
-        this.titleSignal.set(draft.title);
-        this.bodySignal.set(draft.body);
-        this.draftLocalSignal.set(true);
-      } else {
-        this.clearDraft(id);
-        this.titleSignal.set(page.title);
-        this.bodySignal.set(page.body);
-        this.draftLocalSignal.set(false);
-      }
-      // Show the editor only after title/body are set. Otherwise the empty
-      // inputs emit `input`, persist a blank draft, and the next save sends
-      // an empty title (InvalidTitle) instead of the loaded page.
-      this.pageSignal.set(page);
-      this.historySignal.set(await this.api.history(workspaceId, id));
+      // A slower answer never opens over what the person chose next.
+      if (request !== this.pageRequest) return;
+      this.leave();
+      this.show(page);
+      await this.loadHistory(workspaceId, id);
     } catch (error) {
-      this.errorSignal.set(this.message(error, ui.knowledgeLoadError));
+      if (request === this.pageRequest) this.fail(place, error, ui.knowledgeLoadError);
     }
   }
 
@@ -143,13 +131,14 @@ export class KnowledgeStore {
     this.rememberDraft();
   }
 
-  async createCollection(title: string, scope: 'workspace' | 'channel'): Promise<void> {
+  /** False when it failed: the name typed is still needed to try again. */
+  async createCollection(title: string, scope: 'workspace' | 'channel'): Promise<boolean> {
     const workspaceId = this.workspaceId();
-    if (!workspaceId) return;
+    if (!workspaceId) return false;
     const scopeId = scope === 'channel' ? this.channels.activeChannelId() : null;
     if (scope === 'channel' && !scopeId) {
-      this.errorSignal.set(ui.knowledgeSaveError);
-      return;
+      this.errorSignal.set({ place: 'collections', text: ui.knowledgeSaveError });
+      return false;
     }
     this.savingSignal.set(true);
     this.errorSignal.set(null);
@@ -162,17 +151,19 @@ export class KnowledgeStore {
       });
       await this.reload();
       await this.selectCollection(created.id);
+      return true;
     } catch (error) {
-      this.errorSignal.set(this.message(error, ui.knowledgeSaveError));
+      this.fail('collections', error, ui.knowledgeSaveError);
+      return false;
     } finally {
       this.savingSignal.set(false);
     }
   }
 
-  async createPage(title: string): Promise<void> {
+  async createPage(title: string): Promise<boolean> {
     const workspaceId = this.workspaceId();
     const collectionId = this.selectedCollectionIdSignal();
-    if (!workspaceId || !collectionId) return;
+    if (!workspaceId || !collectionId) return false;
     this.savingSignal.set(true);
     this.errorSignal.set(null);
     try {
@@ -184,8 +175,10 @@ export class KnowledgeStore {
       });
       await this.selectCollection(collectionId);
       await this.selectPage(page.id);
+      return true;
     } catch (error) {
-      this.errorSignal.set(this.message(error, ui.knowledgeSaveError));
+      this.fail('pages', error, ui.knowledgeSaveError);
+      return false;
     } finally {
       this.savingSignal.set(false);
     }
@@ -195,29 +188,34 @@ export class KnowledgeStore {
     return this.workspaceId();
   }
 
-  async save(bodyOverride?: string): Promise<void> {
+  /** `sharedBody` is the text of the co-editing session, when it is open. */
+  async save(sharedBody?: string): Promise<void> {
     const workspaceId = this.workspaceId();
     const page = this.pageSignal();
     if (!workspaceId || !page) return;
+    const sent = this.fields();
     this.savingSignal.set(true);
     this.errorSignal.set(null);
+    this.conflictSignal.set(false);
     try {
       const updated = await this.api.updatePage(workspaceId, page.id, {
         version: page.version,
-        title: this.titleSignal(),
-        body: bodyOverride ?? this.bodySignal(),
+        title: sent.title,
+        body: sharedBody ?? sent.body,
       });
-      this.clearDraft(page.id);
-      this.draftLocalSignal.set(false);
-      this.conflictSignal.set(false);
-      await this.selectPage(updated.id);
-    } catch (error) {
-      if (this.code(error) === 'KnowledgeVersionConflict') {
-        // One notice only: the panel draws the conflict block, not the error too.
-        this.conflictSignal.set(true);
-      } else {
-        this.errorSignal.set(this.message(error, ui.knowledgeSaveError));
+      // On a page edited together the server takes the title only, and answers with the shared text.
+      const bodyRefused = sent.body !== page.body && sent.body !== updated.body;
+      const open = this.pageSignal();
+      // Opened again meanwhile, the page may already be newer than this answer.
+      if (open?.id === page.id && open.version < updated.version) {
+        // A body it did not take, and what was typed since the click, are still there to save.
+        this.drafts.afterSave(updated, { ...sent, body: bodyRefused ? null : sent.body }, this.fields());
+        this.show(updated);
       }
+      await this.loadHistory(workspaceId, page.id);
+      if (bodyRefused) this.tell(page, ui.knowledgeBodyNotSaved);
+    } catch (error) {
+      this.failOn(page, error);
     } finally {
       this.savingSignal.set(false);
     }
@@ -225,30 +223,48 @@ export class KnowledgeStore {
 
   async reloadPage(): Promise<void> {
     const page = this.pageSignal();
-    if (!page) return;
-    this.stashUnsaved(page);
-    this.clearDraft(page.id);
-    await this.selectPage(page.id);
+    if (page) await this.selectPage(page.id);
   }
 
-  /** Puts the text kept over the older version back in the editor. */
-  useMine(): void {
+  /**
+   * Puts back only what the person wrote: a field they left alone stays as the other person saved it. Unsaved
+   * text it would cover takes its place in the notes. In co-editing the body goes through `share`, and only
+   * leaves the notes once it got there.
+   */
+  async useMine(id: string, share?: (body: string, onUndo: () => void) => Promise<boolean>): Promise<void> {
     const page = this.pageSignal();
-    const mine = this.mineSignal();
+    const mine = this.mineSignal().find((item) => item.id === id);
     if (!page || !mine) return;
-    this.titleSignal.set(mine.title);
-    this.bodySignal.set(mine.body);
-    this.clearMine(page.id);
-    this.mineSignal.set(null);
-    this.conflictSignal.set(false);
+    const { title, body } = mine;
+    this.drafts.keepCovered(page.id, mine, this.unsaved(page));
+    if (title !== null) this.titleSignal.set(title);
+    if (body !== null && !share) this.bodySignal.set(body);
     this.rememberDraft();
+    const undone = () => this.keepBody(page, body, mine.version);
+    if (body === null || !share || (await share(body, undone))) this.discardMine(id, page);
   }
 
-  discardMine(): void {
-    const page = this.pageSignal();
+  discardMine(id: string, page = this.pageSignal()): void {
     if (!page) return;
-    this.clearMine(page.id);
-    this.mineSignal.set(null);
+    this.drafts.dropKept(page.id, id);
+    this.showNotes(page);
+  }
+
+  /** A body that has no other place now: co-editing took over the field, or closed before the server had it. */
+  keepBody(page: KnowledgePage, body: string | null, version = page.version): void {
+    this.drafts.keep(page.id, { version, title: null, body });
+    this.showNotes(page);
+  }
+
+  /** Co-editing opened and its text rules: what was written in the plain field, if anything, waits in a note. */
+  setBodyAside(): boolean {
+    const page = this.pageSignal();
+    const body = page && this.unsaved(page)?.body;
+    if (!page || typeof body !== 'string') return false;
+    this.keepBody(page, body);
+    this.bodySignal.set(page.body);
+    this.rememberDraft();
+    return true;
   }
 
   async restore(version: number): Promise<void> {
@@ -256,17 +272,12 @@ export class KnowledgeStore {
     const page = this.pageSignal();
     if (!workspaceId || !page) return;
     this.savingSignal.set(true);
+    this.errorSignal.set(null);
     try {
       await this.api.restore(workspaceId, page.id, page.version, version);
-      this.stashUnsaved(page);
-      this.clearDraft(page.id);
-      await this.selectPage(page.id);
+      if (this.isOpen(page.id)) await this.selectPage(page.id);
     } catch (error) {
-      if (this.code(error) === 'KnowledgeVersionConflict') {
-        this.conflictSignal.set(true);
-      } else {
-        this.errorSignal.set(this.message(error, ui.knowledgeSaveError));
-      }
+      this.failOn(page, error);
     } finally {
       this.savingSignal.set(false);
     }
@@ -278,15 +289,13 @@ export class KnowledgeStore {
     const collectionId = this.selectedCollectionIdSignal();
     if (!workspaceId || !page || !collectionId) return;
     this.savingSignal.set(true);
+    this.errorSignal.set(null);
     try {
       await this.api.removePage(workspaceId, page.id);
-      this.clearDraft(page.id);
-      this.clearMine(page.id);
-      this.mineSignal.set(null);
-      this.pageSignal.set(null);
       await this.selectCollection(collectionId);
+      this.drafts.forgetPage(page.id);
     } catch (error) {
-      this.errorSignal.set(this.message(error, ui.knowledgeSaveError));
+      this.failOn(page, error);
     } finally {
       this.savingSignal.set(false);
     }
@@ -301,7 +310,7 @@ export class KnowledgeStore {
     try {
       this.resultsSignal.set(await this.api.search(workspaceId, query.trim()));
     } catch (error) {
-      this.errorSignal.set(this.message(error, ui.knowledgeLoadError));
+      this.fail('top', error, ui.knowledgeLoadError);
     }
   }
 
@@ -310,83 +319,82 @@ export class KnowledgeStore {
     return this.channels.activeWorkspace()?.id ?? null;
   }
 
+  private isOpen(pageId: string): boolean {
+    return this.pageSignal()?.id === pageId;
+  }
+
+  /** The page on screen gives its place to another, or to a newer version of itself. */
+  private leave(): void {
+    const page = this.pageSignal();
+    if (page) this.drafts.leave(page.id, this.unsaved(page));
+  }
+
+  private showNotes(page: KnowledgePage): void {
+    if (this.isOpen(page.id)) this.mineSignal.set(this.drafts.kept(page.id));
+  }
+
+  /** Puts a page on screen with what the person wrote on it and did not save. */
+  private show(page: KnowledgePage): void {
+    const { draft, kept } = this.drafts.open(page);
+    this.titleSignal.set(draft?.title ?? page.title);
+    this.bodySignal.set(draft?.body ?? page.body);
+    this.draftLocalSignal.set(draft !== null);
+    this.mineSignal.set(kept);
+    this.conflictSignal.set(false);
+    // Show the editor only after title/body are set. Otherwise the empty
+    // inputs emit `input`, persist a blank draft, and the next save sends
+    // an empty title (InvalidTitle) instead of the loaded page.
+    this.pageSignal.set(page);
+  }
+
+  private async loadHistory(workspaceId: string, pageId: string): Promise<void> {
+    if (!this.isOpen(pageId)) return;
+    try {
+      const history = await this.api.history(workspaceId, pageId);
+      if (this.isOpen(pageId)) this.historySignal.set(history);
+    } catch (error) {
+      if (this.isOpen(pageId)) this.fail('page', error, ui.knowledgeLoadError);
+    }
+  }
+
+  private fields(): { title: string; body: string } {
+    return { title: this.titleSignal(), body: this.bodySignal() };
+  }
+
+  /** What is in the fields and not on the page. */
+  private unsaved(page: KnowledgePage): KnowledgeDraft | null {
+    return unsavedPart({ version: page.version, ...this.fields() }, page);
+  }
+
   private rememberDraft(): void {
     const page = this.pageSignal();
     if (!page) return;
-    const draft: LocalDraft = { version: page.version, title: this.titleSignal(), body: this.bodySignal() };
-    localStorage.setItem(this.draftKey(page.id), JSON.stringify(draft));
-    this.draftLocalSignal.set(draft.title !== page.title || draft.body !== page.body);
+    const draft = this.unsaved(page);
+    this.drafts.setDraft(page.id, draft);
+    this.draftLocalSignal.set(draft !== null);
   }
 
-  private readDraft(pageId: string): LocalDraft | null {
-    const raw = localStorage.getItem(this.draftKey(pageId));
-    if (!raw) return null;
-    try {
-      const parsed = JSON.parse(raw) as LocalDraft;
-      if (typeof parsed.version !== 'number' || typeof parsed.body !== 'string' || typeof parsed.title !== 'string') {
-        return null;
-      }
-      return parsed;
-    } catch {
-      return null;
+  private failOn(page: KnowledgePage, error: unknown): void {
+    if (errorCode(error) === 'KnowledgeVersionConflict' && this.isOpen(page.id)) {
+      // One notice only: the panel draws the conflict block, not the error too.
+      this.conflictSignal.set(true);
+    } else {
+      this.tell(page, this.message(error, ui.knowledgeSaveError));
     }
   }
 
-  /** Keeps what is in the editor, if it differs from the page, as "mine". */
-  private stashUnsaved(page: KnowledgePage): void {
-    const title = this.titleSignal();
-    const body = this.bodySignal();
-    if (title === page.title && body === page.body) return;
-    this.keepMine(page.id, { version: page.version, title, body }, page);
+  /** If the person already left the page, the message names it; what they wrote there waits as a draft. */
+  private tell(page: KnowledgePage, text: string): void {
+    this.errorSignal.set(
+      this.isOpen(page.id) ? { place: 'page', text } : { place: 'top', text: `${page.title}: ${text}` },
+    );
   }
 
-  private keepMine(pageId: string, draft: LocalDraft, current: KnowledgePage): void {
-    if (draft.title === current.title && draft.body === current.body) return;
-    if (draft.title.trim().length === 0 && draft.body.length === 0) return;
-    localStorage.setItem(this.mineKey(pageId), JSON.stringify(draft));
-  }
-
-  private readMine(pageId: string): LocalDraft | null {
-    const raw = localStorage.getItem(this.mineKey(pageId));
-    if (!raw) return null;
-    try {
-      const parsed = JSON.parse(raw) as LocalDraft;
-      return typeof parsed.body === 'string' && typeof parsed.title === 'string' ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private clearMine(pageId: string): void {
-    localStorage.removeItem(this.mineKey(pageId));
-  }
-
-  private mineKey(pageId: string): string {
-    return `vc.knowledge.mine.${pageId}`;
-  }
-
-  private clearDraft(pageId: string): void {
-    localStorage.removeItem(this.draftKey(pageId));
-  }
-
-  private draftKey(pageId: string): string {
-    return `vc.knowledge.draft.${pageId}`;
-  }
-
-  private code(error: unknown): string | null {
-    if (!(error instanceof Error) || !error.message) return null;
-    try {
-      const parsed = JSON.parse(error.message) as { error?: string };
-      return parsed.error ?? null;
-    } catch {
-      return null;
-    }
+  private fail(place: KnowledgeErrorPlace, error: unknown, fallback: string): void {
+    this.errorSignal.set({ place, text: this.message(error, fallback) });
   }
 
   private message(error: unknown, fallback: string): string {
-    const code = this.code(error);
-    if (code === 'KnowledgeDisabled') return ui.knowledgeDisabled;
-    if (code === 'KnowledgeVersionConflict') return ui.knowledgeConflict;
-    return code ? translateErrorCode(code) || fallback : fallback;
+    return translateErrorCode(errorCode(error) ?? '') || fallback;
   }
 }

@@ -31,6 +31,9 @@ tem ACL de page; updates/snapshots tenant-scoped e versionados.
 ## UX
 
 Collaborator presence, offline/reconnecting, undo local, history e restore.
+O que a pessoa escreveu e não chegou ao servidor, porque a página fechou ou
+alguém restaurou uma versão, espera ao lado do texto do grupo, como o rascunho
+da B-120.
 Reduced motion e keyboard/screen reader considerados no editor.
 
 ## Multi-tenant e authZ

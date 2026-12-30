@@ -36,7 +36,8 @@ Editor com preview, conflito amigável, autosave de rascunho local e navegação
 ## Multi-tenant e authZ
 
 RLS; ACL nunca mais ampla que o workspace. Referência a conteúdo inacessível é
-redigida. Export respeita escopo/admin.
+redigida. Export respeita escopo/admin. O texto ainda não salvo fica só no
+navegador, separado por pessoa, e "Sair" o apaga, como em B-086.
 
 ## Aceite
 

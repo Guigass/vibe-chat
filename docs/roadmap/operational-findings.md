@@ -18,7 +18,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 
 | ID | Categoria | Evidência | Severidade | Status | Próxima ação |
 |----|-----------|-----------|------------|--------|--------------|
-| OPS-E2E-KNOWLEDGE-RACE | CI / E2E | `knowledge.spec.ts` não espera a segunda gravação da Alice: em `main` (`937930df`, run 51699754056) a do Bob entrou primeiro, e o teste só passou na 2ª tentativa; primeira falha em 40 rodadas | Medium | Open | Esperar as duas gravações da Alice no servidor antes de o Bob salvar |
+| OPS-E2E-KNOWLEDGE-RACE | CI / E2E | `knowledge.spec.ts` não espera a segunda gravação da Alice: em `main` (`937930df`, run 51699754056) a do Bob entrou primeiro, e o teste só passou na 2ª tentativa; primeira falha em 40 rodadas | Medium | **Resolved** — o spec espera cada versão da Alice no histórico antes de o Bob salvar (#268) | — |
 | OPS-E2E-KNOWLEDGE | CI / E2E | `main` RED em `90f936c` (#227): `knowledge.spec.ts:38` não acha `knowledge-conflict`; PATCH concorrente devolve 500 no índice `IX_page_versions_TenantId_PageId_Version` | Critical | **Resolved** — corrida de versão vira 409 `KnowledgeVersionConflict` sem gravar | — |
 | OPS-QA-AUDIT | Permissão da automação | Token QA recebe 403 em comment/approve | High | External action | Conceder `pull-requests: write`; `actions:write` apenas se re-run for desejado |
 | SEC-REVIEW-TEMPLATE | Cobertura de segurança | `privacy_guard` do template usa caminho interno inexistente e heurísticas de outro stack | High | External action | Substituir pelo prompt versionado `05-security-review.prompt.md` |
@@ -219,7 +219,10 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 
 ### OPS-E2E-KNOWLEDGE-RACE
 
-- Status: **Open**.
+- Status: **Resolved** — [#268](https://github.com/Guigass/vibe-chat/pull/268).
+  O spec espera a versão nova aparecer no histórico da Alice antes de o Bob salvar, sem
+  skip, timeout maior nem retry extra. Com o `PATCH` dela atrasado 400 ms, o spec antigo
+  falha sempre, com o sintoma da CI, e o novo passa.
 - Observado em: CI `E2E (Playwright)` de `main` em `937930df` (run
   [51699754056](https://github.com/Guigass/vibe-chat/actions/runs/51699754056)),
   `tests/e2e/specs/knowledge.spec.ts`. Falhou na 1ª tentativa e passou na 2ª, então
@@ -228,7 +231,7 @@ para `Critical`, `High` de segurança/dados ou UX `Alta` no caminho principal.
 - Reprodução: a Alice salva pela segunda vez, e o spec confere `knowledge-preview`,
   que é só o texto local, e não a gravação. O Bob salva em seguida. Na tentativa que
   passou, os dois `PATCH` saíram com 103 ms de diferença. Para forçar a falha,
-  segurar o `PATCH` da Alice por uns 300 ms com `page.route` (ainda não testado).
+  segurar o `PATCH` da Alice por 400 ms com `page.route`.
 - Resultado esperado: o Bob só salva depois de as duas gravações da Alice estarem no
   servidor, vistas por exemplo na versão nova do histórico.
 - Resultado atual: a gravação do Bob entra primeiro. A tela dele mostra a v3, a da
