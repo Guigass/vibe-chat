@@ -1,8 +1,20 @@
-import { Component, effect, inject, signal } from '@angular/core';
-import { ui } from '../../../core/i18n/strings';
-import { KnowledgeStore } from '../../../core/services/knowledge.store';
+import {
+  Component,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import { fillTemplate, ui } from '../../../core/i18n/strings';
+import { KnowledgeErrorPlace, KnowledgeStore } from '../../../core/services/knowledge.store';
+import { InView, keepFocus } from '../../admin/in-view';
 import { CanvasEditor } from './canvas-editor';
 import { CanvasSession } from './canvas-session';
+import { sameCaret } from './text-changes';
 import { Button } from '../../../shared/ui/button/button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { IconButton } from '../../../shared/ui';
@@ -13,7 +25,7 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
 @Component({
   selector: 'vc-knowledge-panel',
   standalone: true,
-  imports: [CanvasEditor, Button, EmptyState, IconButton, Input, Select, Textarea],
+  imports: [CanvasEditor, Button, EmptyState, IconButton, InView, Input, Select, Textarea],
   template: `
     <section class="knowledge-panel" [attr.aria-label]="ui.knowledgePanel" data-testid="knowledge-panel">
       <header class="vc-panel__head">
@@ -25,16 +37,10 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
         </vc-icon-button>
       </header>
 
-      @if (knowledge.error(); as error) {
-        <p class="knowledge__alert" role="alert">{{ error }}</p>
-      }
-      @if (knowledge.conflict()) {
-        <div class="knowledge__alert" role="alert" data-testid="knowledge-conflict">
-          <p>{{ ui.knowledgeConflict }}</p>
-          <vc-button variant="ghost" type="button" (click)="knowledge.reloadPage()">
-            {{ ui.knowledgeReload }}
-          </vc-button>
-        </div>
+      <!-- O erro sai uma vez so, no bloco onde a pessoa clicou, e se traz para
+           a vista. No topo, so o que nao e de bloco nenhum. -->
+      @if (errorAt('top'); as error) {
+        <p class="knowledge__alert" role="alert" data-testid="knowledge-alert" vcInView>{{ error }}</p>
       }
 
       <vc-input
@@ -75,6 +81,9 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
               [disabled]="knowledge.saving()"
             >{{ ui.knowledgeCreateCollection }}</vc-button>
           </form>
+        }
+        @if (errorAt('collections'); as error) {
+          <p class="knowledge__alert" role="alert" data-testid="knowledge-alert" vcInView>{{ error }}</p>
         }
         <!-- Sem colecao nenhuma a lista nao entra: uma <ul> vazia nao mostra
              nada e mesmo assim o leitor de tela anuncia "lista, 0 itens". -->
@@ -134,6 +143,9 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
               >{{ ui.knowledgeCreatePage }}</vc-button>
             </form>
           }
+          @if (errorAt('pages'); as error) {
+            <p class="knowledge__alert" role="alert" data-testid="knowledge-alert" vcInView>{{ error }}</p>
+          }
           @if (knowledge.pages().length) {
             <ul class="knowledge__lista">
               @for (item of knowledge.pages(); track item.id) {
@@ -156,7 +168,7 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
                COLECOES, PAGINAS, PREVIA — e a moldura mudava de sentido a
                meio da coluna: ora a seguir a um titulo, ora a nada. -->
           <h3>{{ ui.knowledgeEdit }}</h3>
-          <form class="knowledge__form" (submit)="save($event)">
+          <form #editor class="knowledge__form" (submit)="save($event)">
             @if (knowledge.draftLocal()) {
               <p class="knowledge__nota">{{ ui.knowledgeDraft }}</p>
             }
@@ -176,6 +188,48 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
                 [value]="knowledge.body()"
                 (valueChange)="knowledge.setBody($event)"
               />
+            }
+            <!-- O que a pessoa escreveu e ainda nao salvou: uma caixa por texto, a mais nova por
+                 ultimo, ate ela escolher. O longo rola la dentro, para os botoes ficarem a vista. -->
+            @for (mine of knowledge.mine(); track mine.id) {
+              <div
+                #note
+                vcInView
+                class="knowledge__minha"
+                role="group"
+                tabindex="-1"
+                [attr.aria-label]="mineLabel(mine.version)"
+                data-testid="knowledge-mine"
+              >
+                <p class="knowledge__nota">{{ mineLabel(mine.version) }}</p>
+                @if (mine.title; as title) {
+                  <p>{{ ui.knowledgeTitleLabel }}: {{ title }}</p>
+                }
+                @if (mine.body; as body) {
+                  <pre class="knowledge__previa" tabindex="0">{{ body }}</pre>
+                }
+                <div class="knowledge__acoes">
+                  @if (knowledge.canEdit()) {
+                    <vc-button variant="subtle" size="sm" testId="knowledge-use-mine" (click)="useMine(mine.id)">
+                      {{ ui.knowledgeUseMine }}
+                    </vc-button>
+                  }
+                  <vc-button variant="ghost" size="sm" testId="knowledge-discard-mine" (click)="discardMine(mine.id)">
+                    {{ ui.knowledgeDiscardMine }}
+                  </vc-button>
+                </div>
+              </div>
+            }
+            @if (errorAt('page'); as error) {
+              <p class="knowledge__alert" role="alert" data-testid="knowledge-alert" vcInView>{{ error }}</p>
+            }
+            @if (knowledge.conflict()) {
+              <div class="knowledge__alert" role="alert" data-testid="knowledge-conflict" vcInView>
+                <p>{{ ui.knowledgeConflict }}</p>
+                <vc-button variant="ghost" testId="knowledge-reload" (click)="reloadPage()">
+                  {{ ui.knowledgeReload }}
+                </vc-button>
+              </div>
             }
             @if (knowledge.canEdit()) {
               <vc-button type="submit" testId="knowledge-save" [disabled]="knowledge.saving()">
@@ -240,50 +294,107 @@ export class KnowledgePanel {
   readonly pageTitle = signal('');
   readonly scope = signal<'workspace' | 'channel'>('workspace');
 
+  private readonly editor = viewChild<ElementRef<HTMLElement>>('editor');
+  private readonly notes = viewChildren<ElementRef<HTMLElement>>('note');
+  /** Save, or the first field for someone who cannot save. */
+  private readonly afterChoice = () => {
+    const form = this.editor()?.nativeElement;
+    return form && (submitOf(form) ?? form.querySelector<HTMLElement>('input'));
+  };
+  private readonly newestNote = () => this.notes().at(-1)?.nativeElement;
+  /** Where the body is written, alone or together. */
+  private readonly bodyField = (caret?: number) => {
+    const field = this.editor()?.nativeElement.querySelector('textarea');
+    if (caret !== undefined) field?.setSelectionRange(caret, caret);
+    return field;
+  };
+  /** In co-editing a note comes and goes by itself, maybe with the button that has the focus. */
+  private readonly notesChanged = () => {
+    const focused = document.activeElement;
+    if (this.notes().some((note) => note.nativeElement.contains(focused))) keepFocus(this.afterChoice);
+  };
+
   constructor() {
+    // The shell takes the panel away when it closes, and its effects go with it.
+    inject(DestroyRef).onDestroy(() => this.canvas.close());
+    // Back on screen, maybe hours later, it shows the page of now.
+    void this.knowledge.reloadPage();
     effect(() => {
       const page = this.knowledge.page();
-      const workspaceId = this.knowledge.workspace();
+      const workspaceId = this.knowledge.workspaceId();
       if (!this.knowledge.panelOpen() || !page || !workspaceId) {
         this.canvas.close();
         return;
       }
-      void this.canvas.open(workspaceId, page.id);
+      untracked(() => {
+        void this.canvas.open(workspaceId, page.id, this.knowledge.sharedNotes(page, this.notesChanged));
+      });
+    });
+    // Co-editing takes the place of the plain field. Text not saved there waits in a note.
+    effect(() => {
+      if (!this.knowledge.page() || !this.canvas.active()) return;
+      untracked(() => {
+        const plain = this.bodyField();
+        const caret = plain ? sameCaret(plain.value, plain.selectionStart, this.canvas.body()) : 0;
+        if (this.knowledge.setBodyAside()) keepFocus(this.newestNote);
+        // It takes the focus with it when it goes: the next keys would write nothing.
+        else if (plain === document.activeElement) keepFocus(() => this.bodyField(caret));
+      });
     });
   }
 
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+  errorAt(place: KnowledgeErrorPlace): string | null {
+    const error = this.knowledge.error();
+    return error?.place === place ? error.text : null;
   }
 
-  selectValue(event: Event): 'workspace' | 'channel' {
-    return (event.target as HTMLSelectElement).value === 'channel' ? 'channel' : 'workspace';
+  mineLabel(version: number): string {
+    return fillTemplate(ui.knowledgeMine, { version });
   }
 
   onSearch(texto: string): void {
     void this.knowledge.search(texto);
   }
 
-  createCollection(event: Event): void {
+  async createCollection(event: Event): Promise<void> {
     event.preventDefault();
+    const form = event.target as HTMLElement;
     const title = this.collectionTitle().trim();
-    if (!title) return;
-    void this.knowledge.createCollection(title, this.scope()).then(() => this.collectionTitle.set(''));
+    if (title && (await this.knowledge.createCollection(title, this.scope()))) this.collectionTitle.set('');
+    keepFocus(() => submitOf(form));
   }
 
-  createPage(event: Event): void {
+  async createPage(event: Event): Promise<void> {
     event.preventDefault();
+    const form = event.target as HTMLElement;
     const title = this.pageTitle().trim();
-    if (!title) return;
-    void this.knowledge.createPage(title).then(() => this.pageTitle.set(''));
+    if (title && (await this.knowledge.createPage(title))) this.pageTitle.set('');
+    keepFocus(() => submitOf(form));
   }
 
-  save(event: Event): void {
+  async save(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.canvas.active()) {
-      void this.knowledge.save(this.canvas.committed());
-      return;
-    }
-    void this.knowledge.save();
+    await this.knowledge.save(this.canvas.active());
+    keepFocus(this.afterChoice);
   }
+
+  async reloadPage(): Promise<void> {
+    await this.knowledge.reloadPage();
+    keepFocus(() => this.newestNote() ?? this.afterChoice());
+  }
+
+  useMine(id: string): void {
+    // In co-editing the text is everyone's: mine goes in as one edit, and "Desfazer" brings it back to the notes.
+    this.knowledge.useMine(id, this.canvas.active() ? (note) => this.canvas.put(note) : undefined);
+    keepFocus(this.afterChoice);
+  }
+
+  discardMine(id: string): void {
+    this.knowledge.discardMine(id);
+    keepFocus(this.afterChoice);
+  }
+}
+
+function submitOf(form: HTMLElement): HTMLElement | null {
+  return form.querySelector<HTMLElement>('button[type="submit"]');
 }

@@ -1,31 +1,36 @@
 import { Injectable, inject, signal } from '@angular/core';
-import * as Y from 'yjs';
-import { translateErrorCode, ui } from '../../../core/i18n/strings';
-import {
-  CanvasApiService,
-  CanvasPeer,
-  CanvasPublish,
-  CanvasSnapshot,
-  CanvasState,
-} from '../../../core/api/canvas-api.service';
-import { applyString, base64ToBytes, bytesToBase64, canvasTextName } from './canvas-doc';
+import type { YTextEvent } from 'yjs';
+import { ui } from '../../../core/i18n/strings';
+import { CanvasApiService, CanvasPeer, CanvasSnapshot, CanvasState } from '../../../core/api/canvas-api.service';
+import { errorText } from '../../../core/api/error-code';
+import { BodyNote, SharedNotes } from '../../../core/services/shared-notes';
+import { redraw } from './canvas-doc';
+import { SharedLink, SharedScreen, SharedText } from './shared-text';
 
 export type CanvasLink = 'online' | 'offline' | 'reconnecting';
 
+const PULL_EVERY = 4_000;
+/** A request that hangs would hold the ones after it for good: past this it failed, and the text goes again. */
+const TIME_LIMIT = 15_000;
+/** Some keyboards leave a word half made for as long as the person rests. The others are not held that long. */
+const COMPOSING = 5_000;
+
+/** The page edited together that is on screen. */
 @Injectable({ providedIn: 'root' })
-export class CanvasSession {
+export class CanvasSession implements SharedScreen {
   private readonly api = inject(CanvasApiService);
-  private doc: Y.Doc | null = null;
-  private undoManager: Y.UndoManager | null = null;
+  private shared: SharedText | null = null;
+  /** The ones the person left. Those alive are still delivering what was written. */
+  private left = new Set<SharedText>();
   private timer = 0;
-  private queue: CanvasPublish[] = [];
-  private epoch = 0;
-  private seq = 0;
   private cursor = 0;
   private workspace = '';
   private page = '';
-  private opening: Promise<void> | null = null;
   private generation = 0;
+  /** The field where the text is written, while it is on screen. */
+  field: HTMLTextAreaElement | null = null;
+  /** When the keyboard last touched a letter still being made in the field. 0: there is none. */
+  private composedAt = 0;
 
   readonly active = signal(false);
   readonly status = signal<CanvasLink>('online');
@@ -33,81 +38,82 @@ export class CanvasSession {
   readonly peers = signal<CanvasPeer[]>([]);
   readonly snapshots = signal<CanvasSnapshot[]>([]);
   readonly error = signal<string | null>(null);
-  private committedBody = '';
 
-  committed(): string {
-    return this.committedBody;
-  }
-
-  async open(workspaceId: string, pageId: string): Promise<void> {
-    if (this.workspace === workspaceId && this.page === pageId && (this.active() || this.opening)) {
-      return this.opening ?? Promise.resolve();
+  /** The page on screen may open again with a newer version: its text goes on, with the notes of that version. */
+  async open(workspaceId: string, pageId: string, notes: SharedNotes): Promise<void> {
+    if (this.shared?.notes.id === notes.id) {
+      this.shared.notes = notes;
+      return;
     }
-    this.discard();
-    const generation = ++this.generation;
+    this.close();
     this.workspace = workspaceId;
     this.page = pageId;
-    this.opening = this.load(generation);
-    try {
-      await this.opening;
-    } finally {
-      if (this.opening && generation === this.generation) {
-        this.opening = null;
-      }
+    const back = [...this.left].find((text) => text.alive && text.notes.id === notes.id);
+    if (back) {
+      back.notes = notes;
+      this.show(back, back.body);
+      return this.pull();
     }
+    const { generation } = this;
+    const link = this.link();
+    // Without an answer the page stays in the plain field.
+    const state = await link.read().catch(() => null);
+    if (generation !== this.generation) return;
+    notes.recover(state?.body ?? null);
+    if (state) this.begin(link, notes, state);
   }
 
   close(): void {
+    const { shared } = this;
     this.generation++;
-    this.discard();
-    this.workspace = '';
-    this.page = '';
-  }
-
-  private discard(): void {
-    this.stop();
-    this.doc?.destroy();
-    this.doc = null;
-    this.undoManager = null;
-    this.queue = [];
+    window.clearInterval(this.timer);
+    this.shared = null;
     this.active.set(false);
+    this.peers.set([]);
+    this.snapshots.set([]);
+    if (shared) {
+      this.left = new Set([...this.left, shared].filter((text) => text.alive));
+      shared.leave();
+    }
   }
 
   edit(next: string): void {
-    const doc = this.doc;
-    if (!doc) {
-      return;
-    }
-    doc.transact(() => applyString(doc.getText(canvasTextName), next), 'local');
-    this.body.set(doc.getText(canvasTextName).toString());
+    if (!this.shared) return;
+    this.shared.edit(next);
+    this.body.set(next);
+  }
+
+  /** The text of a note takes the place of the shared one, for everyone. `undo` takes it out. */
+  put(note: BodyNote): void {
+    this.shared?.put(note);
   }
 
   undo(): void {
-    this.undoManager?.undo();
-    if (this.doc) {
-      this.body.set(this.doc.getText(canvasTextName).toString());
-    }
+    this.shared?.undo();
   }
 
   setCursor(cursor: number): void {
     this.cursor = cursor;
   }
 
+  /** The keyboard is in the middle of a letter, or done with it. */
+  compose(going: boolean): void {
+    this.composedAt = going ? Date.now() : 0;
+  }
+
   async snapshot(): Promise<void> {
-    if (!this.page) {
-      return;
-    }
+    const { shared } = this;
+    if (!shared) return;
     const saved = await this.api.snapshot(this.workspace, this.page);
+    if (this.shared !== shared) return;
     this.snapshots.update((items) => [saved, ...items.filter((item) => item.id !== saved.id)]);
   }
 
   async restore(snapshotId: string): Promise<void> {
-    if (!this.page) {
-      return;
-    }
+    const { shared } = this;
+    if (!shared) return;
     const result = await this.api.restore(this.workspace, this.page, snapshotId);
-    this.queue = [];
-    this.replace({
+    shared.replace({
       wireVersion: 1,
       epoch: result.epoch,
       seq: result.seq,
@@ -119,149 +125,72 @@ export class CanvasSession {
     });
   }
 
-  private async load(generation: number): Promise<void> {
-    try {
-      const state = await this.api.open(this.workspace, this.page);
-      if (generation !== this.generation) {
-        return;
-      }
-      this.queue = [];
-      this.replace(state);
-      this.active.set(true);
-      this.status.set('online');
-      this.error.set(null);
-      await this.flush();
-    } catch (error) {
-      if (generation !== this.generation) {
-        return;
-      }
-      this.active.set(false);
-      const code = this.code(error);
-      if (code !== 'CanvasRealtimeDisabled' && code !== 'KnowledgeDisabled') {
-        this.error.set(translateErrorCode(code ?? '') || ui.canvasSaveError);
-      }
-    }
+  /** The field changes in the same instant as the text: a key in between would erase what just came in. */
+  draw(text: string, change: YTextEvent['delta']): void {
+    if (this.field) redraw(this.field, change, text);
+    this.body.set(text);
   }
 
-  private replace(state: CanvasState): void {
-    this.stop();
-    this.doc?.destroy();
-    const doc = new Y.Doc();
-    this.doc = doc;
-    doc.on('update', (update: Uint8Array, origin: unknown) => {
-      if (origin === 'remote' || !this.page) {
-        return;
-      }
-      this.queue.push({
-        wireVersion: 1,
-        idempotencyKey: crypto.randomUUID(),
-        epoch: this.epoch,
-        updateBase64: bytesToBase64(update),
-      });
-      void this.flush();
-    });
-    Y.applyUpdate(doc, base64ToBytes(state.stateBase64), 'remote');
-    this.undoManager = new Y.UndoManager(doc.getText(canvasTextName));
-    this.epoch = state.epoch;
-    this.seq = state.seq;
-    this.body.set(state.body);
-    this.committedBody = state.body;
+  composing(): boolean {
+    return Date.now() - this.composedAt < COMPOSING;
+  }
+
+  delivered(error: unknown): void {
+    this.status.set(error === null ? 'online' : offlineOr('reconnecting'));
+    this.error.set(error === null ? null : errorText(error, ui.canvasSaveError));
+  }
+
+  replaced(state: CanvasState): void {
+    if (this.shared) this.begin(this.link(), this.shared.notes, state);
+  }
+
+  private begin(link: SharedLink, notes: SharedNotes, state: CanvasState): void {
     this.peers.set(state.peers);
     this.snapshots.set(state.snapshots);
-    this.start();
+    // Not always what the document says: a version of the page restored outside co-editing only changes the body.
+    this.show(new SharedText(link, notes, state), state.body);
   }
 
-  private start(): void {
-    this.stop();
-    this.timer = window.setInterval(() => void this.pull(), 4000);
-  }
-
-  private stop(): void {
-    if (this.timer) {
-      window.clearInterval(this.timer);
-      this.timer = 0;
-    }
+  private show(shared: SharedText, body: string): void {
+    this.shared = shared;
+    shared.screen = this;
+    if (this.field) this.field.value = body;
+    this.body.set(body);
+    this.status.set('online');
+    this.error.set(null);
+    this.active.set(true);
+    window.clearInterval(this.timer);
+    this.timer = window.setInterval(() => void this.pull(), PULL_EVERY);
   }
 
   private async pull(): Promise<void> {
-    if (!this.page || !this.doc) {
-      return;
-    }
+    const { shared } = this;
+    if (!shared) return;
     try {
-      const state = await this.api.open(this.workspace, this.page);
+      const state = await shared.pull();
+      // Left meanwhile, or replaced: what came is not about what is on screen.
+      if (this.shared !== shared) return;
       this.peers.set(state.peers);
       this.snapshots.set(state.snapshots);
-      if (state.epoch !== this.epoch || state.seq < this.seq) {
-        this.queue = [];
-        this.replace(state);
-      } else if (state.seq > this.seq) {
-        try {
-          const missed = await this.api.updates(this.workspace, this.page, this.seq, this.epoch);
-          for (const item of missed.items) {
-            Y.applyUpdate(this.doc, base64ToBytes(item.updateBase64), 'remote');
-            this.seq = item.seq;
-          }
-        } catch {
-          this.queue = [];
-          this.replace(state);
-        }
-        this.body.set(this.doc.getText(canvasTextName).toString());
-        this.committedBody = state.body;
-      }
-      await this.api.presence(this.workspace, this.page, this.cursor);
       this.status.set('online');
-      await this.flush();
     } catch {
-      this.status.set(navigator.onLine ? 'reconnecting' : 'offline');
+      if (this.shared === shared) this.status.set(offlineOr('reconnecting'));
+      return;
     }
+    // Where this person is only matters to the others: failing, it does not hold the text.
+    void this.api.presence(this.workspace, this.page, this.cursor).catch(() => undefined);
+    await shared.deliver();
   }
 
-  private async flush(): Promise<void> {
-    while (this.queue.length > 0 && this.page) {
-      const next = this.queue[0];
-      try {
-        const result = await this.api.publish(this.workspace, this.page, { ...next, epoch: this.epoch });
-        this.queue.shift();
-        this.epoch = result.epoch;
-        this.seq = result.seq;
-        this.committedBody = result.body;
-        if (result.body !== this.doc?.getText(canvasTextName).toString()) {
-          this.replace({
-            wireVersion: 1,
-            epoch: result.epoch,
-            seq: result.seq,
-            compactedThroughSeq: result.seq,
-            stateBase64: result.stateBase64,
-            body: result.body,
-            peers: this.peers(),
-            snapshots: this.snapshots(),
-          });
-        }
-        this.status.set('online');
-        this.error.set(null);
-      } catch (error) {
-        const code = this.code(error);
-        if (code === 'CanvasEpochMismatch' || code === 'CanvasResync') {
-          this.queue = [];
-          await this.load(this.generation);
-          return;
-        }
-        this.status.set(navigator.onLine ? 'reconnecting' : 'offline');
-        this.error.set(translateErrorCode(code ?? '') || ui.canvasSaveError);
-        return;
-      }
-    }
+  private link(): SharedLink {
+    const { api, workspace, page } = this;
+    return {
+      read: () => api.open(workspace, page, AbortSignal.timeout(TIME_LIMIT)),
+      publish: (update) => api.publish(workspace, page, update, AbortSignal.timeout(TIME_LIMIT)),
+    };
   }
+}
 
-  private code(error: unknown): string | null {
-    if (!(error instanceof Error) || !error.message) {
-      return null;
-    }
-    try {
-      const parsed = JSON.parse(error.message) as { error?: string };
-      return parsed.error ?? null;
-    } catch {
-      return null;
-    }
-  }
+function offlineOr(link: CanvasLink): CanvasLink {
+  return navigator.onLine ? link : 'offline';
 }

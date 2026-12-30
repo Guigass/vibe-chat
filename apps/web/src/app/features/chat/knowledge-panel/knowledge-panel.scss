@@ -108,6 +108,34 @@
   font-size: var(--vc-text-xs);
 }
 
+/* Ao trazer-se para a vista, traz tambem o botao que vem logo abaixo. */
+.knowledge__alert, .knowledge__minha {
+  scroll-margin-block-end: calc(var(--vc-control-height) + 2 * var(--vc-space-3));
+}
+
+/* Um texto guardado e os seus dois botoes sao uma coisa so. A caixa e neutra:
+   a vermelha e a do aviso. */
+.knowledge__minha {
+  display: grid;
+  gap: var(--vc-space-2);
+  padding: var(--vc-space-3);
+  border: 1px solid var(--vc-border);
+  border-radius: var(--vc-radius-md);
+  font-size: var(--vc-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.knowledge__minha .knowledge__previa {
+  max-height: 10rem;
+  overflow: auto;
+}
+
+.knowledge__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vc-space-2);
+}
+
 .knowledge__previa {
   margin: 0;
   padding: var(--vc-space-3);

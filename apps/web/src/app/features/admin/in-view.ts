@@ -12,13 +12,15 @@ export function goTo(id: string): void {
 /**
  * O botao usado some ou se desliga com a propria resposta, e o foco caia no
  * corpo da pagina: quem usa teclado recomecava do topo. Se ele se perdeu, vai
- * para o ponto indicado, sem rolar.
+ * para o ponto indicado, sem rolar. O ponto e um id, ou uma funcao quando so
+ * a resposta diz qual e.
  */
-export function keepFocus(id: string): void {
+export function keepFocus(target: string | (() => HTMLElement | null | undefined)): void {
   setTimeout(() => {
     const active = document.activeElement as HTMLButtonElement | null;
     if (!active || active === document.body || active.disabled) {
-      document.getElementById(id)?.focus({ preventScroll: true });
+      const element = typeof target === 'string' ? document.getElementById(target) : target();
+      element?.focus({ preventScroll: true });
     }
   });
 }

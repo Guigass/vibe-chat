@@ -27,11 +27,16 @@ Regras do registro:
 
 | ID      | Área              | Achado                                                                | Severidade | Status                                       |
 | ------- | ----------------- | --------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| BUG-059 | Knowledge / coedição | Quem digita na coedição vê o texto embaralhar e perder letras        | Alta       | **Done** — PR #268 |
+| BUG-058 | Knowledge / coedição | “Desfazer” da coedição não desfaz nada                               | Média      | **Done** — PR #268 |
+| BUG-057 | Knowledge / coedição | Se a coedição da página não abre, “Salvar” descarta o texto e não avisa | Média      | **Done** — PR #268 |
+| BUG-056 | Knowledge / editor | O que se digita enquanto a página está salvando some                 | Média      | **Done** — PR #268 |
+| BUG-055 | Knowledge / rascunho | Texto não salvo aparece para a próxima pessoa no mesmo navegador, mesmo depois de “Sair” | Alta       | **Done** — PR #268 |
 | BUG-054 | Mover / apagar    | Quem fica no canal de origem ainda abre o arquivo, a prévia e as versões da mensagem movida ou apagada | Alta       | **Done** — PR #265 |
 | BUG-053 | API / idempotência | Mesma chave com outro conteúdo responde 202, e o conteúdo novo não é gravado | Média      | Aberto                                       |
 | BUG-052 | Threads / DM / pins | Duas pessoas criam a mesma thread, DM ou fixação juntas, e uma recebe erro 500 | Média      | Aberto                                       |
 | BUG-051 | Paleta / foco     | Histórico que chega tarde tira o foco da busca e o põe no campo de mensagem | Média      | Aberto                                       |
-| BUG-050 | Knowledge / editor | Conflito ao salvar: o aviso fica fora da vista, e recarregar apaga o texto de quem escreveu | Alta       | Aberto                                       |
+| BUG-050 | Knowledge / editor | Conflito ao salvar: o aviso fica fora da vista, e recarregar apaga o texto de quem escreveu | Alta       | **Done** — PR #268 |
 | BUG-049 | Anexos / antivírus | A tela não acompanha a nova tentativa nem a liberação da quarentena até recarregar | Média      | Aberto                                       |
 | BUG-048 | Sidebar / unread  | Contador de não lidas conta a mesma mensagem duas vezes ou deixa uma de fora | Média      | Aberto                                       |
 | BUG-047 | Shell / pedidos   | Cada mensagem refaz os pedidos do canal em cada aba e cancela a confirmação aberta | Média      | Aberto                                       |
@@ -75,6 +80,129 @@ Regras do registro:
 | BUG-018 | Timeline / scroll | Scroll não fica colado no fim ao enviar/receber (às vezes)           | Média      | Done                                         |
 
 ## Detalhamento
+
+### BUG-059 — Coedição: quem digita vê o texto embaralhar e perder letras
+
+- Status: **Done** — PR #268. O texto fica como foi digitado, com qualquer demora do servidor. O
+  que outra pessoa escreve entra no campo na hora, e o cursor de quem digita não sai do lugar. Um
+  trecho recusado, ou um pedido sem resposta, não segura o que vem depois. O que a pessoa
+  escreveu segue para o servidor mesmo que ela saia da página. Enquanto não chega, o navegador
+  guarda uma cópia, e o que não chegar espera numa nota, como no BUG-050. Coberto por
+  `canvas-session.spec.ts`, `canvas-doc.spec.ts`, `knowledge-panel-co-editing.spec.ts` e
+  `knowledge.store.spec.ts`.
+- Severidade: **Alta**. Com a coedição ligada, escrever nela estraga o texto do grupo, e o estrago
+  fica gravado. Só atinge quem a ligou: ela vem desligada por padrão
+  (`Features:CanvasRealtime:Enabled`).
+- Observado em: 2026-12-30, `main` em `47a5ae79`, stack isolada em Docker, coedição ligada:
+  - uma pessoa digita uma frase no ritmo normal (uma tecla a cada 100 ou 180 ms), com a resposta
+    do servidor atrasada de 0 a 400 ms. Nas oito medidas o texto gravado saiu fora de ordem,
+    quase sempre com letras a menos: “o texto que o bob digita no ritmo normal” virou “o ai
+    gditb u b rino qtme onolrma”. Acontece quando a próxima tecla vem antes da resposta da
+    anterior;
+  - duas pessoas digitam ao mesmo tempo, cada uma na sua linha. As letras das duas se misturaram
+    numa linha só, e muitas sumiram: “o bob escreve a linha de cima” virou “o bo”;
+  - uma pessoa escreve com um teclado em que cada letra leva várias teclas, como o coreano,
+    enquanto chega texto da outra. As letras saíram pela metade, no meio da linha da outra;
+  - trocar um emoji por outro parecido, 😀 por 😁, gravou o antigo e um caractere inválido.
+- Causa:
+  1. cada tecla começava um envio, e eles corriam juntos: dois mandavam a mesma peça, e a
+     seguinte saía da fila sem ser enviada;
+  2. quando a resposta não trazia o que foi digitado depois dela, o documento do servidor tomava
+     o lugar do que estava na tela;
+  3. ninguém conferia se a resposta ainda era da página aberta. Quem restaurava uma versão e
+     abria outra página antes da resposta via o texto da primeira dentro da segunda;
+  4. o que chegava dos outros trocava o campo inteiro, só no desenho seguinte da tela. O cursor
+     ia para o fim, e uma tecla nesse intervalo apagava o que acabava de chegar;
+  5. a diferença entre dois textos cortava um emoji ao meio.
+- Corrigido junto, também com a coedição ligada:
+  - fechar o painel deixava a aba pedindo o texto da página a cada 4 s;
+  - um texto colado que passa do limite do servidor travava os envios seguintes, mesmo depois de
+    desfeito ou apagado;
+  - escrever cria versões da página, e salvar um título novo dava conflito sem ninguém mais ter
+    mexido nela;
+  - quem já estava no campo simples quando a coedição abria ficava sem campo, e as teclas
+    seguintes não escreviam nada;
+  - o que outra pessoa escrevia logo antes de uma palavra selecionada entrava na seleção, e a
+    tecla seguinte o apagava.
+- Arquivos: `canvas-session.ts`, `canvas-editor.ts`, `canvas-doc.ts` e `knowledge-panel.ts` em
+  `apps/web/src/app/features/chat/knowledge-panel/`, e
+  `apps/web/src/app/core/services/knowledge.store.ts`.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+
+### BUG-058 — Coedição: “Desfazer” não desfaz nada
+
+- Status: **Done** — PR #268. “Desfazer” tira o que a própria pessoa escreveu, uma palavra por
+  vez, e deixa o que as outras escreveram. Coberto por `canvas-session.spec.ts`.
+- Severidade: **Média**. Quem apaga o texto por engano não consegue voltar atrás. Não é
+  **Alta**: só existe com a coedição ligada (`Features:CanvasRealtime:Enabled`, desligada por
+  padrão). Não é **Baixa**: o botão promete e não faz.
+- Observado em: 2026-12-30, `main` em `47a5ae79`, stack isolada em Docker, coedição ligada.
+  Passos: trocar todo o texto compartilhado e clicar em “Desfazer”. Esperado: o texto volta.
+  Observado: nada muda, nem na tela nem no servidor.
+- Causa: `edit()` marca cada edição com a origem `local`, e o `Y.UndoManager` era criado sem
+  `trackedOrigins`. Sem essa opção, ele só acompanha edição sem origem. Além disso, a troca do
+  documento descrita no BUG-059 apagava a lista do que dava para desfazer.
+- Arquivo: `apps/web/src/app/features/chat/knowledge-panel/canvas-session.ts`.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+
+### BUG-057 — Coedição que não abre: “Salvar” descarta o texto e não avisa
+
+- Status: **Done** — PR #268. A tela diz que o texto não foi salvo e o deixa no campo. Quando
+  a coedição abre, ele espera ao lado, e “Usar meu texto” o leva para o texto do grupo. O
+  contrato da API não mudou. Coberto por `knowledge.store.spec.ts`, `knowledge-panel.spec.ts` e
+  `knowledge-panel-co-editing.spec.ts`.
+- Severidade: **Média**. É texto perdido sem aviso. Não é **Alta**: só acontece com a coedição
+  ligada (desligada por padrão), numa página já editada em conjunto e quando ela não abre.
+- Observado em: 2026-12-30, `main` em `47a5ae79`, stack isolada em Docker, coedição ligada, com
+  `GET …/canvas` respondendo 503. Passos: a página abre com o campo simples; a pessoa troca o
+  título e o texto e salva. Esperado: os dois salvos, ou um aviso. Observado: só o título é
+  salvo, sem aviso, e o campo volta ao texto do grupo.
+- Causa: numa página que já tem documento de coedição, o `PATCH` grava o título, ignora o
+  `body` ([ADR-068](../adrs/ADR-068-canvas-colaborativo.md)) e devolve o texto do grupo. A web
+  tomava toda resposta de sucesso por texto salvo.
+- Arquivo: `apps/web/src/app/core/services/knowledge.store.ts`.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+
+### BUG-056 — O que se digita enquanto a página está salvando some
+
+- Status: **Done** — PR #268. O que foi digitado depois do clique continua no campo, e o próximo
+  “Salvar” o grava sem conflito. Se a pessoa já foi para outra página, a tela não a traz de
+  volta, e o texto a espera ao lado do salvo. Coberto por `knowledge.store.spec.ts`.
+- Severidade: **Média**. É texto perdido sem aviso. Não é **Alta**: só o que foi digitado entre
+  o clique e a resposta.
+- Observado em: 2026-12-30, `main` em `47a5ae79`, stack isolada em Docker, com o `PATCH`
+  atrasado 300 e 1500 ms. Passos: escrever, salvar e continuar a escrever. Observado: quando a
+  resposta chega, o campo volta ao texto enviado, e o resto não está nem no rascunho local.
+  Quem abriu outra página nesse meio tempo é levado de volta à primeira.
+- Causa: ao terminar, `save()` apagava o rascunho e reabria a página, sem olhar o que mudou
+  depois do clique.
+- Arquivo: `apps/web/src/app/core/services/knowledge.store.ts`.
+- Risk class: R1.
+- Owner automático: Frontend (D).
+
+### BUG-055 — Texto não salvo aparece para a próxima pessoa no mesmo navegador
+
+- Status: **Done** — PR #268. O texto não salvo pertence a quem o escreveu: outra conta não o
+  vê, e “Sair” o apaga, mesmo quando o login não traz o tenant. Se outra conta entra em outra aba
+  do mesmo navegador, o painel fecha na antiga assim que ela percebe a troca, e o texto de quem
+  estava antes espera por essa pessoa. O que a versão anterior deixou sem dono é apagado uma vez,
+  ao abrir a nova. Coberto por `knowledge-drafts.spec.ts`, `knowledge.store.spec.ts`,
+  `knowledge-panel-co-editing.spec.ts`, `canvas-session.spec.ts`, `auth.service.logout.spec.ts` e
+  `tests/e2e/specs/knowledge.spec.ts`.
+- Severidade: **Alta**. Num computador compartilhado, uma pessoa lê o que a outra escreveu e não
+  salvou, e pode salvá-lo como seu. É o que a [B-086](specs/B-086-rascunho-persistente.md) já
+  proíbe para as mensagens. Só aparece para quem pode abrir a mesma página.
+- Observado em: 2026-12-30, `main` em `47a5ae79`, stack isolada em Docker, DevAuth. Passos: Bob
+  escreve numa página, não salva e sai pelo menu; Alice entra no mesmo navegador e abre a
+  página. Esperado: o texto salvo. Observado: o texto do Bob, no campo dela.
+- Causa: a chave do rascunho levava só a página, e `logout()` não a apagava.
+- Arquivos: `apps/web/src/app/core/services/knowledge-drafts.ts` e
+  `apps/web/src/app/core/auth/auth.service.ts`.
+- Risk class: R1.
+- Owner automático: Frontend (D).
 
 ### BUG-054 — Mensagem movida ou apagada ainda entrega o conteúdo no canal de origem
 
@@ -250,7 +378,22 @@ Regras do registro:
 
 ### BUG-050 — Conflito na base de conhecimento: o aviso fica fora da vista e o texto se perde
 
-- Status: **Aberto**.
+- Status: **Done** — PR #268. Depois de recarregar, reabrir a página ou restaurar uma versão, o
+  que a pessoa escreveu espera ao lado da versão nova, até ela usar ou descartar. Um conflito
+  seguinte guarda mais um texto, sem apagar o anterior. “Usar meu texto” põe de volta só o que
+  ela mudou, e o que ainda não estava salvo no campo troca de lugar com ele. Na coedição, o
+  texto entra no do grupo e só sai das notas quando o servidor o tem; “Desfazer” o tira do grupo
+  e o devolve às notas. Cada erro sai uma vez, no bloco em que a pessoa clicou, e se traz para a
+  vista. O foco do teclado vai para o texto guardado ou para “Salvar”. Coberto por
+  `knowledge-drafts.spec.ts`, `knowledge.store.spec.ts`, `knowledge-panel.spec.ts`,
+  `knowledge-panel-co-editing.spec.ts`, `canvas-session.spec.ts`, `text-changes.spec.ts` e
+  `tests/e2e/specs/knowledge.spec.ts`.
+- Corrigido junto, no mesmo caminho: BUG-055, BUG-056, BUG-057, BUG-058 e BUG-059, e mais quatro
+  casos:
+  - clicar em outra página antes de a primeira responder abria a primeira por cima;
+  - apagar uma página e abrir outra antes da resposta fechava a outra;
+  - o painel reaberto mostrava a página como estava antes de fechar, e salvar nela dava conflito;
+  - quando criar uma coleção ou uma página falhava, o nome digitado sumia.
 - Severidade: **Alta**. Quem salva depois de outra pessoa não vê por que a gravação foi
   recusada, e seguir o aviso ("Recarregue antes de salvar") apaga o que escreveu, sem
   perguntar e sem volta. Não é **Média**: é trabalho perdido.
@@ -271,8 +414,7 @@ Regras do registro:
   3. `reloadPage()` apaga o rascunho antes de buscar a página, e `selectPage()` descarta o
      que foi feito sobre outra versão.
 - Arquivos: `apps/web/src/app/core/services/knowledge.store.ts` e
-  `apps/web/src/app/features/chat/knowledge-panel/knowledge-panel.ts`. Nenhum dos dois tem
-  teste de unidade hoje.
+  `apps/web/src/app/features/chat/knowledge-panel/knowledge-panel.ts`.
 - Resultado esperado: o conflito amigável e o rascunho local que a spec
   [B-120](specs/B-120-base-conhecimento.md) promete. Os erros ao salvar aparecem à vista de
   quem clicou, uma vez só, no computador e no celular. Nada apaga o texto sem a pessoa
@@ -283,7 +425,7 @@ Regras do registro:
 - Critério de resolução: o E2E vê o aviso com `toBeInViewport()`, porque `toBeVisible()`
   passa com ele fora da tela; testes de unidade mostram que Recarregar, reabrir a página e
   recarregar o navegador não perdem o texto, e falham sem a correção; finding `Done`. A
-  espera que falta no teste atual é `OPS-E2E-KNOWLEDGE-RACE`, em
+  espera que faltava no teste é `OPS-E2E-KNOWLEDGE-RACE`, em
   [operational-findings.md](../roadmap/operational-findings.md#ops-e2e-knowledge-race).
 
 ### BUG-049 — Antivírus: a tela não acompanha a nova tentativa nem a liberação da quarentena

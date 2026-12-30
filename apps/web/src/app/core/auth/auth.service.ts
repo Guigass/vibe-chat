@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { environment } from '../../../environments/environment';
 import { DraftStoreService } from '../services/draft-store.service';
+import { KnowledgeDrafts } from '../services/knowledge-drafts';
 import { OfflineDatabase } from '../offline/offline-database';
 import { ui } from '../i18n/strings';
 import { TenantContext } from '../tenant/tenant-context';
@@ -47,6 +48,7 @@ const DEV_PROFILES: Record<DevUserName, AuthProfile> = {
 export class AuthService {
   private readonly tenant = inject(TenantContext);
   private readonly drafts = inject(DraftStoreService);
+  private readonly knowledgeDrafts = inject(KnowledgeDrafts);
   private readonly offline = inject(OfflineDatabase);
   private readonly userManager = new UserManager({
     authority: environment.keycloak.authority,
@@ -209,6 +211,8 @@ export class AuthService {
   async logout(): Promise<void> {
     const tenantId = this.tenant.tenantId();
     const userId = this.tenant.userId();
+    // Not tied to the tenant: a real login does not bring one, and the text has to go all the same.
+    this.knowledgeDrafts.logout();
     if (tenantId && userId) {
       await this.drafts.clearUser(tenantId, userId);
     }
