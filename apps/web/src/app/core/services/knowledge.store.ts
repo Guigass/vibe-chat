@@ -1,6 +1,6 @@
-import { Injectable, inject, signal } from '@angular/core';
-import { translateErrorCode, ui } from '../i18n/strings';
-import { errorCode } from '../api/error-code';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { ui } from '../i18n/strings';
+import { errorCode, errorText } from '../api/error-code';
 import {
   KnowledgeApiService,
   KnowledgeCollection,
@@ -10,6 +10,7 @@ import {
 } from '../api/knowledge-api.service';
 import { ChannelStore } from './channel.store';
 import { KeptDraft, KnowledgeDraft, KnowledgeDrafts, unsavedPart } from './knowledge-drafts';
+import { BodyNote, SharedNotes } from './shared-notes';
 
 /** The block of the panel an error belongs to, so it shows next to what was clicked. */
 export type KnowledgeErrorPlace = 'top' | 'collections' | 'pages' | 'page';
@@ -58,6 +59,17 @@ export class KnowledgeStore {
   /** Texts the person wrote over other versions; each one waits until they use or discard it. */
   readonly mine = this.mineSignal.asReadonly();
 
+  constructor() {
+    effect(() => {
+      if (this.drafts.changedHands()) untracked(() => this.startOver());
+    });
+  }
+
+  workspaceId(): string | null {
+    if (this.channels.isDemo()) return null;
+    return this.channels.activeWorkspace()?.id ?? null;
+  }
+
   openPanel(): void {
     this.panelOpenSignal.set(true);
     void this.reload();
@@ -103,18 +115,22 @@ export class KnowledgeStore {
     }
   }
 
-  async selectPage(id: string): Promise<void> {
+  async selectPage(id: string, request = ++this.pageRequest): Promise<void> {
     const workspaceId = this.workspaceId();
     if (!workspaceId) return;
-    const request = ++this.pageRequest;
-    const place = this.isOpen(id) ? 'page' : this.selectedCollectionIdSignal() ? 'pages' : 'top';
+    const [open, before] = [this.pageSignal(), JSON.stringify(this.fields())];
+    const place = open?.id === id ? 'page' : this.selectedCollectionIdSignal() ? 'pages' : 'top';
+    const together = this.drafts.isShared(id);
     this.errorSignal.set(null);
     try {
       const page = await this.api.getPage(workspaceId, id);
       // A slower answer never opens over what the person chose next.
       if (request !== this.pageRequest) return;
+      // Nor over the same page, newer by now or written on since: the rest of the phrase would go to another text.
+      const [now, wrote] = [this.pageSignal(), before !== JSON.stringify(this.fields())];
+      if (open?.id === id && (wrote || now?.id !== id || page.version < now.version)) return;
       this.leave();
-      this.show(page);
+      this.show(page, together);
       await this.loadHistory(workspaceId, id);
     } catch (error) {
       if (request === this.pageRequest) this.fail(place, error, ui.knowledgeLoadError);
@@ -133,105 +149,71 @@ export class KnowledgeStore {
 
   /** False when it failed: the name typed is still needed to try again. */
   async createCollection(title: string, scope: 'workspace' | 'channel'): Promise<boolean> {
-    const workspaceId = this.workspaceId();
-    if (!workspaceId) return false;
-    const scopeId = scope === 'channel' ? this.channels.activeChannelId() : null;
-    if (scope === 'channel' && !scopeId) {
-      this.errorSignal.set({ place: 'collections', text: ui.knowledgeSaveError });
-      return false;
-    }
-    this.savingSignal.set(true);
-    this.errorSignal.set(null);
-    try {
-      const created = await this.api.createCollection(workspaceId, {
-        idempotencyKey: crypto.randomUUID(),
-        title,
-        scope,
-        scopeId,
-      });
+    return this.attempt('collections', async (workspaceId) => {
+      const scopeId = scope === 'channel' ? this.channels.activeChannelId() : null;
+      if (scope === 'channel' && !scopeId) throw new Error('no channel open');
+      const idempotencyKey = crypto.randomUUID();
+      const created = await this.api.createCollection(workspaceId, { idempotencyKey, title, scope, scopeId });
       await this.reload();
       await this.selectCollection(created.id);
-      return true;
-    } catch (error) {
-      this.fail('collections', error, ui.knowledgeSaveError);
-      return false;
-    } finally {
-      this.savingSignal.set(false);
-    }
+    });
   }
 
   async createPage(title: string): Promise<boolean> {
-    const workspaceId = this.workspaceId();
     const collectionId = this.selectedCollectionIdSignal();
-    if (!workspaceId || !collectionId) return false;
-    this.savingSignal.set(true);
-    this.errorSignal.set(null);
-    try {
-      const page = await this.api.createPage(workspaceId, {
-        idempotencyKey: crypto.randomUUID(),
-        collectionId,
-        title,
-        body: '',
-      });
+    if (!collectionId) return false;
+    return this.attempt('pages', async (workspaceId) => {
+      const idempotencyKey = crypto.randomUUID();
+      const page = await this.api.createPage(workspaceId, { idempotencyKey, collectionId, title, body: '' });
       await this.selectCollection(collectionId);
       await this.selectPage(page.id);
-      return true;
-    } catch (error) {
-      this.fail('pages', error, ui.knowledgeSaveError);
-      return false;
-    } finally {
-      this.savingSignal.set(false);
-    }
+    });
   }
 
-  workspace(): string | null {
-    return this.workspaceId();
-  }
-
-  /** `sharedBody` is the text of the co-editing session, when it is open. */
-  async save(sharedBody?: string): Promise<void> {
-    const workspaceId = this.workspaceId();
+  /** `together`: co-editing is open, and the body is up to it. */
+  async save(together = false): Promise<void> {
     const page = this.pageSignal();
-    if (!workspaceId || !page) return;
-    const sent = this.fields();
-    this.savingSignal.set(true);
-    this.errorSignal.set(null);
+    if (!page) return;
+    const [sent, person] = [this.fields(), this.drafts.identity(page.id)];
     this.conflictSignal.set(false);
-    try {
+    await this.attempt(page, async (workspaceId) => {
+      // Edited together, a page gets versions by itself: there, only another title is a conflict.
+      const now = together ? await this.api.getPage(workspaceId, page.id) : page;
+      // That answer may be what tells that someone else signed in, and what is in the fields is not theirs (BUG-055).
+      if (this.drafts.identity(page.id) !== person) return;
       const updated = await this.api.updatePage(workspaceId, page.id, {
-        version: page.version,
+        version: now.title === page.title ? now.version : page.version,
         title: sent.title,
-        body: sharedBody ?? sent.body,
+        body: together ? now.body : sent.body,
       });
       // On a page edited together the server takes the title only, and answers with the shared text.
-      const bodyRefused = sent.body !== page.body && sent.body !== updated.body;
-      const open = this.pageSignal();
+      const typed = sent.body !== page.body;
+      const refused = typed && sent.body !== updated.body;
+      const open = this.isOpen(page.id) ? this.pageSignal() : null;
+      // Co-editing may have opened since the click: what was in the plain field waits in a note.
+      if (open && this.drafts.isShared(page.id)) this.setBodyAside();
+      this.drafts.dropSaved(updated, { title: sent.title, body: typed && !refused ? sent.body : null });
+      this.showNotes(page);
       // Opened again meanwhile, the page may already be newer than this answer.
-      if (open?.id === page.id && open.version < updated.version) {
+      if (open && open.version < updated.version) {
         // A body it did not take, and what was typed since the click, are still there to save.
-        this.drafts.afterSave(updated, { ...sent, body: bodyRefused ? null : sent.body }, this.fields());
-        this.show(updated);
+        const written = open === page ? this.fields() : (this.unsaved(open) ?? { title: null, body: null });
+        this.drafts.afterSave(updated, { ...sent, body: refused ? null : sent.body }, written);
+        this.show(updated, together);
       }
       await this.loadHistory(workspaceId, page.id);
-      if (bodyRefused) this.tell(page, ui.knowledgeBodyNotSaved);
-    } catch (error) {
-      this.failOn(page, error);
-    } finally {
-      this.savingSignal.set(false);
-    }
+      if (refused) this.tell(page, ui.knowledgeBodyNotSaved);
+    });
   }
 
+  /** Reads the page on screen again. It does not take the place of another one the person chose, still on its way. */
   async reloadPage(): Promise<void> {
     const page = this.pageSignal();
-    if (page) await this.selectPage(page.id);
+    if (page) await this.selectPage(page.id, this.pageRequest);
   }
 
-  /**
-   * Puts back only what the person wrote: a field they left alone stays as the other person saved it. Unsaved
-   * text it would cover takes its place in the notes. In co-editing the body goes through `share`, and only
-   * leaves the notes once it got there.
-   */
-  async useMine(id: string, share?: (body: string, onUndo: () => void) => Promise<boolean>): Promise<void> {
+  /** Puts back only what the person wrote. What it covers waits in a note. In co-editing the body is up to `share`. */
+  useMine(id: string, share?: (note: BodyNote) => void): void {
     const page = this.pageSignal();
     const mine = this.mineSignal().find((item) => item.id === id);
     if (!page || !mine) return;
@@ -240,20 +222,24 @@ export class KnowledgeStore {
     if (title !== null) this.titleSignal.set(title);
     if (body !== null && !share) this.bodySignal.set(body);
     this.rememberDraft();
-    const undone = () => this.keepBody(page, body, mine.version);
-    if (body === null || !share || (await share(body, undone))) this.discardMine(id, page);
+    if (body !== null && share) share({ ...mine, body });
+    else this.drafts.dropUsed(page.id, mine);
+    this.showNotes(page);
   }
 
-  discardMine(id: string, page = this.pageSignal()): void {
+  discardMine(id: string): void {
+    const page = this.pageSignal();
     if (!page) return;
     this.drafts.dropKept(page.id, id);
     this.showNotes(page);
   }
 
-  /** A body that has no other place now: co-editing took over the field, or closed before the server had it. */
-  keepBody(page: KnowledgePage, body: string | null, version = page.version): void {
-    this.drafts.keep(page.id, { version, title: null, body });
-    this.showNotes(page);
+  /** What this person writes on a page edited together, until the server has it. */
+  sharedNotes(page: KnowledgePage, changed: () => void): SharedNotes {
+    return new SharedNotes(this.drafts, page, () => {
+      this.showNotes(page);
+      changed();
+    });
   }
 
   /** Co-editing opened and its text rules: what was written in the plain field, if anything, waits in a note. */
@@ -261,44 +247,33 @@ export class KnowledgeStore {
     const page = this.pageSignal();
     const body = page && this.unsaved(page)?.body;
     if (!page || typeof body !== 'string') return false;
-    this.keepBody(page, body);
     this.bodySignal.set(page.body);
     this.rememberDraft();
+    this.drafts.keep(page.id, { version: page.version, title: null, body });
+    this.showNotes(page);
     return true;
   }
 
   async restore(version: number): Promise<void> {
-    const workspaceId = this.workspaceId();
     const page = this.pageSignal();
-    if (!workspaceId || !page) return;
-    this.savingSignal.set(true);
-    this.errorSignal.set(null);
-    try {
+    if (!page) return;
+    await this.attempt(page, async (workspaceId) => {
       await this.api.restore(workspaceId, page.id, page.version, version);
       if (this.isOpen(page.id)) await this.selectPage(page.id);
-    } catch (error) {
-      this.failOn(page, error);
-    } finally {
-      this.savingSignal.set(false);
-    }
+    });
   }
 
   async removePage(): Promise<void> {
-    const workspaceId = this.workspaceId();
     const page = this.pageSignal();
     const collectionId = this.selectedCollectionIdSignal();
-    if (!workspaceId || !page || !collectionId) return;
-    this.savingSignal.set(true);
-    this.errorSignal.set(null);
-    try {
+    if (!page || !collectionId) return;
+    await this.attempt(page, async (workspaceId) => {
       await this.api.removePage(workspaceId, page.id);
-      await this.selectCollection(collectionId);
+      // Another page may be open by now, and the person stays on it.
+      if (this.isOpen(page.id)) await this.selectCollection(collectionId);
+      else this.pagesSignal.update((pages) => pages.filter(({ id }) => id !== page.id));
       this.drafts.forgetPage(page.id);
-    } catch (error) {
-      this.failOn(page, error);
-    } finally {
-      this.savingSignal.set(false);
-    }
+    });
   }
 
   async search(query: string): Promise<void> {
@@ -314,13 +289,42 @@ export class KnowledgeStore {
     }
   }
 
-  private workspaceId(): string | null {
-    if (this.channels.isDemo()) return null;
-    return this.channels.activeWorkspace()?.id ?? null;
-  }
-
   private isOpen(pageId: string): boolean {
     return this.pageSignal()?.id === pageId;
+  }
+
+  /** Someone else signed in on another tab. The panel closes, and nothing of the first person stays in it. */
+  private startOver(): void {
+    this.pageRequest++;
+    this.drafts.enter();
+    this.selectedCollectionIdSignal.set(null);
+    this.pageSignal.set(null);
+    this.collectionsSignal.set([]);
+    this.pagesSignal.set([]);
+    this.resultsSignal.set(null);
+    this.mineSignal.set([]);
+    this.panelOpenSignal.set(false);
+  }
+
+  /** Does what was clicked, on a block of the panel or on a page. False when it failed. */
+  private async attempt(
+    at: KnowledgeErrorPlace | KnowledgePage,
+    work: (workspaceId: string) => Promise<void>,
+  ): Promise<boolean> {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return false;
+    this.savingSignal.set(true);
+    this.errorSignal.set(null);
+    try {
+      await work(workspaceId);
+      return true;
+    } catch (error) {
+      if (typeof at === 'string') this.fail(at, error, ui.knowledgeSaveError);
+      else this.failOn(at, error);
+      return false;
+    } finally {
+      this.savingSignal.set(false);
+    }
   }
 
   /** The page on screen gives its place to another, or to a newer version of itself. */
@@ -334,8 +338,8 @@ export class KnowledgeStore {
   }
 
   /** Puts a page on screen with what the person wrote on it and did not save. */
-  private show(page: KnowledgePage): void {
-    const { draft, kept } = this.drafts.open(page);
+  private show(page: KnowledgePage, together: boolean): void {
+    const { draft, kept } = this.drafts.open(page, together);
     this.titleSignal.set(draft?.title ?? page.title);
     this.bodySignal.set(draft?.body ?? page.body);
     this.draftLocalSignal.set(draft !== null);
@@ -375,12 +379,10 @@ export class KnowledgeStore {
   }
 
   private failOn(page: KnowledgePage, error: unknown): void {
-    if (errorCode(error) === 'KnowledgeVersionConflict' && this.isOpen(page.id)) {
-      // One notice only: the panel draws the conflict block, not the error too.
-      this.conflictSignal.set(true);
-    } else {
-      this.tell(page, this.message(error, ui.knowledgeSaveError));
-    }
+    const conflict = errorCode(error) === 'KnowledgeVersionConflict' && this.isOpen(page.id);
+    // One notice only: the panel draws the conflict block, not the error too.
+    if (conflict) this.conflictSignal.set(true);
+    else this.tell(page, errorText(error, ui.knowledgeSaveError));
   }
 
   /** If the person already left the page, the message names it; what they wrote there waits as a draft. */
@@ -391,10 +393,6 @@ export class KnowledgeStore {
   }
 
   private fail(place: KnowledgeErrorPlace, error: unknown, fallback: string): void {
-    this.errorSignal.set({ place, text: this.message(error, fallback) });
-  }
-
-  private message(error: unknown, fallback: string): string {
-    return translateErrorCode(errorCode(error) ?? '') || fallback;
+    this.errorSignal.set({ place, text: errorText(error, fallback) });
   }
 }

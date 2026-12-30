@@ -31,9 +31,14 @@ tem ACL de page; updates/snapshots tenant-scoped e versionados.
 ## UX
 
 Collaborator presence, offline/reconnecting, undo local, history e restore.
-O que a pessoa escreveu e não chegou ao servidor, porque a página fechou ou
-alguém restaurou uma versão, espera ao lado do texto do grupo, como o rascunho
-da B-120.
+O texto dos outros entra sem tirar o cursor nem a seleção de quem digita, e
+"Desfazer" tira uma palavra por vez, só do que a própria pessoa escreveu.
+O que ela escreveu segue para o servidor mesmo depois de sair da página. O que
+não chegar, porque a aba fechou, a rede caiu ou alguém restaurou uma versão,
+espera ao lado do texto do grupo, como o rascunho da B-120. "Usar meu texto"
+troca só as palavras que mudaram, e o que os outros escreveram fica onde estava.
+Salvar um título só conflita se outra pessoa o mudou: as versões que a própria
+coedição cria não contam.
 Reduced motion e keyboard/screen reader considerados no editor.
 
 ## Multi-tenant e authZ

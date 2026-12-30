@@ -1,9 +1,20 @@
-import { Component, effect, ElementRef, inject, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { fillTemplate, ui } from '../../../core/i18n/strings';
 import { KnowledgeErrorPlace, KnowledgeStore } from '../../../core/services/knowledge.store';
 import { InView, keepFocus } from '../../admin/in-view';
 import { CanvasEditor } from './canvas-editor';
 import { CanvasSession } from './canvas-session';
+import { sameCaret } from './text-changes';
 import { Button } from '../../../shared/ui/button/button';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { IconButton } from '../../../shared/ui';
@@ -178,9 +189,8 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
                 (valueChange)="knowledge.setBody($event)"
               />
             }
-            <!-- O que a pessoa escreveu e ainda nao salvou, ao lado da versao da outra:
-                 uma caixa por texto, a mais nova por ultimo, ate ela escolher. O texto
-                 longo rola la dentro, para os botoes ficarem a vista. -->
+            <!-- O que a pessoa escreveu e ainda nao salvou: uma caixa por texto, a mais nova por
+                 ultimo, ate ela escolher. O longo rola la dentro, para os botoes ficarem a vista. -->
             @for (mine of knowledge.mine(); track mine.id) {
               <div
                 #note
@@ -292,23 +302,43 @@ export class KnowledgePanel {
     return form && (submitOf(form) ?? form.querySelector<HTMLElement>('input'));
   };
   private readonly newestNote = () => this.notes().at(-1)?.nativeElement;
+  /** Where the body is written, alone or together. */
+  private readonly bodyField = (caret?: number) => {
+    const field = this.editor()?.nativeElement.querySelector('textarea');
+    if (caret !== undefined) field?.setSelectionRange(caret, caret);
+    return field;
+  };
+  /** In co-editing a note comes and goes by itself, maybe with the button that has the focus. */
+  private readonly notesChanged = () => {
+    const focused = document.activeElement;
+    if (this.notes().some((note) => note.nativeElement.contains(focused))) keepFocus(this.afterChoice);
+  };
 
   constructor() {
+    // The shell takes the panel away when it closes, and its effects go with it.
+    inject(DestroyRef).onDestroy(() => this.canvas.close());
+    // Back on screen, maybe hours later, it shows the page of now.
+    void this.knowledge.reloadPage();
     effect(() => {
       const page = this.knowledge.page();
-      const workspaceId = this.knowledge.workspace();
+      const workspaceId = this.knowledge.workspaceId();
       if (!this.knowledge.panelOpen() || !page || !workspaceId) {
         this.canvas.close();
         return;
       }
-      // What this person wrote together with the others and did not reach the server waits in a note too.
-      void this.canvas.open(workspaceId, page.id, (text) => untracked(() => this.knowledge.keepBody(page, text)));
+      untracked(() => {
+        void this.canvas.open(workspaceId, page.id, this.knowledge.sharedNotes(page, this.notesChanged));
+      });
     });
     // Co-editing takes the place of the plain field. Text not saved there waits in a note.
     effect(() => {
       if (!this.knowledge.page() || !this.canvas.active()) return;
       untracked(() => {
+        const plain = this.bodyField();
+        const caret = plain ? sameCaret(plain.value, plain.selectionStart, this.canvas.body()) : 0;
         if (this.knowledge.setBodyAside()) keepFocus(this.newestNote);
+        // It takes the focus with it when it goes: the next keys would write nothing.
+        else if (plain === document.activeElement) keepFocus(() => this.bodyField(caret));
       });
     });
   }
@@ -320,14 +350,6 @@ export class KnowledgePanel {
 
   mineLabel(version: number): string {
     return fillTemplate(ui.knowledgeMine, { version });
-  }
-
-  inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
-  }
-
-  selectValue(event: Event): 'workspace' | 'channel' {
-    return (event.target as HTMLSelectElement).value === 'channel' ? 'channel' : 'workspace';
   }
 
   onSearch(texto: string): void {
@@ -352,7 +374,7 @@ export class KnowledgePanel {
 
   async save(event: Event): Promise<void> {
     event.preventDefault();
-    await this.knowledge.save(this.canvas.active() ? this.canvas.committed() : undefined);
+    await this.knowledge.save(this.canvas.active());
     keepFocus(this.afterChoice);
   }
 
@@ -361,10 +383,9 @@ export class KnowledgePanel {
     keepFocus(() => this.newestNote() ?? this.afterChoice());
   }
 
-  async useMine(id: string): Promise<void> {
+  useMine(id: string): void {
     // In co-editing the text is everyone's: mine goes in as one edit, and "Desfazer" brings it back to the notes.
-    const share = (body: string, onUndo: () => void) => this.canvas.put(body, onUndo);
-    await this.knowledge.useMine(id, this.canvas.active() ? share : undefined);
+    this.knowledge.useMine(id, this.canvas.active() ? (note) => this.canvas.put(note) : undefined);
     keepFocus(this.afterChoice);
   }
 

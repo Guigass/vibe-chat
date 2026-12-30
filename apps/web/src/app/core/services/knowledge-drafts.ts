@@ -13,7 +13,7 @@ export interface KeptDraft extends KnowledgeDraft {
   id: string;
 }
 
-interface PageText {
+export interface PageText {
   id: string;
   version: number;
   title: string;
@@ -22,12 +22,14 @@ interface PageText {
 
 const DRAFT = 'vc.kb.draft.';
 const KEPT = 'vc.kb.kept.';
+/** A page edited together, as this person has it, while the server does not have all they wrote. */
+const SHARED = 'vc.kb.shared.';
 /** Keys from when the text had no owner (BUG-055). Nobody can tell whose it is, so nobody gets to see it. */
 const OWNERLESS = 'vc.knowledge.';
 
 /** What the page does not have yet. The server trims a title and refuses a blank one: neither is a change. */
-export function unsavedPart<T extends KnowledgeDraft>(draft: T, page: Pick<PageText, 'title' | 'body'>): T | null {
-  const title = draft.title?.trim() && draft.title.trim() !== page.title ? draft.title : null;
+export function unsavedPart<T extends KnowledgeDraft>(draft: T, page: Omit<KnowledgeDraft, 'version'>): T | null {
+  const title = draft.title?.trim() && draft.title.trim() !== page.title?.trim() ? draft.title : null;
   const body = draft.body === page.body ? null : draft.body;
   return title === null && body === null ? null : { ...draft, title, body };
 }
@@ -40,11 +42,16 @@ export function unsavedPart<T extends KnowledgeDraft>(draft: T, page: Pick<PageT
 @Injectable({ providedIn: 'root' })
 export class KnowledgeDrafts {
   private readonly tenant = inject(TenantContext);
-  /** What is not in the browser, because it refused (full or blocked) or after logout: safe until the tab closes. */
-  private readonly unstored = new Map<string, string>();
   /**
-   * Whose text is on screen: the person signed in when the page opened. A session that expires leaves nobody,
-   * and one started on another tab leaves someone else; what is in the fields is still the first person's.
+   * What is not in the browser: what was written after logout, and what it refused, full or blocked. Safe until the tab
+   * closes. What it refused is tried again with each thing written, which may have left room for it.
+   */
+  private readonly unstored = new Map<string, string>();
+  /** The shared texts this tab has, on screen or still on their way to the server: see `identity`. */
+  private readonly live = new Set<string>();
+  /**
+   * Whose text is on screen. A session that expires leaves nobody signed in, and one started on another tab
+   * leaves someone else; what is in the fields is still the first person's until the screen starts over.
    */
   private owner: string | null = null;
   private loggedOut = false;
@@ -55,6 +62,33 @@ export class KnowledgeDrafts {
     effect(() => {
       this.owner ??= this.tenant.userId();
     });
+  }
+
+  /** Someone else signed in on another tab, and this one goes on as them. */
+  changedHands(): boolean {
+    const signedIn = this.tenant.userId();
+    return signedIn !== null && this.owner !== null && signedIn !== this.owner;
+  }
+
+  /** What was on screen is gone. From now on it is of the person signed in, whoever left before. */
+  enter(): void {
+    this.owner = this.tenant.userId() ?? this.owner;
+    this.loggedOut = false;
+  }
+
+  /** Whose text of which page: another one from the moment someone else signs in. */
+  identity(pageId: string): string {
+    return `${this.tenant.userId() ?? this.owner}|${pageId}`;
+  }
+
+  setLive(identity: string, live: boolean): void {
+    if (live) this.live.add(identity);
+    else this.live.delete(identity);
+  }
+
+  /** The page is edited together in this tab: what is written on it does not go through the plain field. */
+  isShared(pageId: string): boolean {
+    return this.live.has(this.identity(pageId));
   }
 
   draft(pageId: string): KnowledgeDraft | null {
@@ -73,12 +107,12 @@ export class KnowledgeDrafts {
   }
 
   /** The same text is never there twice, and a blank one is nothing to offer. */
-  keep(pageId: string, draft: KnowledgeDraft): void {
+  keep(pageId: string, draft: KnowledgeDraft & { id?: string }): void {
     const { version, title } = draft;
     const body = draft.body?.trim() ? draft.body : null;
     if (title === null && body === null) return;
     const kept = this.kept(pageId);
-    const id = kept.find((item) => sameText(item, { title, body }))?.id ?? crypto.randomUUID();
+    const id = kept.find((item) => sameText(item, { title, body }))?.id ?? draft.id ?? crypto.randomUUID();
     this.setKept(pageId, [...kept.filter((item) => item.id !== id), { id, version, title, body }]);
   }
 
@@ -96,27 +130,65 @@ export class KnowledgeDrafts {
     this.setKept(pageId, this.kept(pageId).filter((item) => item.id !== id));
   }
 
-  /** The page has `saved` now. Whatever else is in the fields by then goes on as a draft over the new version. */
-  afterSave(page: PageText, saved: Omit<KnowledgeDraft, 'version'>, fields: { title: string; body: string }): void {
-    this.setDraft(page.id, {
-      version: page.version,
-      title: fields.title === saved.title ? null : fields.title,
-      body: fields.body === saved.body ? null : fields.body,
-    });
+  /**
+   * The text of this note went to the fields, and now the draft has it. If not, the page at hand says the same: that
+   * page may be an old one, and the text nowhere else. The note stays.
+   */
+  dropUsed(pageId: string, note: KeptDraft): void {
+    const draft = this.draft(pageId) ?? { title: null, body: null };
+    if (!unsavedPart(note, draft)) this.dropKept(pageId, note.id);
   }
 
-  /** A page came on screen: text over this version goes back to the fields, text over another one is kept. */
-  open(page: PageText): { draft: KnowledgeDraft | null; kept: KeptDraft[] } {
-    this.owner = this.tenant.userId() ?? this.owner;
+  /**
+   * The page has `saved` in this version, also if the others changed it again since: it does not wait any more. A
+   * draft that says something else stays over the version it had: it may be of another tab.
+   */
+  dropSaved(page: PageText, saved: Omit<KnowledgeDraft, 'version'>): void {
+    const draft = this.draft(page.id);
+    if (draft && draft.version < page.version) this.setDraft(page.id, unsavedPart(draft, saved));
+    this.recover(page.id, saved);
+  }
+
+  /** The page has `saved` now. Whatever else was written by then goes on as a draft over the new version. */
+  afterSave(page: PageText, saved: Omit<KnowledgeDraft, 'version'>, written: Omit<KnowledgeDraft, 'version'>): void {
+    const body = this.isShared(page.id) ? null : written.body;
+    const unsaved = unsavedPart({ version: page.version, title: written.title, body }, saved);
+    // Without one, a draft still there is of another tab, and not of this one to erase.
+    if (unsaved) this.setDraft(page.id, unsaved);
+  }
+
+  setShared(pageId: string, draft: KnowledgeDraft | null): void {
+    this.write(SHARED, pageId, draft);
+  }
+
+  /**
+   * The notes of a page, of which the server has `now`. If the tab closed, or left the page, before it had all of
+   * a shared text, that is one more.
+   */
+  recover(pageId: string, now: Omit<KnowledgeDraft, 'version'>): KeptDraft[] {
+    if (!this.isShared(pageId)) {
+      const left = this.read(SHARED, pageId);
+      this.setShared(pageId, null);
+      if (isDraft(left)) this.keep(pageId, left);
+    }
+    const kept = this.kept(pageId).flatMap((item) => unsavedPart(item, now) ?? []);
+    this.setKept(pageId, kept);
+    return kept;
+  }
+
+  /**
+   * A page came on screen: text over this version goes back to the fields, text over another one is kept.
+   * `together`: it was already edited together here when it was asked for.
+   */
+  open(page: PageText, together = false): { draft: KnowledgeDraft | null; kept: KeptDraft[] } {
+    // The shared text goes on by itself, and may be newer than this answer: only the title compares.
+    const now = together || this.isShared(page.id) ? { title: page.title, body: null } : page;
     const written = this.draft(page.id);
-    const unsaved = written && unsavedPart(written, page);
+    const unsaved = written && unsavedPart(written, now);
     const draft = unsaved?.version === page.version ? unsaved : null;
-    // Kept first, removed after: nothing is ever in neither place.
-    if (unsaved && !draft) this.keep(page.id, unsaved);
     this.setDraft(page.id, draft);
-    const kept = this.kept(page.id).flatMap((item) => unsavedPart(item, page) ?? []);
-    this.setKept(page.id, kept);
-    return { draft, kept };
+    if (unsaved && !draft) this.keep(page.id, unsaved);
+    return { draft, kept: this.recover(page.id, now) };
   }
 
   /**
@@ -133,13 +205,14 @@ export class KnowledgeDrafts {
   forgetPage(pageId: string): void {
     this.setDraft(pageId, null);
     this.setKept(pageId, []);
+    this.setShared(pageId, null);
   }
 
   /** Logout: on a shared computer nothing stays behind, and an answer still on its way does not write it back. */
   logout(): void {
     const person = this.tenant.userId() ?? this.owner;
     this.loggedOut = true;
-    this.removeKeys((key) => [DRAFT, KEPT].some((prefix) => key.startsWith(`${prefix}${person}|`)));
+    this.removeKeys((key) => isOf(person, key));
   }
 
   private setKept(pageId: string, kept: KeptDraft[]): void {
@@ -147,9 +220,8 @@ export class KnowledgeDrafts {
   }
 
   private key(prefix: string, pageId: string): string | null {
-    const signedIn = this.tenant.userId();
-    this.owner ??= signedIn;
-    return this.owner && (signedIn ?? this.owner) === this.owner ? `${prefix}${this.owner}|${pageId}` : null;
+    this.owner ??= this.tenant.userId();
+    return this.owner && !this.changedHands() ? `${prefix}${this.owner}|${pageId}` : null;
   }
 
   private read(prefix: string, pageId: string): unknown {
@@ -165,13 +237,20 @@ export class KnowledgeDrafts {
   private write(prefix: string, pageId: string, value: object | null): void {
     const key = this.key(prefix, pageId);
     if (!key) return;
+    this.store(key, JSON.stringify(value));
+    for (const [waiting, text] of [...this.unstored]) {
+      if (isOf(this.owner, waiting)) this.store(waiting, text);
+    }
+  }
+
+  private store(key: string, text: string): void {
     this.unstored.delete(key);
     try {
-      if (!value) localStorage.removeItem(key);
-      else if (this.loggedOut) this.unstored.set(key, JSON.stringify(value));
-      else localStorage.setItem(key, JSON.stringify(value));
+      if (text === 'null') localStorage.removeItem(key);
+      else if (this.loggedOut) this.unstored.set(key, text);
+      else localStorage.setItem(key, text);
     } catch {
-      this.unstored.set(key, JSON.stringify(value));
+      this.unstored.set(key, text);
     }
   }
 
@@ -184,6 +263,11 @@ export class KnowledgeDrafts {
       // Storage blocked by the browser: nothing was ever written there.
     }
   }
+}
+
+/** The key of something this person wrote. */
+function isOf(person: string | null, key: string): boolean {
+  return [DRAFT, KEPT, SHARED].some((prefix) => key.startsWith(`${prefix}${person}|`));
 }
 
 function sameText(one: Omit<KnowledgeDraft, 'version'>, other: Omit<KnowledgeDraft, 'version'>): boolean {

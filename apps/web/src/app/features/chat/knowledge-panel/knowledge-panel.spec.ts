@@ -5,6 +5,7 @@ import { KnowledgeApiService, KnowledgePage } from '../../../core/api/knowledge-
 import { fillTemplate, ui } from '../../../core/i18n/strings';
 import { ChannelStore } from '../../../core/services/channel.store';
 import { KnowledgeStore } from '../../../core/services/knowledge.store';
+import { SharedNotes } from '../../../core/services/shared-notes';
 import { TenantContext } from '../../../core/tenant/tenant-context';
 import { CanvasSession } from './canvas-session';
 import { KnowledgePanel } from './knowledge-panel';
@@ -43,7 +44,7 @@ describe('KnowledgePanel (BUG-050)', () => {
     open: vi.fn(),
     close: vi.fn(),
     put: vi.fn(),
-    committed: () => 'texto do grupo',
+    compose: vi.fn(),
   };
   const scrolled = vi.fn();
   let fixture: ComponentFixture<KnowledgePanel>;
@@ -264,25 +265,27 @@ describe('KnowledgePanel (BUG-050)', () => {
     expect(el('canvas-body')).toBeTruthy();
     expect(el('knowledge-mine').textContent).toContain('escrito no campo simples');
     expect(document.activeElement).toBe(el('knowledge-mine'));
-    let delivered!: (value: boolean) => void;
-    canvas.put.mockReturnValue(new Promise((done) => (delivered = done)));
     await click('knowledge-use-mine');
-    expect(canvas.put).toHaveBeenCalledExactlyOnceWith('escrito no campo simples', expect.any(Function));
+    const [note] = canvas.put.mock.lastCall!;
+    expect(canvas.put).toHaveBeenCalledOnce();
+    expect(note).toMatchObject({ version: 2, title: null, body: 'escrito no campo simples' });
     expect(all('knowledge-mine')).toHaveLength(1);
-    delivered(true);
+    // The server has it.
+    (canvas.open.mock.lastCall![2] as SharedNotes).there(note);
     await settle();
     expect(all('knowledge-mine')).toHaveLength(0);
     expect(document.activeElement).toBe(el('knowledge-save'));
 
-    // Save takes the shared text along, never the one the plain field had.
+    // Save sends the text back as the server has it now, never the one of the plain field.
+    api.getPage.mockResolvedValue(page({ version: 4, body: 'texto do grupo, de agora' }));
     await click('knowledge-save');
-    expect(api.updatePage.mock.lastCall?.[2]).toEqual({ version: 2, title: 'Guia', body: 'texto do grupo' });
+    expect(api.updatePage.mock.lastCall?.[2]).toEqual({ version: 4, title: 'Guia', body: 'texto do grupo, de agora' });
   });
 
-  it('what was written together and did not reach the server waits in a note of its page', async () => {
-    const [workspaceId, pageId, leaveBehind] = canvas.open.mock.lastCall!;
+  it('what was written together and lost its place waits in a note of its page', async () => {
+    const [workspaceId, pageId, notes] = canvas.open.mock.lastCall! as [string, string, SharedNotes];
     expect([workspaceId, pageId]).toEqual(['ws', 'p1']);
-    leaveBehind('escrito sem rede');
+    notes.aside('escrito sem rede');
     await settle();
     expect(el('knowledge-mine').textContent).toContain('escrito sem rede');
     expect(el('knowledge-mine').textContent).toContain(fillTemplate(ui.knowledgeMine, { version: 2 }));
@@ -290,7 +293,7 @@ describe('KnowledgePanel (BUG-050)', () => {
     api.getPage.mockResolvedValue(page({ id: 'p2', title: 'Outra' }));
     await store.selectPage('p2');
     await settle();
-    leaveBehind('mais, da pagina de antes');
+    notes.aside('mais, da pagina de antes');
     await settle();
     expect(all('knowledge-mine')).toHaveLength(0);
     api.getPage.mockResolvedValue(page());

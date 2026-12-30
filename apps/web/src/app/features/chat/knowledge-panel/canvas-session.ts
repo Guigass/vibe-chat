@@ -1,34 +1,36 @@
 import { Injectable, inject, signal } from '@angular/core';
-import * as Y from 'yjs';
-import { translateErrorCode, ui } from '../../../core/i18n/strings';
+import type { YTextEvent } from 'yjs';
+import { ui } from '../../../core/i18n/strings';
 import { CanvasApiService, CanvasPeer, CanvasSnapshot, CanvasState } from '../../../core/api/canvas-api.service';
-import { errorCode } from '../../../core/api/error-code';
-import { applyString, base64ToBytes, bytesToBase64, canvasTextName } from './canvas-doc';
+import { errorText } from '../../../core/api/error-code';
+import { BodyNote, SharedNotes } from '../../../core/services/shared-notes';
+import { redraw } from './canvas-doc';
+import { SharedLink, SharedScreen, SharedText } from './shared-text';
 
 export type CanvasLink = 'online' | 'offline' | 'reconnecting';
 
+const PULL_EVERY = 4_000;
+/** A request that hangs would hold the ones after it for good: past this it failed, and the text goes again. */
+const TIME_LIMIT = 15_000;
+/** Some keyboards leave a word half made for as long as the person rests. The others are not held that long. */
+const COMPOSING = 5_000;
+
+/** The page edited together that is on screen. */
 @Injectable({ providedIn: 'root' })
-export class CanvasSession {
+export class CanvasSession implements SharedScreen {
   private readonly api = inject(CanvasApiService);
-  private doc: Y.Doc | null = null;
-  private undoManager: Y.UndoManager | null = null;
+  private shared: SharedText | null = null;
+  /** The ones the person left. Those alive are still delivering what was written. */
+  private left = new Set<SharedText>();
   private timer = 0;
-  /** What the server has of this document. An update carries the rest, whatever it is. */
-  private known: Uint8Array = new Uint8Array();
-  /** This person changed something that is not on its way yet. */
-  private unsent = false;
-  /** The document with an update on its way. */
-  private sending: Y.Doc | null = null;
-  /** Who waits for the server to have all that is written here. */
-  private readonly waiting = new Set<(delivered: boolean) => void>();
-  private leaveBehind: (text: string) => void = () => undefined;
-  private epoch = 0;
-  private seq = 0;
   private cursor = 0;
   private workspace = '';
   private page = '';
-  private opening: Promise<void> | null = null;
   private generation = 0;
+  /** The field where the text is written, while it is on screen. */
+  field: HTMLTextAreaElement | null = null;
+  /** When the keyboard last touched a letter still being made in the field. 0: there is none. */
+  private composedAt = 0;
 
   readonly active = signal(false);
   readonly status = signal<CanvasLink>('online');
@@ -36,145 +38,82 @@ export class CanvasSession {
   readonly peers = signal<CanvasPeer[]>([]);
   readonly snapshots = signal<CanvasSnapshot[]>([]);
   readonly error = signal<string | null>(null);
-  private committedBody = '';
 
-  constructor() {
-    // The tab closes or reloads, maybe before the server has it all. The document stays: the browser may bring
-    // this page back.
-    window.addEventListener('pagehide', () => {
-      if (this.pending()) {
-        this.leaveBehind(this.text());
-      }
-    });
-  }
-
-  committed(): string {
-    return this.committedBody;
-  }
-
-  /**
-   * `leaveBehind` gets the text when this person's part of it did not reach the server, and will not: the page
-   * closed first, or someone restored an older one.
-   */
-  async open(workspaceId: string, pageId: string, leaveBehind: (text: string) => void): Promise<void> {
-    if (this.workspace === workspaceId && this.page === pageId && (this.active() || this.opening)) {
-      this.leaveBehind = leaveBehind;
-      return this.opening ?? Promise.resolve();
+  /** The page on screen may open again with a newer version: its text goes on, with the notes of that version. */
+  async open(workspaceId: string, pageId: string, notes: SharedNotes): Promise<void> {
+    if (this.shared?.notes.id === notes.id) {
+      this.shared.notes = notes;
+      return;
     }
-    this.discard();
-    const generation = ++this.generation;
+    this.close();
     this.workspace = workspaceId;
     this.page = pageId;
-    this.leaveBehind = leaveBehind;
-    this.opening = this.load(generation);
-    try {
-      await this.opening;
-    } finally {
-      if (this.opening && generation === this.generation) {
-        this.opening = null;
-      }
+    const back = [...this.left].find((text) => text.alive && text.notes.id === notes.id);
+    if (back) {
+      back.notes = notes;
+      this.show(back, back.body);
+      return this.pull();
     }
+    const { generation } = this;
+    const link = this.link();
+    // Without an answer the page stays in the plain field.
+    const state = await link.read().catch(() => null);
+    if (generation !== this.generation) return;
+    notes.recover(state?.body ?? null);
+    if (state) this.begin(link, notes, state);
   }
 
   close(): void {
+    const { shared } = this;
     this.generation++;
-    this.discard();
-    this.workspace = '';
-    this.page = '';
-  }
-
-  private discard(): void {
-    this.dropDocument();
+    window.clearInterval(this.timer);
+    this.shared = null;
     this.active.set(false);
-  }
-
-  private dropDocument(): void {
-    this.stop();
-    if (this.unsent) {
-      this.leaveBehind(this.text());
+    this.peers.set([]);
+    this.snapshots.set([]);
+    if (shared) {
+      this.left = new Set([...this.left, shared].filter((text) => text.alive));
+      shared.leave();
     }
-    this.unsent = false;
-    this.settle(false);
-    this.doc?.destroy();
-    this.doc = null;
-    this.undoManager = null;
-  }
-
-  /** Something written here may not be on the server yet. */
-  private pending(): boolean {
-    return this.unsent || (this.doc !== null && this.sending === this.doc);
-  }
-
-  private settle(delivered: boolean): void {
-    this.waiting.forEach((done) => done(delivered));
-    this.waiting.clear();
-  }
-
-  private text(): string {
-    return this.doc?.getText(canvasTextName).toString() ?? '';
   }
 
   edit(next: string): void {
-    const doc = this.doc;
-    if (!doc) {
-      return;
-    }
-    doc.transact(() => applyString(doc.getText(canvasTextName), next), 'local');
-    this.body.set(this.text());
+    if (!this.shared) return;
+    this.shared.edit(next);
+    this.body.set(next);
   }
 
-  /**
-   * Puts a whole text in the place of the shared one. True once the server has it. False if it did not get
-   * there: undone first, or left behind. Once there, `onUndo` tells that `undo` took it out.
-   */
-  put(next: string, onUndo: () => void): Promise<boolean> {
-    return new Promise((done) => {
-      if (!this.doc || !this.undoManager) {
-        done(false);
-        return;
-      }
-      this.waiting.add(done);
-      // A step of its own: undone alone, without what was typed right before or after.
-      this.undoManager.stopCapturing();
-      this.edit(next);
-      this.undoManager.stopCapturing();
-      const undone = () => (this.waiting.delete(done) ? done(false) : onUndo());
-      this.undoManager.undoStack.at(-1)?.meta.set('undone', undone);
-      if (!this.pending()) {
-        this.settle(true);
-      }
-    });
+  /** The text of a note takes the place of the shared one, for everyone. `undo` takes it out. */
+  put(note: BodyNote): void {
+    this.shared?.put(note);
   }
 
   undo(): void {
-    const undone = this.undoManager?.undo();
-    this.body.set(this.text());
-    undone?.meta.get('undone')?.();
+    this.shared?.undo();
   }
 
   setCursor(cursor: number): void {
     this.cursor = cursor;
   }
 
+  /** The keyboard is in the middle of a letter, or done with it. */
+  compose(going: boolean): void {
+    this.composedAt = going ? Date.now() : 0;
+  }
+
   async snapshot(): Promise<void> {
-    if (!this.page) {
-      return;
-    }
+    const { shared } = this;
+    if (!shared) return;
     const saved = await this.api.snapshot(this.workspace, this.page);
+    if (this.shared !== shared) return;
     this.snapshots.update((items) => [saved, ...items.filter((item) => item.id !== saved.id)]);
   }
 
   async restore(snapshotId: string): Promise<void> {
-    const doc = this.doc;
-    if (!doc) {
-      return;
-    }
+    const { shared } = this;
+    if (!shared) return;
     const result = await this.api.restore(this.workspace, this.page, snapshotId);
-    // Another page is open by now, or a pull already brought the restored text.
-    if (this.doc !== doc) {
-      return;
-    }
-    this.replace({
+    shared.replace({
       wireVersion: 1,
       epoch: result.epoch,
       seq: result.seq,
@@ -186,152 +125,72 @@ export class CanvasSession {
     });
   }
 
-  private async load(generation: number): Promise<void> {
-    try {
-      const state = await this.api.open(this.workspace, this.page);
-      if (generation !== this.generation) {
-        return;
-      }
-      this.replace(state);
-      this.active.set(true);
-      this.status.set('online');
-      this.error.set(null);
-    } catch (error) {
-      if (generation !== this.generation) {
-        return;
-      }
-      this.active.set(false);
-      const code = errorCode(error);
-      if (code !== 'CanvasRealtimeDisabled' && code !== 'KnowledgeDisabled') {
-        this.error.set(translateErrorCode(code ?? '') || ui.canvasSaveError);
-      }
-    }
+  /** The field changes in the same instant as the text: a key in between would erase what just came in. */
+  draw(text: string, change: YTextEvent['delta']): void {
+    if (this.field) redraw(this.field, change, text);
+    this.body.set(text);
   }
 
-  /** Another text took the place of this one: the page just opened, or someone restored an older version. */
-  private replace(state: CanvasState): void {
-    this.dropDocument();
-    const doc = new Y.Doc();
-    this.doc = doc;
-    doc.on('update', (_: Uint8Array, origin: unknown) => {
-      if (origin !== 'remote') {
-        this.unsent = true;
-        void this.flush();
-      }
-    });
-    this.epoch = state.epoch;
-    this.merge(doc, state);
-    // Not always what the document says: a version of the page restored outside co-editing only changes the body.
-    this.body.set(state.body);
-    // By default it only follows edits without an origin, and `edit` marks its own: undo did nothing (BUG-058).
-    this.undoManager = new Y.UndoManager(doc.getText(canvasTextName), { trackedOrigins: new Set(['local']) });
+  composing(): boolean {
+    return Date.now() - this.composedAt < COMPOSING;
+  }
+
+  delivered(error: unknown): void {
+    this.status.set(error === null ? 'online' : offlineOr('reconnecting'));
+    this.error.set(error === null ? null : errorText(error, ui.canvasSaveError));
+  }
+
+  replaced(state: CanvasState): void {
+    if (this.shared) this.begin(this.link(), this.shared.notes, state);
+  }
+
+  private begin(link: SharedLink, notes: SharedNotes, state: CanvasState): void {
     this.peers.set(state.peers);
     this.snapshots.set(state.snapshots);
-    this.start();
+    // Not always what the document says: a version of the page restored outside co-editing only changes the body.
+    this.show(new SharedText(link, notes, state), state.body);
   }
 
-  /**
-   * What the others wrote joins this document. A new one in its place would lose the undo and what this person
-   * typed since (BUG-058, BUG-059).
-   */
-  private merge(doc: Y.Doc, state: { stateBase64: string; seq: number; body: string }): void {
-    const update = base64ToBytes(state.stateBase64);
-    Y.applyUpdate(doc, update, 'remote');
-    this.known = Y.encodeStateVectorFromUpdate(update);
-    this.seq = state.seq;
-    this.committedBody = state.body;
-    this.body.set(this.text());
-  }
-
-  private start(): void {
-    this.timer = window.setInterval(() => void this.pull(), 4000);
-  }
-
-  private stop(): void {
-    if (this.timer) {
-      window.clearInterval(this.timer);
-      this.timer = 0;
-    }
+  private show(shared: SharedText, body: string): void {
+    this.shared = shared;
+    shared.screen = this;
+    if (this.field) this.field.value = body;
+    this.body.set(body);
+    this.status.set('online');
+    this.error.set(null);
+    this.active.set(true);
+    window.clearInterval(this.timer);
+    this.timer = window.setInterval(() => void this.pull(), PULL_EVERY);
   }
 
   private async pull(): Promise<void> {
-    const { doc, seq } = this;
-    if (!doc) {
-      return;
-    }
+    const { shared } = this;
+    if (!shared) return;
     try {
-      const state = await this.api.open(this.workspace, this.page);
-      // It left before another page opened, or before a restore: it is not about what is on screen.
-      if (this.doc !== doc) {
-        return;
-      }
+      const state = await shared.pull();
+      // Left meanwhile, or replaced: what came is not about what is on screen.
+      if (this.shared !== shared) return;
       this.peers.set(state.peers);
       this.snapshots.set(state.snapshots);
-      if (state.epoch !== this.epoch || state.seq < seq) {
-        this.replace(state);
-      } else if (state.seq > this.seq) {
-        this.merge(doc, state);
-      }
-      await this.api.presence(this.workspace, this.page, this.cursor);
       this.status.set('online');
-      await this.flush();
     } catch {
-      this.status.set(navigator.onLine ? 'reconnecting' : 'offline');
-    }
-  }
-
-  /** One update at a time: its answer says what the server has, and the next one carries what was typed since. */
-  private async flush(): Promise<void> {
-    const doc = this.doc;
-    if (!doc || this.sending === doc) {
+      if (this.shared === shared) this.status.set(offlineOr('reconnecting'));
       return;
     }
-    this.sending = doc;
-    let more = true;
-    while (more && this.unsent && this.doc === doc) {
-      more = await this.send(doc);
-    }
-    if (this.sending === doc) {
-      this.sending = null;
-    }
+    // Where this person is only matters to the others: failing, it does not hold the text.
+    void this.api.presence(this.workspace, this.page, this.cursor).catch(() => undefined);
+    await shared.deliver();
   }
 
-  /** False to stop: the next pull tries again, with whatever was typed or undone by then. */
-  private async send(doc: Y.Doc): Promise<boolean> {
-    const { leaveBehind } = this;
-    const text = this.text();
-    this.unsent = false;
-    try {
-      const result = await this.api.publish(this.workspace, this.page, {
-        wireVersion: 1,
-        idempotencyKey: crypto.randomUUID(),
-        epoch: this.epoch,
-        updateBase64: bytesToBase64(Y.encodeStateAsUpdate(doc, this.known)),
-      });
-      if (this.doc !== doc) {
-        return false;
-      }
-      this.merge(doc, result);
-      if (!this.unsent) {
-        this.settle(true);
-      }
-      this.status.set('online');
-      this.error.set(null);
-      return true;
-    } catch (error) {
-      if (this.doc !== doc) {
-        leaveBehind(text);
-        return false;
-      }
-      this.unsent = true;
-      const code = errorCode(error);
-      if (code === 'CanvasEpochMismatch' || code === 'CanvasResync') {
-        await this.pull();
-        return false;
-      }
-      this.status.set(navigator.onLine ? 'reconnecting' : 'offline');
-      this.error.set(translateErrorCode(code ?? '') || ui.canvasSaveError);
-      return false;
-    }
+  private link(): SharedLink {
+    const { api, workspace, page } = this;
+    return {
+      read: () => api.open(workspace, page, AbortSignal.timeout(TIME_LIMIT)),
+      publish: (update) => api.publish(workspace, page, update, AbortSignal.timeout(TIME_LIMIT)),
+    };
   }
+}
+
+function offlineOr(link: CanvasLink): CanvasLink {
+  return navigator.onLine ? link : 'offline';
 }

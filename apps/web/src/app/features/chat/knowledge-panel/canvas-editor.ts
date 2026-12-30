@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, effect, inject, input, signal, viewChild } from '@angular/core';
 import { ui } from '../../../core/i18n/strings';
 import { Button } from '../../../shared/ui/button/button';
 import { Modal } from '../../../shared/ui/modal/modal';
@@ -33,6 +33,8 @@ import { CanvasSession } from './canvas-session';
         [value]="session.body()"
         (valueChange)="onBody($event)"
         (caretMove)="onCaret($event)"
+        (compositionupdate)="session.compose(true)"
+        (compositionend)="session.compose(false)"
       />
 
       @if (canEdit()) {
@@ -142,6 +144,14 @@ export class CanvasEditor {
   readonly canManage = input(false);
   /* O id a restaurar enquanto a confirmacao esta aberta; null fecha-a. */
   readonly aConfirmar = signal<string | null>(null);
+  private readonly area = viewChild.required(Textarea);
+
+  constructor() {
+    // O que os outros escrevem entra direto no campo: o cursor de quem digita fica onde esta.
+    effect(() => {
+      this.session.field = this.area().nativeElement();
+    });
+  }
 
   statusLabel(): string {
     switch (this.session.status()) {

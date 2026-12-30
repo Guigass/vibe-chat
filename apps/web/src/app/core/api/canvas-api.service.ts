@@ -55,8 +55,8 @@ export interface CanvasPublish {
 
 @Injectable({ providedIn: 'root' })
 export class CanvasApiService extends HttpApiClient {
-  open(workspaceId: string, pageId: string): Promise<CanvasState> {
-    return this.request<CanvasState>(`/api/v1/workspaces/${workspaceId}/knowledge/pages/${pageId}/canvas`);
+  open(workspaceId: string, pageId: string, signal?: AbortSignal): Promise<CanvasState> {
+    return this.request<CanvasState>(`/api/v1/workspaces/${workspaceId}/knowledge/pages/${pageId}/canvas`, { signal });
   }
 
   updates(workspaceId: string, pageId: string, afterSeq: number, epoch: number): Promise<CanvasUpdateList> {
@@ -65,10 +65,11 @@ export class CanvasApiService extends HttpApiClient {
     );
   }
 
-  publish(workspaceId: string, pageId: string, body: CanvasPublish): Promise<CanvasWrite> {
+  publish(workspaceId: string, pageId: string, body: CanvasPublish, signal?: AbortSignal): Promise<CanvasWrite> {
     return this.request<CanvasWrite>(`/api/v1/workspaces/${workspaceId}/knowledge/pages/${pageId}/canvas/updates`, {
       method: 'POST',
       body: JSON.stringify(body),
+      signal,
     });
   }
 

@@ -294,6 +294,27 @@ describe('ApiService facade', () => {
     expect(new Headers(init.headers).get('Idempotency-Key')).toBe('idem-header');
   });
 
+  it('gives up a co-editing request with the signal of who asked', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => jsonResponse({}));
+    vi.stubGlobal('fetch', fetchMock);
+    const api = createApi({
+      devUser: () => 'bob',
+      getAccessToken: async () => null,
+      profile: () => ({ id: 'user-1' }),
+    });
+    const { signal } = new AbortController();
+
+    await api.openCanvas('ws-1', 'page-1', signal);
+    await api.publishCanvas(
+      'ws-1',
+      'page-1',
+      { wireVersion: 1, idempotencyKey: 'idem-1', epoch: 1, updateBase64: '' },
+      signal,
+    );
+
+    expect(fetchMock.mock.calls.map(([, init]) => init.signal)).toEqual([signal, signal]);
+  });
+
   it('sends a bearer token when dev auth is absent', async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse({
