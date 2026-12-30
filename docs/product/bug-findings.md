@@ -31,7 +31,7 @@ Regras do registro:
 | BUG-053 | API / idempotência | Mesma chave com outro conteúdo responde 202, e o conteúdo novo não é gravado | Média      | Aberto                                       |
 | BUG-052 | Threads / DM / pins | Duas pessoas criam a mesma thread, DM ou fixação juntas, e uma recebe erro 500 | Média      | Aberto                                       |
 | BUG-051 | Paleta / foco     | Histórico que chega tarde tira o foco da busca e o põe no campo de mensagem | Média      | Aberto                                       |
-| BUG-050 | Knowledge / editor | Conflito ao salvar: o aviso fica fora da vista, e recarregar apaga o texto de quem escreveu | Alta       | Aberto                                       |
+| BUG-050 | Knowledge / editor | Conflito ao salvar: o aviso fica fora da vista, e recarregar apaga o texto de quem escreveu | Alta       | **Done** — PR deste build                    |
 | BUG-049 | Anexos / antivírus | A tela não acompanha a nova tentativa nem a liberação da quarentena até recarregar | Média      | Aberto                                       |
 | BUG-048 | Sidebar / unread  | Contador de não lidas conta a mesma mensagem duas vezes ou deixa uma de fora | Média      | Aberto                                       |
 | BUG-047 | Shell / pedidos   | Cada mensagem refaz os pedidos do canal em cada aba e cancela a confirmação aberta | Média      | Aberto                                       |
@@ -250,7 +250,11 @@ Regras do registro:
 
 ### BUG-050 — Conflito na base de conhecimento: o aviso fica fora da vista e o texto se perde
 
-- Status: **Aberto**.
+- Status: **Done** (Resolved by this PR). `KnowledgeStore` guarda o texto de quem escreveu
+  ("meu texto", `vc.knowledge.mine.<id>`) ao recarregar, ao reabrir a página sobre outra
+  versão e ao restaurar uma versão; só `Usar meu texto` ou `Descartar meu texto` o tiram.
+  O aviso sai uma vez, junto do botão Salvar, e é rolado para a vista. Testes:
+  `knowledge.store.spec.ts` e `tests/e2e/specs/knowledge.spec.ts` (`toBeInViewport`).
 - Severidade: **Alta**. Quem salva depois de outra pessoa não vê por que a gravação foi
   recusada, e seguir o aviso ("Recarregue antes de salvar") apaga o que escreveu, sem
   perguntar e sem volta. Não é **Média**: é trabalho perdido.

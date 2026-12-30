@@ -36,6 +36,7 @@ export class KnowledgeStore {
   private readonly historySignal = signal<KnowledgeVersion[]>([]);
   private readonly titleSignal = signal('');
   private readonly bodySignal = signal('');
+  private readonly mineSignal = signal<LocalDraft | null>(null);
 
   readonly panelOpen = this.panelOpenSignal.asReadonly();
   readonly loading = this.loadingSignal.asReadonly();
@@ -53,6 +54,8 @@ export class KnowledgeStore {
   readonly history = this.historySignal.asReadonly();
   readonly title = this.titleSignal.asReadonly();
   readonly body = this.bodySignal.asReadonly();
+  /** Text the person wrote over an older version; kept until they choose. */
+  readonly mine = this.mineSignal.asReadonly();
 
   openPanel(): void {
     this.panelOpenSignal.set(true);
@@ -104,6 +107,12 @@ export class KnowledgeStore {
     try {
       const page = await this.api.getPage(workspaceId, id);
       const draft = this.readDraft(id);
+      if (draft && draft.version !== page.version) {
+        // Written over an older version: never dropped, offered next to the new one.
+        this.keepMine(id, draft, page);
+        this.clearDraft(id);
+      }
+      this.mineSignal.set(this.readMine(id));
       if (draft && draft.version === page.version && draft.title.trim().length > 0) {
         this.titleSignal.set(draft.title);
         this.bodySignal.set(draft.body);
@@ -204,8 +213,8 @@ export class KnowledgeStore {
       await this.selectPage(updated.id);
     } catch (error) {
       if (this.code(error) === 'KnowledgeVersionConflict') {
+        // One notice only: the panel draws the conflict block, not the error too.
         this.conflictSignal.set(true);
-        this.errorSignal.set(ui.knowledgeConflict);
       } else {
         this.errorSignal.set(this.message(error, ui.knowledgeSaveError));
       }
@@ -217,8 +226,29 @@ export class KnowledgeStore {
   async reloadPage(): Promise<void> {
     const page = this.pageSignal();
     if (!page) return;
+    this.stashUnsaved(page);
     this.clearDraft(page.id);
     await this.selectPage(page.id);
+  }
+
+  /** Puts the text kept over the older version back in the editor. */
+  useMine(): void {
+    const page = this.pageSignal();
+    const mine = this.mineSignal();
+    if (!page || !mine) return;
+    this.titleSignal.set(mine.title);
+    this.bodySignal.set(mine.body);
+    this.clearMine(page.id);
+    this.mineSignal.set(null);
+    this.conflictSignal.set(false);
+    this.rememberDraft();
+  }
+
+  discardMine(): void {
+    const page = this.pageSignal();
+    if (!page) return;
+    this.clearMine(page.id);
+    this.mineSignal.set(null);
   }
 
   async restore(version: number): Promise<void> {
@@ -228,13 +258,15 @@ export class KnowledgeStore {
     this.savingSignal.set(true);
     try {
       await this.api.restore(workspaceId, page.id, page.version, version);
+      this.stashUnsaved(page);
       this.clearDraft(page.id);
       await this.selectPage(page.id);
     } catch (error) {
       if (this.code(error) === 'KnowledgeVersionConflict') {
         this.conflictSignal.set(true);
+      } else {
+        this.errorSignal.set(this.message(error, ui.knowledgeSaveError));
       }
-      this.errorSignal.set(this.message(error, ui.knowledgeSaveError));
     } finally {
       this.savingSignal.set(false);
     }
@@ -249,6 +281,8 @@ export class KnowledgeStore {
     try {
       await this.api.removePage(workspaceId, page.id);
       this.clearDraft(page.id);
+      this.clearMine(page.id);
+      this.mineSignal.set(null);
       this.pageSignal.set(null);
       await this.selectCollection(collectionId);
     } catch (error) {
@@ -296,6 +330,39 @@ export class KnowledgeStore {
     } catch {
       return null;
     }
+  }
+
+  /** Keeps what is in the editor, if it differs from the page, as "mine". */
+  private stashUnsaved(page: KnowledgePage): void {
+    const title = this.titleSignal();
+    const body = this.bodySignal();
+    if (title === page.title && body === page.body) return;
+    this.keepMine(page.id, { version: page.version, title, body }, page);
+  }
+
+  private keepMine(pageId: string, draft: LocalDraft, current: KnowledgePage): void {
+    if (draft.title === current.title && draft.body === current.body) return;
+    if (draft.title.trim().length === 0 && draft.body.length === 0) return;
+    localStorage.setItem(this.mineKey(pageId), JSON.stringify(draft));
+  }
+
+  private readMine(pageId: string): LocalDraft | null {
+    const raw = localStorage.getItem(this.mineKey(pageId));
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as LocalDraft;
+      return typeof parsed.body === 'string' && typeof parsed.title === 'string' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private clearMine(pageId: string): void {
+    localStorage.removeItem(this.mineKey(pageId));
+  }
+
+  private mineKey(pageId: string): string {
+    return `vc.knowledge.mine.${pageId}`;
   }
 
   private clearDraft(pageId: string): void {

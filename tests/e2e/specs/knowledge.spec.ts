@@ -35,7 +35,12 @@ test.describe(`knowledge (${AUTH_MODE})`, () => {
     await expect(panel.getByTestId('knowledge-preview')).toContainText('versão nova da alice');
 
     await bobPanel.getByTestId('knowledge-save').click();
-    await expect(bobPanel.getByTestId('knowledge-conflict')).toBeVisible();
+    // toBeVisible() passa com o aviso fora da tela; o que importa é estar à vista (BUG-050).
+    await expect(bobPanel.getByTestId('knowledge-conflict')).toBeInViewport();
+    await expect(bobPanel.getByTestId('knowledge-conflict')).toHaveCount(1);
+    await expect(bobPanel.getByTestId('knowledge-alert')).toHaveCount(0);
+    await bobPanel.getByTestId('knowledge-reload').click();
+    await expect(bobPanel.getByTestId('knowledge-mine')).toContainText('versão antiga');
     await expect(panel.getByTestId('knowledge-preview')).toContainText('versão nova da alice');
   });
 });

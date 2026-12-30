@@ -25,16 +25,10 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
         </vc-icon-button>
       </header>
 
-      @if (knowledge.error(); as error) {
+      <!-- Com a pagina aberta o aviso sai junto do botao Salvar, a vista de quem
+           clicou; sem pagina, no topo. Nunca nos dois lugares. -->
+      @if (!knowledge.page() && knowledge.error(); as error) {
         <p class="knowledge__alert" role="alert">{{ error }}</p>
-      }
-      @if (knowledge.conflict()) {
-        <div class="knowledge__alert" role="alert" data-testid="knowledge-conflict">
-          <p>{{ ui.knowledgeConflict }}</p>
-          <vc-button variant="ghost" type="button" (click)="knowledge.reloadPage()">
-            {{ ui.knowledgeReload }}
-          </vc-button>
-        </div>
       }
 
       <vc-input
@@ -177,6 +171,29 @@ import { Textarea } from '../../../shared/ui/textarea/textarea';
                 (valueChange)="knowledge.setBody($event)"
               />
             }
+            @if (knowledge.error(); as error) {
+              <p class="knowledge__alert" role="alert" data-testid="knowledge-alert">{{ error }}</p>
+            }
+            @if (knowledge.conflict()) {
+              <div class="knowledge__alert" role="alert" data-testid="knowledge-conflict">
+                <p>{{ ui.knowledgeConflict }}</p>
+                <vc-button variant="ghost" type="button" testId="knowledge-reload" (click)="knowledge.reloadPage()">
+                  {{ ui.knowledgeReload }}
+                </vc-button>
+              </div>
+            }
+            @if (knowledge.mine(); as mine) {
+              <div class="knowledge__nota" data-testid="knowledge-mine">
+                <p>{{ ui.knowledgeMine }}</p>
+                <pre class="knowledge__previa">{{ mine.body }}</pre>
+                <vc-button variant="subtle" type="button" testId="knowledge-use-mine" (click)="knowledge.useMine()">
+                  {{ ui.knowledgeUseMine }}
+                </vc-button>
+                <vc-button variant="ghost" type="button" testId="knowledge-discard-mine" (click)="knowledge.discardMine()">
+                  {{ ui.knowledgeDiscardMine }}
+                </vc-button>
+              </div>
+            }
             @if (knowledge.canEdit()) {
               <vc-button type="submit" testId="knowledge-save" [disabled]="knowledge.saving()">
                 {{ ui.knowledgeSave }}
@@ -249,6 +266,15 @@ export class KnowledgePanel {
         return;
       }
       void this.canvas.open(workspaceId, page.id);
+    });
+    // The notice sits by the Save button; bring it into view when it shows up.
+    effect(() => {
+      if (!this.knowledge.error() && !this.knowledge.conflict()) return;
+      setTimeout(() =>
+        document
+          .querySelector('[data-testid="knowledge-conflict"], [data-testid="knowledge-alert"]')
+          ?.scrollIntoView({ block: 'nearest' }),
+      );
     });
   }
 
