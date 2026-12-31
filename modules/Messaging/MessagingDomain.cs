@@ -190,6 +190,12 @@ public sealed class PollNotFoundException : InvalidOperationException
     public PollNotFoundException() : base("PollNotFound") { }
 }
 
+/// <summary>The same idempotency key came back with a different request (BUG-053). The API answers 409.</summary>
+public sealed class MessageIdempotencyConflictException : InvalidOperationException
+{
+    public MessageIdempotencyConflictException() : base("IdempotencyConflict") { }
+}
+
 /// <summary>
 /// Announcement attached to a channel message (B-112). The message and seq stay the source of truth.
 /// Acknowledgement is a read confirmation, not a legal signature.
@@ -703,6 +709,23 @@ public static class MessageIdempotency
     /// </summary>
     public static string ForwardKey(UserId userId, string idempotencyKey) =>
         "fwd:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{userId.Value:N}:{idempotencyKey}")));
+
+    /// <summary>
+    /// What the record keeps and what a repeat is compared with. It leaves out the <c>MessageId</c>: a caller that
+    /// repeats a key with a fresh id and the same content is still a repeat, and only other content is a conflict.
+    /// </summary>
+    public static string ComputeContentHash(SendMessageCommand command) => ComputeRequestHash(command with { MessageId = default });
+
+    /// <summary>
+    /// A record made before BUG-053 kept the hash with the <c>MessageId</c> inside, so that one is accepted too.
+    /// </summary>
+    public static void EnsureSameRequest(string storedHash, string contentHash, string legacyHash)
+    {
+        if (storedHash != contentHash && storedHash != legacyHash)
+        {
+            throw new MessageIdempotencyConflictException();
+        }
+    }
 
     public static string ComputeRequestHash(SendMessageCommand command)
     {

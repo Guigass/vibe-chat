@@ -186,6 +186,12 @@ internal static class MessagingEndpoints
                         false,
                         poll));
             }
+            catch (MessageIdempotencyConflictException)
+            {
+                return Results.Json(
+                    new { error = "IdempotencyConflict", message = "This idempotency key was already used for a different request." },
+                    statusCode: StatusCodes.Status409Conflict);
+            }
             catch (ArgumentException ex)
             {
                 return Results.BadRequest(new { error = ex.Message });
@@ -736,6 +742,12 @@ internal static class MessagingEndpoints
                         replyTo,
                         Announcement: announcement));
             }
+            catch (MessageIdempotencyConflictException)
+            {
+                return Results.Json(
+                    new { error = "IdempotencyConflict", message = "This idempotency key was already used for a different request." },
+                    statusCode: StatusCodes.Status409Conflict);
+            }
             catch (ArgumentException ex)
             {
                 return Results.BadRequest(new { error = ex.Message });
@@ -924,6 +936,12 @@ internal static class MessagingEndpoints
                 return Results.Accepted(
                     $"/api/v1/workspaces/{workspaceId}/messages/{messageId}/forward",
                     new ForwardMessageResponse(responses));
+            }
+            catch (MessageIdempotencyConflictException)
+            {
+                return Results.Json(
+                    new { error = "IdempotencyConflict", message = "This idempotency key was already used for a different request." },
+                    statusCode: StatusCodes.Status409Conflict);
             }
             catch (ArgumentException ex)
             {
