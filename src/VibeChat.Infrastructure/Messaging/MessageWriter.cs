@@ -226,10 +226,11 @@ public sealed class MessageWriter(
             Body = body,
             AttachmentIds = attachmentIds
         };
-        var hash = MessageIdempotency.ComputeRequestHash(normalized);
+        var hash = MessageIdempotency.ComputeContentHash(normalized);
         var existing = await idempotencyStore.ClaimAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
         if (existing is not null)
         {
+            MessageIdempotency.EnsureSameRequest(existing.RequestHash, hash, MessageIdempotency.ComputeRequestHash(normalized));
             var idempotentResult = JsonSerializer.Deserialize<MessageSendResult>(existing.ResultJson)!;
             return idempotentResult with { Idempotent = true };
         }
@@ -478,6 +479,11 @@ public sealed class MessageWriter(
         var existing = await idempotencyStore.ClaimAsync(command.TenantId, key, cancellationToken);
         if (existing is not null)
         {
+            if (existing.RequestHash != hash)
+            {
+                throw new MessageIdempotencyConflictException();
+            }
+
             return await ReplayForwardAsync(command, existing, cancellationToken);
         }
 

@@ -33,7 +33,7 @@ Regras do registro:
 | BUG-056 | Knowledge / editor | O que se digita enquanto a página está salvando some                 | Média      | **Done** — PR #268 |
 | BUG-055 | Knowledge / rascunho | Texto não salvo aparece para a próxima pessoa no mesmo navegador, mesmo depois de “Sair” | Alta       | **Done** — PR #268 |
 | BUG-054 | Mover / apagar    | Quem fica no canal de origem ainda abre o arquivo, a prévia e as versões da mensagem movida ou apagada | Alta       | **Done** — PR #265 |
-| BUG-053 | API / idempotência | Mesma chave com outro conteúdo responde 202, e o conteúdo novo não é gravado | Média      | Aberto                                       |
+| BUG-053 | API / idempotência | Mesma chave com outro conteúdo responde 202, e o conteúdo novo não é gravado | Média      | **Done** — PR do build de 2026-12-31         |
 | BUG-052 | Threads / DM / pins | Duas pessoas criam a mesma thread, DM ou fixação juntas, e uma recebe erro 500 | Média      | Aberto                                       |
 | BUG-051 | Paleta / foco     | Histórico que chega tarde tira o foco da busca e o põe no campo de mensagem | Média      | Aberto                                       |
 | BUG-050 | Knowledge / editor | Conflito ao salvar: o aviso fica fora da vista, e recarregar apaga o texto de quem escreveu | Alta       | **Done** — PR #268 |
@@ -290,7 +290,7 @@ Regras do registro:
 
 ### BUG-053 — Mesma chave de idempotência com outro conteúdo é aceita, e o conteúdo se perde
 
-- Status: **Aberto**.
+- Status: **Done** (build de 2026-12-31). Envio, encaminhamento e enquete comparam o conteúdo e respondem 409 `IdempotencyConflict`; o hash do envio ignora o `MessageId`, e registros anteriores (com o id no hash) continuam aceitos. Coberto por `MessageIdempotencyConflictIntegrationTests`.
 - Severidade: **Média**. Quem chama a API recebe 202, mas o conteúdo novo não foi gravado.
   Não é **Alta**: a web cria uma chave por envio, e a fila offline só a repete com o mesmo
   conteúdo; a falha atinge integrações, bots e clientes de API que a reaproveitem. Não é

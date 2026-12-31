@@ -146,11 +146,13 @@ public sealed class PollWriter(
             throw new ArgumentException("PollClosesAtInPast");
         }
 
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{command.MessageId}:{command.ChannelId}:{question}:{string.Join('|', options)}:{command.AllowMultiple}:{command.Anonymous}:{command.ClosesAt:O}")));
+        var pollPart = $"{command.ChannelId}:{question}:{string.Join('|', options)}:{command.AllowMultiple}:{command.Anonymous}:{command.ClosesAt:O}";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(pollPart)));
         var existing = await idempotencyStore.ClaimAsync(command.TenantId, command.IdempotencyKey, cancellationToken);
         if (existing is not null)
         {
+            var legacyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{command.MessageId}:{pollPart}")));
+            MessageIdempotency.EnsureSameRequest(existing.RequestHash, hash, legacyHash);
             var idempotentResult = JsonSerializer.Deserialize<MessageSendResult>(existing.ResultJson)!;
             return idempotentResult with { Idempotent = true };
         }

@@ -133,7 +133,7 @@ Matriz endpoint × gate: [`docs/security/authz-matriz.md`](../security/authz-mat
 | ConversationId | Guid | Channel root ou thread |
 | Body | string | Markdown restrito (B-081): `**negrito**`, `*itálico*`, `~~riscado~~`, `` `código` ``, bloco ` ``` ` com linguagem opcional, `> citação`, listas `-`/`1.`, URLs `http(s)://…` auto-link no cliente; renderização só no web — persistência/busca/export/auditoria usam o texto original; máx. **8000** code units UTF-16 (`MessageBodyPolicies.MaxLength`); vazio permitido somente com `AttachmentIds` prontos |
 | ContentType | string | `text/plain` inicial |
-| IdempotencyKey | string | Obrigatório no cliente. Reenvio com a mesma chave devolve a mensagem já criada, também quando os dois pedidos chegam juntos: o segundo espera o primeiro terminar |
+| IdempotencyKey | string | Obrigatório no cliente. Reenvio com a mesma chave e o mesmo conteúdo devolve a mensagem já criada, também quando os dois pedidos chegam juntos: o segundo espera o primeiro terminar. A mesma chave com outro conteúdo (canal, texto, resposta, thread, anexos ou aviso) responde **409** `IdempotencyConflict` e não grava nada; o `MessageId` não conta na comparação, então repetir a chave com um id novo e o mesmo conteúdo devolve a primeira mensagem (BUG-053) |
 | AttachmentIds | Guid[] | Opcional |
 | ClientMessageId | Guid? | Eco para UI otimista |
 
@@ -222,7 +222,7 @@ Membership + RLS idênticos ao histórico anterior; `seq` de outro canal nunca v
 |-------|------|-------|
 | TargetChannelIds | Guid[] | 1–5 destinos; membership obrigatória em cada um |
 | Comment | string? | Opcional; se vazio, body da nova mensagem copia o da origem |
-| IdempotencyKey | string | Obrigatório; vale só para quem encaminha. Reenvio não duplica o fan-out |
+| IdempotencyKey | string | Obrigatório; vale só para quem encaminha. Reenvio não duplica o fan-out; a mesma chave com outro comentário ou outros destinos responde **409** `IdempotencyConflict` (BUG-053) |
 
 - Membership na origem **e** em cada destino; qualquer destino inválido → **403** e **nenhum** envio parcial.
 - Mensagem apagada, ou já movida para outro canal, não encaminha → **403** (BUG-054).
@@ -403,7 +403,7 @@ Enquete é uma mensagem (`seq` + outbox `MessageCreated` + idempotência). Discr
 | Artefato | Contrato |
 |----------|----------|
 | Tabelas | `messaging.polls` (`TenantId`, `MessageId`, `ChannelId`, `CreatedByUserId`, `Question` 1–500, `AllowMultiple`, `Anonymous`, `ClosesAt?`, `ClosedAt?`); `messaging.poll_options` (`TenantId`, `Id`, `PollId`, `Text` 1–100, `Position` único por enquete); `messaging.poll_votes` (`TenantId`, `Id`, `PollId`, `OptionId`, `UserId`, `CreatedAt`); unique `(TenantId, PollId, OptionId, UserId)` |
-| `POST /api/v1/channels/{channelId}/polls` | Body `{ messageId, idempotencyKey, question, options[2–10], allowMultiple?, anonymous?, closesAt? }`; membership + `message.send`; DM/grupo → **403**; `closesAt` no passado → **400**; **202** + `MessageResponse.poll` |
+| `POST /api/v1/channels/{channelId}/polls` | Body `{ messageId, idempotencyKey, question, options[2–10], allowMultiple?, anonymous?, closesAt? }`; membership + `message.send`; DM/grupo → **403**; `closesAt` no passado → **400**; mesma chave com outra pergunta, opções ou prazo → **409** `IdempotencyConflict` (BUG-053); **202** + `MessageResponse.poll` |
 | `POST /api/v1/polls/{pollId}/votes` | Body `{ optionIds: uuid[] }`; membership + `message.send`; único: 1 opção (substitui); múltiplo: conjunto completo; fechada → **409**; outra tenant / invisível → **403**; mensagem apagada → **404**, também ao retirar o voto e ao fechar |
 | `DELETE /api/v1/polls/{pollId}/votes` | Retira todos os votos do caller; fechada → **409**; invisível → **403** |
 | `POST /api/v1/polls/{pollId}/close` | Autor ou `workspace.admin`; idempotente se já fechada; invisível → **403** |
